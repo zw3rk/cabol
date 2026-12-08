@@ -1,14 +1,200 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-124-plinth-faucet-validator.log
 unit: CU-124-plinth-faucet-validator  corpus-row: CC-0124
-oracle: {"blob_sha": "9d069a119bfafbcc3220e3dac7cb269e83872afa", "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe", "note": "converted form refuses instead of shipping the guard-free path", "path": "src/FaucetValidator.hs", "repo": "lley154/cardano-plinth-examples", "sha256": "1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 148, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 148, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9d069a119bfafbcc3220e3dac7cb269e83872afa", "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/FaucetValidator.hs", "repo": "lley154/cardano-plinth-examples", "sha256": "1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-124-plinth-faucet-validator.params.json
+compile default exit=0
+  diag: 223 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 373 backend warnings [BE-UPLC-STRUCT-W]
+row acc-withdraw-honest  expect=accept artifact=accept
+  why: source accepts: the sender input carries the access token, the sender is paid the access token and 100 faucet tokens, the faucet keeps 900 at the same address with the same inline datum; traceIfFalse (FaucetValidator.hs:171-175)
+  arg-sha: 919d38d747c467d210f2f9b3024e0b694195040bad779526cbe0977337cd05ee
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-outputs-reordered  expect=accept artifact=accept
+  why: source accepts: output order is irrelevant: valuePaidTo and getContinuingOutputs filter the output list; valuePaidTo senderPkh redeemer; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135); ownOutput getContinuingOutputs; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146)
+  arg-sha: 1070568e63aee5f945c0034fc02ebc0070d5de8524fd52a7d8c01c29aa1d23d8
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-input-order-reordered  expect=accept artifact=accept
+  why: source accepts: input order is irrelevant: findOwnInput selects by out-ref; ownInput findOwnInput (FaucetValidator.hs:137-140)
+  arg-sha: 732e616f0b197a9bcbe59ec15db9f6c822246a900cb776575705aa07f92e0911
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-sender-paid-in-two-outputs  expect=accept artifact=accept
+  why: source accepts: valuePaidTo mconcats every output at the sender PubKeyCredential: the access token in one output, the faucet tokens in another; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135)
+  arg-sha: 97159e1414a7c7d846c385e7c88900364bd2faa92b686fb25bbbf301297eed98
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-sender-address-staked  expect=accept artifact=accept
+  why: source accepts: pubKeyOutputsAt matches the PubKeyCredential only: a staked sender address still counts; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135)
+  arg-sha: 0ef6193638c8c96c09d9d82b98580ffd26ac98a1b8c659757502aa57acd71e77
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-extra-foreign-output  expect=accept artifact=accept
+  why: source accepts: an unrelated output to another address is ignored; traceIfFalse (FaucetValidator.hs:171-175)
+  arg-sha: 7d9aa0a167626940dd329823be6e21aa02f385f89898b5ff355c49a5f719f5d4
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-sender-gets-more  expect=accept artifact=accept
+  why: source accepts: the sender is paid 150 faucet tokens (it brought 50 in its own input): >= 100 holds and the faucet still keeps 900; outputHasFaucetToken valueOf withdrawalAmount; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: 8cb3e60061e97c19c5fca1701af67fa19ddf25a872a2ec4e43c7274339be8c2a
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-access-token-in-faucet-input  expect=accept artifact=accept
+  why: source accepts: inputHasAccessToken looks at the summed value of every input: the faucet input itself carries the access token; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126), and it is paid on to the sender
+  arg-sha: 14bee08976330ab55fff1314fe18b729de2179088227a75dc77a31be6bf4b2c9
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-everything  expect=accept artifact=accept
+  why: source accepts: withdrawal 1000 of 1000: the continuing output carries no faucet entry, valueOf is 0 = 1000 - 1000; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: e951a72a846f10030dddcf884477150457dd1d94852fdaf646e6d5a2ce8ca928
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-zero-amount  expect=accept artifact=accept
+  why: source accepts: withdrawal 0: the sender needs only the access token back, the faucet keeps 1000; outputHasFaucetToken valueOf withdrawalAmount; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: 271fcac4b1bd1f6c1a0a658f9efe4fdd1decd417753fcfcf0f3f325c20dbc3e4
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-negative-amount  expect=accept artifact=accept
+  why: source accepts: withdrawal -5: valueOf 0 >= -5 and 1000 - (-5) = 1005 equals the continuing 1005; outputHasFaucetToken valueOf withdrawalAmount; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: b418ccbcddfd71a1ba5ae900fca8ed261950a52888b2790bfa5a9618dc00fac1
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row acc-withdraw-other-assets-ignored  expect=accept artifact=accept
+  why: source accepts: unrelated tokens in the continuing output and the sender output do not matter: only the named assets are read; valuePaidTo senderPkh redeemer; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: 3e9b2217ae5090c0502460d98fb1571d0ba81c2c8183e37c4b5f51be7343239e
+  default=accept o1=accept OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-no-access-token-in-inputs  expect=reject artifact=reject
+  why: source rejects: no input carries the access policy (the sender output holds one, as if minted): inputHasAccessToken is False; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126)
+  arg-sha: c2f1b7b325b09d543b9be30fcce8477e0baa86b61efc5ab10f6ee6ce906b3dd2
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-access-token-only-in-reference-input  expect=reject artifact=reject
+  why: source rejects: valueSpent sums txInfoInputs only: a reference input does not count; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126)
+  arg-sha: 003a97d20b1742eecc5847fc4c008751a56549c11f5e4f4b3462e6644373c321
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-access-token-not-returned  expect=reject artifact=reject
+  why: source rejects: the sender output holds no access token: valueOf < 1; outputHasAccessToken valueOf accessTokenName (FaucetValidator.hs:131-132)
+  arg-sha: 7951d1c0b0b2aa22e2f387ad99cd9f03c08b5ea78a64ea08a59c3035e41ed763
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-access-token-wrong-name  expect=reject artifact=reject
+  why: source rejects: the sender gets an access-policy token named OTHER, the redeemer names PPBL2024; outputHasAccessToken valueOf accessTokenName (FaucetValidator.hs:131-132)
+  arg-sha: 15cb9405415cd5e159ce5dbcebc73b639c20c732f1475a4925509eafbdf6b22c
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-access-token-to-other-address  expect=reject artifact=reject
+  why: source rejects: the output with the access token and faucet tokens goes to a different key than the redeemer senderPkh; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135)
+  arg-sha: 2f80279ce3b079aaae3f8b32a4e11d2d9170952a8d45b97840a1f93b1491c751
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-sender-as-script-credential-does-not-count  expect=reject artifact=reject
+  why: source rejects: pubKeyOutputsAt matches PubKeyCredential only: an output at a ScriptCredential with the sender hash is not paid to the sender; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135)
+  arg-sha: fbece05ee5cca1b81a7296c5525726f4ee81fd4a277e373442d819b54ad0524f
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-faucet-tokens-short-by-one  expect=reject artifact=reject
+  why: source rejects: the sender gets 99 < 100 faucet tokens; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); the remaining check would pass for 900
+  arg-sha: 504879f28bdc0aace12e1c3e6e3c8751a46e9591a4697f4f90437ca598083631
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-faucet-tokens-wrong-policy  expect=reject artifact=reject
+  why: source rejects: the sender gets 100 tokens named FAUCET under another policy; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135)
+  arg-sha: 47dc6a6916b3d9c9e4326c2df9bc42d4ea9dc51d926e27b8ee76123324c92680
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-faucet-tokens-wrong-name  expect=reject artifact=reject
+  why: source rejects: the sender gets 100 faucet-policy tokens under the name OTHER; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135)
+  arg-sha: 51360c639f373ba52de03827ce459447e9c03628c81d98a6d19f7959b7e7d596
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-remaining-short  expect=reject artifact=reject
+  why: source rejects: the faucet keeps 899, but 1000 - 100 = 900 must equal the continuing output; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: 8c62545b8457a3a9bf4e70c9062aaf566523f05a7860f4c0774e695add6eccdb
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-remaining-excess  expect=reject artifact=reject
+  why: source rejects: the faucet keeps 901: the source demands equality, not a lower bound; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
+  arg-sha: 3c20892901d6c89e65a8bcbafff77c415318168cb05104a5dc8e63a6d7d6d09d
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-no-continuing-output  expect=reject artifact=reject
+  why: source rejects: no output at the faucet address: getContinuingOutputs is not [o], traceError; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146)
+  arg-sha: 33d698292d4e89692be47dd920c9df9d7c80ffabb713d2dc4deed16147393032
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-two-continuing-outputs  expect=reject artifact=reject
+  why: source rejects: the remainder is split over two outputs at the faucet address: not exactly one; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146)
+  arg-sha: 65721ba8bf3957a652e0d85fbfa2980eb348086dfebbaa2a203b15938a2ee570
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-continuing-different-stake-part  expect=reject artifact=reject
+  why: source rejects: the output carries the same script hash but a stake credential: its whole address differs, so no continuing output exists; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146)
+  arg-sha: 02edc5f6e3a28957c3de42d4813953a566e194c82ec1761da36082edd7543f2a
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-datum-amount-changed  expect=reject artifact=reject
+  why: source rejects: the continuing datum has withdrawalAmount 101, not 100: d == datum is False; getDatum checkDatum (FaucetValidator.hs:159-169)
+  arg-sha: 7bc70b4ef186375b7b128eaea998f6cbaeb3ff8cb33ed3f20a15d6083598eee1
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-datum-token-name-changed  expect=reject artifact=reject
+  why: source rejects: the continuing datum names another faucet token: d == datum is False; getDatum checkDatum (FaucetValidator.hs:159-169)
+  arg-sha: 0c84a23034eb78cd7c3e95a15adaf4ed3cd17758e2668d0abdb211fde1a1414c
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-continuing-datum-missing  expect=reject artifact=reject
+  why: source rejects: the continuing output has no datum: getDatum is Nothing and checkDatum is False; getDatum checkDatum (FaucetValidator.hs:159-169)
+  arg-sha: bcfa580460caf1d3550d76c6344fa0624c4d08d927fb2926fa39ae0ac0f6f5a0
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-continuing-datum-hash-only  expect=reject artifact=reject
+  why: source rejects: the continuing output carries the same datum by hash, not inline: txOutDatum is not OutputDatum; getDatum fromBuiltinData (FaucetValidator.hs:159-164)
+  arg-sha: ace854e2f024e13b9203e82aaf90b89b333925974be398e7399026e8e3d84585
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-continuing-datum-malformed  expect=reject artifact=reject
+  why: source rejects: the inline datum is the integer 5: unsafeFromBuiltinData @FaucetDatum fails; getDatum fromBuiltinData (FaucetValidator.hs:159-164)
+  arg-sha: 7a9be254617a2a87bfebf3a903d190137a233d73514dd8a3146eb1b5af7cb304
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-own-input-missing  expect=reject artifact=reject
+  why: source rejects: findOwnInput finds no input with the spent out-ref: traceError "faucet input missing"; ownInput findOwnInput (FaucetValidator.hs:137-140)
+  arg-sha: 0c253d41d9c993c39ff66fef38226aebc4c778d868f5153b7654cec60f94f128
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-no-spent-datum  expect=reject artifact=reject
+  why: source rejects: the script info carries no datum: getDatum traceError "No datum found"; getDatum traceError (FaucetValidator.hs:182-186)
+  arg-sha: cdd6cc25672971e864a10220ecd0b66f00e45acf37a4a500d798da9b47906cc3
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-spent-datum-malformed  expect=reject artifact=reject
+  why: source rejects: the spent datum is the integer 5: unsafeFromBuiltinData @FaucetDatum fails; getDatum traceError (FaucetValidator.hs:182-186)
+  arg-sha: d7b6ae4512b59e3a52501e2a64916dee8bf5af641baac66d21ca63a9b33e9eaf
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-redeemer-malformed  expect=reject artifact=reject
+  why: source rejects: the redeemer is the integer 0: unsafeFromBuiltinData @FaucetRedeemer fails; getRedeemer unsafeFromBuiltinData (FaucetValidator.hs:188-190)
+  arg-sha: 17d07dd17595398fb9a24a73093ea2a4045bd1650f7232d44ea0fb7c37b666f8
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-purpose-minting  expect=reject artifact=reject
+  why: source rejects: a Minting script info reaches getDatum's wildcard: traceError "No datum found"; getDatum traceError (FaucetValidator.hs:182-186)
+  arg-sha: f61229041435b10a2285193c2feaa8b94d781ef778acc6d54c3978d5cb8c3143
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+row rej-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: a Rewarding script info reaches getDatum's wildcard: traceError "No datum found"; getDatum traceError (FaucetValidator.hs:182-186)
+  arg-sha: 48f00a047677275cb0f3f5862817fe93de4dbae01c53aff9ef55386aa33b67fa
+  default=reject o1=reject OK
+  encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
+rows_tested=37 accepts_matched=12 rejects_matched=25
 
 RESULT: CLAIM-VERIFIED

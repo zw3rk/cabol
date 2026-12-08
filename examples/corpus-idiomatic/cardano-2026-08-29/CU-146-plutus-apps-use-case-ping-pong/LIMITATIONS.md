@@ -51,18 +51,10 @@ Lane uncertainties for the reviewer: three fix-lane judgment calls, all reversib
 
 ## karda
 
-- No redeemer carrier on the locked surface: Ping/Pong/Stop dispatch (source :62, :90-94) is unstatable (KRD-15(4)/KRD-15(6); CU-135/CU-138/CU-142/CU-149 precedent).
-- No in-policy constructor dispatch: Pinged/Ponged/Stopped datum discrimination (source :53, :90-93) is unstatable (KRD-15(4)).
-- Machine-value preservation on both turns and the emptied final value (:91-93) need whole-Value/output views (KRD-15(5)); they are also the library's S3/S5 checks (OnChain.hs:130,137-139), replaced at the combinator boundary.
-- Source states no signer or validity condition, so no spellable redeemer-blind guard exists; posture KRD-17(b) fail-closed — the body rejects all.
-- Net acceptance relation: strictly stronger — the artifact rejects every transaction, accepting nothing the source accepts.
-- All-nullary datum sum has no single-tag constrType spelling; module PingPongStateV1 owns the tag distinction and the policy reads no datum field (CU-040 Status / CU-135 AuctionState precedent) — gap recorded.
-- Off-chain machinery (endpoints :119-152, run driver :122-134, combined :154-163, simplePingPong :176-181, simplePingPongAuto :165-174, 1/2-lovelace seeding :120/:168) has no representation — the locked surface expresses on-chain validators only.
-- No source validator parameters exist to relocate (mkStateMachine Nothing :98, no thread token — ThreadToken.hs:81); nothing owed under KRD-19(3) and no literal fabricated (KRD-12).
-- No dual-purpose disclosure owed: the file ships no minting policy (thread-token slot Nothing, :98; OnChain.hs:75).
-- Syntax route `dune exec karda -- check` not run per lane law (no parsers/builds); accepted-pending-route per A6 — controller re-verifies at the wave integration gate.
-
-Lane uncertainties for the reviewer: 1. PingPongStateV1 owns an all-nullary three-constructor sum; no prior-wave module declares a zero-field constrType record — the module's internal spelling follows the CU-142/CU-135 product-datum-library disclosure pattern, and resolution of `PlutusV3`PingPongStateV1 is re-verified at the wave integration gate. 2. Syntax route `dune exec karda -- check` NOT run (lane law forbids parsers/builds; the controller verifies) — the style guide's verification note records the base-commit route rejects the locked surface, so this artifact is accepted-pending-route per A6. 3. Library citations verified locally this session: OnChain.hs:75,85-94,114-141; ThreadToken.hs:81. 4. simplePingPongAuto seeds 2 lovelace vs initialise's 1 — both off-chain; neither affects the validator.
+- (retired form, superseded w3d3) The locked-surface gap (no redeemer carrier, no state dispatch, body rejects all) is retired. The open-world artifact spells the transition.
+- Wave 3d-3 (FAITHFUL, 2026-12-08): `PlutusV3.spending[State; Input; step]`. `(_, Stop)` accepts with no continuation (row stop-from-pinged, stop-from-ponged, stop-from-stopped). `(Pinged, Pong)` and `(Ponged, Ping)` continue as the other state at the spent input's address with lovelace at least the input's (rows pong-from-pinged-continued, ping-from-ponged-continued, pong-from-pinged-overfunded). Wrong pairs, an underfunded continuation, a wrong continuation state, a missing continuation, and a minting ScriptInfo reject (rows ping-from-pinged, ping-from-ponged-underfunded, ping-from-ponged-wrong-state, pong-from-pinged-no-continuation, minting-purpose-stop).
+- 11-row battery, 6 original accepts, 5 original rejects, 11 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc. Rows: 11 tested.
+- Off-chain endpoints (PingPong.hs:119-181) are not on-chain policy and are not translated. The machine has no thread token (PingPong.hs:97-100).
 
 ## cardalog
 

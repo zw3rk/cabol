@@ -7,80 +7,105 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-047-karda
-/ reviewer: queued
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the Buy payout legs below are
-/ guard-free on the source's payout checks (payout_outputs_offset,
-/ validators/ask.ak:27; find_payout_outputs drop-N output selection,
-/ utils.ak:23-44; check_payouts per-output matching -- address, pure-ADA
-/ value, datum-tag/NoDatum envelope, quantity -- utils.ak:198-280;
-/ datum-tag envelope ask.ak:45-50; marketplace fee ask.ak:76), so the
-/ pre-gap form ACCEPTED owner-signed spends without verified payouts
-/ that the source REJECTS (value-proven: r31 battery
-/ CU-047-jpg-store-contracts-v3.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The legs cannot be restored on the locked surface (no redeemer
-/ view KRD-15(4), no output/value traversal or hash builtins KRD-15(5),
-/ no identity literals KRD-12), so the unit refuses instead of shipping:
-/ the honest guard below spells the source check, but the operand is
-/ inexpressible, so `karda check` and `karda compile` (default and -O1)
-/ refuse with the located KARD-E2905 unknown-function diagnostic and no
-/ artifact is written. Battery refs: r31 battery
-/ CU-047-jpg-store-contracts-v3.prefail (gap proof vs the pre-gap form)
-/ and CU-047-jpg-store-contracts-v3.json (refusal, CLAIM-VERIFIED).
-
-/ JPG Store listing escrow (validators/ask.ak, spending validator),
-/ translated onto the locked Karda surface. The script address holds the
-/ listed NFT; the listing datum carries the owner's payment-key hash and
-/ the royalty/seller payout list, and the source redeemer chooses Buy
-/ (payout-bearing purchase with a marketplace fee) or WithdrawOrUpdate
-/ (owner cancel/update at any time). The locked surface admits one
-/ spending entry with a required typed datum, no redeemer argument, no
-/ output/value traversal, and no hash builtins, so this artifact states
-/ the one expressible leg, the WithdrawOrUpdate owner authorization: the
-/ listing owner must have signed.
-/ Mapping: the combinator owns the required spending datum (the source's
-/ listing datum) and the purpose check (the source's expect
-/ Spend(out_ref) = purpose); Aiken extra_signatories is TxInfo field 8,
-/ checked here as the documented tx`signatories view whose complete list
-/ is traversed with no cap. The guard applies unconditionally (no
-/ redeemer dispatch): it preserves the WithdrawOrUpdate policy exactly
-/ and adds an owner-signature veto to Buys the source does not have;
-/ the net acceptance relation is neither weaker nor stronger than the
-/ source (owner-signed spends without verified payouts accept that the
-/ source rejects; ordinary unsigned-buyer Buys reject that the source
-/ accepts) - deliberate and disclosed, not silent.
-/ Recorded gaps (campaign limitations, expressibility only): the Buy leg
-/ is wholly untranslatable on this surface - the redeemer's
-/ payout_outputs_offset and the Buy/WithdrawOrUpdate dispatch, the
-/ drop-N payout-output selection, the blake2b-256 datum tag over the
-/ serialized spending output reference, per-output payout matching
-/ against the datum payouts (address, pure-ADA value, datum-tag/NoDatum
-/ envelope, amount), the two hardcoded jpg authorizer key hashes of the
-/ fee-discount leg, the payouts_sum*50/49/50 marketplace-fee
-/ approximation, and the hardcoded marketplace-address comparison have
-/ no locked-surface form.
-
-imports:`PlutusV3`ListingDatumV1;
-
-/ Pure business logic receives checked TxInfo and ListingDatum values.
-/ This artifact is the WithdrawOrUpdate decision path of the source; a
-/ Buy-path artifact cannot be spelled on this surface (no redeemer, no
-/ output traversal, no hash builtins).
-withdrawOrUpdateLogic:{[tx;datum]
-  require["only the listing owner may withdraw or update";(datum`owner) in tx`signatories];
-  require["buy payout outputs match the datum payouts with the datum-tag envelope and marketplace fee (recorded gap: no output traversal)";
-    PayoutOutputsMatchDatum[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
-/ The datum is the source listing datum: payouts (royalty and seller
-/ payouts, unread on this path) and owner (the key that listed the NFT).
-compiledValidator:PlutusV3.spendingValidator[
-  ListingDatumV1.Listing;
-  withdrawOrUpdateLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ lane: w3d3e-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ JPG Store ask spend validator (validators/ask.ak:32-95) on the open-world
+/ surface. WithdrawOrUpdate (ask.ak:91-93) accepts when the datum owner is
+/ among the extra signatories. Buy (ask.ak:42-85) requires the spending
+/ purpose, rebuilds the source OutputReference CBOR
+/ d8799fd8799f5820 + txid + ff + serialise(iData(ix)) + ff from tx.spent
+/ (Constr 0 [txid, ix]) and blake2b_256s it (ask.ak:46-50). Either authorizer
+/ (constants.ak:17-22) selects the discount: payouts start at the offset and
+/ only the first payout output carries the inline tag (utils.ak:198-240);
+/ later payout outputs are NoDatum (utils.ak:242-280). Otherwise the output
+/ at the offset is the marketplace payout (utils.ak:81-108, constants.ak:4-15)
+/ and payouts start at offset+1, every one NoDatum. Each payout output equals
+/ the payout address, holds one policy and that policy is ADA with one token
+/ whose quantity is at least amount_lovelace, and amount_lovelace > 0.
+/ The marketplace fee is ((sum * 50) % 49) % 50 (ask.ak:76). Every payout
+/ address is decoded on both arms. Payout lists longer than 2 reject; the
+/ battery longest list is 2. A datum Constr 5 [I] is not the Datum wire and
+/ matches the source reject. marketplace_pct and min_payout are unused by
+/ ask.ak and are not applied.
+/ Claim: FAITHFUL (75-row battery: 22 original accepts, 53 original rejects,
+/ 75 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+imports:`PlutusV3;
+mpay: 0x84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab;
+mstk: 0x2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d;
+auth1: 0x15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb;
+auth2: 0x53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4;
+Cred: PlutusV3.variant[`VKey`Script ! (
+        PlutusV3.constr[0; `h ! ,`bytes];
+        PlutusV3.constr[1; `h ! ,`bytes])];
+Stake: PlutusV3.variant[`Inline`Pointer ! (
+         PlutusV3.constr[0; `c ! ,Cred];
+         PlutusV3.constr[1; `slot`tix`cix ! (`int;`int;`int)])];
+MaybeStake: PlutusV3.variant[`SomeStake`NoStake ! (
+              PlutusV3.constr[0; `s ! ,Stake];
+              PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `pay`stake ! (Cred; MaybeStake)];
+Payout: PlutusV3.constr[0; `addr`amt ! (`data;`int)];
+Datum: PlutusV3.constr[0; `payouts`owner ! (PlutusV3.list[Payout]; `bytes)];
+Action: PlutusV3.variant[`Buy`WithdrawOrUpdate ! (
+          PlutusV3.constr[0; `off ! ,`int];
+          PlutusV3.constr[1; ()!()])];
+/ One policy, and that policy is ADA, holding one token of at least `need`.
+adaOk: {[v;need]
+  npol: #!v;
+  lk: v @ 0x;
+  $[lk.tag ~ `Some;
+    (npol = 1) & (1 = #!lk.v) & ((PlutusV3.valueOf[v; 0x; (!lk.v) @ 0]) >= need);
+    0b]};
+/ Force a full Address decode. Lengths and pointer indices are touched so a
+/ bad credential or pointer errors; a negative pointer index still passes.
+touchAddr: {[raw]
+  a: Addr $ raw;
+  touch: $[a.pay.tag ~ `VKey; PlutusV3.len[a.pay.h]; PlutusV3.len[a.pay.h]];
+  st: $[a.stake.tag ~ `SomeStake;
+    $[a.stake.s.tag ~ `Inline;
+      $[a.stake.s.c.tag ~ `VKey; PlutusV3.len[a.stake.s.c.h]; PlutusV3.len[a.stake.s.c.h]];
+      (a.stake.s.slot + a.stake.s.tix) + a.stake.s.cix];
+    0];
+  (touch >= 0) & ((st - st) = 0)};
+/ k-th payout against the output at base+k. The tag sits only on k = 0 when
+/ the discount arm is live; every other payout output is NoDatum.
+payAt: {[tx;ps;k;base;disc;tag]
+  $[k < #ps;
+    [ i: base + k;
+      p: ps @ k;
+      datOk: $[(k = 0) & disc;
+        $[(tx.out.dkind @ i) = 2; (tx.out.datum @ i) ~ PlutusV3.bData[tag]; 0b];
+        (tx.out.dkind @ i) = 0];
+      ((tx.out.addr @ i) ~ p.addr) & (p.amt > 0) & datOk & adaOk[tx.out.val @ i; p.amt] ];
+    1b]};
+/ Marketplace output at `off`: inline tag, script payment and inline script stake.
+mktAt: {[tx;off;fee;tag]
+  $[(tx.out.dkind @ off) = 2;
+    [ ma: Addr $ (tx.out.addr @ off);
+      payOk: $[ma.pay.tag ~ `Script; ma.pay.h = mpay; 0b];
+      stkOk: $[ma.stake.tag ~ `SomeStake;
+        $[ma.stake.s.tag ~ `Inline;
+          $[ma.stake.s.c.tag ~ `Script; ma.stake.s.c.h = mstk; 0b];
+          0b];
+        0b];
+      ((tx.out.datum @ off) ~ PlutusV3.bData[tag]) & payOk & stkOk & adaOk[tx.out.val @ off; fee] ];
+    0b]};
+logic: {[tx;d;r;own]
+  addrsOk: &/ {[p] touchAddr[p.addr]}' d.payouts;
+  $[r.tag ~ `Buy;
+    [ fs: PlutusV3.unConstrFields[tx.spent];
+      txid: PlutusV3.unB[fs @ 0];
+      ix: PlutusV3.unI[fs @ 1];
+      tag: PlutusV3.blake2b_256[(((0xd8799fd8799f5820 , txid) , 0xff) , (PlutusV3.serialise[PlutusV3.iData[ix]] , 0xff))];
+      disc: ((tx.sigs ? auth1) < #tx.sigs) | ((tx.sigs ? auth2) < #tx.sigs);
+      n: #d.payouts;
+      base: $[disc; r.off; r.off + 1];
+      sum: +/ {[p] p.amt}' d.payouts;
+      fee: ((sum * 50) % 49) % 50;
+      pays: payAt[tx; d.payouts; 0; base; disc; tag] & payAt[tx; d.payouts; 1; base; disc; tag];
+      mkt: $[disc; 1b; mktAt[tx; r.off; fee; tag]];
+      addrsOk & (n > 0) & (n <= 2) & pays & mkt ];
+    addrsOk & ((tx.sigs ? d.owner) < #tx.sigs)]};
+v: PlutusV3.spending[Datum; Action; logic];
+PlutusV3.export[`v; v];

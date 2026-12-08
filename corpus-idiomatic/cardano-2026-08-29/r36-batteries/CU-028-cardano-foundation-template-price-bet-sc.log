@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-028-cardano-foundation-template-price-bet-sc.log
 unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-0028
 oracle: {"blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 447 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 415 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 772 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 720 backend warnings [BE-UPLC-STRUCT-W]
 row join-valid  expect=accept artifact=accept
   why: no player yet, one continuation output at the input address with exactly twice the lovelace, new datum sets the signing player and keeps owner/deadline/rate; scala:60-99
   arg-sha: 181cae7ac807d3367b1b54228ba96f1fc52baa0300b642b3919d3b10e3522bf2
@@ -31,10 +31,10 @@ row join-valid-with-stake  expect=accept artifact=accept
   arg-sha: dc188197dc0a8534525778ee657af815d94d203ab4edc8614d1bff0622867b3e
   default=accept o1=accept OK
   encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
-row join-two-own-inputs  expect=accept artifact=reject
+row join-two-own-inputs  expect=accept artifact=accept
   why: a second input at the same script: the source finds its input by out ref and doubles only that one; scala:61,67-82
   arg-sha: 5d6d8b994f3f944bb18549ba97614454a1319486e8f1d8e43be9a4639971abc3
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
 row join-player-already-set  expect=reject artifact=reject
   why: input datum already has a player: Player already joined; scala:61-62
@@ -141,10 +141,10 @@ row win-valid-beaconless-twin-indexed  expect=accept artifact=accept
   arg-sha: c58040994617cf5194b2b816bb5555bbaa35e575abc36d5acbc708633a44f39e
   default=accept o1=accept OK
   encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
-row win-valid-two-beacon-oracles  expect=accept artifact=reject
+row win-valid-two-beacon-oracles  expect=accept artifact=accept
   why: two genuine oracle reference inputs: the redeemer index picks the first; scala:111-124
   arg-sha: c2169a43b12e28cc59f43bedd374e5362d95a3db51c149ce21e825dff0772d51
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
 row win-beaconless-twin-index-wrong  expect=reject artifact=reject
   why: the redeemer names the beaconless twin at index 0; scala:122-125

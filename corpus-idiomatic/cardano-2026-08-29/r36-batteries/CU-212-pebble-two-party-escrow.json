@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0212",
   "expect_compiles": true,
   "oracle": {
@@ -15,324 +15,7 @@
     }
   },
   "purpose": "spending",
-  "reason": "Wave 3a open-world route: Escrow state and Endpoint variant; Refund/Settle exact, Accept/Recover fail closed with disclosed DIFFs.",
-  "rows": [
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint index settle=2, index.pebble:85; buyer/seller params, index.pebble:33-34; artifact 1-field escrow Constr 0 [I deadline] + 0xaa/0xbb instance literals; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-settle-buyer-only",
-      "why": "seller leg fails (index.pebble:88)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint index settle=2, index.pebble:85; artifact 1-field escrow Constr 0 [I deadline] + 0xaa/0xbb instance literals; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-settle-seller-only",
-      "why": "buyer leg fails (index.pebble:87)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "accept",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "Escrow Constr 0 [deadline], index.pebble:37-38; endpoint index refund=1, index.pebble:73; strict past-deadline fence, index.pebble:80-81; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "accept-refund-buyer-past-deadline",
-      "why": "buyer signs + txEarliest past deadline (index.pebble:76,80-81)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint index refund=1, index.pebble:73; strict fence, index.pebble:80-81; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-refund-exact-boundary",
-      "why": "strict > fails at equality (index.pebble:81)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint index refund=1, index.pebble:73; buyer param, index.pebble:33; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-refund-seller-only-late",
-      "why": "buyer leg fails (index.pebble:76)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint index accept=0, index.pebble:41; seller payment >= price with TxOutRef tag, index.pebble:58-69; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "disclosed-accept-seller-paid-tagged",
-      "why": "DISCLOSED DROP: source accepts (seller signs, upper fence, one escrow input, payment + tag, index.pebble:45-69); arm fails closed (no output/value/upper-bound/input-scan views, KRD-15(5),(6)) Artifact rejects (arm fails closed); source-accept disclosed."
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 3 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint index accept/refund/settle/recover, index.pebble:41,73,85,95; bare recover body, index.pebble:95; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "disclosed-recover-wellformed-nosigs",
-      "why": "well-formed datum + Constr 3 hits the per-state else-Fail (pinned compiler); no such endpoint under the driver reading (escrow.ts:16-17); both sides reject"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
-      "artifact": "reject",
-      "encoder": "state Escrow datum required, index.pebble:37-42; spent-output datum position; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "reject-settle-no-datum",
-      "why": "missing spent datum fails the state-datum destructure (index.pebble:42,74,87)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 7 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoints accept/refund/settle/recover, index.pebble:41,73,85,95; this row uses Constr 7 []; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-junk-redeemer",
-      "why": "no endpoint for Constr 7 (index.pebble:41-95)"
-    },
-    {
-      "arg": "(con data Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]])",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "endpoint redeemer indices, index.pebble:41,73,85,95; this row uses I 0; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-redeemer-I0",
-      "why": "endpoint-index decode cannot match a non-Constr redeemer (index.pebble:41-95)"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
-      "artifact": "reject",
-      "encoder": "ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Spending contract gate, index.pebble:31.; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "reject-minting-purpose",
-      "purpose": "minting",
-      "why": "spending contract (index.pebble:31); Minting ScriptInfo fails the Spending cast"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "accept",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "orig-settle-both-sign",
-      "why": "settle arm accepts: both instance signatures, any time (index.pebble:85-89); 1-field source datum"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "accept",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "orig-refund-buyer-late",
-      "why": "refund arm accepts: buyer signature + txEarliest past deadline (index.pebble:73-82); 1-field source datum"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "orig-settle-buyer-only",
-      "why": "settle arm needs both signatures (index.pebble:87-88); buyer-only rejects on both sides"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "orig-refund-at-deadline",
-      "why": "refund arm needs txEarliest strictly past deadline (index.pebble:80); at-deadline rejects on both sides"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 3 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "orig-redeemer-constr3",
-      "why": "Constr 3 on a well-formed datum hits the per-state else-Fail (pinned compiler); no endpoint exists under the driver reading (escrow.ts:16-17); both sides reject"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "reject",
-      "name": "orig-redeemer-I0",
-      "why": "non-Constr redeemer matches no endpoint (index.pebble:41,73,85,95); both sides reject"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "I"
-        ],
-        "tag": 0
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "orig-accept-seller-paid-tagged",
-      "why": "accept arm accepts: seller paid, tagged, in-window (index.pebble:41-69); artifact accept arm is fail-closed (no output/value/input-scan views, KRD-15(5),(6)) \u2014 disclosed DIFF"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
-      "artifact": "reject",
-      "encoder": "no datum (recover fallback class, index.pebble:92-95); this row uses Nothing; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "recover-no-datum",
-      "why": "recover fallback accepts datum-less spends with any redeemer (pinned compiler datum fallback; not executed against the original \u2014 offchain driver not fetched); artifact datum gate rejects \u2014 disclosed decoder DIFF"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
-      "artifact": "reject",
-      "encoder": "no datum (recover fallback class, index.pebble:92-95); this row uses Nothing; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "recover-no-datum-I0",
-      "why": "recover fallback reads no redeemer (pinned compiler); artifact datum gate rejects \u2014 disclosed decoder DIFF"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [I 5], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [I 5]]]))",
-      "artifact": "reject",
-      "encoder": "non-Constr datum (recover fallback class, index.pebble:92-95); this row uses I datum; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "recover-datum-int",
-      "why": "recover fallback accepts non-Constr datum (pinned compiler); artifact datum gate rejects \u2014 disclosed decoder DIFF",
-      "datum_shape": {
-        "tag": "I",
-        "fields": []
-      },
-      "non_wire": "bare-instead-of-constr; index.pebble:37-38"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [I 1000]]]]))",
-      "artifact": "reject",
-      "encoder": "tag-1 datum (recover fallback class, index.pebble:92-95); this row uses Constr 1 datum; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "expect": "accept",
-      "name": "recover-datum-tag1",
-      "why": "recover fallback accepts tag>=1 datum (pinned compiler); artifact datum gate rejects \u2014 disclosed decoder DIFF",
-      "datum_shape": {
-        "tag": 1,
-        "fields": [
-          "I"
-        ]
-      },
-      "non_wire": "tag-variant; index.pebble:37-38"
-    },
-    {
-      "name": "disclosed-settle-datum-extra-field",
-      "expect": "accept",
-      "artifact": "reject",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000, I 7]]]]))\n",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; index.pebble:37-38",
-      "encoder": "endpoint index settle=2, index.pebble:85; datum Constr 0 [I deadline] plus one extra I field (source wire shape, index.pebble:37-38); def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "why": "settle arm accepts: both instance signatures (index.pebble:85-89); the source reads datum fields lazily and ignores the extra field (ExpressifyCtx.ts:370-401; review r37: constructor-index dispatch, ExpressifyCtx.ts:344-401); the artifact 1=count gate rejects \u2014 disclosed DIFF"
-    },
-    {
-      "name": "disclosed-settle-redeemer-extra-field",
-      "expect": "accept",
-      "artifact": "reject",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [I 1])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [I 1000]]]]))\n",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I"
-        ]
-      },
-      "encoder": "datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; endpoint index settle=2, index.pebble:85; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
-      "why": "settle arm accepts with extra redeemer fields: the source dispatches on the redeemer constructor index only (index.pebble:85-89; ExpressifyCtx.ts:344-401); the artifact exact on-arm rejects \u2014 disclosed DIFF"
-    }
-  ],
+  "reason": "Wave 3d-3: first seller output read with col @ *& mask; recover, Accept leg and datum-hash datums stated; 51/51 rows match at default and -O1.",
   "unit": "CU-212-pebble-two-party-escrow",
   "wire": {
     "cite": "index.pebble:37-38",
@@ -344,5 +27,707 @@
         ]
       }
     ]
-  }
+  },
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-212-pebble-two-party-escrow.params.json",
+  "rows": [
+    {
+      "name": "acc-accept-valid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: seller signs (:45), raw upper 1000 <= deadline 1000 (:49-50), one escrow input (:54-56), seller output >= price tagged with the spent ref (:61-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-upper-closed-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "raw upper 1000 closed <= 1000: the closure flag is not consulted (:49-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 1 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-upper-early",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "raw upper 500 <= 1000 (:50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-upper-one-past-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw upper 1001 > 1000: assert txLatest <= deadline fails (:50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1001], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-unbounded-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a +inf upper bound fails the Finite destructure (:48-49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-neginf-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a -inf upper bound fails the Finite destructure (:49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-payout-above-price",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "payOut lovelace >= price (:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-payout-one-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "payOut lovelace price-1 < price (:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-buyer-signs-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the seller did not sign (:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "requiredSigners lacks the seller (:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-seller-among-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "includes is membership (:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-payout-after-other-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "find takes the first seller output; earlier outputs to others are skipped (:61-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-first-seller-output-underpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "find picks the FIRST seller output (:61-63), which is underpaid (:64), even though a later one pays enough; the artifact reads the first seller output (col @ *& mask) and rejects for the same reason",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-first-seller-output-untagged",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "find picks the first seller output, whose datum is not inline (:66), although a later one is tagged; the artifact reads the first seller output (col @ *& mask) and rejects for the same reason",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-payout-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the payment output carries no inline datum: the InlineDatum destructure fails (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-payout-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a datum hash is not an InlineDatum (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #abababababababababababababababababababababababababababababababab], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-payout-tag-wrong-id",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the tag id differs from the spent ref id (:68)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-payout-tag-wrong-index",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the tag index differs from the spent ref index (:69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-no-seller-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output pays the seller key: the Some destructure fails (:61-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-seller-hash-at-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an output at a ScriptCredential carrying the seller hash is not Credential.PubKey{seller} (:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-seller-with-stake-part",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "only the payment credential is compared (:62): a stake part is irrelevant",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-accept-second-input-same-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two inputs share the escrow payment credential: length == 1 fails (:56)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]], Constr 0 [Constr 0 [B #7373737373737373737373737373737373737373737373737373737373737373, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-second-input-other-credential",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "a second input at another script credential does not count (:56)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]], Constr 0 [Constr 0 [B #7373737373737373737373737373737373737373737373737373737373737373, I 1], Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-refund-after-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "refund: buyer signs (:76), raw lower 1001 > 1000 (:80-81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw lower 1000 > 1000 false (:81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-refund-open-lower-after-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "raw lower 1001 (open) > 1000: closure not consulted (:80-81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-open-lower-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw lower 1000 (open) > 1000 false: the raw point is read, not point+1 (:80-81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a -inf lower bound fails the Finite destructure (:80)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-posinf-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a +inf lower bound fails the Finite destructure (:80)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-seller-signs-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the buyer did not sign (:76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "requiredSigners lacks the buyer (:76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-refund-buyer-among-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "includes is membership (:76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-settle-both-signed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "settle: both buyer and seller sign (:87-88); no time condition",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-settle-unbounded-validity",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "settle has no validity condition (:85-89)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-settle-buyer-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the seller did not sign (:88)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-settle-seller-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the buyer did not sign (:87)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-settle-wrong-pair",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two signers that are neither buyer nor seller (:87-88)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-redeemer-endpoint-3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the state endpoints are numbered 0-2 (escrow.ts:12-15): index 3 names no endpoint",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-wrong-tag",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the datum is the inline Constr 1 [5], not a state (Constr 0), and the redeemer is Constr 0; the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 [I 5]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 1 [I 5]]]]))",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 1 [I 5]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-tag-seven",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the datum is the inline Constr 7 [], not a state; the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 7 []], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 7 []]]]))",
+      "datum_shape": {
+        "tag": 7,
+        "fields": []
+      },
+      "non_wire": "tag-variant; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 7 []; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-missing-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the spent output has no datum (ScriptInfo datum Nothing: \"malformed or missing datum\", index.pebble:92-95); the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries no spending datum; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-hash-wrong-tag",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the spent output carries a datum HASH whose witness-set datum is Constr 1 [5], not a state (the ledger hands the script that witness datum)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [(B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5, Constr 1 [I 5])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 1 [I 5]]]]))",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 1 [I 5]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-integer",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is the bare integer 5 is no state (\"malformed datum\", index.pebble:92-95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 5], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [I 5]]]))",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum I 5; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-bytes",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is the byte string 0xab is no state (\"malformed datum\", index.pebble:92-95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #ab], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #ab]]]))",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum B #ab; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-list",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is a list [0, 1000] is no state (\"malformed datum\", index.pebble:92-95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 0, I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [List [I 0, I 1000]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum List [I 0, I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-recover-datum-map",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum Map [(0, 1000)] is no state although it contains the state integers",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Map [(I 0, I 1000)]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Map [(I 0, I 1000)]]]]))",
+      "datum_shape": {
+        "tag": "Map",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; index.pebble:37-38",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Map [(I 0, I 1000)]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-refund-state-datum-by-hash",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the datum is the state Constr 0 [1000] delivered through a datum hash (witness set), a state, so refund (index.pebble:73-82) runs: buyer signed and the raw lower bound is after the deadline",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [(B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5, Constr 0 [I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-refund-state-datum-by-hash-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the datum is the state Constr 0 [1000] delivered through a datum hash, so the refund endpoint (redeemer Constr 1) requires the buyer signature (index.pebble:76) and there is none; the state is not diverted to recover",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [(B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5, Constr 0 [I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the contract defines spend endpoints only (:31-95); a minting purpose has none",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries no spending datum; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-first-seller-output-ok-second-underpaid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: find takes the FIRST seller output (index.pebble:61-63), which pays price and carries the spent ref tag (:64-69); the later underpaid seller output is never read; the artifact reads the first seller output (col @ *& mask) and accepts",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint index accept=0 (index.pebble:41); two outputs at the seller key, the FIRST pays price and is tagged, the second is underpaid or untagged; this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    },
+    {
+      "name": "acc-accept-two-seller-outputs-both-tagged",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the first seller output pays price and carries the spent ref tag (index.pebble:61-69), a second identical seller output is ignored; the artifact reads the first seller output and accepts",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "endpoint index accept=0 (index.pebble:41); two outputs at the seller key, the FIRST pays price and is tagged, the second is underpaid or untagged; this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)"
+    }
+  ]
 }

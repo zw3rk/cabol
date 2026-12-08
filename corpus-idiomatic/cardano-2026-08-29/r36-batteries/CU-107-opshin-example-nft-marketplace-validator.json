@@ -1,18 +1,498 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-107-opshin-example-nft-marketplace-validator",
   "corpus_row": "CC-0107",
-  "expect_compiles": false,
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.karda",
+  "purpose": "spending",
+  "claim": "FAITHFUL",
+  "expect_compiles": true,
+  "reason": "Wave 3d-3 c2: bare-list datum read by position; Buy scans outputs for address/value/inline-datum Data equality against the spent out-ref; Cancel needs the cancel key; every row matches the original.",
   "oracle": {
     "blob_sha": "20ad556aa5b41c89f180b66e146ab5d039cc67b6",
     "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
-    "note": "Cancel admits a spend iff the cancel key signs (:43-45); Buy needs seller paid the exact price with spent-outref inline datum (:14-26,:42); converted form refuses instead of shipping the guard-free Buy path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "examples/smart_contracts/nft_marketplace_validator.py",
     "repo": "OpShin/opshin",
     "sha256": "fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4"
   },
-  "reason": "fail-open payment path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-107-opshin-example-nft-marketplace-validator"
+  "wire": {
+    "cite": "nft_marketplace_validator.py:11",
+    "shapes": [
+      {
+        "tag": "List",
+        "fields": []
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "acc-buy-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Buy (:41-42); one output at the datum address whose value is data-equal to the price and whose inline datum is data-equal to the spent out-ref (has_valid_payment, :19-25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: Buy (:41-42); one output at the datum address whose value is data-equal to the price and whose inline datum is data-equal to the spent out-ref (has_valid_payment, :19-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-payment-among-other-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the loop scans every output, a qualifying one anywhere returns True (:19-25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: the loop scans every output, a qualifying one anywhere returns True (:19-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-first-candidate-lacks-link-second-has",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: an output with the right address and value but no inline datum does not return; the loop continues to the qualifying one (:20-25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: an output with the right address and value but no inline datum does not return; the loop continues to the qualifying one (:20-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-first-candidate-wrong-link-second-ok",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: an output linked to another out-ref does not return; the next qualifying output does (:20-25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: an output linked to another out-ref does not return; the next qualifying output does (:20-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-first-candidate-wrong-value-second-ok",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: an output paying the wrong value is skipped, the next qualifies (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: an output paying the wrong value is skipped, the next qualifies (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-token-price",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the price is a multi-asset Value; the output value must be data-equal to it (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #434f494e, I 5)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #434f494e, I 5)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: the price is a multi-asset Value; the output value must be data-equal to it (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-vendor-with-stake-part",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the whole vendor Address, staking part included, is compared (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: the whole vendor Address, staking part included, is compared (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-script-vendor",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the vendor address may be a script address (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 1 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: the vendor address may be a script address (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-no-signature-needed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Buy checks no signatory (:41-42)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: Buy checks no signatory (:41-42); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-buy-cancel-key-signs-too",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: a signature by the cancel key does not affect Buy (:41-42)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: a signature by the cancel key does not affect Buy (:41-42); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-no-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: no output at all, has_valid_payment returns False (:26)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: no output at all, has_valid_payment returns False (:26); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-overpay",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: equals_data(output.value, price) fails for 5000001 lovelace (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: equals_data(output.value, price) fails for 5000001 lovelace (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-underpay",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: 4999999 lovelace differs from the price (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: 4999999 lovelace differs from the price (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-extra-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the exact value comparison fails when the output holds an extra token (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #58, I 1)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the exact value comparison fails when the output holds an extra token (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-missing-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the price carries a token and the output pays only lovelace (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #434f494e, I 5)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the price carries a token and the output pays only lovelace (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-wrong-vendor-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the output address is another key (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the output address is another key (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-vendor-stake-part-differs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: whole-address equality, a staking part the datum does not name makes it differ (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: whole-address equality, a staking part the datum does not name makes it differ (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-vendor-key-vs-script-same-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a script credential with the vendor hash is not the vendor's key address (:20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: a script credential with the vendor hash is not the vendor's key address (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-no-datum-on-payment",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the paying output has no datum, not SomeOutputDatum (:22)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the paying output has no datum, not SomeOutputDatum (:22); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-datum-hash-on-payment",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a datum-hash output is not SomeOutputDatum (:22)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: a datum-hash output is not SomeOutputDatum (:22); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-datum-other-outref-index",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the inline datum names index 1 of the same txid, not the spent out-ref (:22-24)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the inline datum names index 1 of the same txid, not the spent out-ref (:22-24); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-datum-other-outref-txid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the inline datum names another txid (:22-24)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the inline datum names another txid (:22-24); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-datum-not-an-outref",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: an inline datum of another shape is not data-equal to the out-ref (:23-24)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 0], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: an inline datum of another shape is not data-equal to the out-ref (:23-24); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-price-split-over-two-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: payments are not summed; each output is compared whole (:19-20)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: payments are not summed; each output is compared whole (:19-20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-buy-cancel-key-signs-but-no-payment",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the cancel key's signature cannot stand in for the payment on the Buy branch (:41-42)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the cancel key's signature cannot stand in for the payment on the Buy branch (:41-42); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-cancel-signed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Cancel (:43-45); the cancel key is among the signatories",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: Cancel (:43-45); the cancel key is among the signatories; def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-cancel-among-several-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: any signatory list containing the cancel key (:44)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363, B #62626262626262626262626262626262626262626262626262626262, B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: any signatory list containing the cancel key (:44); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-cancel-needs-no-payment",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Cancel reads no output (:43-45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: Cancel reads no output (:43-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-cancel-with-payment-too",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: a payment present does not matter on Cancel (:43-45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "accept: a payment present does not matter on Cancel (:43-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: no signatory, cancel_key in tx.signatories is False (:44-45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: no signatory, cancel_key in tx.signatories is False (:44-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-vendor-signs-not-cancel-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the vendor's key is not the cancel key (:44-45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the vendor's key is not the cancel key (:44-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-other-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a stranger's signature (:44-45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: a stranger's signature (:44-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: neither Buy (0) nor Cancel (1), assert False 'Invalid redeemer' (:46-47)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 2, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: neither Buy (0) nor Cancel (1), assert False 'Invalid redeemer' (:46-47); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-negative",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: -1 matches neither constant (:46-47)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I -1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: -1 matches neither constant (:46-47); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-constr-not-int",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the redeemer is a data Integer; Constr 0 [] cannot be unIData'd (:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the redeemer is a data Integer; Constr 0 [] cannot be unIData'd (:38); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a ByteString redeemer is not an Integer (:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], B #00, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: a ByteString redeemer is not an Integer (:38); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-two-items",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the three-item tuple unpack needs the cancel key (:39)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []]]]]]))",
+      "encoder": "reject: the three-item tuple unpack needs the cancel key (:39); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-constr-not-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the Tuple datum is a list; a Constr cannot be unListData'd (:37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]]]]))",
+      "encoder": "reject: the Tuple datum is a list; a Constr cannot be unListData'd (:37); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map",
+          "Constr",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "rej-minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: purpose is not Spending, assert False 'Invalid purpose' (:32-35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #4e4654, I 1)])], Constr 2 [List [Map [(B #, Map [(B #, I 5000000)])], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], B #62626262626262626262626262626262626262626262626262626262]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "reject: purpose is not Spending, assert False 'Invalid purpose' (:32-35); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)",
+      "purpose": "minting"
+    }
+  ]
 }

@@ -1,18 +1,341 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0166",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "0a2ce09e89edee5a0bb0728a01816b7372831043",
     "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
-    "note": "sole certifying endpoint (Certifying.hs); no locked certifying combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "src/Certifying/Contracts/Certifying.hs",
     "repo": "seungheonoh/plinth-plutarch-comparison",
     "sha256": "c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026"
   },
-  "reason": "standing located refusal at check/compile; no artifact ships",
-  "refusal_re": "KARD-E1060.*the module declares no validat",
-  "rows": [],
-  "unit": "CU-166-plinth-plutarch-comparison-certifying-vo"
+  "reason": "Wave 3d-3 continuation 2: certifying[data; cert] with the sunset expiration as a script parameter over three deployment sidecars; 39 of 39 original-shaped rows match (17 original accepts, 22 original rejects), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "acc-registration",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 0 passes outright (Certifying.hs:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: index 0 passes outright (Certifying.hs:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-registration-with-deposit",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 0 ignores its fields (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [I 2000000]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [I 2000000]]]]))",
+      "encoder": "source accepts: index 0 ignores its fields (:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-registration-unbounded-validity",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: registration needs no time check (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: registration needs no time check (:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-unreg-after-sunset-closed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 1: lower 1001 closed, 1001 > 1000 (:67,36-38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: index 1: lower 1001 closed, 1001 > 1000 (:67,36-38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-unreg-at-sunset-closed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 1: lower 1000 closed, 1000 > 1000 false (:36-38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source rejects: index 1: lower 1000 closed, 1000 > 1000 false (:36-38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-unreg-open-lower-at-sunset",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 1: lower 1000 open, the closure flag is False so 1000 >= 1000 (:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: index 1: lower 1000 open, the closure flag is False so 1000 >= 1000 (:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-unreg-open-lower-below-sunset",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 1: lower 999 open, 999 >= 1000 false (:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source rejects: index 1: lower 999 open, 999 >= 1000 false (:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-unreg-posinf-lower",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 1: positive-infinite lower bound passes (PPosInf -> True, :40)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: index 1: positive-infinite lower bound passes (PPosInf -> True, :40); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-unreg-neginf-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 1: unbounded lower bound fails (PNegInf -> False, :39)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source rejects: index 1: unbounded lower bound fails (PNegInf -> False, :39); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-unreg-bounded-upper",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 1 reads only the lower bound (:33-38): lower 2000 closed with an upper bound",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: index 1 reads only the lower bound (:33-38): lower 2000 closed with an upper bound; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-unreg-lower-before-sunset",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 1: lower 0 closed, 0 > 1000 false (:36-38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source rejects: index 1: lower 0 closed, 0 > 1000 false (:36-38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-deleg-vote-abstain",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 2: DelegVote (index 1) with DRepAlwaysAbstain (index 1) (:69-71, 42-52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []]]]]))",
+      "encoder": "source accepts: index 2: DelegVote (index 1) with DRepAlwaysAbstain (index 1) (:69-71, 42-52); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-deleg-vote-no-confidence",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 2: the DRep index is 2, not 1 (:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 2 []]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 2 []]]]]))",
+      "encoder": "source rejects: index 2: the DRep index is 2, not 1 (:50-51); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-deleg-vote-drep-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 2: the DRep index is 0, not 1 (:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]]]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]]]]]]))",
+      "encoder": "source rejects: index 2: the DRep index is 0, not 1 (:50-51); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-deleg-stake-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 2: DelegStake has delegatee index 0, not 1 (:46-47,53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]]))",
+      "encoder": "source rejects: index 2: DelegStake has delegatee index 0, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-deleg-stake-vote-abstain",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 2: DelegStakeVote has delegatee index 2, not 1 (:46-47,53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 2 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 1 []]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 2 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 1 []]]]]))",
+      "encoder": "source rejects: index 2: DelegStakeVote has delegatee index 2, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-regdeleg-vote-abstain",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 3: DelegVote with DRepAlwaysAbstain (:73-75, 42-52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []], I 2000000]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []], I 2000000]]]))",
+      "encoder": "source accepts: index 3: DelegVote with DRepAlwaysAbstain (:73-75, 42-52); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-regdeleg-vote-no-confidence",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 3: the DRep index is 2 (:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 2 []], I 2000000]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 2 []], I 2000000]]]))",
+      "encoder": "source rejects: index 3: the DRep index is 2 (:50-51); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-regdeleg-stake-vote-abstain",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 3: delegatee index 2, not 1 (:46-47,53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 2 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 1 []], I 2000000]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 2 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 1 []], I 2000000]]]))",
+      "encoder": "source rejects: index 3: delegatee index 2, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-regdeleg-stake-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 3: delegatee index 0, not 1 (:46-47,53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], I 2000000]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 3 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], I 2000000]]]))",
+      "encoder": "source rejects: index 3: delegatee index 0, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-cert-unreg-deleg",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 4 is not 0-3: the fallthrough is False (:77)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 4 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []], I 2000000]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 4 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []], I 2000000]]]))",
+      "encoder": "source rejects: index 4 is not 0-3: the fallthrough is False (:77); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-cert-reg-drep",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 5 is not 0-3 (:77)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 5 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 500000000, Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 5 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 500000000, Constr 1 []]]]))",
+      "encoder": "source rejects: index 5 is not 0-3 (:77); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-cert-auth-hot",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 9 is not 0-3 (:77)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 9 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 9 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]]]))",
+      "encoder": "source rejects: index 9 is not 0-3 (:77); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-scriptinfo-cert-not-in-list",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the validator reads the certificate carried by the ScriptInfo (certData, :88-89), not the Tx list: a registration ScriptInfo certificate accepts although the list is empty",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: the validator reads the certificate carried by the ScriptInfo (certData, :88-89), not the Tx list: a registration ScriptInfo certificate accepts although the list is empty; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-scriptinfo-cert-differs-from-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the ScriptInfo certificate is a non-abstain delegation (:89,69-71) although the list entry is a registration; the source judges certData",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 2 []]]]]))",
+      "encoder": "source rejects: the ScriptInfo certificate is a non-abstain delegation (:89,69-71) although the list entry is a registration; the source judges certData; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-scriptinfo-index-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the ScriptInfo index (_idx, :88) is not read: an index outside the list still accepts a registration",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 7, Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: the ScriptInfo index (_idx, :88) is not read: an index outside the list still accepts a registration; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-scriptinfo-cert-not-constr",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: pasConstr on a non-constructor certificate fails (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [I 5], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, I 5]]))",
+      "encoder": "source rejects: pasConstr on a non-constructor certificate fails (:61); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-spending-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: any ScriptInfo other than PCertifyingScript perrors (:90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "source rejects: any ScriptInfo other than PCertifyingScript perrors (:90); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "purpose": "spending"
+    },
+    {
+      "name": "rej-minting-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: any ScriptInfo other than PCertifyingScript perrors (:90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "source rejects: any ScriptInfo other than PCertifyingScript perrors (:90); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "purpose": "minting"
+    },
+    {
+      "name": "rej-rewarding-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: any ScriptInfo other than PCertifyingScript perrors (:90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]]))",
+      "encoder": "source rejects: any ScriptInfo other than PCertifyingScript perrors (:90); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "purpose": "rewarding"
+    },
+    {
+      "name": "acc-cert-deleg-extra-cert-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 2 with a third field: the source reads only the second field (phead (ptail certFields), Certifying.hs:70-73) and accepts",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []], I 7]]]))",
+      "encoder": "source accepts: index 2 with a third field: the source reads only the second field (phead (ptail certFields), Certifying.hs:70-73) and accepts; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-cert-deleg-extra-delegatee-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the delegatee has an extra field: the source reads delegIdx and the head field only (Certifying.hs:42-52) and accepts",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 [], I 9]]]]))",
+      "encoder": "source accepts: the delegatee has an extra field: the source reads delegIdx and the head field only (Certifying.hs:42-52) and accepts; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "acc-cert-registration-fields-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: index 0 accepts outright whatever the fields are (Certifying.hs:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 5, I 6]]]))",
+      "encoder": "source accepts: index 0 accepts outright whatever the fields are (Certifying.hs:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "rej-cert-deleg-missing-second-field",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: index 2 with no second field: phead (ptail certFields) fails on the empty tail (Certifying.hs:70-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 [Constr 1 []]]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]]]))",
+      "encoder": "source rejects: index 2 with no second field: phead (ptail certFields) fails on the empty tail (Certifying.hs:70-73); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)"
+    },
+    {
+      "name": "inst500-acc-unreg-closed-600",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: expiration 500: a closed lower bound 600 is above it, time > threshold (Certifying.hs:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 600], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: expiration 500: a closed lower bound 600 is above it, time > threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166-exp500.params.json"
+    },
+    {
+      "name": "inst500-rej-unreg-closed-500",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expiration 500: a closed lower bound equal to it fails time > threshold (Certifying.hs:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source rejects: expiration 500: a closed lower bound equal to it fails time > threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166-exp500.params.json"
+    },
+    {
+      "name": "inst500-acc-unreg-open-500",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: expiration 500: an open lower bound equal to it passes time >= threshold (Certifying.hs:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: expiration 500: an open lower bound equal to it passes time >= threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166-exp500.params.json"
+    },
+    {
+      "name": "instneg-acc-unreg-closed-0",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: expiration -5: a closed lower bound 0 is above it, time > threshold (Certifying.hs:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source accepts: expiration -5: a closed lower bound 0 is above it, time > threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166-expneg.params.json"
+    },
+    {
+      "name": "instneg-rej-unreg-closed-minus-9",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expiration -5: a closed lower bound -9 is below it, time > threshold fails (Certifying.hs:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]], Map [], Constr 0 [Constr 0 [Constr 1 [I -9], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]]))",
+      "encoder": "source rejects: expiration -5: a closed lower bound -9 is below it, time > threshold fails (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)",
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166-expneg.params.json"
+    }
+  ],
+  "unit": "CU-166-plinth-plutarch-comparison-certifying-vo",
+  "purpose": "certifying",
+  "wire": null,
+  "expect_compiles": true,
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166.params.json"
 }

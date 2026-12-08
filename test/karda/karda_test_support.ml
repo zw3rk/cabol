@@ -86,10 +86,24 @@ let addr_script h = uC 0 [ uC 1 [ uB h ]; uC 1 [] ]
 
 let value lovelace assets =
   let ada = (uB Bytes.empty, U.Map [ (uB Bytes.empty, uI lovelace) ]) in
+  (* Group tokens by policy: a canonical Value carries one entry per
+     policy, so same-policy multi-token outputs keep distinct map keys
+     (a naive per-triple entry would duplicate the policy key and skew
+     key enumeration). *)
+  let grouped =
+    List.fold_left
+      (fun acc (pol, tok, q) ->
+        let pt, tt = (uB pol, uB tok) in
+        match List.assoc_opt pt acc with
+        | None -> (pt, [ (tt, uI q) ]) :: acc
+        | Some toks ->
+            (pt, (tt, uI q) :: toks) :: List.remove_assoc pt acc)
+      [] assets
+  in
   let assets_m =
     List.map
-      (fun (pol, tok, q) -> (uB pol, U.Map [ (uB tok, uI q) ]))
-      assets
+      (fun (pol, toks) -> (pol, U.Map (List.rev toks)))
+      (List.rev grouped)
   in
   U.Map (ada :: assets_m)
 
@@ -109,7 +123,8 @@ let posinf = uC 2 []
 let finite t = uC 1 [ uI t ]
 let interval lb ub = uC 0 [ lb; ub ]
 
-let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ~inputs ~outputs ~range
+let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ?(certs = [])
+    ?(red = uM []) ?(dats = uM []) ?(props = []) ~inputs ~outputs ~range
     ~sigs () =
   uC 0
     [
@@ -118,15 +133,15 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ~inputs ~outputs ~range
       uL outputs;
       uI 1;
       uM mint;
-      uL [];
+      uL certs;
       uM wdrl;
       range;
       uL (List.map (fun s -> uB s) sigs);
-      uM [];
-      uM [];
+      red;
+      dats;
       uB txid_b;
       uM votes;
-      uL [];
+      uL props;
       nothing;
       nothing;
     ]
@@ -134,11 +149,12 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ~inputs ~outputs ~range
 let scriptinfo_spending spent_ref datum =
   uC 1 [ spent_ref; just datum ]
 
-let ctx_of ?wdrl ?votes ?mint ~inputs ~outputs ~range ~sigs ~redeemer
-    ~scriptinfo () =
+let ctx_of ?wdrl ?votes ?mint ?certs ?red ?dats ?props ~inputs ~outputs
+    ~range ~sigs ~redeemer ~scriptinfo () =
   uC 0
     [
-      txinfo ?wdrl ?votes ?mint ~inputs ~outputs ~range ~sigs ();
+      txinfo ?wdrl ?votes ?mint ?certs ?red ?dats ?props ~inputs ~outputs
+        ~range ~sigs ();
       redeemer;
       scriptinfo;
     ]

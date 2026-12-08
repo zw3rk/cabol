@@ -1,14 +1,315 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-081-cardano-ctf-aiken-challenges.log
 unit: CU-081-cardano-ctf-aiken-challenges  corpus-row: CC-0081
 oracle: {"blob_sha": "7bb3dfc0b52437db5cd082b53c464b0969edc91c", "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d", "note": "spend bank policy over account-input count (bank.ak:71-161); reference-input/count/value/mint legs inexpressible, policy fails closed (0b); no signer/deadline checks in source; converted form refuses instead of shipping the reject-all policy", "path": "bank_10_transfer/validators/bank.ak", "repo": "Invariant-0/cardano-ctf", "sha256": "682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 172, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 172, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-081-cardano-ctf-aiken-challenges.params.json
+compile default exit=0
+  diag: 683 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 687 backend warnings [BE-UPLC-STRUCT-W]
+row acc-deposit-existing-account  expect=accept artifact=accept
+  why: source accepts: one account input: balance 4000000 + fund_difference 3000000 = 7000000 on the account output, tokens present, nothing minted, balance >= 0; bank.ak:111-133 and bank.ak:157-161 // artifact accepts: AccIns 1: output balance equals input balance plus bank lovelace change
+  arg-sha: 7336678bbe1b6e3ad5b4577044db90393110c7fa7f5d0533e93548cff7998cfb
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-withdraw-partial  expect=accept artifact=accept
+  why: source accepts: fund_difference -2000000, so the balance falls from 4000000 to 2000000 (bank.ak:111-133 and bank.ak:157-161) // artifact accepts: the signed fund difference is added to the balance
+  arg-sha: d0677069b44a91b188ac39568ce2d819be81954ba7ddbb521bcbba51b365ff46
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-withdraw-to-zero  expect=accept artifact=accept
+  why: source accepts: the whole balance 4000000 is withdrawn: output balance 0 >= 0 (bank.ak:111-133 and bank.ak:157-161) // artifact accepts: a zero balance passes the final non-negativity check
+  arg-sha: e0e9f95cc0c90f8d1af4db9713bb9e89def4a5913ea444676320afb55a469c52
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-no-funds-moved  expect=accept artifact=accept
+  why: source accepts: fund_difference 0 and an unchanged balance on one account input (bank.ak:111-133) // artifact accepts: balance + 0 equals balance
+  arg-sha: d66e86314ad21f416e1dd460a3cbe30a6c801894f7aec55d2418511e2df43c64
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-bank-output-with-stake-part  expect=accept artifact=accept
+  why: source accepts: find_script_outputs matches the script credential only: a bank output with a stake part still counts as the one bank output (bank.ak:29-35) // artifact accepts: the bank output is selected through the script-credential view, not the whole address
+  arg-sha: 7fc5e304b13e1224d022ac1d03861dc33b4f75f9c000ef413fdb0a078c0023dd
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-account-output-with-stake-part  expect=accept artifact=accept
+  why: source accepts: the account output is selected by script credential only, a stake part is fine (bank.ak:49-59) // artifact accepts: the account output is selected through the script-credential view
+  arg-sha: 42baa06eaba34d91e8732eab4315bad2f5c283de73ce4bfb0b10946b95c2ece2
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-spent-datum-ignored  expect=accept artifact=accept
+  why: source accepts: the bank datum is _datum: Option<Data> and never read (bank.ak:14-20): an arbitrary present datum is fine // artifact accepts: the spent datum is not decoded
+  arg-sha: 87eb44ab876c701055fa818619d03a004f38749ef7cba1a0ad9642c5609e4863
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-config-not-first-reference-input  expect=accept artifact=accept
+  why: source accepts: get_config_datum finds the config UTxO anywhere in the reference inputs, not only first (bank_10_transfer/lib/utils.ak:12-26) // artifact accepts: the reference-input scan keeps the first holder of the config token
+  arg-sha: 06d256271155426371f52786eed1d7b04f43e35b8a20344aa1adcbddb602737b
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-config-quantity-two-skipped  expect=accept artifact=accept
+  why: source accepts: a reference input holding two config tokens fails the == 1 test and is skipped; the next holder with exactly one is used (bank_10_transfer/lib/utils.ak:12-26) // artifact accepts: the scan compares the token quantity with exactly 1
+  arg-sha: a5a7038a58956756c6ecb4c6d9d91967c72a52741859e6975edb521047af011a
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-deposit-balance-not-updated  expect=reject artifact=reject
+  why: source rejects: funds moved +3000000 but the account balance stays 4000000: balance == input balance + fund_difference fails (bank.ak:131) // artifact rejects: OutD1.Balance <> InD1.Balance + Fund
+  arg-sha: 1962a9a6afd4593a9fdf80cdffe4142f4d9b40b4ed9f49ada6754ea51892113b
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-deposit-balance-too-high  expect=reject artifact=reject
+  why: source rejects: the account balance rises by 3000001 for a 3000000 deposit (bank.ak:131) // artifact rejects: OutD1.Balance <> InD1.Balance + Fund
+  arg-sha: 88ee5c310b997cd0e4cc45647c4a21be31b387b174330a437ecbb14e1136789f
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-withdraw-below-zero  expect=reject artifact=reject
+  why: source rejects: withdrawing 5000000 from a balance of 4000000: the balance equation holds at -1000000 but account_output_datum.balance >= 0 fails (bank.ak:160) // artifact rejects: the final non-negativity check
+  arg-sha: 0a6db0fb31b6663dc3d0ad8e8b83bbaf7103eab94fd318e859a4fca7e8107f84
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-oneinput-account-output-lacks-token  expect=reject artifact=reject
+  why: source rejects: the account output carries no account token: quantity_of > 0 fails (bank.ak:125-129) // artifact rejects: OutQ1 = 0
+  arg-sha: 2a8911a760e98f2e8a9764a750512c5be9c5fb24ddd0e813e9f16241a63e5aaa
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-oneinput-account-input-lacks-token  expect=reject artifact=reject
+  why: source rejects: the spent account UTxO has no account token: quantity_of > 0 fails (bank.ak:119-123) // artifact rejects: InQ1 = 0
+  arg-sha: 99038f6c5a4a1ddf3535a24279bcc3c67697691afa393199bd0a0fb0cc1a0b26
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-oneinput-second-account-output  expect=reject artifact=reject
+  why: source rejects: a second account output with one account input: list.is_empty(more_account_outputs) fails (bank.ak:115) // artifact rejects: AccOuts is 2 on the one-input flow
+  arg-sha: 9d39ec447b3778f9fc069cb91c77a5380e7da5a262cfbd5a9a582a4329894c85
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-oneinput-mints-account-token  expect=reject artifact=reject
+  why: source rejects: an account token is minted in a deposit: list.is_empty(minted_account_tokens) fails (bank.ak:117) // artifact rejects: MintCount is 1 on the one-input flow
+  arg-sha: b34ca403fadfa8844823f57763fd1eb91576cd627ab998b76a429d525cd6567f
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-no-account-output  expect=reject artifact=reject
+  why: source rejects: no output at the account credential: expect [account_output, ..more] fails (bank.ak:50-58) // artifact rejects: AccOuts is 0
+  arg-sha: d1c9b9c3fedeb546700ac76d4edfd8d8a871cd531860a7d78b5897bf85eb0094
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-account-output-no-datum  expect=reject artifact=reject
+  why: source rejects: the account output has no datum; get_account_datum (bank.ak:59) // artifact rejects: the output has no inline datum
+  arg-sha: fc8b27f511ac19ce129d1694ff53806d5bfb12bb21e9c4032c1dceb7c0e3a412
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-account-output-datum-hash  expect=reject artifact=reject
+  why: source rejects: the account output carries a datum hash, not an inline datum; get_account_datum (bank.ak:59) // artifact rejects: HasInlineDatum is false
+  arg-sha: fa9888ea1b2d8c78f48f4bf769f5ca2f96ad3affff9b3de2623798848b8ae231
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-account-output-datum-malformed  expect=reject artifact=reject
+  why: source rejects: the account output inline datum is the integer 5; get_account_datum (bank.ak:59) // artifact rejects: the datum cast to the two-field record fails
+  arg-sha: bd48fe3836ea6b03813489a5eaa1e5c88b3a3a7473483c69e7587d6c69155d38
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-account-input-datum-malformed  expect=reject artifact=reject
+  why: source rejects: the spent account UTxO carries a malformed datum; get_account_datum (bank.ak:112) // artifact rejects: the input datum cast fails
+  arg-sha: 3bc764763ceb5b338b0f27661f79667a3634deb3eda48043e2c4d652b1042143
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-open-account-deposit  expect=accept artifact=accept
+  why: source accepts: no account input, one account token "A" minted, the new account output holds it with balance 3000000 = fund_difference 3000000 (bank.ak:134-153) // artifact accepts: AccIns 0: one minted pair ("A", 1), token on the output, balance equals the deposit
+  arg-sha: 81aa1d5985402d879d7b489ed7d6620d98ed4edfada9346566c4e265a6e5195d
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-open-account-empty  expect=accept artifact=accept
+  why: source accepts: opening with no deposit: fund_difference 0 >= 0 and balance 0 == 0 (bank.ak:150-151) // artifact accepts: a zero deposit with a zero balance
+  arg-sha: 94413b0653f2fa9bd8ec219a48014dade26f8df64a99e42b733f7e6968f5b42a
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-no-mint  expect=reject artifact=reject
+  why: source rejects: no account token is minted: expect [Pair(name, quantity)] = minted_account_tokens fails (bank.ak:135-136) // artifact rejects: MintCount is 0
+  arg-sha: 9aa0295d8a2d1a3b68917e3f80e61d4d5452624edb257f68d053db519f869c05
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-mint-other-policy-only  expect=reject artifact=reject
+  why: source rejects: only an unrelated policy is minted: the account policy has no tokens, expect [Pair(..)] fails (bank.ak:65-66) // artifact rejects: the lookup of the account policy in the mint is empty
+  arg-sha: bf05fbea0f76c9a926e58114ae191203ab5eb08ed9884843fe71cbc4b69515c9
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-mint-quantity-two  expect=reject artifact=reject
+  why: source rejects: two account tokens minted: minted_quantity == 1 fails (bank.ak:142) // artifact rejects: MintQty is 2
+  arg-sha: cb6a70ecc4da400f72ea3fd473ba7b61b65c9bcdeb236b8a0cf46d6c0ab98f69
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-mint-wrong-name  expect=reject artifact=reject
+  why: source rejects: the minted token is named "B", not account_token_name "A" (bank.ak:141) // artifact rejects: MintName is not A
+  arg-sha: 863afc2602f4479619985f7e6c90b96a098859c03243b41da0ede7823826981a
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-mint-two-names  expect=reject artifact=reject
+  why: source rejects: two token names minted under the account policy: expect a single Pair fails (bank.ak:135-136) // artifact rejects: MintCount is 2
+  arg-sha: dd62a65df867df17f3ca156460cbe76744e4bed63e4cf8e73e280661c5276630
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-output-lacks-token  expect=reject artifact=reject
+  why: source rejects: the minted token does not reach the account output: quantity_of > 0 fails (bank.ak:144-148) // artifact rejects: OutQ1 = 0
+  arg-sha: 03a8bd9205e3df703f3cf6dbf88a5f76d17b0dbd251b092436eef04f55873f67
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-with-withdrawal  expect=reject artifact=reject
+  why: source rejects: opening while the bank pays out 1000000: fund_difference >= 0 fails (bank.ak:150) // artifact rejects: Fund < 0
+  arg-sha: 6427540cc5bd20bccc653196881e6959f8467d171a18ebad22eb926e7e7f6ee9
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-balance-not-deposit  expect=reject artifact=reject
+  why: source rejects: the new balance 2999999 differs from the deposit 3000000 (bank.ak:151) // artifact rejects: OutD1.Balance <> Fund
+  arg-sha: 2bd4d198a1ca7863825eaf10b7370caa0c9ac29470ce663fece48ccbc400ddfe
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-open-second-account-output  expect=reject artifact=reject
+  why: source rejects: a second account output while opening: list.is_empty(more_account_outputs) fails (bank.ak:139) // artifact rejects: AccOuts is 2 on the opening flow
+  arg-sha: ebaff4e328f54b320a4194d38dddaa299128e41ffab32ae8744fd30f811c5892
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-transfer-two-accounts  expect=accept artifact=accept
+  why: source accepts: two account inputs and two account outputs: nothing minted, all four hold the account token, 4000000 + 6000000 == 1000000 + 9000000, fund_difference 0 (bank.ak:73-110) // artifact accepts: AccIns 2: balances conserved, no funds moved
+  arg-sha: 3fc163f99afa6d059ccab4c80e195f1fb383b3ad6c965f539baeaae93fe3b724
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-transfer-no-change  expect=accept artifact=accept
+  why: source accepts: a transfer that leaves both balances unchanged (bank.ak:73-110) // artifact accepts: balances conserved
+  arg-sha: ddbab695daa9e6caefa341a8bc4dc81cbf3f54dcec54a2fcc89b81b3f9be4cb6
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row acc-transfer-second-output-negative  expect=accept artifact=accept
+  why: source accepts: the second account output may carry a negative balance: only the FIRST account output is checked >= 0 (bank.ak:160), and the sums are conserved (bank.ak:106) // artifact accepts: the final non-negativity check reads OutD1 only, like the source
+  arg-sha: f8d91d7e2a375f12c13f80200df33f1dc1d4bc17c9bf4339ba0ef6240a02e76f
+  default=accept o1=accept OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-first-output-negative  expect=reject artifact=reject
+  why: source rejects: the FIRST account output has balance -1000000 with conserved sums: account_output_datum.balance >= 0 fails (bank.ak:160) // artifact rejects: OutD1.Balance < 0
+  arg-sha: 4716b6f6234bd5082155cb496d4fe6ad11a027face116647c57baabc49490532
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-balance-not-conserved  expect=reject artifact=reject
+  why: source rejects: outputs sum to 10000001 against inputs 10000000 (bank.ak:106) // artifact rejects: the four-balance equality fails
+  arg-sha: db1c82fb6dea7df62a07b5ccaaeab65e29ca1e103dcea08151562cde5843a5ff
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-funds-moved  expect=reject artifact=reject
+  why: source rejects: the bank gains 1000 lovelace in a transfer: fund_difference == 0 fails (bank.ak:108) // artifact rejects: Fund <> 0
+  arg-sha: 14f61dc4a4da3b1f38ec41570d8e6f23a4c4982fb7b13e1fa270ca786d311def
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-mints-token  expect=reject artifact=reject
+  why: source rejects: an account token is minted in a transfer: list.is_empty(minted_account_tokens) fails (bank.ak:82) // artifact rejects: MintCount is 1
+  arg-sha: e1255fe3f30e6cb7960325eb62ab5abe3794c2575f6c7c0af960f387653b35f1
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-first-input-lacks-token  expect=reject artifact=reject
+  why: source rejects: the first spent account UTxO has no token (bank.ak:84-88) // artifact rejects: InQ1 = 0
+  arg-sha: 0bc845ea9717d031cd161cae7ae9e45ae4aae051c0e6e47311626c23f2104e95
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-second-input-lacks-token  expect=reject artifact=reject
+  why: source rejects: the second spent account UTxO has no token (bank.ak:89-93) // artifact rejects: InQ2 = 0
+  arg-sha: e72acc6a9bfa574d7c55177b813e7ffc8958fa07f3a2402c69925e4a0727a86c
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-first-output-lacks-token  expect=reject artifact=reject
+  why: source rejects: the first account output has no token (bank.ak:95-99) // artifact rejects: OutQ1 = 0
+  arg-sha: 3a343b8b709f8475b8c5591ab65ab2dc58e119f7763fc7399f062513cdd12378
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-second-output-lacks-token  expect=reject artifact=reject
+  why: source rejects: the second account output has no token (bank.ak:100-104) // artifact rejects: OutQ2 = 0
+  arg-sha: 3ba77869e5beb4eef186a957de02882f6b443fac0d1bc1817eba7240df4f0b67
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-only-one-account-output  expect=reject artifact=reject
+  why: source rejects: two account inputs but a single account output: expect [account_output2] = more_account_outputs fails (bank.ak:74) // artifact rejects: AccOuts is 1
+  arg-sha: 9d06f7460ae316f24b0776ec0a98e5594a5f5ba7ab81d1f771ec919044a1ca79
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-transfer-three-account-outputs  expect=reject artifact=reject
+  why: source rejects: three account outputs with two account inputs: expect [account_output2] fails (bank.ak:74) // artifact rejects: AccOuts is 3
+  arg-sha: 17f9e8cd906ff047cff9f6dce557f9e1d0757eb5286ae6fbabe01fb09f17e408
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-three-account-inputs  expect=reject artifact=reject
+  why: source rejects: three account inputs; more than two account inputs not supported (bank.ak:154) // artifact rejects: AccIns 3 reaches the final reject
+  arg-sha: d37159197dc6db91b2996dfee558b76817bf9b84028bfa8616664bbfdb1db6f4
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-two-bank-inputs  expect=reject artifact=reject
+  why: source rejects: a second input at the bank script credential: expect [_bank_input] fails (bank.ak:30-34) // artifact rejects: BankIns is 2
+  arg-sha: ecdb00b7b05f09769e0784994468ada7875b6d94e034f27c81a647a31ce5a5ce
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-no-bank-output  expect=reject artifact=reject
+  why: source rejects: no output at the bank credential: expect [bank_output] fails (bank.ak:35) // artifact rejects: BankOuts is 0
+  arg-sha: 30c0de5c2bdef4ada36e67d7a0adefafe508ab1d42181da863c452ed2a7e8295
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-two-bank-outputs  expect=reject artifact=reject
+  why: source rejects: two outputs at the bank credential: expect [bank_output] fails (bank.ak:35) // artifact rejects: BankOuts is 2
+  arg-sha: 3bc96fa795ab4f9d2661f509eb8a6a089c1621f367c00a5112114f44708ae041
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-spent-input-not-a-script  expect=reject artifact=reject
+  why: source rejects: the spent UTxO sits at a pubkey address: expect Script(own_credential) fails (bank.ak:27) // artifact rejects: OwnScriptHash fails on a key credential
+  arg-sha: 885e730ea8e5f095f39ed22ec296887392fd356cb0fa16a24514c4788c640695
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-own-input-missing  expect=reject artifact=reject
+  why: source rejects: no input has the spent out-ref: expect Some(own_input) fails (bank.ak:25-26) // artifact rejects: no input matches Spend.TxOutRef
+  arg-sha: 719c9b9457aad490632e24eed8fa4d033ce6bbe90811b1be3ffa79ff8b5aae0d
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-missing  expect=reject artifact=reject
+  why: source rejects: no reference input holds the config token: expect Some(config_input) fails (bank_10_transfer/lib/utils.ak:12-26) // artifact rejects: no config holder among the reference inputs
+  arg-sha: fbac2dec428ae7bae274c6d7205e18071f793e1b2f48e0b07007cb0ca8a82b1a
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-wrong-policy  expect=reject artifact=reject
+  why: source rejects: the reference input holds a CONFIG token of another policy (bank_10_transfer/lib/utils.ak:12-26) // artifact rejects: the policy must equal the config_policy_id parameter
+  arg-sha: 30e87e3c3b5eee5ce9c8f099c5f5abc6586bbb6ef93cfe6bbf6ce23325ec426e
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-quantity-two-only  expect=reject artifact=reject
+  why: source rejects: the only config holder has quantity 2: the == 1 test fails, no config input (bank_10_transfer/lib/utils.ak:12-26) // artifact rejects: the quantity must be exactly 1
+  arg-sha: e1a22b91dec6ddb7b456542ff8e0f829eaaf69d85b5a9a2f3f4f28484e5204f0
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-in-regular-input-only  expect=reject artifact=reject
+  why: source rejects: the config token is in a regular input, not a reference input: get_config_datum reads reference_inputs only (bank.ak:23-24) // artifact rejects: the scan covers reference inputs only
+  arg-sha: 490b32246e146782fb1069bb983918f1bd9ca880458ff1213a703f1931272b59
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-first-holder-without-inline-datum  expect=reject artifact=reject
+  why: source rejects: the FIRST holder of the config token carries only a datum hash: list.find stops there and expect InlineDatum fails although a second holder is valid (bank_10_transfer/lib/utils.ak:16-23) // artifact rejects: the scan keeps the first holder only
+  arg-sha: bde5a0da84b8443d1cfb0d47643dcd9a5b275bde3b14795d327669f5321764e4
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-datum-malformed  expect=reject artifact=reject
+  why: source rejects: the config datum is the integer 5: expect ConfigDatum fails (bank_10_transfer/lib/utils.ak:23-24) // artifact rejects: the config datum cast fails
+  arg-sha: 281ae30adc3c3580bfd319757999b0faf2d7398ca3b9bf3222417a61d4fc1605
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-config-names-other-account-credential  expect=reject artifact=reject
+  why: source rejects: the config datum names a different account credential: the real account UTxOs are no longer account inputs/outputs, so the account-output pattern fails (bank.ak:49-58) // artifact rejects: no account output at the configured credential
+  arg-sha: 691c5db4b3dd0ff7c8dd74f5a8f2f5a2e1287a893bc9207bd9451d1e7dd09c18
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-purpose-minting  expect=reject artifact=reject
+  why: source rejects: a Minting purpose runs else(_) { fail } (bank.ak:164-166) // artifact rejects: the SpendingScript cast fails
+  arg-sha: e0ef137e64baacc618692504a8a0bdba4717f55adfe5f97ce23436bec63f515e
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+row rej-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: a Rewarding purpose runs else(_) { fail } (bank.ak:164-166) // artifact rejects: the SpendingScript cast fails
+  arg-sha: fff91342068c97c55a784e478a4171c35a62e0ed610dad1551ccee1e63479e6f
+  default=reject o1=reject OK
+  encode: spend entry point (bank.ak:14-20): the spent datum is ignored (_datum: Option<Data>) and the redeemer is unread (_redeemer: Void); def: validator bank(config_policy_id: PolicyId) (bank.ak:14)
+rows_tested=60 accepts_matched=14 rejects_matched=46
 
 RESULT: CLAIM-VERIFIED

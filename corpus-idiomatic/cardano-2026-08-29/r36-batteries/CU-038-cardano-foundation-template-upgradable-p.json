@@ -1,18 +1,720 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0038",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "5552f462929e261ccb852ea4413558c3252af469",
     "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "spend Upgrade/Call (UpgradeableProxyValidator.scala:43-92); converted form refuses instead of shipping the guard-free path",
+    "note": "ProxyValidator.spend Call/Upgrade (UpgradeableProxyValidator.scala:43-92); ProxyDatum scala:26, ProxyRedeemer scala:28-31",
     "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala",
     "repo": "cardano-foundation/cardano-templates",
     "sha256": "6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f"
   },
-  "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-038-cardano-foundation-template-upgradable-p"
+  "purpose": "spending",
+  "reason": "Wave 3d-3 open-world re-expression: spending[Proxy; Act; proxy] with the first own-address continuation output (col @ *& mask, headOption), valueEq, inline datum, logic-credential withdrawal membership and the owner signature; exact on 44/44 original-shaped rows at default and -O1",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-valid",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: one proxy input, a continuation at the full own address with an inline datum, value preserved, a withdrawal from script credential L1, datum unchanged (UpgradeableProxyValidator.scala:56-84)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-owner-also-signs",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: Call never reads the signatories, so an extra owner signature is harmless (UpgradeableProxyValidator.scala:77-84)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #71717171717171717171717171717171717171717171717171717171], I 5), (Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0), (Constr 0 [B #33333333333333333333333333333333333333333333333333333333], I 7)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-extra-withdrawal",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: the logic credential is among several withdrawals (getOrFail finds it, UpgradeableProxyValidator.scala:80)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 1234567)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-nonzero-withdrawal",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: getOrFail only needs the key, the withdrawn amount is free (UpgradeableProxyValidator.scala:80)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #54, I 3)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #54, I 3)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-value-with-token",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: a multi-asset value carried unchanged to the continuation (UpgradeableProxyValidator.scala:71-74)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-staked-address",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: the continuation sits at the same FULL address, stake part included (UpgradeableProxyValidator.scala:62-63)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-unrelated-outputs-first",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: outputs at other addresses are filtered out before the continuation is taken (UpgradeableProxyValidator.scala:62-64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], Constr 0 [Constr 0 [B #2020202020202020202020202020202020202020202020202020202020202020, I 1], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-unrelated-key-input",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: only inputs at the proxy credential are counted, a key input rides along (UpgradeableProxyValidator.scala:56-59)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #53535353535353535353535353535353535353535353535353535353]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-call-second-own-output-ignored",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: headOption takes the FIRST own-address output; a second output at the own address is never read (UpgradeableProxyValidator.scala:62-64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-no-withdrawal",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: no withdrawal from the logic credential, LogicNotInvoked (UpgradeableProxyValidator.scala:80)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-withdrawal-other-script",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the withdrawal is from another script credential (UpgradeableProxyValidator.scala:79-80)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-withdrawal-key-credential",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: a key credential with the logic hash bytes is not ScriptCredential(logic) (UpgradeableProxyValidator.scala:79-80)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-logic-changed",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: continuation datum logicHash differs, LogicHashChanged (UpgradeableProxyValidator.scala:83)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #53535353535353535353535353535353535353535353535353535353]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-owner-changed",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: continuation datum owner differs, OwnerChanged (UpgradeableProxyValidator.scala:84)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-value-less",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: continuation value below the input value, ValueMustBePreserved (UpgradeableProxyValidator.scala:71-74)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-value-more",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: value equality is exact, extra lovelace on the continuation is not preserved (UpgradeableProxyValidator.scala:71-74)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #54, I 3)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-token-dropped",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the continuation drops a token the input held (UpgradeableProxyValidator.scala:71-74)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #54, I 3)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-token-added",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the continuation carries a token the input did not (UpgradeableProxyValidator.scala:71-74)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-no-continuation",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: no output at the own address, MissingContinuation (UpgradeableProxyValidator.scala:61-65)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-continuation-other-stake",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the only own-credential output has a different stake part, so the full-address filter finds none (UpgradeableProxyValidator.scala:62-65)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-continuation-datum-hash",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the continuation datum is a hash, ContinuationMustHaveInlineDatum (UpgradeableProxyValidator.scala:67-69)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-continuation-no-datum",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the continuation carries no datum (UpgradeableProxyValidator.scala:67-69)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-continuation-datum-not-proxy",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the inline continuation datum does not decode as ProxyDatum (UpgradeableProxyValidator.scala:67-69)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-first-own-output-bad",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: the FIRST own-address output is the continuation and it changed the datum, a good second output does not help (UpgradeableProxyValidator.scala:62-64,83)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-two-proxy-inputs",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: two inputs at the proxy credential, MultipleProxyInputs (UpgradeableProxyValidator.scala:56-59)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-call-second-input-other-stake",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: inputs are counted by payment credential, a second input with another stake part still counts (UpgradeableProxyValidator.scala:56-59)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-no-input-datum",
+      "why": "source rejects: no spending datum, MissingDatum (UpgradeableProxyValidator.scala:49)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-redeemer-third-constructor",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: ProxyRedeemer has two constructors, Constr 2 does not decode (UpgradeableProxyValidator.scala:28-31)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-redeemer-bare-integer",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: a bare integer is not a ProxyRedeemer (UpgradeableProxyValidator.scala:28-31)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-redeemer-upgrade-without-hash",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: Upgrade carries newLogicHash, Constr 1 [] does not decode (UpgradeableProxyValidator.scala:31)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+      "artifact": "reject",
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-minting-purpose",
+      "purpose": "minting",
+      "why": "source rejects: ProxyValidator defines only the spend handler (UpgradeableProxyValidator.scala:43)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-upgrade-valid",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: owner signed, continuation datum carries the new logic hash and the same owner, value preserved, no withdrawal needed (UpgradeableProxyValidator.scala:87-92)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-upgrade-other-signers-too",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: the owner is among several signatories (UpgradeableProxyValidator.scala:88)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-upgrade-same-logic",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: newLogicHash equal to the current logic hash is a valid no-op upgrade (UpgradeableProxyValidator.scala:91)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [(Constr 1 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c], I 0)], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-upgrade-with-withdrawal",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: a logic withdrawal is allowed but not required on Upgrade (UpgradeableProxyValidator.scala:87-92)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #53535353535353535353535353535353535353535353535353535353]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "accept",
+      "name": "acc-upgrade-second-own-output-ignored",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source accepts: the first own-address output is the continuation, a second one is never read (UpgradeableProxyValidator.scala:62-64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-unsigned",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: Upgrade needs the owner signature, NotSignedByOwner (UpgradeableProxyValidator.scala:88)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-wrong-signer",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: a stranger signed, not the owner (UpgradeableProxyValidator.scala:88)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-logic-mismatch",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: continuation logic hash is not newLogicHash, LogicHashMismatch (UpgradeableProxyValidator.scala:91)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #53535353535353535353535353535353535353535353535353535353]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-owner-changed",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: Upgrade may not rotate the owner, OwnerChanged (UpgradeableProxyValidator.scala:92)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-value-changed",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: value must be preserved on Upgrade too (UpgradeableProxyValidator.scala:71-74)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-no-continuation",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: no continuation output, MissingContinuation (UpgradeableProxyValidator.scala:61-65)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-continuation-no-inline-datum",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: continuation datum is not inline (UpgradeableProxyValidator.scala:67-69)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [B #4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData",
+      "expect": "reject",
+      "name": "rej-upgrade-two-proxy-inputs",
+      "non_wire": "field-kind; UpgradeableProxyValidator.scala:26",
+      "why": "source rejects: two inputs at the proxy credential (UpgradeableProxyValidator.scala:56-59)"
+    }
+  ],
+  "unit": "CU-038-cardano-foundation-template-upgradable-p",
+  "wire": {
+    "cite": "UpgradeableProxyValidator.scala:26",
+    "shapes": [
+      {
+        "fields": [
+          "Constr",
+          "B"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

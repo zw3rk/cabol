@@ -1,14 +1,386 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-047-jpg-store-contracts-v3.log
 unit: CU-047-jpg-store-contracts-v3  corpus-row: CC-0047
-oracle: {"blob_sha": "b50aa863a85ed0d5e42d03f11d625672b24dba54", "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e", "note": "WithdrawOrUpdate owner-signature path (ask.ak:91-93); Buy payout legs (payout_outputs_offset :27, find_payout_outputs utils.ak:23-44, check_payouts utils.ak:198-280, datum-tag :45-50, fee :76) unmodeled; converted form refuses instead of shipping owner-signed unverified payouts", "path": "validators/ask.ak", "repo": "jpg-store/contracts-v3", "sha256": "e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 71, column 72: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 71, column 72: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "b50aa863a85ed0d5e42d03f11d625672b24dba54", "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e", "note": "spend handler ask.ak:32-95; Datum Constr 0 [payouts, owner] and Redeemer Buy Constr 0 [offset] | WithdrawOrUpdate Constr 1 [] (ask.ak:13-30); datum tag blake2b_256 of OutputReference CBOR rebuilt from tx.spent; discount and marketplace fee legs from utils.ak and constants.ak", "path": "validators/ask.ak", "repo": "jpg-store/contracts-v3", "sha256": "e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 587 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1023 backend warnings [BE-UPLC-STRUCT-W]
+row acc-wou-owner-signs  expect=accept artifact=accept
+  why: source accepts: WithdrawOrUpdate needs only the datum owner among the extra signatories: list.has(extra_signatories, datum.owner) (ask.ak:91-93)
+  arg-sha: 3a42b0665b6201ad3b84314820b135f084e9669e144806e46401b94e7b99dd85
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-wou-owner-among-others  expect=accept artifact=accept
+  why: source accepts: the owner is one of several signatories: list.has finds it (ask.ak:91-93)
+  arg-sha: a5b6c96efed3d898793038ff82ac8e760faeb30ba0614508240226db26edd8ce
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-wou-stranger-signs  expect=reject artifact=reject
+  why: source rejects: the owner did not sign: list.has(extra_signatories, datum.owner) is False (ask.ak:91-93)
+  arg-sha: da7bdfd3940d8e93202f65d70302d0665da508dce5d9fec5880d65c46e3c437c
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-wou-no-signers  expect=reject artifact=reject
+  why: source rejects: no signatory at all: list.has on an empty list is False (ask.ak:91-93)
+  arg-sha: d5635628d372065f521142518cf63900d90806521e610247e4a626ab2d148d4a
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-wou-authorizer-only  expect=reject artifact=reject
+  why: source rejects: a marketplace authorizer signature does not stand in for the owner on WithdrawOrUpdate (ask.ak:91-93)
+  arg-sha: 017c7bf47316d9f5f55f945f20cf21becb36a4f019774b06db4958867c3ead13
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-wou-datum-not-datum  expect=reject artifact=reject
+  why: source rejects: the validator wrapper casts the datum argument to Datum (ask.ak:13-20, ask.ak:34-35): Constr 5 [1] is no Datum
+  arg-sha: 653ecf8fe4023e0535b1baf997d9433bf621ba6512d695f4e0f4d2b1752d7994
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-wou-no-datum  expect=reject artifact=reject
+  why: source rejects: the spend handler takes a Datum argument (ask.ak:34-35): a spent output without a datum cannot be cast
+  arg-sha: 85a54d456965b88bbbd4fcf0b8da67d563209cbde4df2b345a6169107f058095
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-redeemer-constr-2  expect=reject artifact=reject
+  why: source rejects: Redeemer has the two constructors Buy and WithdrawOrUpdate (ask.ak:24-30): Constr 2 is no Redeemer
+  arg-sha: 5014ae0a3a9033324d7cdb6c8e520b2b57addafede35e7acfe421e0322a1a82a
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-buy-minting-purpose  expect=reject artifact=reject
+  why: source rejects: expect Spend(out_ref) = purpose fails for a minting purpose (ask.ak:43)
+  arg-sha: 8836361cd03252a432932c35ce9f70363d9c4f5cce9ffc280c4667841453a30a
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-two-payouts  expect=accept artifact=accept
+  why: source accepts: authorizer signed: check_payouts walks the two payout outputs, tag inline on the first, NoDatum on the second (ask.ak:59-66, utils.ak:198-280)
+  arg-sha: 64a4b9cd03b3b13dfebc346d5f5109e3351110eb0710cdf3cf1b06b92c26856c
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-second-authorizer  expect=accept artifact=accept
+  why: source accepts: either hardcoded authorizer enables the discount: list.any over authorizers (ask.ak:59-61, constants.ak:17-22)
+  arg-sha: 567a71cfb2a188cac1ad405ea66b2cbba0aa4ed42dad24f59494305077e0a6d3
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-offset-1  expect=accept artifact=accept
+  why: source accepts: find_payout_outputs drops one output for offset 1 (ask.ak:50-55, utils.ak:23-34)
+  arg-sha: 29e4fc1ebce8bbf5d36a2219197727d2da366aed884f02e02b665a8f840a276f
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-offset-10  expect=accept artifact=accept
+  why: source accepts: offset 10 skips ten outputs through skip_10_items (utils.ak:23-34, utils.ak:56-70)
+  arg-sha: 29972074e3476f6a16488c5c7c5868380f566e6e9b381e3bd4d63ce1861944b2
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-offset-13  expect=accept artifact=accept
+  why: source accepts: offset 13 is one block of ten plus three single drops (utils.ak:23-45)
+  arg-sha: 1159e36e446a2ee79c87357e99ac745917c22797bed40429e2f4dadb406ae805
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-trailing-outputs  expect=accept artifact=accept
+  why: source accepts: outputs after the payouts are free: the walk stops with the payout list (utils.ak:198-240)
+  arg-sha: 5dfc528bb3b3f1d7cbd7b647caddf6a400f68bf25ea4b38e4f92119ba108a6b4
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-overpayment  expect=accept artifact=accept
+  why: source accepts: quantity >= amount_lovelace, so an overpaying output passes (utils.ak:227)
+  arg-sha: 461349fe580d400388b6cd7a78cea811322d485101d5e93db1a2f3a6ac4faa02
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-identical-payouts  expect=accept artifact=accept
+  why: source accepts: two identical payouts walk two identical outputs one by one, nothing is merged (utils.ak:198-280)
+  arg-sha: a8c2ab7b0971ce6bb401fa9940027b5bd78563dfa5d2e69ef29846da0aa4c6a1
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-script-payee-stake  expect=accept artifact=accept
+  why: source accepts: payout_address == output_address is a whole-Address comparison, stake script credential included (utils.ak:215)
+  arg-sha: 2a2ae288547a7117145d35c3c87d64b361727c6c696e17331614a994c99bc63c
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-pointer-stake-payee  expect=accept artifact=accept
+  why: source accepts: a Pointer stake reference is part of the Address: equal on both sides, the payout passes (utils.ak:215)
+  arg-sha: 72ba9e00bcec7b0423a53d0c6afb40ad9d57ba7a56dda6fdbe394ab3ddc91f68
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-spent-index-7  expect=accept artifact=accept
+  why: source accepts: the tag covers the spent index: the output carries the tag of (txid, 7) (ask.ak:46-50)
+  arg-sha: bf5e2223a9a33e3a908855b45990c0d8c0732b505d5e05db30bec89c23194623
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-spent-index-30  expect=accept artifact=accept
+  why: source accepts: an index of 24 or more is a two-byte CBOR integer in the serialised OutputReference (ask.ak:46-50)
+  arg-sha: 38d0a49cd972a3bab42c7592d564ca10f7b6f46928e85475756ef133dc184427
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-two-inputs  expect=accept artifact=accept
+  why: source accepts: the spent reference comes from the purpose, not from the input order (ask.ak:43)
+  arg-sha: 237fd21ecce363240bea5476285a5f699e74244dd47cec34117d7c3ce51ab0be
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-discount-both-authorizers  expect=accept artifact=accept
+  why: source accepts: both authorizers sign: still the discount branch (ask.ak:59-61)
+  arg-sha: c70d25ee2d5a4c5b75c0342f5725589081aa3c65256be20000f9a95f458e6f74
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-first-one-short  expect=reject artifact=reject
+  why: source rejects: quantity 1999999 < amount_lovelace 2000000 (utils.ak:227)
+  arg-sha: 997cbc6776aeaffcd952d896c7dfd33741913218b9ef49c5ea350682ce9e1b9e
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-second-one-short  expect=reject artifact=reject
+  why: source rejects: quantity >= amount_lovelace fails, the second payout output holds 2999999 < 3000000 (utils.ak:267)
+  arg-sha: f26f280567f34e7d4a04be341acba43b2211ef1cc468db5aaeffdc1793beefed
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-first-wrong-address  expect=reject artifact=reject
+  why: source rejects: payout_address != output_address on the first payout (utils.ak:215)
+  arg-sha: f495bd3e02664b08b2a104e125d6f35d05b5fb102fd3b06d885e21a2837637fb
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-second-wrong-address  expect=reject artifact=reject
+  why: source rejects: payout_address != output_address on the second payout (utils.ak:255)
+  arg-sha: 54357dd9e16d39efea95308cd73338aebed503094c29ebf142795fa9def2ea70
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-address-stake-differs  expect=reject artifact=reject
+  why: source rejects: the output address differs from the payout address in the stake reference only: whole-Address inequality (utils.ak:215)
+  arg-sha: 24fd7928822aa879e95f24ed1550da7cd723f2d5bc74f2bab2ea38e02fa4247a
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-tag-missing  expect=reject artifact=reject
+  why: source rejects: the first payout output holds NoDatum, not the tag: datum == datum_tag fails (utils.ak:207)
+  arg-sha: 5b984d6955e3e797d1e41f284d51aa6e4a3c1efb71108e364b8132213d7d2c45
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-wrong-tag  expect=reject artifact=reject
+  why: source rejects: the tag of another output reference: datum == datum_tag fails (ask.ak:46-50, utils.ak:207)
+  arg-sha: b555be98857621843465f53ed864d1c8569a09f5aef37fcaab9776ae65cf1c83
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-tag-index-mismatch  expect=reject artifact=reject
+  why: source rejects: spent index 7 but the output carries the index 0 tag (ask.ak:46-50)
+  arg-sha: d514a7fc909a3dd04f5683778716f6f2542ea5334f5fd6c823824eb890f651a6
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-tag-as-hash  expect=reject artifact=reject
+  why: source rejects: the tag as a datum HASH is not InlineDatum(tag) (ask.ak:46-50, utils.ak:207)
+  arg-sha: a5877930cb350c514e90393f703e22fa57e072365f4126e02fe152a2f3c355bd
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-tag-not-bytes  expect=reject artifact=reject
+  why: source rejects: an inline datum that is not the 32-byte tag fails datum == datum_tag (utils.ak:207)
+  arg-sha: 90440f79392a024e3715640934a5b84f7317c74615b3db7a799cf188330a5262
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-second-has-tag  expect=reject artifact=reject
+  why: source rejects: later payout outputs must hold NoDatum (utils.ak:247)
+  arg-sha: bd5aa7c5610fc8357758ccc6c1ffd601fd428ce5787b21a13c8869ebfe63490d
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-second-datum-hash  expect=reject artifact=reject
+  why: source rejects: a datum hash on a later payout output is not NoDatum (utils.ak:247)
+  arg-sha: 43775022d1c095895297135a847a30a02cbc6b852e0b651063e860985d0074be
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-offset-misses  expect=reject artifact=reject
+  why: source rejects: offset 1 starts the walk at the second output, whose address is the second payee (ask.ak:50-55, utils.ak:215)
+  arg-sha: 2f4d2004c5fd0acf02f77c687162b54f0711d41fc66bbeabbf94341c1501b2c5
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-offset-past-end  expect=reject artifact=reject
+  why: source rejects: tail_list of an empty list fails when the offset exceeds the outputs (utils.ak:36-45)
+  arg-sha: 8c1273bdad4f7e23263e8bbbcbb482d051b01707395ed0c3488f129de64db5c0
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-offset-equals-length  expect=reject artifact=reject
+  why: source rejects: dropping every output leaves no first payout output: expect [first_output, ..] fails (utils.ak:203)
+  arg-sha: 009953af45d05a8981a8c464a8df2edffa63f1aaefdff7a15b0762dc2246b4c8
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-negative-offset  expect=reject artifact=reject
+  why: source rejects: a negative offset never reaches 0 and tail_list eventually fails (utils.ak:36-45)
+  arg-sha: 9b3311371b6a08b238b9473500c0ab7d41e43df27a90cc71d423e1ce91c396e2
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-second-asset  expect=reject artifact=reject
+  why: source rejects: the payout output value holds a second policy: expect [(policy, tokens)] needs exactly one (utils.ak:216)
+  arg-sha: 8bb4227dec8a94fe2c39137d1b6aa2ee21661499d75779a821b4c5d341a6684f
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-second-output-asset  expect=reject artifact=reject
+  why: source rejects: the second payout output holds a second policy (utils.ak:256)
+  arg-sha: 2476518297aec9e11f65eccef046fa70f77e9035eabdc53f17712048ff354c4a
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-non-ada-only  expect=reject artifact=reject
+  why: source rejects: a payout output without lovelace entry: the single policy is not the ADA policy (utils.ak:223)
+  arg-sha: c22c21cc9827b8934875333c4b71ef5399c9dadb8dc0ef2b8cb3e61329ed1491
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-amount-zero  expect=reject artifact=reject
+  why: source rejects: amount_lovelace > 0 fails for a zero payout (utils.ak:227)
+  arg-sha: 56bcc07cd6043deabce22110aab838f795afe361dea888c67998ee3741bfed5d
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-amount-negative  expect=reject artifact=reject
+  why: source rejects: a negative amount_lovelace fails amount_lovelace > 0 (utils.ak:227)
+  arg-sha: b92d94764d5828c62834022a7a8f20d47099db95049cd1be572442481f6bc547
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-empty-payouts  expect=reject artifact=reject
+  why: source rejects: expect [payout, ..rest_payouts] = payouts fails on an empty payout list (utils.ak:208)
+  arg-sha: 9f436094230dc1f4a65c5ab83c0c774018ee6570475b4b62a833cf28a2135559
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-no-outputs  expect=reject artifact=reject
+  why: source rejects: expect [first_output, ..rest_outputs] = outputs fails with no outputs (utils.ak:203)
+  arg-sha: 35b907b893a9ecae5429db01175136698a011909bf699a8ba21f4ca20a00c3af
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-two-payouts-one-output  expect=reject artifact=reject
+  why: source rejects: each payout needs its own output: check_payouts_aux finds no second output (utils.ak:243)
+  arg-sha: 785560d02f36025ae7a0d3dda451d7b8e80cdc8bf7b50caaa448228696334b8c
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-fee-shaped-outputs  expect=reject artifact=reject
+  why: source rejects: an authorizer signed but the outputs are shaped for the fee path: the first output is the marketplace address, not the first payee (utils.ak:215)
+  arg-sha: 9c737f50979bf759a9e0581a0e6f9e3bbe809fc0c45a5ffc886c573391c3eada
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-discount-datum-address-malformed  expect=reject artifact=reject
+  why: source rejects: the datum argument must cast to Datum, whose payout carries an Address: Constr 7 is none (ask.ak:13-20, ask.ak:34-35)
+  arg-sha: 83e02e9de139ee5250c5a9ba8eac6d18055092989b21ee392f5964f9e0199fb3
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-buy-redeemer-offset-not-int  expect=reject artifact=reject
+  why: source rejects: Buy { payout_outputs_offset: Int } is cast strictly: a ByteArray offset is no Redeemer (ask.ak:24-30)
+  arg-sha: ce6e0bb47282c6913a09a13b593d2fbfd781e5a404ebe5ddb8349fbbe34fdcf1
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-fee-exact  expect=accept artifact=accept
+  why: source accepts: no authorizer: the marketplace output holds exactly the fee 49000000*50/49/50 = 1000000 and the payout follows (ask.ak:70-84, utils.ak:81-108)
+  arg-sha: e13634a4b9ac5618e0c6091f20337a31f8ef1ebeaba9172ac9f12a043e9a5bae
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-fee-overpaid  expect=accept artifact=accept
+  why: source accepts: quantity >= marketplace_fee: a larger marketplace output passes (utils.ak:98-106)
+  arg-sha: e2d1467c599fa51a387725fb011b10aec9416253a85d15fce17c4d229eb1d518
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-fee-stranger-signer  expect=accept artifact=accept
+  why: source accepts: a signature that is not an authorizer leaves the fee path: the fee is enforced and met (ask.ak:59-61)
+  arg-sha: b04a651e88efa12f957e03b23f123191a3d027021217000edb053315922c88d3
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-fee-floor-rounds-down  expect=accept artifact=accept
+  why: source accepts: payouts_sum 100: 100*50/49 = 102, 102/50 = 2 with truncating division, so a fee of 2 suffices (ask.ak:72-80)
+  arg-sha: 9afffb29afe54e4e8438c5c46a131fd39ec31b322401d062ccbe00330d9636c6
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-fee-offset-2  expect=accept artifact=accept
+  why: source accepts: the marketplace output sits at the offset, after two skipped outputs (ask.ak:50-55, ask.ak:70)
+  arg-sha: 57a3804d179fd7f8234f2e5db1ea0849f4521314725e80f3f2a20aee35fdf996
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row acc-fee-two-payouts-on-sum  expect=accept artifact=accept
+  why: source accepts: the fee is computed on the sum of both payouts, 49000000 (ask.ak:70-76)
+  arg-sha: 2043f1b669c936d7157b1b0b6ddeba182a180e726ea1fa75319fdcdbbf95ec99
+  default=accept o1=accept OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-one-short  expect=reject artifact=reject
+  why: source rejects: the marketplace output holds 999999 < the fee 1000000 (utils.ak:105-107)
+  arg-sha: 2390713e4dbfccd1736aee59b1c46d365a14f3689e6f08dd59f021fb8197ce3a
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-sum-100-one  expect=reject artifact=reject
+  why: source rejects: payouts_sum 100 needs a fee of 2: a marketplace output of 1 fails (ask.ak:72-80, utils.ak:105-107)
+  arg-sha: 0da40ecddb553aa555fc10583b05a53e3b3ba3a9db3276ec26b8709a4e2b82f7
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-no-tag  expect=reject artifact=reject
+  why: source rejects: the marketplace output carries NoDatum, not the tag: datum_check fails (utils.ak:85-88)
+  arg-sha: ce44b97a1c4f4ab11f4a257e1cd176bd11bc46cf341a1eee0eda67e5c6f828af
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-wrong-tag  expect=reject artifact=reject
+  why: source rejects: the marketplace output carries the tag of another reference: datum_check fails (utils.ak:85-88)
+  arg-sha: e019df8759a4725d8b52dcb9b700edb42a18549d5b45fe57086f389e0a47f96e
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-tag-as-hash  expect=reject artifact=reject
+  why: source rejects: the tag as a datum hash on the marketplace output is not InlineDatum(tag) (utils.ak:85-88)
+  arg-sha: ed5af97eb3fda271973f22e873d20aabd9f87e666a72bcbb7593690be702e24e
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-wrong-address  expect=reject artifact=reject
+  why: source rejects: the marketplace output is at a key address, not marketplace_addr() (utils.ak:91, constants.ak:10-15)
+  arg-sha: c535ff988effabb909e7037fd63a3349f45fd92bf3a402f8c3ecaae024ab38be
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-no-stake  expect=reject artifact=reject
+  why: source rejects: the marketplace address without the inline stake script credential is not marketplace_addr() (constants.ak:10-15)
+  arg-sha: 7af627cef39f2b8c10b73072f07c675a38b97c38f95d6e5950efbc74f5924926
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-stake-is-key  expect=reject artifact=reject
+  why: source rejects: the stake credential is a key credential, not the marketplace stake script (constants.ak:10-15)
+  arg-sha: ab125e6c8a998b37c9cfc6becb7a5577ecec7f75032d396a89299fc962b5d113
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-stake-pointer  expect=reject artifact=reject
+  why: source rejects: a Pointer stake reference is not the inline stake script credential (constants.ak:10-15)
+  arg-sha: 3dd28b9a85590d5792f3b08fc4bdbf4e11f99a51b44571afb062bbb15c9b3ec3
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-other-script  expect=reject artifact=reject
+  why: source rejects: another payment script hash with the right stake credential is not marketplace_addr() (constants.ak:7-15)
+  arg-sha: ca5d712cc8090f6d31fb6771aa2df7d0a647aa373ea93d49995f72fcc9b094c6
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-payout-has-tag  expect=reject artifact=reject
+  why: source rejects: in the fee path the payout outputs must hold NoDatum, the tag sits on the marketplace output (ask.ak:70-72, utils.ak:247)
+  arg-sha: 510077c038c1a5521abea97670b3005040e3477b8bf75144b328632104291484
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-payout-one-short  expect=reject artifact=reject
+  why: source rejects: quantity >= amount_lovelace fails, the payout output holds 48999999 < 49000000 (utils.ak:267)
+  arg-sha: 887c3f77e7c8f4ceb3213046dbeda4ba78939de132a39d8071ff57d3b0943ab2
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-only-market-output  expect=reject artifact=reject
+  why: source rejects: no payout output follows the marketplace output: expect [first_output, ..] fails on rest_outputs (ask.ak:70-72, utils.ak:203)
+  arg-sha: dbb6a786be3e823e4eeee8616d2b0da55adf8c0d872aa220a5fa6ee62bc98d8e
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-second-asset  expect=reject artifact=reject
+  why: source rejects: the marketplace output holds a second policy: expect [(policy, tokens)] fails (utils.ak:93)
+  arg-sha: e09336a9a4be84a0d9089b32279a2872a27a83fc4f6c5910d9b7320ecdeaf4e3
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-two-payouts-below-rate  expect=reject artifact=reject
+  why: source rejects: a fee of 999999 is below the rate on the payout sum 49000000 (ask.ak:70-76)
+  arg-sha: 9d4eec0b632b7cc84726b04e5e4f8aae6e066832d751f1cee72e052606a80b2c
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-market-not-leading  expect=reject artifact=reject
+  why: source rejects: the first payout output must be the marketplace output: here the payee comes first (ask.ak:70, utils.ak:215)
+  arg-sha: 706ebd984185f1f384bb67777c7f55391ee2bef451dc631732c002366312a56e
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-discount-shaped-outputs  expect=reject artifact=reject
+  why: source rejects: no authorizer signed but the outputs are shaped for the discount: the tag sits on the payee, no marketplace output follows (ask.ak:70-84)
+  arg-sha: 19da388df05bd19f6d18565566ab9b8b243631f205bfb118630c03e4a684b500
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-empty-payouts  expect=reject artifact=reject
+  why: source rejects: check_payouts expects a first payout: an empty payout list fails (utils.ak:208)
+  arg-sha: 7737908974966d5d25213c364435c2493ee0dd171e4732838a658117f1383b4c
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+row rej-fee-negative-offset  expect=reject artifact=reject
+  why: source rejects: a negative offset fails in find_payout_outputs (utils.ak:36-45)
+  arg-sha: 1b509e9d0973cbe3e5209fe7d8205974aaa04bdaf07e56843aebf2be9fedc97c
+  default=reject o1=reject OK
+  encode: Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)
+rows_tested=75 accepts_matched=22 rejects_matched=53
 
 RESULT: CLAIM-VERIFIED

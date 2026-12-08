@@ -1,14 +1,346 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-131-littercoin.log
 unit: CU-131-littercoin  corpus-row: CC-0131
-oracle: {"blob_sha": "a1a2f61b3866b17dd679db94dedd43630ef0cca3", "commit": "1e5a9a71d27d493292766601f76a2118124a4fac", "note": "AddAda/Mint/Burn arms of main (lcValidator.hl:65-160); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "src/lcValidator.hl", "repo": "lley154/littercoin", "sha256": "85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 169, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 169, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "a1a2f61b3866b17dd679db94dedd43630ef0cca3", "commit": "1e5a9a71d27d493292766601f76a2118124a4fac", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts read from the pinned lcValidator.hl, not from an executed original", "path": "src/lcValidator.hl", "repo": "lley154/littercoin", "sha256": "85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 1681 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2947 backend warnings [BE-UPLC-STRUCT-W]
+row acc-addada-honest  expect=accept artifact=accept
+  why: accept: AddAda; one output locked at the validator holds exactly the thread token and the new 5000000 ada (LCV1, :79), 3000000 ada were added (LCV2, :80) and exactly 3 donation rewards were minted (LCV3, :81)
+  arg-sha: ea7bae65251fc787c7daf4c72b2ef6e8983661a2abdca525b6802376b9367e9e
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-addada-minimum  expect=accept artifact=accept
+  why: accept: exactly 2000000 added mints 2 rewards (:72,80-81)
+  arg-sha: 444665bbb0f126379b686f87bbb949f9e31bfb8bb0587fd21f1533d669802874
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-addada-rewards-round-down  expect=accept artifact=accept
+  why: accept: 2999999 added gives 2999999 / 1000000 = 2 rewards (quotient, :72)
+  arg-sha: af837b6ccf408cb18cbab68cbaef936868d93ffd8576501387534da7bb2e5ff2
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-addada-other-outputs-ignored  expect=accept artifact=accept
+  why: accept: outputs not locked at the validator are not inspected (:62)
+  arg-sha: 9940535457ec8e09dab4fafb96d8b7d4ada6b5b787066fcfa92b6c2c1d30b9f7
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-addada-staking-part-still-locked  expect=accept artifact=accept
+  why: accept: outputs_locked_by tests the script credential only; a staking part is ignored (:62)
+  arg-sha: 9edf3525ffc36852e3fe7fb7f8ef44d5efd6efbeaae2ac70ab97a24508c7ed63
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-addada-lc-field-free  expect=accept artifact=accept
+  why: accept: AddAda reads only adaAmount; the littercoin count may change arbitrarily (:70-81)
+  arg-sha: 146a489c78167b192d8308b51b701bb5e013fbc548554630c6f76e5a208e349c
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-add-below-minimum  expect=reject artifact=reject
+  why: reject: 1999999 ada added is below minAda (LCV2, :80)
+  arg-sha: a466c853ebfbc1efc6aa7791d7c8059db68f1bcf527570b85853690bc92b7947
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-rewards-too-few  expect=reject artifact=reject
+  why: reject: 3000000 added needs exactly 3 rewards, 2 minted (LCV3, :81)
+  arg-sha: 66552ae91757e277cb8e1780aa8bd52ba0f05a2a65ca2f1323b74be3b2ffc91c
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-rewards-too-many  expect=reject artifact=reject
+  why: reject: 4 rewards minted for 3000000 added (LCV3, :81)
+  arg-sha: 3edd99fa7d47311643ffbccb1814e25d92113d96bd374c4e2977a4ca37ee3bd7
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-no-rewards  expect=reject artifact=reject
+  why: reject: nothing minted but 3 rewards are due (LCV3, :81)
+  arg-sha: 03f4b1686998f845f47833baa2e21e2bf35ad8ce4533789d454e978ae430f3e1
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-rewards-plus-extra-mint  expect=reject artifact=reject
+  why: reject: tx.minted == Value::new(...) is exact, a second minted asset breaks it (LCV3, :81)
+  arg-sha: f5928582a9d0991c4c69472d051a56a4f0542762356029a5a3ae3d3ccd1392ca
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-wrong-rewards-name  expect=reject artifact=reject
+  why: reject: the rewards asset class has the name 'Donation Rewards Littercoin' (:42-47,81)
+  arg-sha: e128e00d5a4a927e2810167e6726fcd52e2e2f93ebaa7107e15984b53f592f79
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-output-lacks-thread-token  expect=reject artifact=reject
+  why: reject: the locked value must contain the thread token (LCV1, :79)
+  arg-sha: 3628272f68c348ce0fc5adb6fa70be53314b9234b60630cdfdb032355f680658
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-output-extra-token  expect=reject artifact=reject
+  why: reject: value_locked_by must equal ttVal + lovelace exactly (LCV1, :79)
+  arg-sha: 8be2a0c8cd85db111dac60d0d5464b56bbd8386266a28de39265b6e4eef96889
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-output-ada-differs-from-datum  expect=reject artifact=reject
+  why: reject: the output holds 5000001 ada but the datum says 5000000 (LCV1, :71,79)
+  arg-sha: 1e65b76ef8fd8c78a8469f88e05ed174520da9ce08937f4962b256c9e37e0c67
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-two-locked-outputs  expect=reject artifact=reject
+  why: reject: txOutputs.length == 1 fails (LCV5, :66,85-87)
+  arg-sha: e3b5b352d8611a9598651d31494b38b1b2bd7dfc182741dcf1ed4c59d101fd53
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-no-locked-output  expect=reject artifact=reject
+  why: reject: no output locked at the validator (LCV5, :66,85-87)
+  arg-sha: 9d94a6bbd4663f66c7bcfc8d750a25a5937cb1caa0554d41a3f5e21c23992019
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-datum-hash-output  expect=reject artifact=reject
+  why: reject: the continuing output must carry an inline datum (LCV4, :67-68,83)
+  arg-sha: 180840adb15e9a21a660270d7a07acf21383a73ff16a203afcc19be60d6ea8cc
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-no-datum-output  expect=reject artifact=reject
+  why: reject: a datum-less continuing output is not Inline (LCV4, :83)
+  arg-sha: 94dfa362b5b8622310be6c0abea25571335f02f83145f16a165d8f8659aee800
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-addada-ada-decreased  expect=reject artifact=reject
+  why: reject: the ada in the datum must grow by at least minAda (:80)
+  arg-sha: 566eed18c7df44bbb97f2e2b88beb9bd547cd8de8975874b036402a1e2c53ba6
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-mint-honest  expect=accept artifact=accept
+  why: accept: Mint; ada unchanged (LCV6, :105), the locked value is the thread token and 5000000 ada (LCV7, :106), exactly 5 littercoin minted (LCV8, :107), the owner signs (LCV9, :108), 0 < 5 < 5000000 (LCV10, :109)
+  arg-sha: 549a8e42e4a7a87550e67321ebb144f93c9d20f8295e76596d54725a4a09ff6d
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-mint-one-littercoin  expect=accept artifact=accept
+  why: accept: the smallest mint, 1 littercoin (:109)
+  arg-sha: 454a08184efce129f9e348c0be55699e5c5cbc5007bb0e1a45a9cbd97dcdcba6
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-mint-upper-bound  expect=accept artifact=accept
+  why: accept: lcDatumAmt = adaAmount - 1 = 4999999 is still strictly below the ada (:109)
+  arg-sha: 5ea7f68c620b37d8821c083a5e1b133f297f689661a8515363019907bb902435
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-mint-extra-signers  expect=accept artifact=accept
+  why: accept: the owner among several signers (:108)
+  arg-sha: 2da1a176b0f7b706e2dc83a5bde798008ee23f2b7f4bda065f10fbaca605f281
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-not-signed  expect=reject artifact=reject
+  why: reject: the owner did not sign (LCV9, :108)
+  arg-sha: 6a31aa894edb4704fb5a32c9645435760822826fb958261a01c29608977510f1
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-other-signer  expect=reject artifact=reject
+  why: reject: a stranger's signature (LCV9, :108)
+  arg-sha: dc2108e74b7f8f8e021243ec75ca6784dd51c709f4b652ad9e826a9909f2ad32
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-ada-changed  expect=reject artifact=reject
+  why: reject: the datum's ada must not change (LCV6, :105)
+  arg-sha: 9ebed0845b1a2428ef8cea4c04379c47c69e974d71e89f366bbbd8a042cb7c33
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-amount-too-few  expect=reject artifact=reject
+  why: reject: 5 littercoin are due, 4 minted (LCV8, :107)
+  arg-sha: 44962e7f96bdb7f681baed7ecd19ebbf67d94051104086ee8e1c19de99b973b7
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-amount-too-many  expect=reject artifact=reject
+  why: reject: 6 minted for a datum increase of 5 (LCV8, :107)
+  arg-sha: 6e12ff74fe88e948e3d3cb499a8a96dd486111e4edb60be171d7ee269a10f86d
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-nothing-minted  expect=reject artifact=reject
+  why: reject: nothing minted, 5 are due (:107)
+  arg-sha: 31927165d465925e7b5450c871b49042f682644e2ac45c79070671a7a88ee4e3
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-extra-mint-entry  expect=reject artifact=reject
+  why: reject: the minted value must be exactly the littercoin (LCV8, :107)
+  arg-sha: 22371472d9179ee9b471fc9a101edd54b1d60d07ff9a2d76d717dc68547a396f
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-lc-not-increased  expect=reject artifact=reject
+  why: reject: lcDatumAmt = 0 fails 0 < lcDatumAmt (LCV10, :109)
+  arg-sha: 2f4a73e98554da01a829dc7fa5e34b52731bca7501dfedcc1856ada1480e57c5
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-lc-decreased  expect=reject artifact=reject
+  why: reject: a negative lcDatumAmt is not > 0 (LCV10, :109)
+  arg-sha: d4362d37eb0fa89365e300cf5de684c14b2940c47193a854485d909ea367d522
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-lc-reaches-ada  expect=reject artifact=reject
+  why: reject: lcDatumAmt must be strictly below the ada, 5000000 is not (LCV10, :109)
+  arg-sha: d37bd3edc901a3ddeef8b23091430947c51221897c752a3d9a4568c4177aa58e
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-thread-token-missing  expect=reject artifact=reject
+  why: reject: the locked value lacks the thread token (LCV7, :106)
+  arg-sha: 4007786744e966bbfe9be8fd0df3a01c5fac65b0f085afbb95762c7f76bf0ce0
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-wrong-asset-minted  expect=reject artifact=reject
+  why: reject: the littercoin asset class is (lcMph, 'Littercoin') (:34-39,107)
+  arg-sha: 966fb609ae880a347785e86bc1144b163a0434862c5e512a14d26ddfceb561fb
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-two-locked-outputs  expect=reject artifact=reject
+  why: reject: txOutputs.length == 1 (LCV12, :90,113-115)
+  arg-sha: 14a67a5fa827d17eef8628a0697e0dcb735c5a0aec5e43179d641d76cc74682c
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-mint-datum-hash-output  expect=reject artifact=reject
+  why: reject: a non-inline continuing datum (LCV11, :91-92,111)
+  arg-sha: 59a72fb4bf8795cba1a59ae06f511bf0e32c5a9bec69e763d4bc390bde367ea3
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-honest  expect=accept artifact=accept
+  why: accept: Burn; ratio 10000000 / 10 = 1000000, 3 burned so adaWithdraw = 3000000 = the ada removed from the datum (LCV15, :147), the burn value is -3 (LCV16, :148), two merchant outputs: minAda + merchant token, then 3000000 (LCV17-19, :149-151), thread token stays (LCV20, :152), owner signs (LCV21, :153)
+  arg-sha: b128f02434601c152ac9a0e45155af3db3cf90c71ce8075a93f8f1b327f63fa8
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-ratio-rounds-down  expect=accept artifact=accept
+  why: accept: datum ada 10000001 gives ratio 10000001 / 10 = 1000000 (quotient), the withdraw is still 3000000 (:126-127)
+  arg-sha: 57627b7f10a7695f16fee61ec9e940fe2dafcfa713e6efa23e090d77fd147a68
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-other-outputs-interleaved  expect=accept artifact=accept
+  why: accept: merchant outputs are the first and second sent to the merchant key, other outputs may sit between (:130,150-151)
+  arg-sha: d88301589d49224ddeecb76ee0543b27d31588d75a0ca2ad012567cc62eda775
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-other-merchant-and-token  expect=accept artifact=accept
+  why: accept: merchant key and token name come from the redeemer (:129-135)
+  arg-sha: cdc49b44c25ab17a9262a269d9c170b0feadcb2103259c5ca7f75431bf8057e8
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-negative-lc-datum-quotient  expect=accept artifact=accept
+  why: accept: Int / is quotientInteger (truncation): datum 10000000 / -3 = -3333333, 2 'burned' with a negative count gives lcDatumAmt -2 and adaWithdraw 6666666, matching the ada removed (:126-127,147)
+  arg-sha: 80a77b3c9c7743b3527fe1aec512114c6ad7aa4b720e0013b9eda5dfb91ca33e
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-negative-lc-datum-floored  expect=reject artifact=reject
+  why: reject: the same shape with the floored ratio -3333334 (6666668 withdraw / 3333332 ada left) fails because Helios divides with quotientInteger (:126-127,147)
+  arg-sha: 9f1a590742f3e9537ec62abc93d16a43209b6a6629a3e142d53cd03bb9803880
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-not-signed  expect=reject artifact=reject
+  why: reject: the owner did not sign (LCV21, :153)
+  arg-sha: 21cea2aaf4c4014332e42ffcba15a252cec71610c48f1f2a42883a2005d1b2e5
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-withdraw-mismatch  expect=reject artifact=reject
+  why: reject: ada removed from the datum 3000001 != adaWithdraw 3000000 (LCV15, :147)
+  arg-sha: 900404d14c1563ec1a42e9d280973d476a0b05a84f22d953ca0528e8f31c8597
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-withdraw-below-min  expect=reject artifact=reject
+  why: reject: adaWithdraw 1000000 < minAda (LCV14, :146)
+  arg-sha: 55a692d5056df33aae658146a3a81473ce8ba521fd8c7ca0c83d0cde6b60ca42
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-remaining-ada-below-min  expect=reject artifact=reject
+  why: reject: the datum ada after the burn, 1000000, is below minAda (LCV13, :145)
+  arg-sha: 350a17189f51367eef4c55d731a4d333928af81e1e107dc0beb3aa13fe5e5bc2
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-burn-too-little  expect=reject artifact=reject
+  why: reject: -3 are due, only -2 burned (LCV16, :148)
+  arg-sha: e7be2678d58e80661e3987290e6451998ea2b27dd38d3a0b1c3d0f04babbc331
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-burn-too-much  expect=reject artifact=reject
+  why: reject: -4 burned for a datum decrease of 3 (LCV16, :148)
+  arg-sha: 146fa76898e79204f0330c5c1663863ceab2a4ae69d6af6612ac79785b271a5a
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-mint-instead-of-burn  expect=reject artifact=reject
+  why: reject: a positive mint is not the burn value (LCV16, :125,148)
+  arg-sha: 4e68e5eb656c95a3570917e56c5bfaa92543db2c1a6fbc28c777d845fc4e39d0
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-extra-mint-entry  expect=reject artifact=reject
+  why: reject: the minted value must be exactly the burn (LCV16, :148)
+  arg-sha: eb32d904c6fbf0722a9707ee85c1f726606bff3d4ab8acc69b704504b05dd360
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-one-merchant-output  expect=reject artifact=reject
+  why: reject: merchOutTxs.length >= 2 fails (LCV17, :149)
+  arg-sha: 447c6e64b5ff2fc165879dacf363e17908e38924411b349a34df75b39d12eb9f
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-merchant-token-missing  expect=reject artifact=reject
+  why: reject: the first merchant output must be exactly minAda + the merchant token (LCV18, :150)
+  arg-sha: 8b39373cfe6a67ac753f583a80813780067fcaae185d2676841fbec180c2ebef
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-merchant-first-output-more-ada  expect=reject artifact=reject
+  why: reject: Value == is exact, 2000001 ada != minAda (LCV18, :150)
+  arg-sha: bbd7233496c343d332443354c7daf7609b2558294aefb7c10bb0f4ae4687fab9
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-merchant-outputs-swapped  expect=reject artifact=reject
+  why: reject: the withdraw output must be the second merchant output, not the first (LCV18-19, :150-151)
+  arg-sha: fdbe73540a56dcc0a6fabd8797cf43a71f8b4d8b6f6491211f557f90f516ba91
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-withdraw-output-short  expect=reject artifact=reject
+  why: reject: the second merchant output holds 2999999, not adaWithdraw (LCV19, :151)
+  arg-sha: b704fb653eeca814f3d964377532ad17f875faad44d6d71a0eca8d5b9a237400
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-withdraw-output-with-token  expect=reject artifact=reject
+  why: reject: the second merchant output must be lovelace only (LCV19, :151)
+  arg-sha: a8c12dae7ce81774f4e72f76ee924db743b9fcae1aa950fa42d85d901b85e2ec
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-merchant-token-wrong-policy  expect=reject artifact=reject
+  why: reject: the merchant token is under the fixed merchant policy (:50-51,135)
+  arg-sha: 3935f6d048811a0dc7838c598bfd20e86b9b0c9c8d47e30f1c88274db94132cf
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-thread-token-not-returned  expect=reject artifact=reject
+  why: reject: the locked value must keep the thread token (LCV20, :152)
+  arg-sha: 05eaeb1ae1d35d46fb168267577f6220dcc5a1411a651af3dc4e4681bb64b060
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-merchant-outputs-at-wrong-key  expect=reject artifact=reject
+  why: reject: outputs_sent_to the redeemer's key finds none (LCV17, :129-130,149)
+  arg-sha: 303591e2a6ad5e40a43dc252184b2a1106d92f871f20796e8ab91ee86584399f
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-zero-datum-lc  expect=reject artifact=reject
+  why: reject: datum.get_ratio divides by lcAmount = 0, an error (:126)
+  arg-sha: 18f80565982b7c7d878b4a4576d03cf9ae200f5f12699771f6aa8f7c4844b34b
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-two-locked-outputs  expect=reject artifact=reject
+  why: reject: txOutputs.length == 1 (LCV23, :118,157-159)
+  arg-sha: deaca46acd6ddef076dd65c6c995444b777bda7b7672c318da322701e80b6319
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-burn-datum-hash-output  expect=reject artifact=reject
+  why: reject: a non-inline continuing datum (LCV22, :119-120,155)
+  arg-sha: f2c878149a3d8c046c8f6d0daf0c4af58cb90329efa79907ab178b7d7cc10164
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row rej-minting-purpose  expect=reject artifact=reject
+  why: reject: ctx.get_current_validator_hash fails outside a spending purpose (:60)
+  arg-sha: a7433de3255c0389a45333879db3687aee252b3aac211ca02c214a5f7c009acf
+  default=reject o1=reject OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-third-merchant-output-repeats-first  expect=accept artifact=accept
+  why: source accepts: only get(0) and get(1) of the outputs sent to the merchant key are read (lcValidator.hl:150-151); a third merchant output equal to the first is ignored
+  arg-sha: 88f2ff9975b0ab011d5ac852a95c0b8e99ff2fe89031f4754c1028e652754824
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+row acc-burn-third-merchant-output-repeats-second  expect=accept artifact=accept
+  why: source accepts: only get(0) and get(1) of the outputs sent to the merchant key are read (lcValidator.hl:150-151); a third merchant output equal to the second is ignored
+  arg-sha: 41f1f23de0123ae2eaea5f73f6daae6b18441718431e105316fd7aade77b7634
+  default=accept o1=accept OK
+  encode: lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {
+rows_tested=67 accepts_matched=17 rejects_matched=50
 
 RESULT: CLAIM-VERIFIED

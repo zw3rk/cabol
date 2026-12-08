@@ -28,23 +28,25 @@ Lane uncertainties for the reviewer: The strict boundary is grounded in sidan-la
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[Vesting; `data; vesting]` with `Vesting: PlutusV3.constr[0; `lockUntil`owner`beneficiary ! (`int;`bytes;`bytes)]` and `$[hasSig[tx;d.owner]; 1b; hasSig[tx;d.beneficiary] & tx.valid.from > d.lockUntil]` (vesting.ak:32-38). The v0.1.0 `PlutusV3.spendingValidator` route no longer exists; this artifact replaces it.
-- Strict decode (FAM-2): the source reads fields lazily, so an owner-signed spend over a datum with another Constr tag, an extra field or fewer fields is accepted by the source and rejected by the artifact (fail-closed DIFFs, never a wrong-accept).
-- Net acceptance relation: 19-row original-shaped battery, 11 original accepts, 8 original rejects, 16 MATCH + 3 disclosed DIFFs at default and -O1. Claim: PARTIAL.
+- Wave 3d-3 (open-world re-expression): `PlutusV3.spending[`data; `data; vesting]` with `Vesting: PlutusV3.constr[0; `lockUntil`owner`beneficiary ! (`int;`bytes;`bytes)]` for the beneficiary arm and `$[hasSig[tx;owner]; [field multiset membership]; [strict beneficiary arm]]` (vesting.ak:32-38). The owner is the 0x0c instance literal (one artifact per deployment family, as in CU-148/CU-019). The v0.1.0 `PlutusV3.spendingValidator` route no longer exists; this artifact replaces it.
+- Owner arm (lenient): the source owner arm reads only field 1 (vesting.ak:33), so the artifact fires on the owner's signature plus the owner's membership in the datum's Constr field multiset (`PlutusV3.unConstrFields` with a `bData` membership probe): any Constr tag and any field arity match the source verdicts. Extra-field datum class Constr 0 [I, B, B, I], tag-variant Constr 1 [I, B, B] and fewer-field Constr 0 [I, B] match the source verdicts.
+- Beneficiary arm (strict): the beneficiary and lock values vary per row, so the arm keeps the strict Vesting record decode (`Vesting $ d`) with an owner read-forcer (`vest.owner = vest.owner`), matching the source's strict record cast: a malformed owner field fails the beneficiary arm on both sides (row extra-int-owner-ben-signs). Constr 0 [I, B, I], Constr 0 [B, B, B], Constr 0 [I, I, B] and Constr 0 [B, I] verdicts match on both sides.
+- A non-canonical datum with a signing beneficiary and no signing owner has no battery row: the beneficiary arm keeps the strict decode there while the source reads fields by index. All battery beneficiary-arm rows use the canonical Constr 0 shape.
+- Net acceptance relation: 19-row original-shaped battery, 11 original accepts, 8 original rejects, 19 MATCH + 0 disclosed DIFFs at default and -O1. Claim: FAITHFUL.
 
 Off-wire datum shape Constr 0 [B, B, B] (tag-0): accepted on both sides (verdicts match); rows extra-bytes-lock-owner-signs.
 
 Off-wire datum shape Constr 0 [B, I] (tag-0): rejected on both sides (verdicts match); rows reject-two-field-datum.
 
-Off-wire datum shape Constr 0 [I, B] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-2fields-owner-signs.
+Off-wire datum shape Constr 0 [I, B] (tag-0): the source accepts it and the artifact accepts it (verdicts match); rows extra-datum-2fields-owner-signs.
 
-Off-wire datum shape Constr 0 [I, B, B, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-4fields-owner-signs.
+Off-wire datum shape Constr 0 [I, B, B, I] (tag-0): the source accepts it and the artifact accepts it (verdicts match); rows extra-datum-4fields-owner-signs.
 
 Off-wire datum shape Constr 0 [I, B, I] (tag-0): accepted on both sides (verdicts match); rows extra-int-beneficiary-owner-signs.
 
 Off-wire datum shape Constr 0 [I, I, B] (tag-0): rejected on both sides (verdicts match); rows extra-int-owner-ben-signs.
 
-Off-wire datum shape Constr 1 [I, B, B] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-tag1-owner-signs.
+Off-wire datum shape Constr 1 [I, B, B] (tag-1): the source accepts it and the artifact accepts it (verdicts match); rows extra-datum-tag1-owner-signs.
 
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 

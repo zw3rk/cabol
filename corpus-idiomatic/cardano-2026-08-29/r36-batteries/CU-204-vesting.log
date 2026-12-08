@@ -1,14 +1,106 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-204-vesting.log
 unit: CU-204-vesting  corpus-row: CC-0204
-oracle: {"blob_sha": "fbae6f3e668fc72f1b62abfeae17e0177a7e192c", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "converted form refuses instead of shipping the guard-free path", "path": "vesting/contracts/vesting.hl", "repo": "lley154/helios-examples", "sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 85, column 38: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 85, column 38: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "fbae6f3e668fc72f1b62abfeae17e0177a7e192c", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "vesting/contracts/vesting.hl", "repo": "lley154/helios-examples", "sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 56 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 105 backend warnings [BE-UPLC-STRUCT-W]
+row acc-cancel-before-deadline  expect=accept artifact=accept
+  why: source accepts: now < datum.deadline and the creator signed (vesting.hl:21-24)
+  arg-sha: 8721771c9cac4ae372c7a7fd4d4b4fac9c73192dd80fe74d68418d2af48191d1
+  default=accept o1=accept OK
+  encode: source accepts: now < datum.deadline and the creator signed (vesting.hl:21-24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row acc-cancel-extra-signer  expect=accept artifact=accept
+  why: source accepts: is_signed_by only needs the creator among the signatories (vesting.hl:24)
+  arg-sha: f1ebbc433bcd59b0dcc05457f75a2b14c534ab966559ac8c59ab0f03e7c5920a
+  default=accept o1=accept OK
+  encode: source accepts: is_signed_by only needs the creator among the signatories (vesting.hl:24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row acc-cancel-last-tick-before  expect=accept artifact=accept
+  why: source accepts: now == deadline - 1 is still before the deadline (vesting.hl:21)
+  arg-sha: bcefa49e907e1fce6c84557d5b5719014b13811964391b6616925cb49cd708fa
+  default=accept o1=accept OK
+  encode: source accepts: now == deadline - 1 is still before the deadline (vesting.hl:21); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row acc-claim-after-deadline  expect=accept artifact=accept
+  why: source accepts: now > datum.deadline and the beneficiary signed (vesting.hl:28-31)
+  arg-sha: 375c0b96ef6908ee19d0f32efaf162eb55f447edfae1547f5ca68dffbbfa617d
+  default=accept o1=accept OK
+  encode: source accepts: now > datum.deadline and the beneficiary signed (vesting.hl:28-31); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row acc-claim-far-after  expect=accept artifact=accept
+  why: source accepts: any now past the deadline passes the Claim time check (vesting.hl:28)
+  arg-sha: 34f73402c050289a5383d4f1279833d512d0b960bd52a80a195a58a3bca11f89
+  default=accept o1=accept OK
+  encode: source accepts: any now past the deadline passes the Claim time check (vesting.hl:28); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-cancel-at-deadline  expect=reject artifact=reject
+  why: source rejects: now == deadline fails now < datum.deadline (vesting.hl:21)
+  arg-sha: 1d32f643e2fd45bd5fa2d1a4991af47da7e76c5d24d67a42698121b54fd85bc8
+  default=reject o1=reject OK
+  encode: source rejects: now == deadline fails now < datum.deadline (vesting.hl:21); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-cancel-after-deadline  expect=reject artifact=reject
+  why: source rejects: now past the deadline fails now < datum.deadline (vesting.hl:21)
+  arg-sha: 2d33d91a59c7901f9ab7eb2c38efdda365fc13d4617b3ca897a928bbf07af520
+  default=reject o1=reject OK
+  encode: source rejects: now past the deadline fails now < datum.deadline (vesting.hl:21); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-cancel-unsigned  expect=reject artifact=reject
+  why: source rejects: no signature, tx.is_signed_by(datum.creator) is False (vesting.hl:24)
+  arg-sha: 14a0e3e598387f6ac8f744ae00e6a9c124e7b87ccb28d4cd3ccfa7baed418326
+  default=reject o1=reject OK
+  encode: source rejects: no signature, tx.is_signed_by(datum.creator) is False (vesting.hl:24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-cancel-beneficiary-signs  expect=reject artifact=reject
+  why: source rejects: Cancel needs the creator, the beneficiary key does not satisfy tx.is_signed_by(datum.creator) (vesting.hl:24)
+  arg-sha: 382c2f4ebc57938635dd7dfb4351fe45aa4ef8e97df64bde21e6a8c457cc0257
+  default=reject o1=reject OK
+  encode: source rejects: Cancel needs the creator, the beneficiary key does not satisfy tx.is_signed_by(datum.creator) (vesting.hl:24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-claim-at-deadline  expect=reject artifact=reject
+  why: source rejects: now == deadline fails now > datum.deadline (vesting.hl:28)
+  arg-sha: 0b2b25517ed4da08ded557a769222abed86612d1c223f36521a6d72132921ac5
+  default=reject o1=reject OK
+  encode: source rejects: now == deadline fails now > datum.deadline (vesting.hl:28); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-claim-before-deadline  expect=reject artifact=reject
+  why: source rejects: now before the deadline fails now > datum.deadline (vesting.hl:28)
+  arg-sha: f9985e817239b36942878cda308520ab079d4c55582d36727c9bffce8087d375
+  default=reject o1=reject OK
+  encode: source rejects: now before the deadline fails now > datum.deadline (vesting.hl:28); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-claim-unsigned  expect=reject artifact=reject
+  why: source rejects: no signature, tx.is_signed_by(datum.beneficiary) is False (vesting.hl:31)
+  arg-sha: 9a273f5136aa8479b82f171bca8e2d3f76bbddba01db0926c90a5be3edd5739e
+  default=reject o1=reject OK
+  encode: source rejects: no signature, tx.is_signed_by(datum.beneficiary) is False (vesting.hl:31); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-claim-creator-signs  expect=reject artifact=reject
+  why: source rejects: Claim needs the beneficiary, the creator key does not satisfy tx.is_signed_by(datum.beneficiary) (vesting.hl:31)
+  arg-sha: ab7182b04c58c0d769075bf106b2519c5b1ae4d80f3508ce95507187bf6bd1ed
+  default=reject o1=reject OK
+  encode: source rejects: Claim needs the beneficiary, the creator key does not satisfy tx.is_signed_by(datum.beneficiary) (vesting.hl:31); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-unbounded-lower-cancel  expect=reject artifact=reject
+  why: source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)
+  arg-sha: 78233527910b98c99003c5925e507203ea149ee00030107ea060420a6a270b90
+  default=reject o1=reject OK
+  encode: source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-unbounded-lower-claim  expect=reject artifact=reject
+  why: source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)
+  arg-sha: f6cfb9ce05e02bbcf1f9da7e534b1ac458841cb8c7487202af7b7fa2969f3a44
+  default=reject o1=reject OK
+  encode: source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-cancel-short-datum  expect=reject artifact=reject
+  why: source rejects: a two-field datum list has no deadline field to read (source lines 6 and 21 of vesting.hl)
+  arg-sha: 20bf032232baeb574b9412081586af9e4a78a022fc4ddd31072d3d7638ee5fe5
+  default=reject o1=reject OK
+  encode: source rejects: a two-field datum list has no deadline field to read (source lines 6 and 21 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-deadline-not-integer  expect=reject artifact=reject
+  why: source rejects: a byte-string deadline field fails the Time decode (source line 6 of vesting.hl)
+  arg-sha: fb5ae62a5eab84ab76ac70a26e4eece2404b74e1d7b58bcb6513d77ee6a7465a
+  default=reject o1=reject OK
+  encode: source rejects: a byte-string deadline field fails the Time decode (source line 6 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-no-datum  expect=reject artifact=reject
+  why: source rejects: a spend without a datum leaves main no datum argument (source line 14 of vesting.hl)
+  arg-sha: 4664872b165ed0199d3a0524bb9bae50101ee92898fe961c427db01bb5f112e2
+  default=reject o1=reject OK
+  encode: source rejects: a spend without a datum leaves main no datum argument (source line 14 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 14 of vesting.hl)
+  arg-sha: 5fb8560cee73ac5371fdda53f296a7100e4e6af6b35b5eba97d7fbae0e929fbb
+  default=reject o1=reject OK
+  encode: source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 14 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)
+rows_tested=19 accepts_matched=5 rejects_matched=14
 
 RESULT: CLAIM-VERIFIED

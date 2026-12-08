@@ -32,10 +32,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3d3c2 karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3c2 battery: 72-row, 16 original accepts, 56 original rejects, 72 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-053-cip-113-programmable-tokens-platform.log). Rows: 72 tested. Example accept row acc-insert-between-nodes; example reject row rej-insert-unsigned. Every verdict was re-derived from blacklist_mint.ak and its lib files and agrees with an independent Python transcription of the handler on all 72 rows.
+- (retired form, superseded w3d3c2) the former located refusal (KARD-E1008) is gone.
 
 ## cardalog
 

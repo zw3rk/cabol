@@ -1,14 +1,186 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-020-cardano-foundation-template-factory-scal.log
 unit: CU-020-cardano-foundation-template-factory-scal  corpus-row: CC-0020
-oracle: {"blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a live reason: per-policy token count over a value is not statable on the open-world surface.", "path": "factory/fullstack/scalus/Factory.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 112, column 62: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 112, column 62: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "factory/fullstack/scalus/Factory.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 200 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 359 backend warnings [BE-UPLC-STRUCT-W]
+row acc-create-valid  expect=accept artifact=accept
+  why: source accepts: seed consumed (Factory.scala:96), single qty-1 mint of blake2b_256(serialiseData(seed)) (Factory.scala:99-107), product output at the spending script with the NFT and matching inline datum, creator signed (Factory.scala:110-126); artifact renders every leg
+  arg-sha: 68fa520bdf14b510ec30283ca3585d4c0043e4515d38b55717cf4ed475817bb5
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-create-first-output-skipped  expect=accept artifact=accept
+  why: source accepts: find skips the first script-address output (its value lacks the NFT, Factory.scala:111-115) and checks the second, which is good (Factory.scala:110-126); artifact takes the first output matching address and NFT quantity
+  arg-sha: 76b8781209444339e88657d1f02a854be481631b212b2fb4b31d4a2a78ada3d0
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-wrong-name  expect=reject artifact=reject
+  why: source rejects: minted name is not blake2b_256(serialiseData(seed)), WrongTokenName (Factory.scala:106); artifact rejects at require(MintQty(Ctx.TxInfo, Mnt.Policy, Expected) = 1)
+  arg-sha: 549911bd73c9b3e43e2653e36bb0794e88d7ca904cf11233b07267297d88e1b1
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-wrong-qty  expect=reject artifact=reject
+  why: source rejects: minted quantity 2, MustMintExactlyOneToken (Factory.scala:107); artifact rejects at require(MintsExactlyOne(Ctx.TxInfo))
+  arg-sha: f108cf6e424dae9f2de612e81f459ad83b76d3b3682f58bba946230090216fe3
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-seed-not-consumed  expect=reject artifact=reject
+  why: source rejects: seed UTxO not consumed, SeedUtxoMustBeConsumed (Factory.scala:96); artifact rejects at require(SeedCount >= 1)
+  arg-sha: 987c906cd0f8d3be078e68190b7e5333d2b89c8bdc784e7229217fd1a75e569a
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-unsigned  expect=reject artifact=reject
+  why: source rejects: creator did not sign, CreatorMustSign (Factory.scala:125); artifact rejects at require(SignedBy(Ctx.TxInfo, ProdDatum.Creator))
+  arg-sha: e750d2a1955329038abeecc358786e6005972f0ee0e97324bd4a7e9e164a4dd5
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-wrong-signer  expect=reject artifact=reject
+  why: source rejects: an unrelated key signed, not the datum creator, CreatorMustSign (Factory.scala:125); artifact rejects at require(SignedBy(Ctx.TxInfo, ProdDatum.Creator))
+  arg-sha: 2fdaed9b609eca16165443466aef4860feb18257418d9280ed885ab408f737dc
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-wrong-tag  expect=reject artifact=reject
+  why: source rejects: product datum tag differs from the redeemer tag, DatumTagMismatch (Factory.scala:124); artifact rejects at require(ProdDatum.Tag = Tag)
+  arg-sha: f8ff4422d9e1cf04a2cd6062c7d37dd56455193ced2de209b6ffd6d1e1e9de1a
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-no-product-output  expect=reject artifact=reject
+  why: source rejects: no product output at the spending script, MissingProductOutput (Factory.scala:116); artifact rejects at require(ProdFound = 1)
+  arg-sha: e7dedd134f26a85ce513476ea7e0e9eb7539fca3208d990e1fe222c279699097
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-no-inline-datum  expect=reject artifact=reject
+  why: source rejects: product output carries no inline datum, MissingInlineDatum (Factory.scala:126); artifact fails closed decoding the inline datum
+  arg-sha: cf74ef685b132fb15e4f6ffeca76aed7054c0f0c2d5e87ba1d6ae7fbf7f5d68c
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-product-missing-nft  expect=reject artifact=reject
+  why: source rejects: the script-address output lacks the NFT, MissingProductOutput (Factory.scala:111-116); artifact rejects at require(ProdFound = 1)
+  arg-sha: 279392efc38db939df5d9b4f59ef530440e5014a472c68607cd8f01476acba75
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-second-token  expect=reject artifact=reject
+  why: source rejects: two token names under the policy, MustMintExactlyOneToken (Factory.scala:103-105); artifact rejects at require(MintsExactlyOne(Ctx.TxInfo))
+  arg-sha: cf88b87668b79d1e39134b1b65554f35332ada9841dd345d80bd7db3a796cd17
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-create-zero-mint  expect=reject artifact=reject
+  why: source rejects: no tokens minted for the policy, getOrFail NoTokensMinted (Factory.scala:102); artifact rejects at require(MintsExactlyOne(Ctx.TxInfo))
+  arg-sha: 2e82d34d5a642a077929c33117a8b7bd3ddac24c314eac92b2cc8213e8e0871b
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-destroy-burn-one  expect=accept artifact=accept
+  why: source accepts: exactly one token burned with quantity -1 under the policy (Factory.scala:150-154), name ignored; artifact renders the same count and quantity check
+  arg-sha: 7131ff5a2edb434f2a646218211d1794fa1af7de6583004ba8475e1acf2f3c8e
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-destroy-ignores-other-policy  expect=accept artifact=accept
+  why: source accepts: mints under other policies sit outside the own-policy tx mint map (Factory.scala:150-154); artifact filters entries by Mnt.Policy
+  arg-sha: ed4d90078a41b2dbc440fe5da8587ccdeaa66feb97ca5884ad0f54007a83b0a0
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-destroy-burn-two  expect=reject artifact=reject
+  why: source rejects: burned quantity -2, MustBurnExactlyOneToken (Factory.scala:154); artifact rejects at require(BurnQty = -1)
+  arg-sha: 9536bf838a97b9367660cc3fe2dbf6d80088c65c4c005084ca817383a35358e8
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-destroy-mint-one  expect=reject artifact=reject
+  why: source rejects: quantity +1 is a mint, not a burn, MustBurnExactlyOneToken (Factory.scala:154); artifact rejects at require(BurnQty = -1)
+  arg-sha: d65668c2ff28fcac8b1d72e01519abb4f2acdbf2736eeef5f810cdeeaaec565b
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-destroy-no-mint  expect=reject artifact=reject
+  why: source rejects: no tokens minted for the policy (Factory.scala:150); artifact rejects at require(MintCount = 1)
+  arg-sha: eb5c3b528f930074d49734f7be596263dbec04680b226e9600bc46b833b5364a
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-destroy-two-names  expect=reject artifact=reject
+  why: source rejects: two pairs under the policy, MustBurnExactlyOneToken (Factory.scala:152-154); artifact rejects at require(MintCount = 1)
+  arg-sha: 5c7cb025667b217f23478cdbd049fbe0684723e7e4d11d781baf7a6707d7f460
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-destroy-wrong-policy-only  expect=reject artifact=reject
+  why: source rejects: no tokens minted for the own policy (Factory.scala:150); artifact rejects at require(MintCount = 1)
+  arg-sha: a53722c90ebae93dbe6a38b11a7f0cd7fb7bff18e24d477f5f701145f4c3f7bc
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-spend-burn-creator-signed  expect=accept artifact=accept
+  why: source accepts: the creator signed (Factory.scala:179), ownInputValue has a Cons pair Nil for factoryPolicyId (Factory.scala:182-186), and burnQty is -1 (Factory.scala:190)
+  arg-sha: 98bc1b96905417e9fbde19075b2ea0041fa6134e7bd18b2995cd089cd724bc4b
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-spend-extra-input-and-tokens  expect=accept artifact=accept
+  why: source accepts: ownInputValue toSortedMap get factoryPolicyId only (Factory.scala:182-186), so foreign tokens and an unrelated input change nothing
+  arg-sha: e8bf88011db40ea01d1d58da993d86deca028e132a73f36f2301522108046324
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-spend-burn-with-foreign-mint  expect=accept artifact=accept
+  why: source accepts: tx.mint.quantityOf factoryPolicyId tokenName only (Factory.scala:189-190), a co-burned foreign token is ignored
+  arg-sha: 48bb7a66edd9a8f0b67f776977310468e5e8fe46ef285bc6b7d1318c707087f8
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row acc-spend-two-burns-one-matches  expect=accept artifact=accept
+  why: source accepts: the creator signed, ownInputValue has a single factory token, and quantityOf the input token name is -1; a second -1 burn of another factory-policy name in the same tx is not read (Factory.scala:179-190)
+  arg-sha: d9ac294662aa5dcc649dfe6d53a7827eaa5e5fd54df538c5e349b438f1cc88f6
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-unsigned  expect=reject artifact=reject
+  why: source rejects: creator did not sign, CreatorMustSign (Factory.scala:179)
+  arg-sha: 2ee458591fc7d0caf1db9b7da6f6046ede4b39ec945907f508d74186df681c79
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-wrong-signer  expect=reject artifact=reject
+  why: source rejects: only a stranger signed, the datum creator must (Factory.scala:179)
+  arg-sha: ee0cf0a20f4fe841604b6c6b04e2f0b721c56eb66ce05f3c79819ec21d1febb3
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-not-burned  expect=reject artifact=reject
+  why: source rejects: the factory NFT is not burned, burnQty is 0 (Factory.scala:189-190)
+  arg-sha: 0d4d71a115dcf4264d8585dfb8d8bd9985ba60d7946c2a8ffea5ea6b0064e3c2
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-burn-qty-two  expect=reject artifact=reject
+  why: source rejects: burnQty is -2, not -1 (Factory.scala:190)
+  arg-sha: 3fb85ed6cf4594863c241036f15cb93123c173e1c4a93d49baa369d093d60c59
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-mint-plus-one  expect=reject artifact=reject
+  why: source rejects: the token is minted not burned, burnQty is 1 (Factory.scala:190)
+  arg-sha: 2beec921c9b658e16e6bb7732a5b20c951d086e8af0bb5c6fadc33e5aa4126cb
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-burn-other-name  expect=reject artifact=reject
+  why: source rejects: the burned name is not the input token name, so quantityOf of the input token is 0 (Factory.scala:189-190)
+  arg-sha: 0d0439ebd2e3e936d5f3428e4e6b8c370d46e5ead5befffff3e6e09ba6d13938
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-burn-foreign-policy  expect=reject artifact=reject
+  why: source rejects: the burn is under a foreign policy, so quantityOf of the factory policy is 0 (Factory.scala:189-190)
+  arg-sha: 94cf05a6212ca598c666aa7093f8bc4c1be8fa0ccbf59c315d5cd6b16e198d1b
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-no-factory-token  expect=reject artifact=reject
+  why: source rejects: the own input value holds no factory policy entry, NoFactoryToken (Factory.scala:182-183)
+  arg-sha: 49f73dfc966f108826ed3c3ed93ce9b54447deb512553617e797c8d98b0a7e99
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-two-factory-tokens  expect=reject artifact=reject
+  why: source rejects: the own input holds two factory tokens, MustHaveExactlyOneFactoryToken (Factory.scala:184-186)
+  arg-sha: 296f7a8db0bf0489b316d249fe4d1217c69866dce781d177a33b40d6e97a7cda
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-spend-factory-token-other-policy  expect=reject artifact=reject
+  why: source rejects: the own input holds a token only under a foreign policy, NoFactoryToken (Factory.scala:182-183)
+  arg-sha: a7049ef95b3d1eed80144e899ff4cb72c5ffb1758908a57366cc14e1389a2191
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+row rej-rewarding-purpose  expect=reject artifact=reject
+  why: source rejects: the factory carries no rewarding endpoint; artifact dispatch has no Rewarding arm and fails closed
+  arg-sha: 12c953660835eb20dded7d1f3861d952eaf403454a70e29dde67f740e1106c73
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProductDatum Constr 0 [tag; creator] datum, FactoryAction Create Constr 0 / Destroy Constr 1 redeemer (Factory.scala:21-35); def: ProductDatum datum record derives FromData, ToData (Factory.scala:21-24); FactoryAction redeemer enum derives FromData, ToData (Factory.scala:33-35)
+rows_tested=35 accepts_matched=8 rejects_matched=27
 
 RESULT: CLAIM-VERIFIED

@@ -1,14 +1,63 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-133-plutus-cardano-samples.log
 unit: CU-133-plutus-cardano-samples  corpus-row: CC-0133
-oracle: {"blob_sha": "5774ab2b3bc80cc5c90f94b69909e4edb0f5d33c", "commit": "3b5476e45725578622889114e1b36d9a6cf56535", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-133-plutus-cardano-samples.prefail.karda", "path": "src/MathBounty.hs", "repo": "ernius/plutus-cardano-samples", "sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 112, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 112, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "5774ab2b3bc80cc5c90f94b69909e4edb0f5d33c", "commit": "3b5476e45725578622889114e1b36d9a6cf56535", "note": "validateSolution x*x == y (MathBounty.hs:59-62); MathBountyDatum unstableMakeIsData (MathBounty.hs:49-54); RedeemerType Integer (MathBounty.hs:76)", "path": "src/MathBounty.hs", "repo": "ernius/plutus-cardano-samples", "sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78", "source_lines": {"MathBounty.hs": 205}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 13 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 22 backend warnings [BE-UPLC-STRUCT-W]
+row square-five  expect=accept artifact=accept
+  why: source admits: 5*5 == 25 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)
+  arg-sha: 7c42a35631372511147dbd5fd11e54213c466270dea6b1470d28bb8a3cc65dff
+  default=accept o1=accept OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row square-zero  expect=accept artifact=accept
+  why: source admits: 0*0 == 0 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)
+  arg-sha: 406e92e6ae14e551a9495bdfd264b0f8bb44fedce65addef348ec0d7ee9c946f
+  default=accept o1=accept OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row square-neg-three  expect=accept artifact=accept
+  why: source admits: (-3)*(-3) == 9 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)
+  arg-sha: 334150e893e7d35cc474729f496d43f757cb869151679a7ae8f3d1f6948d0bf4
+  default=accept o1=accept OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row square-one  expect=accept artifact=accept
+  why: source admits: (-1)*(-1) == 1 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)
+  arg-sha: 64d897bd66696a86e28ad05ca668c332f60ea5ce7cc646e049f362c898784c83
+  default=accept o1=accept OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row wrong-five  expect=reject artifact=reject
+  why: source refuses: 5*5 != 24 (MathBounty.hs:62 Wrong guess); artifact refuses (MathBounty.hs:62)
+  arg-sha: c94cada8aeff0b7e7baa5e48c63f7fd7a29d38758bd930ba47dcc4745fc673dd
+  default=reject o1=reject OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row wrong-zero  expect=reject artifact=reject
+  why: source refuses: 0*0 != 1 (MathBounty.hs:62); artifact refuses (MathBounty.hs:62)
+  arg-sha: a39a4192c255285ce44fb046ae15f8682eb10438e319d527e8bbccb266671c79
+  default=reject o1=reject OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row wrong-neg  expect=reject artifact=reject
+  why: source refuses: (-3)*(-3) != 8 (MathBounty.hs:62); artifact refuses (MathBounty.hs:62)
+  arg-sha: 7a66fecdea00289239af5ce5ab2f00c123ab432adc6713bb328c2ff36a3e2ddb
+  default=reject o1=reject OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row redeemer-constr  expect=reject artifact=reject
+  why: source refuses: redeemer is not an Integer (MathBounty.hs:76); artifact refuses at unI (MathBounty.hs:62)
+  arg-sha: 2b2bb12d5a3c15bdef361917393a746d7f571a234ea030be049c128158b7ab75
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((Constr_0_[]))_failed:_expected_I_(integer),_got_major_type_6_(tagged)
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row redeemer-bytes  expect=reject artifact=reject
+  why: source refuses: redeemer is not an Integer (MathBounty.hs:76); artifact refuses at unI (MathBounty.hs:62)
+  arg-sha: 5f781c198b8f49af64506281fce2859de78894b3eeb8d7bdb6cccdbc370d34c9
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#01))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+row minting-purpose  expect=reject artifact=reject
+  why: source refuses: typed spending wrapper (MathBounty.hs:80-85); artifact refuses (MathBounty.hs:62)
+  arg-sha: 0d326f0a4655acb17da2d73262936176c1136cbb2a0f955bed16287de64f4218
+  default=reject o1=reject OK
+  encode: MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }
+rows_tested=10 accepts_matched=4 rejects_matched=6
 
 RESULT: CLAIM-VERIFIED

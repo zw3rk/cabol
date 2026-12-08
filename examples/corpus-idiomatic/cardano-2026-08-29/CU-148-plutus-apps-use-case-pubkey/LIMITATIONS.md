@@ -38,15 +38,10 @@ Lane uncertainties for the reviewer: Two disposition choices rest on sibling pre
 
 ## karda
 
-- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[`unit; `unit; pk]` with the 0xaa deployment key as an instance literal and the source's own decision, txSignedBy over the deployment key (PubKey.hs:39), as a single masked membership fold over `tx.sigs`. The v0.1.0 `PlutusV3.anyValidator` / `constrTag` route no longer exists; this artifact replaces it.
-- Strict decode (FAM-2): the open-world surface decodes the `unit datum and redeemer exactly (Constr 0 with no fields). The source's derived () decoder is index-only (TH.hs:88-101) and accepts extra-field Constr 0 values; the artifact rejects them (fail-closed DIFFs, never a wrong-accept).
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.spending[`data; `data; pk]` with the 0xaa deployment key as an instance literal and the source's own decision, txSignedBy over the deployment key (PubKey.hs:39), as a single masked membership fold over `tx.sigs`.
+- Lenient unit decode: datum and redeemer are `data decoded and gated on `PlutusV3.unConstrTag = 0` (Constr 0 with any fields). The source's derived () decoder is index-only (TH.hs:88-101) and accepts extra-field Constr 0 values; tag-1 Constrs and bare Int/Bytes/Map shapes fail closed on both sides, and the datum stays required (a datum-less spend fails the `data decode on both sides). Extra-field datum classes Constr 0 [I], Constr 0 [I, I] and Constr 0 [List] match the source verdicts.
 - Parameter position: the deployment key travels as an instance 0x literal -- not a script parameter and not a datum field.
-- Net acceptance relation: the artifact's decision is the source's txSignedBy over the deployment key with the () gates; 20-row original-shaped battery, 8 original accepts, 12 original rejects, 15 MATCH + 5 disclosed DIFFs, 0 wrong-accepts. Claim: PARTIAL.
-
-Disclosed DIFFs (all fail-closed, strict `unit decode): the redeemer Constr 0 [I 1] and the nested-field redeemer are rejected by the artifact while the source accepts them; the datum Constr 0 [I] (extra-field) is rejected by the artifact while the source accepts it; the owner-signed datum Constr 0 [I, I] with an extra-field redeemer is rejected by the artifact while the source accepts it; the datum Constr 0 [List] is rejected by the artifact while the source accepts it.
-
-Matching off-wire datum shapes: tag-1 (Constr 1 []) is rejected on both sides (verdicts match); the stranger-signed extra-field datum Constr 0 [I] is rejected on both sides (verdicts match, signature gate).
-
+- Net acceptance relation: 20-row original-shaped battery, 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, 0 wrong-accepts. Claim: FAITHFUL.
 - The source module's wallet-side client code (pubKeyContract, awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain representation.
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 

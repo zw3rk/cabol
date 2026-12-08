@@ -28,10 +28,11 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2826 line 108, column 46-line 108, column 52: unknown datum key `owner`: the declared datum type VestingDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`, one compile per deployment sidecar), executed via the frozen w3d3c2 karda exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 42-row, 18 original accepts, 24 original rejects, 42 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-154-plutus-apps-use-case-vesting.log). Rows: 42 tested. Example accept row acc-before-both-relock-split-over-two-outputs; example reject row rej-before-both-one-native-short.
+- Deployment sidecars: r36-batteries/CU-154.params.json (dates 1000/2000, tranche amounts 100000000 lovelace + 5 vest | 100000000 lovelace + 7 vest + 3 tok2), CU-154-alt.params.json (dates 100/200, amounts 10 lovelace + 1 vest + 2 tok2 | 20 lovelace).
+- Interval semantics checked against the pinned PlutusLedgerApi V1 Interval.hs (contains, isEmpty, inclusiveLowerBound, inclusiveUpperBound).
 
 ## pascard
 

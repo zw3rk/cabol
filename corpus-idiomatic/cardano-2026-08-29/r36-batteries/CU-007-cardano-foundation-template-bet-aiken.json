@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0007",
   "expect_compiles": true,
   "oracle": {
@@ -12,7 +12,7 @@
     "sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998"
   },
   "purpose": "spending",
-  "reason": "Wave 3a open-world route: spending[BetDatum;Action] covering JOIN and ANNOUNCE_WINNER with strict address, datum and value legs; 48/53 rows match the source; 5 disclosed DIFFs (4 fail-closed, 1 wrong-accept on a datum-hash payout)",
+  "reason": "Wave 3d-3 c2 open-world re-expression: PlutusV3.dispatch with spending[BetDatum;Action] and minting[data] CREATE arms over the original wire shape; every original-shaped row matches the original verdict at default and -O1",
   "rows": [
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
@@ -237,7 +237,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
-      "artifact": "accept",
+      "artifact": "reject",
       "datum_shape": {
         "fields": [
           "B",
@@ -633,7 +633,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "B",
@@ -752,7 +752,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "B",
@@ -769,7 +769,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 1], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "B",
@@ -807,7 +807,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
       "expect": "accept",
       "name": "mint-create-valid",
@@ -849,6 +849,42 @@
       "name": "mint-create-late-upper",
       "purpose": "minting",
       "why": "CREATE with upper bound at/after expiration; bet.ak:59"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "mint-create-extra-staked-script-output",
+      "purpose": "minting",
+      "why": "an extra own-script output with a stake credential is not in the exact-address filter outputs_to_script, so the single bet output is unique; bet.ak:38-49"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-two-script-outputs",
+      "purpose": "minting",
+      "why": "two outputs at the exact script address: list.length(outputs_to_script) == 1 fails; bet.ak:46"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-only-staked-script-output",
+      "purpose": "minting",
+      "why": "the only own-script output carries a stake credential, so outputs_to_script is empty: length == 1 fails; bet.ak:46"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-datum-hash",
+      "purpose": "minting",
+      "why": "the bet output carries a datum hash: expect InlineDatum fails; bet.ak:52"
     }
   ],
   "unit": "CU-007-cardano-foundation-template-bet-aiken",

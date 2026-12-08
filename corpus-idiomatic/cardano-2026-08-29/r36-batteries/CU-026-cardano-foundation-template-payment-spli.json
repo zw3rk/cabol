@@ -10,10 +10,10 @@
     "sha256": "78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f"
   },
   "purpose": "spending",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.karda",
   "expect_compiles": true,
-  "reason": "Wave 3a open-world route: PlutusV3.spending with the three payees as instance literals; every source leg is decided (one fee payer, closed payee set, equal non-fee-payer split, remainder band) except the native-token check on contract inputs (wrong-accept) and datum-less spends (fail-closed); default and -O1 agree",
+  "reason": "Wave 3d-3 ADA-only contract-input leg: 30/30 rows match at default and -O1 under pinned pluc",
   "wire": {
     "cite": "PaymentSplitterValidator.scala:39-45",
     "shapes": []
@@ -337,7 +337,7 @@
     {
       "name": "SRC/reject-contract-input-with-token",
       "expect": "reject",
-      "artifact": "accept",
+      "artifact": "reject",
       "why": "a contract input holding a native token: Contract input must contain only ADA; PaymentSplitterValidator.scala:64-70",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696900, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 30000000)]), (B #54545454545454545454545454545454545454545454545454545454, Map [(B #544f4b, I 5)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696901, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 19800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696900, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
       "encoder": "datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49",
@@ -427,7 +427,7 @@
     {
       "name": "SRC/accept-datum-less-spend",
       "expect": "accept",
-      "artifact": "reject",
+      "artifact": "accept",
       "why": "a datum-less spend: the validator takes Option[Data] and never reads it, so None accepts; PaymentSplitterValidator.scala:39-45",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696900, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 30000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696901, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 19800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696900, I 0], Constr 1 []]]))",
       "encoder": "datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49"

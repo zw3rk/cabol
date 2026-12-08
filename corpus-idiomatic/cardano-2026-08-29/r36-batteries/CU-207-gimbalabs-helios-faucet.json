@@ -1,18 +1,607 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0207",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "07b2cbf8241b915e33f630b7ac444c6ff18101e4",
     "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd",
-    "note": "spending Withdraw over SPV1-SPV4 + shape checks (faucet.hl:24-57); every check needs output traversal keyed by validator hash/sender key, per-asset-class value reads, inline-datum inspection; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-207-gimbalabs-helios-faucet.prefail.karda",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "contracts/faucet.hl",
     "repo": "gimbalabs/ppbl-2024-helios-examples",
-    "sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03"
+    "sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03",
+    "source_lines": {
+      "faucet.hl": 61
+    }
   },
-  "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-207-gimbalabs-helios-faucet"
+  "purpose": "spending",
+  "reason": "Wave 3d-3: spending[data; Withdraw] with SPV1-SPV4 over raw Value maps and the first sender output read with col @ *& mask; 48/48 rows match at default and -O1.",
+  "unit": "CU-207-gimbalabs-helios-faucet",
+  "wire": {
+    "cite": "faucet.hl:3-6",
+    "shapes": [
+      {
+        "tag": "List",
+        "fields": []
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "acc-honest-withdraw",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: one contract output, one sender output; in-out = 100 = withdrawalAmount (SPV1), sender gets 100 (SPV2) and 1 access token (SPV3), datum returned unchanged inline (SPV4) (faucet.hl:40-57)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-sender-output-first",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: outputs_locked_by and outputs_sent_to filter independently of order (faucet.hl:25,38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-other-withdrawal-amount",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: amount 250 from 1000 leaves 750 (SPV1), sender gets 250 (SPV2)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 250, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 750)])], Constr 2 [List [I 250, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 250), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 250, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 250, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-contract-output-staking-part",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: outputs_locked_by tests only the script credential, not the staking part (faucet.hl:25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-sender-output-staking-part",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: outputs_sent_to tests only the pubkey credential (faucet.hl:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 0 [Constr 0 [Constr 0 [B #67676767676767676767676767676767676767676767676767676767]]]], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-second-sender-output-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: only txOutputsPkh.head is read; a later sender output is irrelevant (faucet.hl:44-46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #414343, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-foreign-outputs-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: outputs at other keys and other scripts are not counted (faucet.hl:25,38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #52525252525252525252525252525252525252525252525252525252], Constr 1 []], Map [(B #, Map [(B #, I 1000000), (B #464354, I 9)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-second-script-input-irrelevant",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: other inputs, even at the own script, are not inspected (only get_current_input, faucet.hl:26)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0909090909090909090909090909090909090909090909090909090909090909, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 1000000), (B #464354, I 5)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-contract-output-ada-not-checked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: only the faucet asset class is compared, lovelace on the contract output is free (faucet.hl:40-48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 1), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-extra-tokens-allowed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the contract output may carry additional tokens; only the faucet asset class is counted",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #5a, I 4)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)]), (B #98989898989898989898989898989898989898989898989898989898, Map [(B #59, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-different-token-name",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: faucetTokenName comes from the datum (faucet.hl:30-33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #4f54484552, I 1000)])], Constr 2 [List [I 100, B #4f54484552]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #4f54484552, I 900)])], Constr 2 [List [I 100, B #4f54484552]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #4f54484552, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #4f54484552]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #4f54484552]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-redeemer-access-name-other",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: accessTokenName comes from the redeemer (faucet.hl:35-37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #50415353, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #50415353], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-sender-other-key",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: senderPkh is the redeemer's key (faucet.hl:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #52525252525252525252525252525252525252525252525252525252], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #52525252525252525252525252525252525252525252525252525252, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-input-datum-ref-in-script-info-only",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the spent datum is the ScriptInfo datum; input datum field is not read (faucet.hl:13,40-57)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "acc-ada-access-token",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: an empty accessTokenName names the lovelace asset class; the sender output then carries lovelace 1 (SPV3 reads get = 1)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 1), (B #464354, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-two-contract-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: txOutputsContract.length == 1 fails (SPV5, faucet.hl:40-41,59)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-no-contract-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: no continuing output, length == 0 (SPV5, faucet.hl:40-41)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-no-sender-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: txOutputsPkh.length >= 1 fails (SPV5, faucet.hl:41)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-sender-output-at-other-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: outputs_sent_to(senderPkh) finds nothing for another key (faucet.hl:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #52525252525252525252525252525252525252525252525252525252], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-sender-hash-as-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: an output whose SCRIPT credential has the sender hash is not sent to the pubkey (faucet.hl:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-contract-output-drains-too-much",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: in - out = 101 != 100 (SPV1, faucet.hl:48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 899)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-contract-output-drains-too-little",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: in - out = 99 != 100 (SPV1, faucet.hl:48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 901)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-sender-gets-too-little",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: sender receives 99 != 100 (SPV2, faucet.hl:49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 99), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-sender-gets-too-much",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: sender receives 101 != 100 (SPV2, faucet.hl:49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 899)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 101), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-no-access-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the sender output lacks the access token, Value.get errors (SPV3, faucet.hl:46,50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-two-access-tokens",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: accessTokenPkhOut == 1 fails for 2 (SPV3, faucet.hl:50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-wrong-access-token-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the redeemer names ACC but the sender holds only BCC (SPV3, faucet.hl:36-37,50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #424343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-sender-output-lacks-faucet-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the head sender output has no faucet token, Value.get errors (faucet.hl:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-head-sender-output-incomplete",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: head selects the FIRST sender output; a complete second one does not help (faucet.hl:44-46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #414343, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-contract-output-lacks-faucet-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the continuing output has no faucet token, Value.get errors (faucet.hl:43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 1000), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-own-input-lacks-faucet-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the spent input has no faucet token, Value.get errors (faucet.hl:44)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-datum-changed-amount",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: datumOut != datumIn (SPV4, faucet.hl:51-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 99, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-datum-changed-token-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: datumOut != datumIn, token name differs (SPV4)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464355]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-continuing-output-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a datum-hash output is not Inline (SPV4 else branch, faucet.hl:56)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-continuing-output-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a datum-less output is not Inline (SPV4 else branch, faucet.hl:56)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-continuing-output-datum-extra-field",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: an inline datum with a third field is not data-equal to datumIn (SPV4, faucet.hl:55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354, I 1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-redeemer-wrong-tag",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the only variant is tag 0; tag 1 hits else => false (SPV6, faucet.hl:59-60)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-redeemer-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a non-constr redeemer cannot be switched on (faucet.hl:59-60)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-redeemer-missing-access-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: red.accessTokenName is read and the field is absent (faucet.hl:35-37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-redeemer-pkh-not-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: red.senderPkh is read as a PubKeyHash and an Integer is not bytes (faucet.hl:38)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-datum-too-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: faucetTokenName is read (faucet.hl:30-33) and a one-item datum list has none",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-datum-amount-not-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: withdrawalAmount is read as an Int (SPV1, faucet.hl:48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #78, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [B #78, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-datum-name-not-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: faucetTokenName is read as a ByteArray (faucet.hl:30-33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, I 7]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, I 7]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-datum-constr-not-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the Helios struct Datum is a bare list; a Constr cannot be unListData'd",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare; faucet.hl:3-6",
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum Constr 0 [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-own-input-at-key-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: get_current_validator_hash fails when the spent input is at a pubkey address (faucet.hl:25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-own-input-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: get_current_input finds no input for the ScriptInfo out-ref (faucet.hl:26)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-contract-output-at-other-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: an output at another script hash is not locked by the own validator (faucet.hl:25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 100, B #464354]]]]))",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    },
+    {
+      "name": "rej-minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the script is a Helios spending script; get_current_input fails outside spending (faucet.hl:26)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 1000)])], Constr 2 [List [I 100, B #464354]], Constr 1 []]], Constr 0 [Constr 0 [B #0808080808080808080808080808080808080808080808080808080808080808, I 1], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000), (B #464354, I 900)])], Constr 2 [List [I 100, B #464354]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000), (B #464354, I 100), (B #414343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #414343], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries no spending datum; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)"
+    }
+  ]
 }

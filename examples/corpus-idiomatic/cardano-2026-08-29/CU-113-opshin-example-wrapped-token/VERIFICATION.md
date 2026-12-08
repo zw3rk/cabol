@@ -32,10 +32,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the refrozen Wave 3d-3 compiler
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 43-row, 16 original accepts, 27 original rejects, 43 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-113-opshin-example-wrapped-token.log). Rows: 43 tested. Example accept row acc-mint-wrap-three; example reject row rej-mint-output-datum-hash.
 
 ## cardalog
 

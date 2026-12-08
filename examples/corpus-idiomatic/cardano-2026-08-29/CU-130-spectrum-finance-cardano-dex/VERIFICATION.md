@@ -29,10 +29,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 164, column 126-line 164, column 156: unknown function `PoolDestroyMeetsLiquidityBound`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3d3 karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 87-row, 35 original accepts, 52 original rejects, 87 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-130-spectrum-finance-cardano-dex.log). Rows: 87 tested. Example accept row deposit-proportional; example reject row swap-x-in-over.
+- Off-wire datums both match the source verdicts. Constr 0 [Constr, Constr, Constr, Constr, I, List, B] matches Destroy, which never reads lqBound. bare B matches a non-record datum (both reject). Constr 0 [Constr, Constr, I, Constr, I, List, I] matches an integer poolY (both reject).
 
 ## cardalog
 

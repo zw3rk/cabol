@@ -2,11 +2,11 @@
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.karda",
   "claim": "PARTIAL",
   "corpus_row": "CC-0127",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "65167e2bc03af6337d05ff6e61fd7840b9fc7441",
     "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9",
-    "note": "spend CancelOrder/FullMatch; datum is nested OrderDatum{odOrder::Order} (OrderValidator.hs:72-76); flat datum source-rejects (OrderValidator.hs:76,160-165); PRE-GAP form battery",
+    "note": "spend CancelOrder/FullMatch; datum is nested OrderDatum{odOrder::Order} (OrderValidator.hs:72-76); flat datum source-rejects (OrderValidator.hs:76,160-165); Wave 3d-3 form battery",
     "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs",
     "repo": "MuesliSwapTeam/muesliswap-cardano-contracts",
     "sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748",
@@ -15,8 +15,7 @@
     }
   },
   "purpose": "spending",
-  "reason": "Wave 3a open-world route: Order/OrderAction codecs; CancelOrder exact, FullMatch fail-closed; lazy-decode wrong-accepts disclosed.",
-  "refusal_re": "KARD-E2905.*unknown function `NestedOrderCreatorSigns`",
+  "reason": "w3d3g: spending[OrderDatum; OrderAction] with CancelOrder (creator signs) and FullMatch (correctFull + twoParties, OrderValidator.hs:89-91,141-156) stated exactly; strict record decode forced on every branch; PARTIAL only for the three extra-field rows the strict codecs reject",
   "rows": [
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -91,18 +90,18 @@
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100], I 9]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100], I 9]]]]))",
       "artifact": "reject",
-      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; OrderDatum 2 fields, extra ignored (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
-      "expect": "accept",
-      "name": "nested-cancel-od-extra-field",
-      "why": "OrderDatum decode reads 1 field, extra ignored (OrderValidator.hs:72-76); CancelOrder leg (OrderValidator.hs:88)",
       "datum_shape": {
-        "tag": 0,
         "fields": [
           "Constr",
           "I"
-        ]
+        ],
+        "tag": 0
       },
-      "non_wire": "extra-field; OrderValidator.hs:72-76"
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; OrderDatum 2 fields, extra ignored (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "nested-cancel-od-extra-field",
+      "non_wire": "extra-field; OrderValidator.hs:72-76",
+      "why": "OrderDatum decode reads 1 field, extra ignored (OrderValidator.hs:72-76); CancelOrder leg (OrderValidator.hs:88)"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -177,17 +176,17 @@
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 1 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
       "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 1
+      },
       "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; OrderDatum tag 1 (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
       "expect": "reject",
       "name": "nested-od-tag1",
-      "why": "OrderDatum index 0 only (OrderValidator.hs:72-76)",
-      "datum_shape": {
-        "tag": 1,
-        "fields": [
-          "Constr"
-        ]
-      },
-      "non_wire": "tag-variant; OrderValidator.hs:72-76"
+      "non_wire": "tag-variant; OrderValidator.hs:72-76",
+      "why": "OrderDatum index 0 only (OrderValidator.hs:72-76)"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 1 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -233,7 +232,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, B #78]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, B #78]]]]]))",
-      "artifact": "accept",
+      "artifact": "reject",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -243,25 +242,11 @@
       "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; bytes amount (OrderValidator.hs:48-53); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
       "expect": "reject",
       "name": "nested-amount-bytes-unread",
-      "why": "amount Integer decode fails on bytes (strict record, OrderValidator.hs:52); kind-forced artifact rejects"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #4d5545534c49, I 500)])], Constr 1 [B #1111111111111111111111111111111111111111111111111111111111111111], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #abababababababababababababababababababababababababababab, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
-      "artifact": "reject",
-      "datum_shape": {
-        "fields": [
-          "Constr"
-        ],
-        "tag": 0
-      },
-      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; FullMatch proper (OrderValidator.hs:89-91,141-156); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
-      "expect": "accept",
-      "name": "nested-fullmatch-proper",
-      "why": "FullMatch proper: correctFull + twoParties accept V1-reasoned (OrderValidator.hs:89-91,141-156; own input inline datum read as Just, OrderValidator.hs:124-129); artifact states only the CancelOrder leg (KRD-15(5),(6)) \u2014 disclosed liveness loss"
+      "why": "amount Integer decode fails on bytes (strict record, OrderValidator.hs:52); kind-forced artifact rejects; Wave 3d-3: the artifact reads every Order field (strict record decode, OrderValidator.hs:48-64) and rejects too"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, I 3, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, I 3, B #4d5545534c49, I 100]]]]]))",
-      "artifact": "accept",
+      "artifact": "reject",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -271,7 +256,7 @@
       "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; Int buyCurrency (OrderValidator.hs:48-53); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
       "expect": "reject",
       "name": "nested-cancel-currency-int-unread",
-      "why": "buyCurrency CurrencySymbol decode unBData fails on Int (OrderValidator.hs:50); kind-forced artifact rejects"
+      "why": "buyCurrency CurrencySymbol decode unBData fails on Int (OrderValidator.hs:50); kind-forced artifact rejects; Wave 3d-3: the artifact reads every Order field (strict record decode, OrderValidator.hs:48-64) and rejects too"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -290,38 +275,836 @@
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]))",
       "artifact": "reject",
-      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
-      "expect": "reject",
-      "name": "flat-cancel-creator-signs",
-      "why": "flat datum: field 0 is Bytes, Order needs Constr (wrapValidator decode, OrderValidator.hs:76,160-165)",
       "datum_shape": {
-        "tag": 0,
         "fields": [
           "B",
           "B",
           "B",
           "I"
-        ]
+        ],
+        "tag": 0
       },
-      "non_wire": "extra-field; OrderValidator.hs:72-76"
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "flat-cancel-creator-signs",
+      "non_wire": "extra-field; OrderValidator.hs:72-76",
+      "why": "flat datum: field 0 is Bytes, Order needs Constr (wrapValidator decode, OrderValidator.hs:76,160-165)"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]))",
       "artifact": "reject",
-      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
-      "expect": "reject",
-      "name": "flat-cancel-other-signs",
-      "why": "flat datum rejected at decode (OrderValidator.hs:72-76) and no creator signature (OrderValidator.hs:88)",
       "datum_shape": {
-        "tag": 0,
         "fields": [
           "B",
           "B",
           "B",
           "I"
-        ]
+        ],
+        "tag": 0
       },
-      "non_wire": "extra-field; OrderValidator.hs:72-76"
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "flat-cancel-other-signs",
+      "non_wire": "extra-field; OrderValidator.hs:72-76",
+      "why": "flat datum rejected at decode (OrderValidator.hs:72-76) and no creator signature (OrderValidator.hs:88)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-cancel-creator-signs",
+      "why": "txSignedBy creator (OrderValidator.hs:87-88,148-149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5, B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-cancel-creator-among-other-signers",
+      "why": "txSignedBy is list membership (OrderValidator.hs:149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #, B #, I 5000000]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-cancel-creator-signs-ada-priced-order",
+      "why": "cancel reads only the creator (OrderValidator.hs:148-149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 0]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-cancel-creator-signs-zero-amount-order",
+      "why": "amount is not read by cancel (OrderValidator.hs:52,148-149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-cancel-creator-signs-no-own-input-in-the-tx",
+      "why": "cancel does not look at inputs (OrderValidator.hs:87-88)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #616c696365], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616c696365, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-cancel-creator-signs-short-creator-bytes",
+      "why": "PubKeyHash is plain bytes, no width (OrderValidator.hs:49)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-other-party-signs",
+      "why": "signature must be the creator's (OrderValidator.hs:88,149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-unsigned",
+      "why": "no signatory (OrderValidator.hs:88,149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-buyer-and-seller-sign-not-creator",
+      "why": "creator must be among signers (OrderValidator.hs:149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c100], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-creator-is-a-prefix-of-the-signer",
+      "why": "bytes equality, not prefix (OrderValidator.hs:149)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-order-too-short-3-fields-creator-signs",
+      "why": "four fields needed (OrderValidator.hs:48-53)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [I 5, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-creator-is-an-integer",
+      "why": "strict PubKeyHash field decodes bytes (OrderValidator.hs:49,64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, B #78]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-buyamount-is-bytes-creator-signs",
+      "why": "strict Integer field decodes an integer (OrderValidator.hs:52,64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, I 1, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-cancel-buycurrency-is-an-integer-creator-signs",
+      "why": "strict CurrencySymbol field decodes bytes (OrderValidator.hs:50,64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-redeemer-constr-2-creator-signs",
+      "why": "only constructors 0 and 1 (OrderValidator.hs:67-70)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-redeemer-integer-creator-signs",
+      "why": "redeemer must be a Constr (OrderValidator.hs:67-70)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-canonical-pair",
+      "why": "every leg holds (OrderValidator.hs:89-91,141-156)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-no-signature-needed",
+      "why": "FullMatch checks no signature (OrderValidator.hs:89-91)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-counterparty-input-listed-first",
+      "why": "input order is irrelevant (OrderValidator.hs:131-136,153)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 150)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-creator-paid-more-than-ordered",
+      "why": "geq, not equality (OrderValidator.hs:139,143-144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 60)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 40)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-creator-payout-split-over-two-outputs",
+      "why": "getsValue sums every creator output (OrderValidator.hs:113-118,143-144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-creator-output-with-a-staking-part",
+      "why": "toPubKeyHash ignores the staking credential (OrderValidator.hs:117)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-extra-output-to-another-key",
+      "why": "other key outputs are skipped (OrderValidator.hs:113-118)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-exact-floors-counterparty-lovelace-1-5-ada",
+      "why": "inputs cover exactly ordered + own + 1.5 ADA (OrderValidator.hs:145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-third-input-at-another-script-address",
+      "why": "only the own script address counts (OrderValidator.hs:129)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-third-input-at-the-order-address-without-datum",
+      "why": "no datum hash: not an own-script input (OrderValidator.hs:127-128)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-third-input-at-the-order-credential-with-another-staking-part",
+      "why": "whole address equality (OrderValidator.hs:129)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 0 [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-third-input-at-a-key-address",
+      "why": "only the own script address counts (OrderValidator.hs:129)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 0]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-zero-amount-order-creator-gets-the-floor",
+      "why": "singleton 0 is covered by anything (OrderValidator.hs:101-102,139)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6500000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 6500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #, B #, I 5000000]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-ada-priced-order",
+      "why": "ADA ordered value sums with the floor (OrderValidator.hs:101-102,144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-own-input-without-datum-other-asset-covered-by-counterparties",
+      "why": "uncounted own input: its assets are covered by the two counted inputs (OrderValidator.hs:127-128,145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 99)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-creator-short-by-one-token",
+      "why": "creator must get the ordered amount (OrderValidator.hs:143-144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1499999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-creator-short-by-one-lovelace",
+      "why": "plus 1500000 lovelace (OrderValidator.hs:144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-creator-gets-no-token",
+      "why": "token leg (OrderValidator.hs:143-144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 0)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-creator-gets-only-the-token",
+      "why": "lovelace floor leg (OrderValidator.hs:144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-no-output-to-the-creator",
+      "why": "empty sum (OrderValidator.hs:113-118,143)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-a-different-asset-instead-of-the-ordered-one",
+      "why": "policy must match (OrderValidator.hs:102)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4f54484552, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-same-policy-different-token-name",
+      "why": "token name must match (OrderValidator.hs:102)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-payout-to-another-key-only",
+      "why": "creator key (OrderValidator.hs:117)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-valid-payout-plus-a-script-address-output",
+      "why": "traceError on any non-key output (OrderValidator.hs:108-118)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-script-output-at-the-order-address",
+      "why": "script output errors the whole sum (OrderValidator.hs:111,117)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-creator-hash-used-as-a-script-credential",
+      "why": "script credential is not a pubkey hash (OrderValidator.hs:109-111)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-only-the-own-order-input",
+      "why": "exactly two parties (OrderValidator.hs:151-156)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-three-own-script-inputs",
+      "why": "[_,_] only (OrderValidator.hs:155-156)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 99)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-counterparty-holds-99-tokens",
+      "why": "inputs must carry the ordered amount (OrderValidator.hs:145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-counterparty-holds-no-tokens",
+      "why": "inputs must carry the ordered amount (OrderValidator.hs:145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1499999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-lovelace-short-by-one-in-the-inputs",
+      "why": "inputs cover ordered + own + 1.5 ADA (OrderValidator.hs:145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "accept",
+      "name": "fm-match-own-offer-covered-by-the-own-input-alone-one-output",
+      "why": "own offer 10 OFFER is covered by the own input itself (OrderValidator.hs:145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-own-input-missing-from-the-tx",
+      "why": "findOwnInput is Nothing: pattern failure (OrderValidator.hs:105-106,121-122)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 5], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-spent-ref-index-differs-from-the-own-input",
+      "why": "findOwnInput matches the whole out-ref (OrderValidator.hs:105,121)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 2], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-own-input-without-datum-other-asset-not-covered",
+      "why": "own offer 10 OFFER is not covered by the counted inputs (OrderValidator.hs:127-128,145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-payout-to-the-old-creator-while-the-datum-names-another-creator",
+      "why": "payout goes to oCreator of the datum (OrderValidator.hs:143)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6500000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 6499999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #, B #, I 5000000]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-ada-priced-creator-short-by-one-lovelace",
+      "why": "ADA amount and floor are one lovelace entry (OrderValidator.hs:101-102,144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6499999)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 6500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #, B #, I 5000000]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-ada-priced-inputs-short-by-one-lovelace",
+      "why": "inputs cover amount + own + floor in lovelace (OrderValidator.hs:145-146)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6500000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #, B #, I 5000000]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-ada-priced-creator-gets-the-amount-without-the-floor",
+      "why": "floor on top of the ordered lovelace (OrderValidator.hs:144)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, B #78]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-buyamount-is-bytes",
+      "why": "strict Integer field (OrderValidator.hs:52,64)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #4d5545534c49, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #4f46464552, I 10)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #77777777777777777777777777777777777777777777777777777777, B #4d5545534c49, I 100]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
+      "expect": "reject",
+      "name": "fm-match-redeemer-constr-2",
+      "why": "only constructors 0 and 1 (OrderValidator.hs:67-70)"
     }
   ],
   "unit": "CU-127-muesliswap-order-book-contracts",
@@ -329,10 +1112,10 @@
     "cite": "OrderValidator.hs:72-76",
     "shapes": [
       {
-        "tag": 0,
         "fields": [
           "Constr"
-        ]
+        ],
+        "tag": 0
       }
     ]
   }

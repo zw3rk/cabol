@@ -34,9 +34,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 0
-- Wave 3a battery: 15-row, 9 original accepts, 6 original rejects, 8 MATCH + 7 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-048-nebula.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen Wave 3d-3 compiler with params from r36-batteries/CU-048-nebula.params.json
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 46-row, 18 original accepts, 28 original rejects, 46 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-048-nebula.log). Rows: 46 tested. Example accept row acc-sell-honest; example reject row rej-buy-seller-underpaid. Original verdicts re-derived by running the repo's pinned plutus.json build under the pinned pluc on V2 contexts and by source reads; the battery deployment fixes protocol_key to None.
 
 ## cardalog
 

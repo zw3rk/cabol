@@ -7,119 +7,105 @@
 / license: Apache-2.0
 / purpose: minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-11-22
-/ lane: l90-r18-cu-053-karda
-/ reviewer: queued
-
-/ CIP-113 freeze-and-seize blacklist minting policy (cardano-foundation
-/ cip113-programmable-tokens-platform, src/substandards/freeze-and-seize/
-/ validators/blacklist_mint.ak), translated onto the locked Karda surface.
-/ The source is a minting policy: an Aiken validator (source lines 21-146)
-/ whose only live endpoint is the mint arm (line 22, redeemer
-/ BlacklistRedeemer over this policy's own policy_id and transaction) and
-/ whose every other purpose fails (lines 143-145). The locked surface's
-/ frozen extension list sanctions only the spendingValidator combinator,
-/ but lane 90 r18 restates this policy on the locked host -- anyValidator
-/ with the Minting purpose cast (the R3-MK combinator wave retired the
-/ KRD-15(2) blocker), and the own policy id derives from the ScriptInfo
-/ (m`currencySymbol, FAM-2). The policy's decisions are stated as code as
-/ far as the locked views reach; the checker stops at the first
-/ whole-list view the prelude needs (KARD-E2827 below), and no weaker
-/ surrogate is written in their place. The surface now expresses some of
-/ their prerequisites (the inputs txid/index walk, the scalar mint views
-/ and censuses, signatory membership, the byte views).
+/ lane: w3d3c2-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ The two validator parameters have no locked home either: the one-shot
-/ guard output reference utxo_ref and the blacklist manager's public key
-/ hash manager_pkh (both line 21) are compile-time parameters of the
-/ unstated minting entry. This surface has no frozen identity-literal
-/ spelling (KRD-12) and no stated entry or datum module to relocate them
-/ into (KRD-19(3)); they are kept below as their contract, not as
-/ unresolved symbols or placeholder literals.
-/
-/ Shared prelude (source line 24, linked_list.ak:77-108): before the
-/ redeemer dispatch, the transaction's inputs and outputs are filtered to
-/ those carrying any token under policy_id, and -- whenever at least one
-/ such node input exists -- every node output must sit at the same address
-/ as the first node input. Input/output filtering by token ownership and
-/ per-output address access are ledger traversal views, attested only on
-/ the pre-lock route (KRD-15(5)).
-/
-/ Policy decisions kept as contract, not as code (each needs views or
-/ forms outside the locked set, and is recorded, never silenced):
-/
-/ 1. BlacklistInit (source lines 27-35): the parameter utxo_ref must
-/    appear among the spent inputs -- list.any, i.e. at-least-one, not
-/    exactly-once (lines 28-32); consuming that UTxO makes the whole
-/    blacklist unrepeatable. validate_blacklist_init
-/    (linked_list.ak:136-155) then requires zero node inputs, exactly one
-/    node output, and that output to be a valid blacklist node output
-/    (item 4 below) whose key is the empty byte string and whose next is
-/    the 30-byte all-0xff sentinel; the mint must carry exactly one token
-/    of the empty origin name (assets.has_nft, i.e. quantity 1 of that
-/    asset name). Needs the inputs/output-reference view, value-token
-/    counting, inline-datum extraction, datum decoding, and byte-array
-/    literals and comparison.
-/ 2. BlacklistInsert (source lines 37-88): only the authorized manager may
-/    insert -- some extra signatory equals manager_pkh (lines 39-43). The
-/    node inputs must be exactly one, the covering node, with an inline
-/    datum decoding to BlacklistNode {key, next} (lines 46-48,
-/    types.ak:36-41). The mint must carry exactly one token named key
-/    (assets.has_nft, line 51). Every node output must validate as a node
-/    output (item 4); exactly two node outputs are required (line 84): one
-/    the updated covering node -- key unchanged, next advanced to the
-/    inserted key (lines 62-66, linked_list.ak:204-210) -- one the
-/    inserted node -- key equal to the inserted key, next equal to the
-/    covering node's old next (lines 68-74, linked_list.ak:195-201). The
-/    key must be a 28-byte public key hash (builtin.length_of_bytearray,
-/    line 77), and the insertion point must order strictly between the
-/    covering node's key and next -- bytearray_lt(covering_node.key, key)
-/    and bytearray_lt(key, covering_node.next) (lines 81-82),
-/    lexicographic comparison via builtin.less_than_bytearray
-/    (utils.ak:103-105).
-/ 3. BlacklistRemove (source lines 90-138): manager-signed as in item 2;
-/    exactly two node inputs, both decoded from inline datums (lines
-/    98-108); exactly one node output, validated as a node output (lines
-/    111-113); the mint must burn exactly one token named key
-/    (assets.quantity_of == -1, lines 116-117). The merge relation (lines
-/    120-130) dispatches on which input is the removed node: if
-/    node_a.key == key, the merged output carries node_b's key and
-/    node_a's next, and node_b.next == key; else if node_b.key == key, the
-/    mirrored relation with node_a as the surviving covering node; else
-/    the policy fails with "Neither input matches the key to remove". The
-/    three-way dispatch is in-policy branching, pre-lock route only
-/    (KRD-15(4)), and its legs need byte-array equality.
-/ 4. Blacklist node output shape (linked_list.ak:47-74; applied by items
-/    1-3): exactly two unique tokens in the output value -- Ada plus the
-/    one node token (count_unique_tokens, utils.ak:45-49); exactly one
-/    token under policy_id; an inline datum (utils.ak:12-15) decoding to
-/    BlacklistNode; node.key < node.next lexicographically; and the single
-/    node token has quantity 1 and is named node.key or the empty origin
-/    name. Needs output-value token views, inline-datum extraction, datum
-/    decoding, and byte-array comparison -- unsanctioned.
-/
-/ No leg of this policy reduces to a pure kernel over attested locked
-/ operations: every leg turns on byte-array comparison or equality, ledger
-/ traversal, mint or value inspection, inline-datum extraction, or
-/ constructor dispatch. Lane 90 r18 states the reachable shapes as code:
-/ the manager-signature leg (membership over tx`signatories, KRD-10) with
-/ the parameter subject symbolic, the one-shot input walk with the
-/ parameter ref symbolic, and the ordering comparison symbolic -- all
-/ riding unchecked behind the located KARD-E2827 on the prelude's
-/ whole-list read. Under the locked guard idiom each conjunct above
-/ becomes a separate require guard with a distinct message; that idiom
-/ is reachable for the legs whose views land.
+/ CIP-113 freeze-and-seize blacklist minting policy (cardano-foundation/
+/ cip113-programmable-tokens-platform, blacklist_mint.ak) on the open-world
+/ surface, on the ORIGINAL wire shape. The validator blacklist_mint(utxo_ref,
+/ manager_pkh) has one mint handler (blacklist_mint.ak:21-22) and a failing else
+/ arm (:143-145); utxo_ref (the one-shot OutputReference) and manager_pkh are
+/ script parameters applied from a --params sidecar. The redeemer is
+/ BlacklistInit | BlacklistInsert{key} | BlacklistRemove{key} = Constr 0 / 1 / 2
+/ (lib/types.ak:99-106) and a node is BlacklistNode Constr 0 [key, next]
+/ (lib/types.ak:36-41).
+/ Shared prelude (collect_node_ios, linked_list.ak:77-108, and
+/ validate_blacklist_node_output, linked_list.ak:47-74): the node inputs and
+/ outputs are those whose value holds the own policy (a per-element lambda over
+/ the value columns that closes over the policy id); every node output sits at
+/ the first node input's address (row rej-insert-output-other-address); and every
+/ node output carries an inline BlacklistNode, exactly two unique tokens, exactly
+/ one node token of quantity 1 named like the key or the empty origin name, and
+/ key < next (rows rej-init-output-no-inline-datum, rej-init-output-datum-hash,
+/ rej-init-output-datum-malformed, rej-init-output-extra-token,
+/ rej-init-output-token-quantity-two, rej-init-output-token-name-mismatch,
+/ rej-init-output-key-not-less-than-next).
+/ BlacklistInit (:27-35): the one-shot input is spent, one node output holding the
+/ empty origin node (key "", next the 30-byte 0xff sentinel), no node input and one
+/ origin token minted (rows acc-init-origin-node, rej-init-utxo-not-spent,
+/ rej-init-with-node-input). BlacklistInsert (:37-88): the manager signs, exactly
+/ one covering node input, a 28-byte key minted once, covering.key < key <
+/ covering.next, exactly two node outputs, the updated covering node and the
+/ inserted node (rows acc-insert-first-key, acc-insert-between-nodes,
+/ acc-insert-outputs-reordered, rej-insert-unsigned, rej-insert-key-27-bytes,
+/ rej-insert-updated-node-wrong-next). BlacklistRemove (:90-139): the manager
+/ signs, exactly two node inputs and one merged node output, one node token burned
+/ (rows acc-remove-second-node, acc-remove-first-node, acc-remove-middle-node,
+/ rej-remove-key-matches-no-input, rej-remove-merge-wrong-next).
+/ bytearray_lt is stated as an integer order key (a zero-padded big-endian integer
+/ scaled by 128 plus the length): exact for byte strings of at most 64 bytes (the
+/ ledger caps asset names at 32 and the validated keys at 28; a covering next longer
+/ than 64 bytes would compare inexactly, which no row asserts).
+/ Claim: FAITHFUL (72-row battery: 16 original accepts, 56 original
+/ rejects, 72 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc).
 imports:`PlutusV3;
-blacklistMint:{[ctx]
-  m: Minting $ ctx`scriptInfo;
-  own: m`currencySymbol;
-  node_inputs: ctx`tx`inputs;
-  init_present: (+/ int[ctx`tx[`inputs;`txid] = utxo_ref]) >= 1;
-  manager_ok: manager_pkh in ctx`tx`signatories;
-  ordered: covering_key < inserted_key;
-  ok: init_present & manager_ok & ordered;
-  require["blacklist mint: Init Insert Remove"; ok];
-  1b
- };
-compiledValidator:PlutusV3.anyValidator[blacklistMint];
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+utxoRef: PlutusV3.param[`data];
+managerPkh: PlutusV3.param[`bytes];
+Node: PlutusV3.constr[0; `key`next ! (`bytes;`bytes)];
+Act: PlutusV3.variant[`Init`Insert`Remove ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `key ! ,`bytes];
+       PlutusV3.constr[2; `key ! ,`bytes])];
+zeros: 0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000;
+lex: {[b] ((PlutusV3.bytesToInt[1b; 64 # (b , zeros)]) * 128) + (#b)};
+lt: {[a;b] (lex[a]) < (lex[b])};
+sentinel: 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+bl: {[tx;r;own]
+  pol: own , 0x;
+  imask: {[v] ((!v) ? pol) < #!v}' tx.in.val;
+  omask: {[v] ((!v) ? pol) < #!v}' tx.out.val;
+  nin: #& imask;
+  nout: #& omask;
+  / collect_node_ios: every node output sits at the first node input's address
+  addrOk: $[0 < nin; 0 = #& omask * (~ (tx.out.addr ~ (tx.in.addr @ *& imask))); 1b];
+  / validate_blacklist_node_output for every node output
+  okv: {[v] lk: v @ pol; $[lk.tag ~ `Some; ((+/ {[pe] #!pe.v}' v) = 2) & (1 = #!lk.v) & ((PlutusV3.valueOf[v; pol; (!lk.v) @ 0]) = 1); 0b]}' tx.out.val;
+  okd: {[dd] n: Node $ dd; lt[n.key; n.next]}' tx.out.datum;
+  tnv: {[v] lk: v @ pol; $[lk.tag ~ `Some; (!lk.v) @ 0; 0x]}' tx.out.val;
+  keyv: {[dd] n: Node $ dd; n.key}' tx.out.datum;
+  nextv: {[dd] n: Node $ dd; n.next}' tx.out.datum;
+  okn: (tnv = keyv) + (tnv = 0x);
+  outsOk: 0 = #& omask * (~ (okv * okd * (okn > 0)));
+  signed: (tx.sigs ? managerPkh) < #tx.sigs;
+  $[addrOk & outsOk;
+    $[r.tag ~ `Init;
+      (0 < #& (tx.in.ref ~ utxoRef))
+        & (nout = 1) & (nin = 0)
+        & (0 < #& omask * (keyv = 0x) * (nextv = sentinel))
+        & ((tx.mint . (pol; 0x)) = 1);
+      $[r.tag ~ `Insert;
+        [ cov: Node $ tx.in.datum @ *& imask;
+          (nin = 1) & (nout = 2)
+            & ((#r.key) = 28)
+            & signed
+            & ((tx.mint . (pol; r.key)) = 1)
+            & lt[cov.key; r.key] & lt[r.key; cov.next]
+            & (0 < #& omask * (keyv = cov.key) * (nextv = r.key))
+            & (0 < #& omask * (keyv = r.key) * (nextv = cov.next)) ];
+        $[r.tag ~ `Remove;
+        [ na: Node $ tx.in.datum @ *& imask;
+          nb: Node $ tx.in.datum @ (& imask) @ 1;
+          ok: Node $ tx.out.datum @ *& omask;
+          (nin = 2) & (nout = 1)
+            & signed
+            & ((tx.mint . (pol; r.key)) = -1)
+            & $[na.key = r.key;
+                (ok.key = nb.key) & (ok.next = na.next) & (nb.next = r.key);
+                $[nb.key = r.key;
+                  (ok.key = na.key) & (ok.next = nb.next) & (na.next = r.key);
+                  0b]] ];
+        0b]]];
+    0b]};
+validator: PlutusV3.minting[Act; bl];
+PlutusV3.export[`validator; validator];

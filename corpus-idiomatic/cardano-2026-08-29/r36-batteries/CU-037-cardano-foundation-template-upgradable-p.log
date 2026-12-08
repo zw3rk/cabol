@@ -1,14 +1,529 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-037-cardano-foundation-template-upgradable-p.log
 unit: CU-037-cardano-foundation-template-upgradable-p  corpus-row: CC-0037
-oracle: {"blob_sha": "fbf52b01a7ba9bd62160808d24aeba30ecd99490", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend UPDATE/SPEND (proxy.ak); single UPDATE key_signed conjunct (222-226) as the redeemer-blind policy; continuation/delegation legs unmodeled; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-037-cardano-foundation-template-upgradable-p.prefail.karda", "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 121, column 55: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 121, column 55: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "fbf52b01a7ba9bd62160808d24aeba30ecd99490", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "validator proxy(utxo_ref) mint INIT/MINT (proxy.ak:38-148), spend UPDATE/SPEND (proxy.ak:150-276), else fail (:278-280); ProxyDatum Constr 0 [script_pointer, script_owner] (:27-30); every verdict derived from the pinned proxy.ak; seed utxo_ref instance = txid 0x11*32, index 12 (params sidecar)", "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-037-cardano-foundation-template-upgradable-p.params.json
+compile default exit=0
+  diag: 956 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1488 backend warnings [BE-UPLC-STRUCT-W]
+row init-valid  expect=accept artifact=accept
+  why: source accept: the seed utxo_ref is spent, exactly one output at from_script(policy_id) holds the policy with an inline ProxyDatum, one state token named sha3_256(txid ++ "12") is minted and the datum owner signs (proxy.ak:67-100)
+  arg-sha: 9fda9e826f1d0eaa9be675f9233dd1545fe539051a817e56143678949c9fb9d8
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-extra-signers  expect=accept artifact=accept
+  why: source accept: key_signed(extra_signatories, script_owner) only needs the owner among several signatories (proxy.ak:98)
+  arg-sha: d3cf0eebbec3f2c0b8503ec5e64c01ff7c1f5efc41d523250cde4d9cf9d079f1
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-unrelated-outputs  expect=accept artifact=accept
+  why: source accept: outputs not at from_script(policy_id) are filtered out of outputs_to_script (proxy.ak:70-79)
+  arg-sha: e78ce87939a9fb367d39be73e67a31b755e03eb504f8c8ab7a830a24af7419de
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-seed-among-inputs  expect=accept artifact=accept
+  why: source accept: list.any(inputs, ...) finds the seed output reference among other inputs (proxy.ak:68-69)
+  arg-sha: f4ff42b978cd6304a9f0f447dcd33b81083dab2efcc50dff604a00348be8c025
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-mint-quantity-two  expect=accept artifact=accept
+  why: source accept: only the number of minted token names under the policy is counted, the quantity is not read (proxy.ak:86-92)
+  arg-sha: 76861662537d0a39300bcb6ade5570c23d029424abbc10e5779337def6d0fc13
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-other-policy-also-minted  expect=accept artifact=accept
+  why: source accept: tokens(policy_id) restricts the mint to this policy, another policy minted alongside is ignored (proxy.ak:86-88)
+  arg-sha: 4e1e785225a52902f693e7692ed807ac1c5e5d9075552016544126109006c2b9
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-output-extra-assets  expect=accept artifact=accept
+  why: source accept: the state output may carry other assets, only policies(output.value) must hold the policy (proxy.ak:74-77)
+  arg-sha: b3227de7db4254a885942ff4fc48cc60e152b260f043068460b2aa85628d888b
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-script-output-without-policy  expect=accept artifact=accept
+  why: source accept: a second output at the script address that does not hold the policy is not in outputs_to_script (proxy.ak:70-79)
+  arg-sha: a538a506fe779a107965ed4cbaf0a7c6801869944b1bf3c2118530f44953776a
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-staked-script-output-ignored  expect=accept artifact=accept
+  why: source accept: an output at the script credential WITH a stake part is a different address and is filtered out (proxy.ak:74)
+  arg-sha: 4cad778a24918930e7c6b2bd65ce14096440787cbb75f960ebe5d932100bc16b
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-valid-datum-other-pointer  expect=accept artifact=accept
+  why: source accept: only script_owner is read from the datum, any ProxyDatum pointer is fine (proxy.ak:84)
+  arg-sha: 26a3f687e5891e69770cfb834b5384dbf4992b5ce91dfb723390190047879b06
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-seed-not-spent  expect=reject artifact=reject
+  why: source reject: the seed utxo_ref is not among the inputs, expect list.any(...) fails (proxy.ak:68-69)
+  arg-sha: 22898b8906b21a0a065a5cd3dc606fb2ff4d6f408aa6f1687024259e3cac92ba
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-seed-wrong-index  expect=reject artifact=reject
+  why: source reject: an input with the seed txid but another index is not utxo_ref (proxy.ak:69)
+  arg-sha: a76739c1b509c7442eebd8a6d4e1d76b7d866b23dc3500b6becb9f0ac66b341a
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-seed-wrong-txid  expect=reject artifact=reject
+  why: source reject: an input with the seed index but another txid is not utxo_ref (proxy.ak:69)
+  arg-sha: fab53071162f80ea9e16543e1e2eac8d28e556252f9fd96a6ce0500eba129c9a
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-no-script-output  expect=reject artifact=reject
+  why: source reject: no output at from_script(policy_id), list.head(outputs_to_script) is None (proxy.ak:81)
+  arg-sha: ae859fdbd507b6479bc9e6d1d98d06e2ce1b558d48c3d11b7e9f0aeb5e2788b8
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-only-staked-output  expect=reject artifact=reject
+  why: source reject: the only output carrying the policy sits at the script credential with a stake part, so it is not from_script(policy_id) (proxy.ak:74)
+  arg-sha: c50ddaf881903e0435adf7cee45fdc7252f74f6fc9fe27a4dd47323073f4a832
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-output-lacks-policy  expect=reject artifact=reject
+  why: source reject: the script output does not hold the policy, so outputs_to_script is empty (proxy.ak:74-77)
+  arg-sha: 28d726cc0d02a07478b978d9c7c399e65f0e0326c0308b8a910489aa08c32b67
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-two-script-outputs  expect=reject artifact=reject
+  why: source reject: two outputs at the script address hold the policy, length(outputs_to_script) == 1 fails (proxy.ak:96)
+  arg-sha: a5030ef5f53239ce6e71dbe5e15570f8d830285071c5037c0b13a711302f4031
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-output-datum-hash  expect=reject artifact=reject
+  why: source reject: the state output carries a datum hash, expect InlineDatum(datum) fails (proxy.ak:83)
+  arg-sha: 38618970a6636da1744aaa83400f690c4171062482dab4ba81150f19f1a509fe
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-output-no-datum  expect=reject artifact=reject
+  why: source reject: the state output has no datum, expect InlineDatum(datum) fails (proxy.ak:83)
+  arg-sha: 023c9141be45c309b2621c3b7a328308abd172fde4269879231a3f10830a48b1
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-datum-bare-integer  expect=reject artifact=reject
+  why: source reject: the inline datum is a bare integer, expect ProxyDatum { script_owner, .. } = datum fails (proxy.ak:84)
+  arg-sha: 417ff59ec06faff99de6c4084ec12c38f80815f0793ece95d3246d98c2aa4f98
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-two-token-names-minted  expect=reject artifact=reject
+  why: source reject: two token names are minted under the policy, token_amount == 1 fails (proxy.ak:95)
+  arg-sha: a79ab174395b1dfbab201d9582df516c7baf63151138aa18bec47d13f9c89e7d
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-nothing-minted  expect=reject artifact=reject
+  why: source reject: no token is minted under the policy, expect Some(token_name) = head(keys) fails (proxy.ak:92)
+  arg-sha: 11aae0dd60ba191d4e7bbf9b4fcaac1c84bb9f6ef118fae9ccb730c8fcea45b8
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-only-other-policy-minted  expect=reject artifact=reject
+  why: source reject: tokens(policy_id) of the mint is empty when only another policy is minted (proxy.ak:86-92)
+  arg-sha: 5203c63bbad668ff25691214d4c51b30b39b12d55abaeada650bf179828918e1
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-wrong-token-name  expect=reject artifact=reject
+  why: source reject: the minted token name is not sha3_256(txid ++ "12"), token_name == state_token_name fails (proxy.ak:97)
+  arg-sha: 14e6ed8987033ce8436683667f2c794d926c2eba8264df3da8009ac043578d6e
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-token-name-wrong-index-text  expect=reject artifact=reject
+  why: source reject: the name is built from the seed index text "12", sha3_256(txid ++ "1") is another name (proxy.ak:55-61,97)
+  arg-sha: 38c05c345e52e71d9905d56646e354f4b74f15d025b0bd46356ebbcc019e54e5
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-token-name-binary-index  expect=reject artifact=reject
+  why: source reject: int.to_string renders decimal ASCII, a raw index byte gives another name (proxy.ak:59,97)
+  arg-sha: 6917e5f7ac9230b5faf9cbccd225a51035294b7be5c9f6ce9f7a887e9a45a5ec
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-token-name-next-index  expect=reject artifact=reject
+  why: source reject: the name of output index 13 is not the name of index 12 (proxy.ak:55-61,97)
+  arg-sha: 6f0430d14abee49bb5b2c6d46847ea6432655c2f43828ba2d3f260228350b19c
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-owner-unsigned  expect=reject artifact=reject
+  why: source reject: key_signed(extra_signatories, script_owner) fails without the owner signature (proxy.ak:98)
+  arg-sha: 1e869c1116e59bdb91bf46cdbba1551307aa5fa4ace5f43af36b9ba4eb62e54e
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-pointer-signs-not-owner  expect=reject artifact=reject
+  why: source reject: the pointer hash signing does not satisfy key_signed for script_owner (proxy.ak:98)
+  arg-sha: 8fd3b85b487781842fc6f7177e127051f541856f1234148bc8246055f94165d7
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-redeemer-third-constructor  expect=reject artifact=reject
+  why: source reject: ProxyMintRedeemer has two constructors, Constr 2 does not decode (proxy.ak:22-25)
+  arg-sha: cc5c5445570fa4517a8035c28798f93fbc87db9c3188954ce51ebe51515d8396
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row init-redeemer-bare-integer  expect=reject artifact=reject
+  why: source reject: a bare integer is not a ProxyMintRedeemer (proxy.ak:22-25)
+  arg-sha: bd55953f716c7e7db37104f6a1c4a0dd71088fb74fe4b10bcde63adeacdd7135
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); INIT arm, proxy.ak:67-100; def: INIT -> { expect list.any(inputs, fn(input) { input.output_reference == utxo_ref }) ... } (proxy.ak:67-100)
+row mint-valid  expect=accept artifact=accept
+  why: source accept: the state token is not minted, the first reference input at from_script(policy_id) holding the state token has an inline ProxyDatum whose script_pointer is withdrawn from (proxy.ak:105-146)
+  arg-sha: 0ebb396986d03df6cef7cac8afeea93f66f130b280c70193375106aff7a885f9
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-extra-withdrawals  expect=accept artifact=accept
+  why: source accept: list.has over the withdrawal keys finds Script(script_pointer) among several (proxy.ak:137-144)
+  arg-sha: ecde9e48d157c7b9e24eadaca52fd31f23c5a93250d84c92e5d46cbedf08bbbd
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-nonzero-withdrawal  expect=accept artifact=accept
+  why: source accept: only the withdrawal keys, included_withdrawal_scripts = pairs.keys(withdrawals) (proxy.ak:137)
+  arg-sha: 6172a41035bb8d6a64163d9e6993a1fe26ec842cca74604c6d82b0a570cb2e0b
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-unrelated-ref-input-first  expect=accept artifact=accept
+  why: source accept: reference inputs without the state token at the script address are filtered out first (proxy.ak:114-131)
+  arg-sha: e355107b804d7d9666314e83d5d64476005013b0d36d42d8725f908961f72065
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-nothing-minted  expect=accept artifact=accept
+  why: source accept: an empty mint, minted_tokens = mint |> tokens(policy_id) |> dict.to_pairs() |> pairs.keys (proxy.ak:106-110)
+  arg-sha: 8c149a4a77ecf36732fea6897a7d23869e5af57c7c3d602c58cfb3765d719e19
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-state-name-under-other-policy  expect=accept artifact=accept
+  why: source accept: the state token name minted under another policy, (!list.has(minted_tokens, state_token_name))? (proxy.ak:140)
+  arg-sha: 45adad2d31f0bbe0d80396d0b0d44b3145db056984458a9071029a706524a760
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-second-ref-input-unread  expect=accept artifact=accept
+  why: source accept: list.head takes the FIRST state reference input, a malformed second one is never read (proxy.ak:133)
+  arg-sha: 981018e1814af994e7b4812fe07013a372857b6f19d405c2432c5e234161d0c9
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-valid-ref-datum-extra-assets  expect=accept artifact=accept
+  why: source accept: the state reference input may hold other assets, only tokens(policy_id) must contain the state name (proxy.ak:118-124)
+  arg-sha: a529912b5557417b329a727ac59412ee6345e55dec82e528b2986c04d83da469
+  default=accept o1=accept OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-state-token-minted  expect=reject artifact=reject
+  why: source reject: the state token name is minted under the policy, !list.has(minted_tokens, state_token_name) fails (proxy.ak:140)
+  arg-sha: 81844ef81d421c1fd8e5cf47fbd369357f345a1937e3985ef8d92262781a4011
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-no-withdrawal  expect=reject artifact=reject
+  why: source reject: the pointed logic script is not among the withdrawals (proxy.ak:141-144)
+  arg-sha: 4f2eaff8d6ec09d67b496059be568bd70924b087d00bfc3092022db712fa3cc4
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-withdrawal-key-credential  expect=reject artifact=reject
+  why: source reject: a key credential, list.has(included_withdrawal_scripts, Script(proxy_datum.script_pointer)) (proxy.ak:141-144)
+  arg-sha: 81ae66cfc908abd0b049476af9e0c48d51914b854596b2f14187b3fa6a9b2277
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-withdrawal-other-script  expect=reject artifact=reject
+  why: source reject: a withdrawal from another script is not Script(script_pointer) (proxy.ak:141-144)
+  arg-sha: fe607ccd69a71b8ecb27849c08e6ceec0163a7bda275370456153b4dfbc1fb72
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-no-reference-input  expect=reject artifact=reject
+  why: source reject: no reference input holds the state token, expect Some(script_pointer_ref) = list.head fails (proxy.ak:133)
+  arg-sha: 916861a38013686c13864b996becd695d162ca8532dc751e0b70a49057d53318
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-input-other-address  expect=reject artifact=reject
+  why: source reject: the state token sits at another script address, ref_in.output.address == from_script(policy_id) fails (proxy.ak:128)
+  arg-sha: 4772eeb545173cb4a10713bc268a5c4b39d57a75c3208408bdd367e245733203
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-input-staked-address  expect=reject artifact=reject
+  why: source reject: the state reference input has a stake part, so its address is not from_script(policy_id) (proxy.ak:128)
+  arg-sha: 0025490b9a64479e1bc92380824bcfd1821e74bea14f252e36cca43c3cadd396
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-input-no-state-token  expect=reject artifact=reject
+  why: source reject: no state token, has_state_token = list.has(ref_tokens, state_token_name) (proxy.ak:124)
+  arg-sha: cb49705f83e722d1800e1717ffb0915dca8cc64f39c6a2e6bb0817d7be55c119
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-input-state-name-other-policy  expect=reject artifact=reject
+  why: source reject: the state token name under another policy does not count, tokens(policy_id) lacks it (proxy.ak:118-124)
+  arg-sha: 194dc3583785fa418f54b923cdc525db773ce661295dfa7c95b670a0a4b0643c
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-datum-hash  expect=reject artifact=reject
+  why: source reject: the reference datum is a hash, expect InlineDatum(datum) fails (proxy.ak:134)
+  arg-sha: df60a292091955d2db1631d4fdcbb8ad23aee60a629f87a8484a2a8ac8de35fb
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-no-datum  expect=reject artifact=reject
+  why: source reject: the reference input has no datum, expect InlineDatum(datum) fails (proxy.ak:134)
+  arg-sha: c2c13e575b34d4548b5c4fa483579944d7415a5dc53a4534f0f4ce2a6bb6d509
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-ref-datum-not-proxy  expect=reject artifact=reject
+  why: source reject: the inline datum is a bare integer, expect proxy_datum: ProxyDatum = datum fails (proxy.ak:135)
+  arg-sha: 6e65d06113ae0ee1a2038c163e31d8b009fe6f7559b6ad2671c4cfb7f41de52d
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-first-ref-pointer-not-withdrawn  expect=reject artifact=reject
+  why: source reject: list.head takes the FIRST state reference input, whose pointer is not withdrawn, a good second one does not help (proxy.ak:133,141-144)
+  arg-sha: 72f12fb184b2c2d0813bd650657043a8bbb59ff175499574b896e3d995dc710b
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row mint-redeemer-third-constructor  expect=reject artifact=reject
+  why: source reject: ProxyMintRedeemer has two constructors, Constr 2 does not decode (proxy.ak:22-25)
+  arg-sha: 0627916d71f3fa296e8b233faa09c51542223620986b63704a04c89f6ff70a42
+  default=reject o1=reject OK
+  encode: ProxyMintRedeemer MINT = Constr 0 / INIT = Constr 1, proxy.ak:22-25; def: pub type ProxyMintRedeemer { MINT INIT } (proxy.ak:22-25); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); MINT arm, proxy.ak:105-146; def: MINT -> { let minted_tokens = ... } (proxy.ak:105-146)
+row upd-valid  expect=accept artifact=accept
+  why: source accept: the spent UTxO holds the state token, the first state output has an inline ProxyDatum with the same owner, and the old owner signs (proxy.ak:194-236)
+  arg-sha: 705d467f5cc471fb4e016652ffdc8844ba8fe1957cb006abe6fa10a2c7c5c2dc
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-valid-owner-rotation-cosigned  expect=accept artifact=accept
+  why: source accept: a new owner is allowed when the new owner also signs (proxy.ak:231-234)
+  arg-sha: 04ab9edf0b9636a12ccfc5ea3f2cc4cde99669fa38a1c42276364e86242b0571
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-valid-pointer-rotation  expect=accept artifact=accept
+  why: source accept: the new script_pointer is not constrained, only the owners are read (proxy.ak:217-226)
+  arg-sha: ef3ddd926703f7f04f1d3a92331922a3b1fded2fe9bc0dda00b5aff7cb6e74e3
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-valid-spend-datum-ignored  expect=accept artifact=accept
+  why: source accept: the spend datum is unread, spend(_datum: Option<Data>, redeemer, spent_output_ref) (proxy.ak:150-155); the input datum comes from the spent output, expect InlineDatum(input_datum) = input_datum (proxy.ak:222)
+  arg-sha: 775757408145eb734faeed5f95755710d4df62960c8ffaa66ed935e29fe55065
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); spend datum Option<Data> ignored, proxy.ak:151; def: _datum: Option<Data>, (proxy.ak:151); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37)
+row upd-valid-unrelated-outputs-first  expect=accept artifact=accept
+  why: source accept: outputs without the state token at the script address are skipped by list.find (proxy.ak:195-212)
+  arg-sha: beff0f67e392f4164651c17cee229d56501b0b4b7637532ea98c8af9ce1c4494
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-valid-output-extra-assets  expect=accept artifact=accept
+  why: source accept: the state output may carry other assets, the UPDATE leg does not constrain the value (proxy.ak:199-210,228-235)
+  arg-sha: 6c17a89287975eef4ba67e19a353a9cf96b48129a4a1f5a7cc2b9e7578c98bd0
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-valid-input-datum-pointer-differs  expect=accept artifact=accept
+  why: source accept: the pointers of the input and output datums are both ignored (_script_pointer, proxy.ak:217-226)
+  arg-sha: f646dec5779adfbeb2ea6e1a10a7e0441fbc5e04b86a6a73dbeaac926e8dbb86
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-input-not-state-utxo  expect=reject artifact=reject
+  why: source reject: the spent UTxO does not hold the state token, !state_token_still_locked is false (proxy.ak:186-187,229)
+  arg-sha: 90afa7325f17ea6af4acc1feab27b7b43e103b959b1ad29ce1fae34fd5ecdc9e
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-unsigned  expect=reject artifact=reject
+  why: source reject: key_signed(extra_signatories, old_script_owner) fails without the owner signature (proxy.ak:230)
+  arg-sha: c26599c13da2d76a4609b923f7af548f1ee646abbce0406df5a76a1b6f08661b
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-stranger-signs  expect=reject artifact=reject
+  why: source reject: a stranger signing does not satisfy key_signed for the old owner (proxy.ak:230)
+  arg-sha: 0607b5d78249e8a9419a4b55902f9aeb52b34cc0e2a56669083ad9a52e9693a1
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-new-owner-only-signs  expect=reject artifact=reject
+  why: source reject: the new owner signing alone does not replace the old owner signature (proxy.ak:230-234)
+  arg-sha: 2c85be419ed39df58bfa4a1f5dc0cd51dd9d070d1d7d46d0a8cfcae47f9f08c0
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-rotation-new-owner-unsigned  expect=reject artifact=reject
+  why: source reject: an owner rotation needs key_signed for the new owner too, new_script_owner == old_script_owner is false (proxy.ak:231-234)
+  arg-sha: 3ed5a88ac8471d8f5a36eb9faff635f7b0654c1be5576783dfc632205c2e0bbb
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-no-state-output  expect=reject artifact=reject
+  why: source reject: no output carries the state token at from_script(policy_id), expect Some(script_output) = list.find fails (proxy.ak:195-212)
+  arg-sha: 2d0f111cca3044da3498dd1e71036d066f528a4cccef91fb90d948e97bc6f518
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-state-output-staked-address  expect=reject artifact=reject
+  why: source reject: the state output has a stake part, so output.address == from_script(policy_id) fails (proxy.ak:209)
+  arg-sha: 4352672d395fe08459806cb392ee9946291b13ae822bffb57a789143a0cd9306
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-state-output-no-token  expect=reject artifact=reject
+  why: source reject: the script output lacks the state token, has_state_token is false (proxy.ak:205-208)
+  arg-sha: 69793483b8fd977f00c50033750bc859a6dadac62244f93bf0ab69568e6beb90
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-state-output-datum-hash  expect=reject artifact=reject
+  why: source reject: the state output datum is a hash, expect InlineDatum(output_datum) fails (proxy.ak:216)
+  arg-sha: 28001ecba6f0945ce71c4abcea9923894ffa527c5e26387badaeca543cd1a40e
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-state-output-no-datum  expect=reject artifact=reject
+  why: source reject: the state output has no datum, expect InlineDatum(output_datum) fails (proxy.ak:216)
+  arg-sha: f35f0ccef662c7ef3b977cab88592368cacc6513f5f90457c57d700905b2d8fa
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-state-output-datum-not-proxy  expect=reject artifact=reject
+  why: source reject: the output datum is a bare integer, expect ProxyDatum fails (proxy.ak:217-220)
+  arg-sha: 727c0439c2c20e7f66ceea0de69c81d80f275c18917fc61a228adeb069412ef7
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-first-state-output-bad  expect=reject artifact=reject
+  why: source reject: list.find takes the FIRST state output, whose datum is a hash, a good second one does not help (proxy.ak:195-216)
+  arg-sha: 80a296365472dffdad4e5cc86a79792502e4baa2bd4db909245e79586a168aec
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-input-datum-hash  expect=reject artifact=reject
+  why: source reject: the spent output datum is a hash, expect InlineDatum(input_datum) fails (proxy.ak:222)
+  arg-sha: dcfc05cf40a3490e74f77008824b6317956ca565715ba82616db65ebc43b683a
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-input-no-datum  expect=reject artifact=reject
+  why: source reject: the spent output has no datum, expect InlineDatum(input_datum) fails (proxy.ak:222)
+  arg-sha: b1a2b326a4d5a177db93a6ceb42edee8e20e181ee86cc17e511a70b96a705f35
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-input-datum-not-proxy  expect=reject artifact=reject
+  why: source reject: the spent output datum is a bare integer, expect ProxyDatum fails (proxy.ak:223-226)
+  arg-sha: bed3d5e280b8e79e4730675dcd9f7a914d355bba453f5ade132776fbcfee01bd
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-spent-input-key-address  expect=reject artifact=reject
+  why: source reject: the spent input is at a key credential, expect Script(policy_id) = payment_credential fails (proxy.ak:166)
+  arg-sha: adda0f650cf1ddb91e448d37dbb4857e21b2b0eda473ff5f1f14c8b0f338869d
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-redeemer-third-constructor  expect=reject artifact=reject
+  why: source reject: ProxySpendRedeemer has two constructors, Constr 2 does not decode (proxy.ak:32-35)
+  arg-sha: 1ce9a29619c04c9ba79c914e8c2b1a1103ae8b7f5dcfd4c32ef04d6f37285159
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row upd-redeemer-bare-integer  expect=reject artifact=reject
+  why: source reject: a bare integer is not a ProxySpendRedeemer (proxy.ak:32-35)
+  arg-sha: f5a0c79dac71fe8df13680b8942e22d49fdb55fb553f90c0aa474c88dab6d63e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); UPDATE arm, proxy.ak:194-236; def: UPDATE -> { expect Some(script_output) = list.find(outputs, ...) ... } (proxy.ak:194-236)
+row spend-valid  expect=accept artifact=accept
+  why: source accept: the spent UTxO does not hold the state token, the first state reference input names a pointer that is withdrawn from (proxy.ak:241-274)
+  arg-sha: 4c8e08fe2ad9b3f53cb32c7bc0b019dda6e8a5d516652642fe6acd75350647a4
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-valid-spent-datum-unread  expect=accept artifact=accept
+  why: source accept: the spend datum is unread, spend(_datum: Option<Data>, redeemer, spent_output_ref) (proxy.ak:150-155)
+  arg-sha: 487ff88bfd68d9012e910d5ea3f3ef078c88e3a8745d16bbf7e16fec066bd080
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); spend datum Option<Data> ignored, proxy.ak:151; def: _datum: Option<Data>, (proxy.ak:151); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37)
+row spend-valid-plain-ada-utxo  expect=accept artifact=accept
+  why: source accept: a spent UTxO without any token under the policy, state_token_still_locked = !list.has(script_tokens_in_input, state_token_name) (proxy.ak:186-187)
+  arg-sha: 1bb449351392d2e56e6ee136d6b3c8bc4d999bdceec92deb9becbfeb62012232
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-valid-state-name-other-policy  expect=accept artifact=accept
+  why: source accept: the state token name under another policy, state_token_still_locked = !list.has(script_tokens_in_input, state_token_name) (proxy.ak:186-187)
+  arg-sha: cdd726539d6a84db3de9ae4c17c7565af7ca89db07c77e9490d8f2ec5064de51
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-valid-extra-withdrawals  expect=accept artifact=accept
+  why: source accept: list.has finds Script(script_pointer) among several withdrawal keys (proxy.ak:265-272)
+  arg-sha: 22a0d36d0f167fe21e1cf8498cfaad82e119a27019f29962e8ab97ca294b5fbf
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-valid-nonzero-withdrawal  expect=accept artifact=accept
+  why: source accept: only the withdrawal keys, included_withdrawal_scripts = pairs.keys(withdrawals) (proxy.ak:265)
+  arg-sha: 608efbb2c27307bea65dc4023ca4ecb27dff1b5d27743f816672af07baf18b48
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-valid-second-ref-input-unread  expect=accept artifact=accept
+  why: source accept: list.head takes the first state reference input, a malformed second one is never read (proxy.ak:261)
+  arg-sha: 6266426ba103d9915a317b7f4a4dba5517da6e42b235777e6155117d38c67ff4
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-valid-unrelated-ref-input-first  expect=accept artifact=accept
+  why: source accept: reference inputs without the state token are filtered out first (proxy.ak:242-259)
+  arg-sha: 671a2798ba84d2b8566a41fe4dc5209063631e7f17578cea9b41df82b7a85261
+  default=accept o1=accept OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-state-utxo  expect=reject artifact=reject
+  why: source reject: the spent UTxO holds the state token, and { state_token_still_locked, list.has(included_withdrawal_scripts, Script(...)) } (proxy.ak:267-273)
+  arg-sha: 950b2e9de6a12a37e3eaf5b91cbaabd6f86915138f3ea7315ac1b5d36ce05d8d
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-no-withdrawal  expect=reject artifact=reject
+  why: source reject: the pointed logic script is not among the withdrawals (proxy.ak:269-272)
+  arg-sha: 3f6b05f5a7c742b89db7723a0d33be7adece462478e0c664e0bdd71271bc357b
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-withdrawal-key-credential  expect=reject artifact=reject
+  why: source reject: a key credential, list.has(included_withdrawal_scripts, Script(proxy_datum.script_pointer)) (proxy.ak:269-272)
+  arg-sha: e7d01d57ebefe2afbe643725178140da9489f3d2631f25f86af21402b73049ff
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-withdrawal-other-script  expect=reject artifact=reject
+  why: source reject: a withdrawal from another script is not Script(script_pointer) (proxy.ak:269-272)
+  arg-sha: 859413ae147a076d552ee53dbaf979c52d960a41681689c13643120663d97edf
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-no-reference-input  expect=reject artifact=reject
+  why: source reject: no state reference input, expect Some(script_pointer_ref) = list.head fails (proxy.ak:261)
+  arg-sha: a85e1a90bae5f49d1ad2c0230632acce8c5d7455f3eac260618cd36ab472b350
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-ref-input-other-address  expect=reject artifact=reject
+  why: source reject: the state token sits at another script address, ref_in.output.address == from_script(policy_id) fails (proxy.ak:256)
+  arg-sha: 6631b3bd83df7aa46d3dc8f1b03a54c2d3b0b9a694194a241754a6fe80d29afb
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-ref-input-staked-address  expect=reject artifact=reject
+  why: source reject: the state reference input has a stake part, its address is not from_script(policy_id) (proxy.ak:256)
+  arg-sha: d4eb1b065d535e7c6d71546c773240afee04729dc5b085d6da93d7c9ec06a266
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-ref-input-no-state-token  expect=reject artifact=reject
+  why: source reject: no state token, has_state_token = list.has(ref_tokens, state_token_name) (proxy.ak:252)
+  arg-sha: b831478a66f46bdd1752178657b1ee3a9490878adaa8baee16cd58fb46a52405
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-ref-datum-hash  expect=reject artifact=reject
+  why: source reject: the reference datum is a hash, expect InlineDatum(datum) fails (proxy.ak:262)
+  arg-sha: c4f261bd9b749ecef894a59307a1d116216fa995e473847864714d1a7102c5e2
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-ref-no-datum  expect=reject artifact=reject
+  why: source reject: the reference input has no datum, expect InlineDatum(datum) fails (proxy.ak:262)
+  arg-sha: a28a9ffb94d9d4b2b1ec54d634da00a1cb0e3a4900ce55bf2665976e882a5194
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-ref-datum-not-proxy  expect=reject artifact=reject
+  why: source reject: the inline datum is a bare integer, expect proxy_datum: ProxyDatum = datum fails (proxy.ak:263)
+  arg-sha: ff769a190b8b9290f738cba07a2daeafa7b53508970d892cf730871982ff25fa
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-first-ref-pointer-not-withdrawn  expect=reject artifact=reject
+  why: source reject: list.head takes the FIRST state reference input, whose pointer is not withdrawn (proxy.ak:261,269-272)
+  arg-sha: 3ec95112ac17a1eb0aea31c84d1bedadc2693191e4ccc121bb89a13ba400847f
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-spent-input-key-address  expect=reject artifact=reject
+  why: source reject: the spent input is at a key credential, expect Script(policy_id) = payment_credential fails (proxy.ak:166)
+  arg-sha: 620305d183c9e44dbb6c08936afa62cf30bc307f752b743f2f28b6883070b2a4
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row spend-spent-input-missing  expect=reject artifact=reject
+  why: source reject: no input carries the spent output reference, expect Some(spent_input) = find_input fails (proxy.ak:165)
+  arg-sha: ecc37e45c1ee1b69e0cfe19abe2486a392103ae23aa8ed62716e96f816be5cca
+  default=reject o1=reject OK
+  encode: ProxySpendRedeemer SPEND = Constr 0 / UPDATE = Constr 1, proxy.ak:32-35; def: pub type ProxySpendRedeemer { SPEND UPDATE } (proxy.ak:32-35); def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); SPEND arm, proxy.ak:241-274; def: SPEND -> { let script_pointer_refs = ... } (proxy.ak:241-274)
+row purpose-rewarding-fails  expect=reject artifact=reject
+  why: source reject: the validator else handler fails every purpose except mint and spend (proxy.ak:278-280)
+  arg-sha: 5fb3bd745d2f505635503fd5732fc501ada63bb1fb437d173b9c79bc1c0933db
+  default=reject o1=reject OK
+  encode: def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); other purposes hit the validator else(_) fail branch, proxy.ak:278-280; def: else(_) { fail } (proxy.ak:278-280)
+row purpose-certifying-fails  expect=reject artifact=reject
+  why: source reject: the validator else handler fails every purpose except mint and spend (proxy.ak:278-280)
+  arg-sha: d39f78477d93949a67927261031830b1d8ff1c590378b3f6858cfb710c91c9ba
+  default=reject o1=reject OK
+  encode: def: pub type ProxyDatum { script_pointer: ScriptHash, script_owner: VerificationKeyHash } (proxy.ak:27-30); seed utxo_ref parameter, proxy.ak:37; def: validator proxy(utxo_ref: OutputReference) (proxy.ak:37); other purposes hit the validator else(_) fail branch, proxy.ak:278-280; def: else(_) { fail } (proxy.ak:278-280)
+rows_tested=102 accepts_matched=33 rejects_matched=69
 
 RESULT: CLAIM-VERIFIED

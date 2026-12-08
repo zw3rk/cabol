@@ -1,14 +1,56 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-203-nft-multisig.log
 unit: CU-203-nft-multisig  corpus-row: CC-0203
-oracle: {"blob_sha": "90eed1fea7870580d6e6ab0d4913fbd383e4b6ca", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "standing refusal: raw hex literal for the token name where the mint view requires the `script;\"6e6674\"` spelling (KRD surface spelling gap); no overlay change", "path": "nft-multisig/pages/index.tsx", "repo": "lley154/helios-examples", "sha256": "a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 107, column 75: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 107, column 75: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "90eed1fea7870580d6e6ab0d4913fbd383e4b6ca", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "nft-multisig/pages/index.tsx", "repo": "lley154/helios-examples", "sha256": "a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 66 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 127 backend warnings [BE-UPLC-STRUCT-W]
+row acc-valid  expect=accept artifact=accept
+  why: source accepts: exactly one unit of the asset class is minted (index.tsx:188, NFT1), the anchor output is spent (index.tsx:189-191, NFT2), and buyer, seller and admin all sign (index.tsx:192-194, NFT3-NFT5); artifact qty fold reads 1 with the anchor fold hit and all three membership folds true
+  arg-sha: b2707279c1bac852ca0df4a365595e56bbeb0df9042c06603492182847d9ac73
+  default=accept o1=accept OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-wrong-qty  expect=reject artifact=reject
+  why: source rejects: two units minted != Value::new(assetclass, 1), NFT1 fails (index.tsx:188); artifact qty fold reads 2
+  arg-sha: d27df5b2b35f9c0a5df1cdfd69eac5a039e8022b6bcc86edc1d7198e5a25e2fe
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-empty-mint  expect=reject artifact=reject
+  why: source rejects: empty mint != Value::new(assetclass, 1), NFT1 fails (index.tsx:188); artifact qty fold reads the missing pair as 0
+  arg-sha: 9bb025220e9d8906606f5839b5563df47982b8b3a1fef5781018f9b3cb21e371
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-anchor-unspent  expect=reject artifact=reject
+  why: source rejects: no input output_id equals the anchor outputId, NFT2 fails (index.tsx:189-191); artifact anchor fold finds no (anchorTx, 0) input
+  arg-sha: c51ee496ff88e327865c48ecd91db51251e2ff9fa5b1dce740057748b185baa7
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-buyer-unsigned  expect=reject artifact=reject
+  why: source rejects: buyer does not sign, NFT3 fails (index.tsx:192); artifact buyer membership fold is false
+  arg-sha: 87607b01024f85a823c7d11d65bd12546a6976880465fb9d769cb74da07d436e
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-seller-unsigned  expect=reject artifact=reject
+  why: source rejects: seller does not sign, NFT4 fails (index.tsx:193); artifact seller membership fold is false
+  arg-sha: 4e06d83737fa7262d1f2ae7de2fbb947f8afa4bae63632f174409f5e859ecd81
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-admin-unsigned  expect=reject artifact=reject
+  why: source rejects: admin does not sign, NFT5 fails (index.tsx:194); artifact admin membership fold is false
+  arg-sha: bfffc88b9d21ce9d2ef8a65d6bc22f51cc215176ca94d279496b02ed5377c8e1
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-foreign-policy  expect=reject artifact=reject
+  why: source rejects: the mint sits under a foreign policy, so value_minted != Value::new(assetclass, 1), NFT1 fails (index.tsx:188); artifact qty fold under own reads 0
+  arg-sha: 9ee59d9ced660de7752af5b768fc94c5f452841958877e355b681fcb92cbcdeb
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)
+row rej-spending-purpose  expect=reject artifact=reject
+  why: source rejects: the minting nft template admits no spending invocation (index.tsx:168); artifact minting combinator refuses the spending ScriptInfo
+  arg-sha: f0db344e39885a58ca18580f144a7cd37c192eed56200d0f5d8a3a77ea4b13bc
+  default=reject o1=reject OK
+  encode: spending ScriptInfo against the mint-only helios template (minting nft, index.tsx:168-178); a spending invocation never reaches the NFT1-NFT5 legs, index.tsx:188-194; def: minting nft validator script with func main and the NFT1 value_minted equality (index.tsx:168-194)
+rows_tested=9 accepts_matched=1 rejects_matched=8
 
 RESULT: CLAIM-VERIFIED

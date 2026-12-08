@@ -1,82 +1,244 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-039-cardano-foundation-template-vault-aiken.log
 unit: CU-039-cardano-foundation-template-vault-aiken  corpus-row: CC-0039
 oracle: {"blob_sha": "f6196f0754dd960649ca0aa02e22da7ac3192cd3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "vault/onchain/aiken/validators/vault.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba", "source_lines": {"vault.ak": 104}}
-claim: PARTIAL
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-039-cardano-foundation-template-vault-aiken.params.json
 compile default exit=0
-  diag: 35 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 312 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 59 backend warnings [BE-UPLC-STRUCT-W]
-row accept-finalize-late-owner  expect=accept artifact=accept
-  why: key_signed + valid_after lock+wait (vault.ak:76-78)
-  arg-sha: 5d74268e8b8c138856c8c97dc9018d577b58a25e70aa0922917366c3a0128184
+  diag: 515 backend warnings [BE-UPLC-STRUCT-W]
+row acc-withdraw-datumless-drain  expect=accept artifact=accept
+  why: idle vault (no spent datum), the single script output returns 10 ada = spent lovelace (:47-51, :66), no datum so no lock check (:55), owner signs (:67)
+  arg-sha: 0172b6e0dce191f7bc08652b5cfcabfb1640ac404155f12b199fe15b4e2ed6d2
   default=accept o1=accept OK
-  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; WithdrawDatum lock_time, vault.ak:26-28; instance params in artifact WithdrawDatum Constr 0 [owner,waitTime,lockTime]; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
-row reject-finalize-exact-boundary  expect=reject artifact=reject
-  why: strict fence: from == sum fails valid_after (vault.ak:78)
-  arg-sha: 87e9616fa8ce90a26daa1879c10dfed8b8ba44baded62eaee8591bfd463244f4
-  default=reject o1=reject OK
-  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; cool-down sum waitTime+lockTime, vault.ak:78; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row accept-finalize-open-boundary  expect=accept artifact=accept
-  why: open lower == sum reads effective sum+1 (tick); valid_after holds (vault.ak:78)
-  arg-sha: 489f12d82554ce05e742fd98efb33313a36398e9d61a1cfb4ff84aa48c48ae3b
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-reschedule  expect=accept artifact=accept
+  why: the continuing output carries an inline WithdrawDatum with lock 1000 < lower bound 2000 (:52-64), conservation holds
+  arg-sha: 28458201d4f5909ee62af5f5d7da38c140b5716aeb79a4c3983b1ad802879017
   default=accept o1=accept OK
-  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; cool-down sum waitTime+lockTime, vault.ak:78; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row reject-finalize-stranger  expect=reject artifact=reject
-  why: key_signed fails for stranger (vault.ak:77)
-  arg-sha: 59148694dcbb2759c8d46ccbebb1691cb2e86d2b1c7f31876a96af3684864d5b
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-split-outputs  expect=accept artifact=accept
+  why: lovelace is summed over every output at the spent address, 4 + 6 = 10 ada (:47-51), mixed datum-less and scheduled outputs
+  arg-sha: bf1a23cd87d3c469fc5c1aca70535e6813c53084fac1a978d7258e9b2bd648b9
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-other-address-ignored  expect=accept artifact=accept
+  why: outputs at another script or a key do not count and are not datum-checked (:49, :55)
+  arg-sha: 4150de083436e573adec1180d1de0f11cec0f7ea598a1d1622a8052ff6c94472
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-datumless-no-lower-bound  expect=accept artifact=accept
+  why: with no datum-bearing continuing output valid_after is never called, so an unbounded lower validity is fine (:52-64)
+  arg-sha: 44466b025f311476496b39c41b0dc8aa9168bd8a30de9446637642846fc41340
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-spent-with-datum  expect=accept artifact=accept
+  why: the spent datum is never read in WITHDRAW (:45-69); a scheduled vault can be re-scheduled
+  arg-sha: 38c2fa5fa8125476accb30b73b3ddb0ebd5d7b3f2d3555b2219de3e65812936d
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-lock-one-below-bound  expect=accept artifact=accept
+  why: lock 1999 < lower bound 2000 (strict valid_after, :62)
+  arg-sha: e1121e13746cf306e490455706548926c86a007857e787647c2023a881b9dd4d
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-lock-equals-bound  expect=reject artifact=reject
+  why: lock 2000 is not strictly before lower bound 2000 (vodka valid_after strict, :62)
+  arg-sha: 1ac9fa8fde53e166128cfad2dd834b091d5fd6e5d4316c064e70dcccc1013cb4
   default=reject o1=reject OK
-  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; owner key_signed, vault.ak:77; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row reject-finalize-none-datum  expect=reject artifact=reject
-  why: expect Some fails on None datum (vault.ak:75)
-  arg-sha: 758a815f99304ba92466fbdfa4dfd6b70913c8a93f3adf99364234000735baaa
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-lock-in-future  expect=reject artifact=reject
+  why: lock 5000 is after the lower bound; the clock may not be pushed forward (:42-44, :62)
+  arg-sha: 8355a05e607fa7011d590257b68c181ade71b3d3fbbd951a709fbeb7d6b6e0d1
   default=reject o1=reject OK
-  encode: datum Option<WithdrawDatum> None=Constr 1 [], vault.ak:26-28,32; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
-row reject-finalize-no-datum  expect=reject artifact=reject
-  why: missing spent datum fails expect Some (vault.ak:75)
-  arg-sha: 907b25ac2abd6071ca70174ad575d531b775899feac0aaf671b07fb681a298d3
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-datum-output-no-lower-bound  expect=reject artifact=reject
+  why: a datum-bearing continuing output needs valid_after, an unbounded lower validity is False (:62)
+  arg-sha: 6e4407fe2eb221b223552860dbf1289e1202e65d16b796bb5e0e252e8dd1938b
   default=reject o1=reject OK
-  encode: datum Option<WithdrawDatum> (spent-output datum); expect Some, vault.ak:75; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
-row disclosed-withdraw-conserving-owner  expect=accept artifact=reject
-  why: DISCLOSED DROP (original-shaped, r38 rebuild): source accepts the conserving WITHDRAW (past locks + owner, vault.ak:45-67); the WITHDRAW arm fails closed (no output traversal, KRD-15(5),(6)) — artifact rejects. Rebuilt without the Some-wrap the original refuses (vault.ak:60-61).
-  arg-sha: 0df1bdef951477ed7f1f0ffbe01e5d8a71290ce927d33d94b43d4a85819c150a
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-second-output-future  expect=reject artifact=reject
+  why: one of two continuing outputs has a future lock (:53-64 checks every datum-bearing output)
+  arg-sha: 2e1b5ef474e63fa6faac9a3a0682b7e9f592737de959eab5ea547b7e7831ee5d
   default=reject o1=reject OK
-  encode: Action WITHDRAW=Constr 0 [], vault.ak:20-23; continuing output carries bare lock_time already past, vault.ak:60-62; def: WithdrawDatum record { lock_time } (vault.ak:26-28); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
-row disclosed-cancel-conserving-owner  expect=accept artifact=reject
-  why: DISCLOSED DROP: source accepts (conservation + owner, vault.ak:85-96); arm fails closed (KRD-15(5)) Artifact rejects (CANCEL arm fails closed); source-accept disclosed.
-  arg-sha: ce26e963cd554d67739db166906536f7a5aa1a6fe8487266859ea9a9f5aa8bd3
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-datum-hash-output  expect=reject artifact=reject
+  why: a continuing output with a datum hash fails `expect InlineDatum` (:60)
+  arg-sha: 3d2b1052713b93a4130cd71391b4620aaa2a8be875bf0a1dd45699464f47a001
   default=reject o1=reject OK
-  encode: Action CANCEL=Constr 2 [], vault.ak:20-23; conservation leg, vault.ak:85-96; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row reject-junk-redeemer  expect=reject artifact=reject
-  why: no Action arm for Constr 3 (vault.ak:20-23)
-  arg-sha: 988882e0d0c551e9421f1e04ad1d718eae9c7a8464c4e32ec833ab839ee6268f
-  default=reject o1=reject OK
-  encode: Action has 3 nullary constructors, vault.ak:20-23; this row uses Constr 3 []; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row reject-redeemer-I0  expect=reject artifact=reject
-  why: `when redeemer is` cannot match a non-Constr redeemer (vault.ak:38)
-  arg-sha: 05db93ca4f3cf0b4a56d40b5e85950db8d19dab858c6e1264ac3c28d0b85d256
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-malformed-inline-datum  expect=reject artifact=reject
+  why: an inline datum that is not a WithdrawDatum fails `expect WithdrawDatum { lock_time }` (:61)
+  arg-sha: 9d7213cd5fa7514f036f0a104b1521c12123bc70b840ed12b816ab321708b945
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: non-Constr redeemer matches no Action arm (spend sig takes redeemer: Action, vault.ak:32-33); constructors vault.ak:20-23; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row reject-minting-purpose  expect=reject artifact=reject
-  why: spending validator vault/spend (vault.ak:30-31); Minting ScriptInfo fails the Spending cast (else fail, vault.ak:101-103)
-  arg-sha: 0e7efdab0e244f700dfe434f8ca617cb80802c6e88d706699270a35e682fe8d7
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-lovelace-one-short  expect=reject artifact=reject
+  why: 9999999 returned vs 10000000 spent (:66)
+  arg-sha: 2ea689b03f3860d011e0365b84e6f4f801828c561fe72064586e81135cbdcc86
   default=reject o1=reject OK
-  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Purpose gate: else-fail on non-spend, vault.ak:101-103.; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
-row extra-datum-extra-field  expect=accept artifact=reject
-  why: FINALIZE arm reads only lock_time + owner (vault.ak:74-80); extra field never read, source accepts; artifact exact-shape gate rejects — disclosed wrong-reject (fail-closed)
-  arg-sha: 6fae4aa69ae8a5916468a28097a78d7b5a53137d6f4c71c13814163753a2b9b0
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-lovelace-one-over  expect=reject artifact=reject
+  why: 10000001 returned, conservation is equality (:66)
+  arg-sha: 6a64ece7ec0ebd6c46906d800eb6046ff930909f9134728e876e4a1106e1adb0
   default=reject o1=reject OK
-  encode: datum Constr 0 [I lock, B owner, X extra] (vault.ak); this row uses extra-field datum; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row extra-datum-tag1  expect=accept artifact=reject
-  why: FINALIZE arm reads only fields (tag never checked, vault.ak:74-80); source accepts tag-1 datum; artifact tag-0 gate rejects — disclosed wrong-reject (fail-closed)
-  arg-sha: 924d252f18b85972e9a920fb3308c5330b0e164ab771f8ddd040e061ab5f7381
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-no-output-to-script  expect=reject artifact=reject
+  why: nothing returns to the vault address, 0 != 10 ada (:66)
+  arg-sha: d39a9b0e153824a9ab31d76cf9a3d77fd840ca7604969955de465dc42f6ce6c0
   default=reject o1=reject OK
-  encode: datum Constr 1 [I lock, B owner] tag-1 (vault.ak); this row uses tag-1 datum; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
-row extra-datum-tag2  expect=accept artifact=reject
-  why: FINALIZE arm reads only fields (tag never checked, vault.ak:74-80); the executed original accepts tag-2 (any tag); the artifact tag-0 gate rejects — disclosed wrong-reject (fail-closed)
-  arg-sha: 9aafeb30d8dd6457296b682d6af1048b672c80c502900f3ecb53550f5d401fef
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-staked-address-not-counted  expect=reject artifact=reject
+  why: an output at the same payment credential but with a staking part has a different address (:49), so nothing returns
+  arg-sha: ad976d6b350922e98de59421824c1d412c8a715a5a11629ba895cf477be83960
   default=reject o1=reject OK
-  encode: datum Constr 2 tag-2 (vault.ak:26-28); the executed original accepts any tag; def: WithdrawDatum record { lock_time } (vault.ak:26-28); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
-rows_tested=14 accepts_matched=7 rejects_matched=7
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-unsigned  expect=reject artifact=reject
+  why: owner did not sign (:67)
+  arg-sha: 63ed76ca1fc8e0217772ace84c9bdbf9928463173c23d5750733ff71df4d89b7
+  default=reject o1=reject OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-stranger-signs  expect=reject artifact=reject
+  why: only another key signed (:67)
+  arg-sha: 709bba17a28a44e523ef28229cdb6adf5d323aafe83d696899d6cda2027fe6a0
+  default=reject o1=reject OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-withdraw-own-input-missing  expect=reject artifact=reject
+  why: expect Some(spent_utxo) = find_input fails when the spent out-ref is absent (:46)
+  arg-sha: 63dc20970613ed36a7173403a70911847d381b49ea7cecc12c01287b2012764e
+  default=reject o1=reject OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-finalize-after-cooldown  expect=accept artifact=accept
+  why: owner signs (:77), lower bound 4601 > waitTime 3600 + lock 1000 (:78)
+  arg-sha: a1a0de56f61bdd213df66fee893c69da8c1f4b61a03e98f83a2acf782b36b9ec
+  default=accept o1=accept OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-finalize-later  expect=accept artifact=accept
+  why: far past the cool-down (:78)
+  arg-sha: 32d2099c5cec0b3721466e7009016c6a5026cda1e8bfd384a56cb3753e245457
+  default=accept o1=accept OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-at-boundary  expect=reject artifact=reject
+  why: lower bound 4600 == waitTime + lock, valid_after is strict (:78)
+  arg-sha: 7e9596ac4c31911f137674439ab3b0e586ebbea956deb2da1e45f0890ce51bba
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-in-cooldown  expect=reject artifact=reject
+  why: lower bound 2000 is inside (lock, lock + waitTime], the cool-down window (:78)
+  arg-sha: 30b3471dbabc14679cb09a7eb22200962a20fbbb0d2032714921ec185b3dee5c
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-no-lower-bound  expect=reject artifact=reject
+  why: an unbounded lower validity is not valid_after (:78)
+  arg-sha: 21eb92e3bd2b33c849af7e7d5cc2fced0907de0e460944064ee99f93a76fab67
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-unsigned  expect=reject artifact=reject
+  why: owner did not sign (:77)
+  arg-sha: f887c0148e6469df5b9678b2a5fde090743a3b91f1b138fccbb401c3000ffc70
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-stranger-signs  expect=reject artifact=reject
+  why: only another key signed (:77)
+  arg-sha: 3bf5e5e05feb61fb566f412e0405121e4a8ef891bec7cce21cc708f31a44d307
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-no-datum  expect=reject artifact=reject
+  why: expect Some(withdraw_datum) = datum fails on a datum-less vault (:75)
+  arg-sha: 3aed78f35a84f348b90667910e6f2839e26a33a929c15420c467a2334bd2e1c3
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-finalize-lock-zero  expect=accept artifact=accept
+  why: lock 0 + wait 3600 < lower bound 3601 (:78)
+  arg-sha: bb21eaf9788da8fd04a3469bc55a26c6c7fe76abaca11386748ba780280ebba6
+  default=accept o1=accept OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-cancel-conserving  expect=accept artifact=accept
+  why: conservation holds (:93-94) and the owner signs (:95)
+  arg-sha: e94b0e3d8f731ed756d20c07d9f4fbd058bc56883d93a0e5d8be8819243bc0d9
+  default=accept o1=accept OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-cancel-future-lock-output-unchecked  expect=accept artifact=accept
+  why: CANCEL has no continuing-output datum check (:85-96), a future-lock inline datum output is allowed
+  arg-sha: a8ba8dce09a8aa781ebd36cbf5c1c6df4296ef3368da5d55c28146ee1379470b
+  default=accept o1=accept OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-cancel-datum-hash-output-unchecked  expect=accept artifact=accept
+  why: CANCEL does not inspect continuing datums, a datum-hash output is allowed (:85-96)
+  arg-sha: 2fcd937a876774e02c389642e01c2ad43bfa3b34ac94f16a2bb952ec1fe640ca
+  default=accept o1=accept OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-cancel-spent-with-datum  expect=accept artifact=accept
+  why: scheduled vault aborted back to the script, conservation and owner signature (:93-96)
+  arg-sha: 2badde8c3171e4dd51478db125b46e8a3974c7b7dba116fd28cc12ba36791a6b
+  default=accept o1=accept OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-cancel-lovelace-short  expect=reject artifact=reject
+  why: 9999999 returned vs 10000000 spent (:94)
+  arg-sha: 3f2c64fa92030f146bc934069652c04402ce6b372840591dd837dda9ed969f50
+  default=reject o1=reject OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-cancel-lovelace-over  expect=reject artifact=reject
+  why: 10000001 returned (:94)
+  arg-sha: 3a06e572d5c1b3117378eb6c2454c3e444ee4eb009e8dc1cb4907de4ec208735
+  default=reject o1=reject OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-cancel-unsigned  expect=reject artifact=reject
+  why: owner did not sign (:95)
+  arg-sha: 6b3382bf19a8e17d5e2fcc2100adbc1f3e96af5894e9e953b0972198a5dda07c
+  default=reject o1=reject OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-cancel-own-input-missing  expect=reject artifact=reject
+  why: find_input fails (:86)
+  arg-sha: 3b39d3fc913d6d11b61039905f0dbb5f72a9e3d533badaa06325bd1a31d44c5a
+  default=reject o1=reject OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-redeemer-unknown-tag  expect=reject artifact=reject
+  why: Action has three constructors, tag 3 fails the redeemer cast (:20-24, :33)
+  arg-sha: ad82c29b6be079e254ee84549fd006409dcca56292e66c1188742ec085281cb0
+  default=reject o1=reject OK
+  encode: redeemer Action Constr 3 [] (no such Action arm) (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-multiple-inputs  expect=accept artifact=accept
+  why: other inputs do not matter; find_input picks the spent out-ref (:46), conservation against the spent input only
+  arg-sha: dd608e0fb0f10cfdb1194830856540c57bfab127ef54d9f124814575811265a5
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-finalize-hash-datum-utxo  expect=accept artifact=accept
+  why: the spent UTxO carries a datum HASH and the transaction supplies the WithdrawDatum (lock 1000) in its witness-set datums, so the ScriptInfo datum is Some(lock 1000) and `expect Some(withdraw_datum) = datum` holds (:75); owner signs (:77), lower bound 4601 > 3600 + 1000 (:78). The artifact resolves the hash through Tx.DatumByHash
+  arg-sha: 483c0f762c40946f7051e4d3d86508170c21f9009f02d4c49a8fd858b038d9ad
+  default=accept o1=accept OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-withdraw-hash-datum-utxo  expect=accept artifact=accept
+  why: WITHDRAW never reads the spent datum (:45-69), so a datum-hash spent UTxO behaves like any other; conservation holds and the owner signs
+  arg-sha: ff5512e73af52ded24dbdea015dd092cd923482a9d0db7fe123d819212085a3a
+  default=accept o1=accept OK
+  encode: redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row acc-cancel-hash-datum-utxo  expect=accept artifact=accept
+  why: CANCEL never reads the spent datum (:85-96)
+  arg-sha: 30e825c19f3c2527314619940e0d0ab3108ded1f0d1bb8166b735725045166c3
+  default=accept o1=accept OK
+  encode: redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-hash-datum-unsupplied  expect=reject artifact=reject
+  why: the spent UTxO carries a datum hash the transaction does not supply, so the ScriptInfo datum is None and `expect Some(withdraw_datum)` fails (:75)
+  arg-sha: 2d94abce82bba4cf53344a9c7f44b964922afa2ef3eeef233f0af3298576256f
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-hash-datum-other-hash  expect=reject artifact=reject
+  why: the witness set supplies a datum under a different hash, so the spent hash resolves to nothing (:75)
+  arg-sha: 256740620d2195a55915570a923579358ee5b1e12b00aff501921e89322288f1
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-hash-datum-in-cooldown  expect=reject artifact=reject
+  why: the supplied datum has lock 1000, lower bound 2000 is inside the cool-down (lock, lock + waitTime], valid_after is false (:78)
+  arg-sha: 37d8a0fc733081e3602008e0c43ea011489ca82342d39b5b883f2304453d986f
+  default=reject o1=reject OK
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+row rej-finalize-hash-datum-malformed  expect=reject artifact=reject
+  why: the supplied datum is not a WithdrawDatum, `expect Some(withdraw_datum)` fails the typed read at the validator boundary (:75)
+  arg-sha: 0519f55952057cee8449fc442804d887a26cc9b172139920d99d05ad0e14a0b6
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)
+rows_tested=46 accepts_matched=18 rejects_matched=28
 
 RESULT: CLAIM-VERIFIED

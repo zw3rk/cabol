@@ -1,18 +1,604 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0205",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445",
     "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
-    "note": "converted form refuses instead of shipping the payment-free admin-signature path (dropped exact-payment legs, donation.hl:63-73)",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from donation.hl main (49-80) and the Helios outputs_sent_to/head/Value == semantics",
     "path": "donation/contracts/donation.hl",
     "repo": "lley154/helios-examples",
     "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"
   },
-  "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-205-donation"
+  "reason": "Wave 3d-3 continuation 2: spending[Datum; Act; donation] over both redeemer branches with exact lovelace-only payment legs read at the head output of each key (least index of the mask); 48 of 48 original-shaped rows match (19 original accepts, 29 original rejects), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "acc-spend-10-ada-order",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: order 10000000: donation 1000000 (10%, not below minAda), merchant 9000000; admin signed; both head outputs exactly their lovelace (DN1-DN3, donation.hl:63-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: order 10000000: donation 1000000 (10%, not below minAda), merchant 9000000; admin signed; both head outputs exactly their lovelace (DN1-DN3, donation.hl:63-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-50-ada-order",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: order 50000000: donation 5000000, merchant 45000000 (donation.hl:39-47,57-59)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 2 [List [I 50000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 45000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 50000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: order 50000000: donation 5000000, merchant 45000000 (donation.hl:39-47,57-59); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-small-order-min-donation",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: order 5000000: 10% is 500000 < minAda so the donation is 1000000 and the merchant 4000000 (donation.hl:40-46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: order 5000000: 10% is 500000 < minAda so the donation is 1000000 and the merchant 4000000 (donation.hl:40-46); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-order-exactly-at-min",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: order 9999999: 10% = 999999 (integer division) < minAda so donation 1000000, merchant 8999999 (donation.hl:40-46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 2 [List [I 9999999, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 8999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 9999999, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: order 9999999: 10% = 999999 (integer division) < minAda so donation 1000000, merchant 8999999 (donation.hl:40-46); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-order-just-above-min",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: order 10000010: 10% = 1000001 >= minAda so donation 1000001, merchant 9000009 (donation.hl:40-46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000010)])], Constr 2 [List [I 10000010, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000009)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000010, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: order 10000010: 10% = 1000001 >= minAda so donation 1000001, merchant 9000009 (donation.hl:40-46); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-order-rounds-down",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: order 12345678: 10% = 1234567 (integer division), merchant 11111111 (donation.hl:40)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 12345678)])], Constr 2 [List [I 12345678, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 11111111)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1234567)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 12345678, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: order 12345678: 10% = 1234567 (integer division), merchant 11111111 (donation.hl:40); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-output-order-swapped",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: outputs_sent_to filters by key, not by output position (donation.hl:60-61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: outputs_sent_to filters by key, not by output position (donation.hl:60-61); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-extra-change-output",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: other outputs are not inspected (donation.hl:60-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: other outputs are not inspected (donation.hl:60-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-extra-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: is_signed_by only asks for the admin key among the signatories (donation.hl:63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242, B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682, B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: is_signed_by only asks for the admin key among the signatories (donation.hl:63); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-staking-parts-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: outputs_sent_to tests the pubkey credential only, a staking part is ignored (donation.hl:60-61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 0 [Constr 0 [Constr 0 [B #67676767676767676767676767676767676767676767676767676767]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: outputs_sent_to tests the pubkey credential only, a staking part is ignored (donation.hl:60-61); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-second-merchant-output-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: only the HEAD merchant output is compared, a later one may carry anything (donation.hl:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: only the HEAD merchant output is compared, a later one may carry anything (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-datum-unread-fields",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: orderId and adaUsdPrce are never read, only orderAmount (donation.hl:5-6,55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #, B #]]]]))",
+      "encoder": "source accepts: accept: orderId and adaUsdPrce are never read, only orderAmount (donation.hl:5-6,55); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-no-admin-signature",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN1 is_signed_by(adminPkh) fails with no signatories (donation.hl:63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN1 is_signed_by(adminPkh) fails with no signatories (donation.hl:63); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-signs-not-admin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN1 requires the admin key, the merchant's signature does not count (donation.hl:63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN1 requires the admin key, the merchant's signature does not count (donation.hl:63); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-short-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN2 head value 8999999 != 9000000 (donation.hl:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 8999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN2 head value 8999999 != 9000000 (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-over-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN2 Value == is exact, 9000001 != 9000000 (donation.hl:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN2 Value == is exact, 9000001 != 9000000 (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-donor-short-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN3 head value 999999 != 1000000 (donation.hl:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN3 head value 999999 != 1000000 (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-donor-over-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN3 Value == is exact, 1000001 != 1000000 (donation.hl:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN3 Value == is exact, 1000001 != 1000000 (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-output-carries-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN2 equality with Value::lovelace(9000000) fails when the output also holds a token (donation.hl:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN2 equality with Value::lovelace(9000000) fails when the output also holds a token (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-donor-output-carries-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN3 equality with Value::lovelace(1000000) fails with an extra token (donation.hl:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN3 equality with Value::lovelace(1000000) fails with an extra token (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-no-merchant-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: head of the empty merchant list fails (donation.hl:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: head of the empty merchant list fails (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-no-donor-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: head of the empty donor list fails (donation.hl:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: head of the empty donor list fails (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-no-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: both heads are missing (donation.hl:64-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: both heads are missing (donation.hl:64-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-head-wrong-second-right",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: head is the FIRST merchant output; a correct later one does not help (donation.hl:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: head is the FIRST merchant output; a correct later one does not help (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-donor-head-wrong-second-right",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: head is the FIRST donor output (donation.hl:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: head is the FIRST donor output (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-hash-at-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: an output whose SCRIPT credential has the merchant hash is not sent to the pubkey (donation.hl:60)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: an output whose SCRIPT credential has the merchant hash is not sent to the pubkey (donation.hl:60); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-minimum-donation-not-applied",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: order 5000000 needs donation 1000000 (minAda floor), the raw 10% = 500000 is wrong for DN3 (donation.hl:40-46,65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 4500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: order 5000000 needs donation 1000000 (minAda floor), the raw 10% = 500000 is wrong for DN3 (donation.hl:40-46,65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-order-below-min-donation-merchant-negative",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: order 500000: donation 1000000 > order, merchant -500000; no output equals a negative lovelace value (donation.hl:40-46,59,64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 2 [List [I 500000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 500000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: order 500000: donation 1000000 > order, merchant -500000; no output equals a negative lovelace value (donation.hl:40-46,59,64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-merchant-gets-donation-split-inverted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: merchant 1000000 and donor 9000000 swaps the 90/10 split (donation.hl:57-59,64-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: merchant 1000000 and donor 9000000 swaps the 90/10 split (donation.hl:57-59,64-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-datum-amount-not-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: orderAmount is read as an Int (donation.hl:55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [B #74656e, B #, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #74656e, B #, B #]]]]))",
+      "encoder": "source rejects: reject: orderAmount is read as an Int (donation.hl:55); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-spend-datum-empty-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: orderAmount is the head of the datum list and the list is empty (donation.hl:55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List []]]]))",
+      "encoder": "source rejects: reject: orderAmount is the head of the datum list and the list is empty (donation.hl:55); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-refund-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: admin signed and the refund key's head output holds exactly lovelace(orderAmount) (DN4, DN5, donation.hl:68-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: admin signed and the refund key's head output holds exactly lovelace(orderAmount) (DN4, DN5, donation.hl:68-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-refund-other-amount",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: refund of a 3 ada order (donation.hl:69-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [List [I 3000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 3000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: refund of a 3 ada order (donation.hl:69-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-refund-extra-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: other outputs are not inspected (donation.hl:68-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: other outputs are not inspected (donation.hl:68-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-refund-no-merchant-or-donor",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: Refund does not touch merchant or donor (donation.hl:68-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682, B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: Refund does not touch merchant or donor (donation.hl:68-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-refund-staking-part-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: outputs_sent_to ignores the staking part (donation.hl:70)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: outputs_sent_to ignores the staking part (donation.hl:70); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-no-admin-signature",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN4 is_signed_by(adminPkh) fails (donation.hl:72)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN4 is_signed_by(adminPkh) fails (donation.hl:72); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-refund-key-signs-not-admin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN4 requires the admin key (donation.hl:72)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN4 requires the admin key (donation.hl:72); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-short-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN5 9999999 != 10000000 (donation.hl:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN5 9999999 != 10000000 (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-over-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN5 Value == is exact, 10000001 != 10000000 (donation.hl:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN5 Value == is exact, 10000001 != 10000000 (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-output-carries-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: DN5 equality with Value::lovelace fails with an extra token (donation.hl:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: DN5 equality with Value::lovelace fails with an extra token (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-no-refund-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: head of the empty refund list fails (donation.hl:70,73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: head of the empty refund list fails (donation.hl:70,73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-head-wrong-second-right",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: head is the FIRST refund output (donation.hl:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: head is the FIRST refund output (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-hash-at-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: a script credential with the refund hash is not sent to the pubkey (donation.hl:70)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: a script credential with the refund hash is not sent to the pubkey (donation.hl:70); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-refund-pays-merchant-instead",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: the full order paid to the merchant satisfies neither DN5 nor sent_to(refundPkh) (donation.hl:70,73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: the full order paid to the merchant satisfies neither DN5 nor sent_to(refundPkh) (donation.hl:70,73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: reject: a non-constr redeemer cannot be switched on (donation.hl:53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source rejects: reject: a non-constr redeemer cannot be switched on (donation.hl:53); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-spend-second-donor-output-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: only the HEAD donor output is compared, a later one may carry anything (donation.hl:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: only the HEAD donor output is compared, a later one may carry anything (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-refund-second-refund-output-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: accept: only the HEAD refund output is compared, a later one may carry anything (donation.hl:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))",
+      "encoder": "source accepts: accept: only the HEAD refund output is compared, a later one may carry anything (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    }
+  ],
+  "unit": "CU-205-donation",
+  "wire": {
+    "cite": "donation.hl:3-7",
+    "shapes": [
+      {
+        "tag": "List",
+        "fields": []
+      }
+    ]
+  },
+  "purpose": "spending"
 }

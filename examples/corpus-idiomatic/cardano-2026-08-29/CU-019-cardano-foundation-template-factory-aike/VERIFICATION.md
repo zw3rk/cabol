@@ -27,10 +27,12 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2830 line 70, column 18-line 70, column 30: type FactoryDatum is not declared by the imported module FactoryDatumV1 (FactoryDatumV1): the module's constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)
+- Wave 3d-3 (open-world re-expression): `PlutusV3.spending[FactoryRedeemer; factory]` with the owner/marker instance literals and the membership folds over the spent input, the continuing output, the mint and the signatories, plus the spent-value strictness by raw Value key enumeration (`tx.in.val` outer keys exactly ADA+marker, marker token keys exactly the marker name). No datum codec is stated, the source ignores its Option<FactoryDatum> datum (factory.ak:23).
+- Net acceptance relation: the decision is the source's own CreateProduct check, conjunct by conjunct. 38-row original-shaped battery, 9 original accepts, 29 original rejects, 38 MATCH + 0 disclosed DIFFs, 0 missed accepts at default and -O1. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3d-3 battery: 38-row, 9 original accepts, 29 original rejects, 38 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-019-cardano-foundation-template-factory-aike.log).
 
 ## pascard
 

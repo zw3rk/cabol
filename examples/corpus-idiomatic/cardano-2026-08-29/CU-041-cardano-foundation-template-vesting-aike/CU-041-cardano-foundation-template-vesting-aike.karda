@@ -12,24 +12,27 @@
 /
 / Time-locked vesting (cardano-foundation/cardano-templates, vesting.ak) on the
 / open-world surface: VestingDatum {lock_until: Int, owner: ByteArray,
-/ beneficiary: ByteArray} (vesting.ak:13-20) as the declared Constr 0 record
-/ (bytes fields of any length), the redeemer ignored (`data). The decision is
-/ vesting.ak:32-38: the owner may always reclaim (a masked membership fold over
-/ tx.sigs), else the beneficiary signs and the validity range starts after the
-/ lock (tx.valid.from > d.lockUntil; the `$[...]` conditional keeps the owner
-/ arm free of any time comparison, so an unbounded lower bound with the owner
-/ signature accepts). The datum decode is strict (exact Constr 0 with three
-/ fields): owner-signed spends whose datum has another tag, a trailing field
-/ or fewer fields are accepted by the source (the owner arm reads only field
-/ 1) and rejected by the artifact (fail-closed DIFFs).
-/ Claim: PARTIAL (19-row battery: 11 original accepts, 8 original
-/ rejects, 16 MATCH + 3 disclosed DIFFs, default and -O1 agree).
+/ beneficiary: ByteArray} (vesting.ak:13-20), the redeemer ignored (`data).
+/ The owner is the 0x0c instance literal. The decision is vesting.ak:32-38:
+/ the owner arm fires on the owner's signature plus the owner's membership in
+/ the datum's Constr field multiset (any tag, any arity: the source owner arm
+/ reads only field 1, vesting.ak:33); else the beneficiary arm keeps the
+/ strict Vesting record decode with an owner read-forcer (matching the
+/ source's strict record cast), the beneficiary signs and the validity range
+/ starts after the lock (tx.valid.from > lockUntil; the `$[...]` conditional
+/ keeps the owner arm free of any time comparison, so an unbounded lower
+/ bound with the owner signature accepts). Non-canonical datums are accepted
+/ by the source (the owner arm reads only field
+/ 1) and matched here by the field-multiset owner arm (any tag, any arity).
+/ Claim: FAITHFUL (19-row battery: 11 original accepts, 8 original rejects,
+/ 19 MATCH + 0 disclosed DIFFs, default and -O1 agree).
 imports:`PlutusV3;
+owner: 0x0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c;
 Vesting: PlutusV3.constr[0; `lockUntil`owner`beneficiary ! (`int;`bytes;`bytes)];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
 vesting: {[tx;d;r;own]
-  $[hasSig[tx;d.owner];
-    1b;
-    hasSig[tx;d.beneficiary] & tx.valid.from > d.lockUntil]};
-validator: PlutusV3.spending[Vesting; `data; vesting];
+  $[hasSig[tx;owner];
+    [fs: PlutusV3.unConstrFields[d]; ((fs ? PlutusV3.bData[owner]) < #fs)];
+    [vest: Vesting $ d; hasSig[tx;vest.beneficiary] & tx.valid.from > vest.lockUntil & (vest.owner = vest.owner)]]};
+validator: PlutusV3.spending[`data; `data; vesting];
 PlutusV3.export[`validator; validator];

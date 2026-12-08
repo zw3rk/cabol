@@ -7,7 +7,7 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Cardano Foundation price bet (Aiken, bet.ak delegating to
@@ -19,7 +19,8 @@
 / price_bet.ak:28-32). The datum and redeemer decode STRICTLY (FAM-2); the
 / battery probes only the malformed shapes whose source verdict is certain
 / (bare Int datum, no datum, unknown redeemer tag, bare Int redeemer).
-/ Join (price_bet.ak:53-86): no player yet; exactly one own-script input;
+/ Join (price_bet.ak:53-86): no player yet; the spent input is the input at the
+/ ScriptInfo out-ref (tx.spent, exactly the source's find_input);
 / exactly one output at the input's full address, with an inline PriceBetDatum
 / that names a player who signs and keeps owner, oracle, target, deadline and
 / bet amount; output lovelace at least twice the bet amount; the validity
@@ -28,15 +29,27 @@
 / deadline (tx.valid.from >); the owner signs; one output at the owner's bare
 / key address (payment key credential, no stake part) carries at least the
 / pot's lovelace (a masked count over the address column).
-/ Win (price_bet.ak:91-141) is NOT stated and fails closed (rejects): its
-/ price and expiry legs read the oracle datum's Pairs<Int,Int> price map by key,
-/ and a decoded map field has no lookup on this surface (only deep match).
-/ Fence note: the source compares the RAW bound value (a finite bound's value
-/ regardless of its closure flag); the fences read the closed integral bound
-/ (L+1 for an open lower bound, U-1 for an open upper one), so open bounds one
-/ step beyond the deadline are wrong-accepts (disclosed DIFF rows).
-/ Claim: PARTIAL (61-row battery: 18 original accepts, 43 original
-/ rejects, 55 MATCH + 6 disclosed DIFFs, default and -O1 agree).
+/ Win (price_bet.ak:91-141): the player is set and signs; the oracle is the
+/ reference input at the oracle script hash (price_bet.ak:96-107) whose inline
+/ OracleDatum decodes (price_bet.ak:109-110); the Generic price map is read by
+/ key (0 for the price, 2 for the expiry, oracle_datum.ak:33-70) with
+/ per-key option refinement; the price clears the target (price_bet.ak:130),
+/ the upper bound is finite, within the oracle expiry (price_bet.ak:124-127)
+/ and within the deadline (price_bet.ak:133-136), and an output pays the
+/ player at least the spent input's lovelace (price_bet.ak:119-122).
+/ Raw bounds: the source compares the RAW value of a Finite bound regardless of
+/ its closure flag (price_bet.ak:78-82,124-127,133-136,144-148); the artifact
+/ decodes tx.validity (Interval, Bound, Extended codecs) and reads ub.t / lb.t
+/ directly, so open bounds at and beyond the deadline agree with the source
+/ (rows join-open-upper-deadline-plus-1, timeout-open-lower-at-deadline).
+/ First-match oracle: with TWO reference inputs at the oracle script the
+/ source takes the FIRST match (list.find, price_bet.ak:96-107); the artifact
+/ reads it with the first-match index `tx.ref.datum @ *& (tx.ref.script =
+/ d.oracle)` (row win-valid-two-oracle-reference-inputs); an absent oracle
+/ fails the script, as the source's `expect Some(input)`.
+/ Claim: FAITHFUL (62-row battery: 19 original accepts, 43 original
+/ rejects, 62 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc).
 imports:`PlutusV3;
 Player: PlutusV3.variant[`Some`None ! (
           PlutusV3.constr[0; `pkh ! ,`bytes];
@@ -53,13 +66,41 @@ Stake: PlutusV3.variant[`SomeStake`NoStake ! (
           PlutusV3.constr[0; `s ! ,`data];
           PlutusV3.constr[1; ()!()])];
 Addr: PlutusV3.constr[0; `payment`stake ! (Cred;Stake)];
+/ OracleDatum (oracle_datum.ak:19-23): Constr 0 [price_data] with price_data
+/ the PriceData variant (SharedData | ExtendedData | GenericData{price_map},
+/ oracle_datum.ak:10-17); the price map is a Plutus map over Int keys
+/ (get_first key 0 is the price, key 2 the expiry, oracle_datum.ak:33-70).
+PData: PlutusV3.variant[`Shared`Extended`Generic ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()];
+          PlutusV3.constr[2; `prices ! ,PlutusV3.map[`int;`int]])];
+Oracle: PlutusV3.constr[0; `datum ! ,PData];
+/ The RAW validity interval (tx.validity): the source compares the bound VALUE of
+/ a Finite bound regardless of its closure flag (interval.Finite(tx_upper) /
+/ Finite(tx_lower), price_bet.ak:78-82,124-127,133-136,144-148), so the interval
+/ is decoded as Data and the raw bound is read (an open bound is not shifted).
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `t ! ,`int];
+       PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;`data)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+keyAddr: {[base;w] base , (`payment`stake ! ((`KeyCred; `h ! ,w); (`NoStake; ()!())))};
+/ The spent input is the input whose out-ref is the ScriptInfo's spent
+/ out-ref (tx.spent, price_bet.ak:56,114,152): sidx is always unique on
+/ ledger-valid transactions because out-refs are unique, exactly the
+/ source's find_input. A second input at the same script does not disturb
+/ Join or Timeout (rows join-two-own-inputs, timeout-two-own-inputs).
 bet: {[tx;d;act;own]
-  iidx: & tx.in.script = own;
+  sidx: & (tx.in.ref ~ tx.spent);
+  iv: Iv $ tx.validity;
+  ub: iv.hi.ext;
+  lb: iv.lo.ext;
   $[act.tag ~ `Join;
     $[d.player.tag ~ `None;
-      $[1 = #iidx;
-        [ ii: *iidx;
+      $[1 = #sidx;
+        [ ii: *sidx;
           oidx: & tx.out.addr = tx.in.addr @ ii;
           $[1 = #oidx;
             [ oi: *oidx;
@@ -72,20 +113,40 @@ bet: {[tx;d;act;own]
                   & (nd.deadline = d.deadline)
                   & (nd.amount = d.amount)
                   & ((tx.out.lovelace @ oi) >= 2 * d.amount)
-                  & (tx.valid.before <= d.deadline);
+                  & $[ub.tag ~ `Finite; ub.t <= d.deadline; 0b];
                 0b] ];
             0b] ];
         0b];
       0b];
-    $[act.tag ~ `Timeout;
-      $[1 = #iidx;
-        [ ii: *iidx;
-          ia: Addr $ tx.in.addr @ ii;
-          oa: ia , (`payment`stake ! ((`KeyCred; `h ! ,d.owner); `NoStake));
-          (tx.valid.from > d.deadline)
-            & hasSig[tx;d.owner]
-            & (0 < #& (tx.out.addr = oa) * ((tx.out.lovelace) >= (tx.in.lovelace @ ii))) ];
+    $[act.tag ~ `Win;
+      $[d.player.tag ~ `Some;
+        $[1 = #sidx;
+          [ ii: *sidx;
+          od: Oracle $ tx.ref.datum @ *& (tx.ref.script = d.oracle);
+                $[od.datum.tag ~ `Generic;
+                  [ popt: od.datum.prices @ 0;
+                    $[popt.tag ~ `Some;
+                      [ eopt: od.datum.prices @ 2;
+                        $[eopt.tag ~ `Some;
+                          [ base: Addr $ tx.in.addr @ ii;
+                            hasSig[tx;d.player.pkh]
+                              & (popt.v >= d.target)
+                              & $[ub.tag ~ `Finite; (ub.t <= eopt.v) & (ub.t <= d.deadline); 0b]
+                              & (0 < #& (tx.out.addr = keyAddr[base;d.player.pkh]) * ((tx.out.lovelace) >= (tx.in.lovelace @ ii))) ];
+                          0b] ];
+                      0b] ];
+                  0b] ];
+          0b];
         0b];
-      0b]]};
+      $[act.tag ~ `Timeout;
+        $[1 = #sidx;
+          [ ii: *sidx;
+            ia: Addr $ tx.in.addr @ ii;
+            oa: ia , (`payment`stake ! ((`KeyCred; `h ! ,d.owner); `NoStake));
+            $[lb.tag ~ `Finite; lb.t > d.deadline; 0b]
+              & hasSig[tx;d.owner]
+              & (0 < #& (tx.out.addr = oa) * ((tx.out.lovelace) >= (tx.in.lovelace @ ii))) ];
+          0b];
+        0b]]]};
 validator: PlutusV3.spending[Bet; Action; bet];
 PlutusV3.export[`validator; validator];

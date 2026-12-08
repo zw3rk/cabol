@@ -1,14 +1,66 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-108-opshin-example-nft-minting-policy.log
 unit: CU-108-opshin-example-nft-minting-policy  corpus-row: CC-0108
 oracle: {"blob_sha": "7d7821e77c4d9f1ac6cff456ffe2a877f3e62ef7", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "standing refusal: bare `redeemer` name unresolvable on locked surface (lambda binds [tx;policy], KRD-06); no overlay change", "path": "examples/smart_contracts/nft_minting_policy.py", "repo": "OpShin/opshin", "sha256": "32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 89, column 18: unknown PlutusV3 entry `PlutusV3.mintingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 89, column 18: unknown PlutusV3 entry `PlutusV3.mintingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: FAITHFUL
+compile default exit=0
+  diag: 94 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 186 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-idx-three-spent  expect=accept artifact=accept
+  why: source accepts: one 50505050505050505050505050505050505050505050505050505050 token named id+idx byte minted at qty 1 with the redeemer out-ref spent (nft_minting_policy.py:17-30)
+  arg-sha: bc1d1b19c49b595abc915db1f9928e9ad80c971b8916c8cde4ae5d12e3009c40
+  default=accept o1=accept OK
+  encode: source accepts: one 50505050505050505050505050505050505050505050505050505050 token named id+idx byte minted at qty 1 with the redeemer out-ref spent (nft_minting_policy.py:17-30); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row acc-mint-idx-zero-spent  expect=accept artifact=accept
+  why: source accepts: idx 0 edge (bytes([0]) is one zero byte, nft_minting_policy.py:7); an extra unrelated input is fine, the redeemer out-ref need only be among the inputs (nft_minting_policy.py:28-30)
+  arg-sha: abf1a72aae7d45e459f55d0bcad076dca3fb8285940d3cff912239cef80d9eca
+  default=accept o1=accept OK
+  encode: source accepts: idx 0 edge (bytes([0]) is one zero byte, nft_minting_policy.py:7); an extra unrelated input is fine, the redeemer out-ref need only be among the inputs (nft_minting_policy.py:28-30); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-two-names  expect=reject artifact=reject
+  why: source rejects: two token names under the own policy, len(items) == 2 (nft_minting_policy.py:19)
+  arg-sha: c004d304b9a4ab3b07c408c4fd66bf4b702e297186cdd173b2e5be4e5373477e
+  default=reject o1=reject OK
+  encode: source rejects: two token names under the own policy, len(items) == 2 (nft_minting_policy.py:19); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-wrong-amount  expect=reject artifact=reject
+  why: source rejects: derived name minted at qty 2, amount == 1 fails (nft_minting_policy.py:23)
+  arg-sha: a28b7f92eba7da2c4670308d77091ca80997d26524ab8e835836d6763a1fae9a
+  default=reject o1=reject OK
+  encode: source rejects: derived name minted at qty 2, amount == 1 fails (nft_minting_policy.py:23); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-empty  expect=reject artifact=reject
+  why: source rejects: nothing minted under the own policy, len(items) == 0 (nft_minting_policy.py:18-19)
+  arg-sha: 96ccd1c861a3cbf62a84e3fc10f84f25b76467ed7b9646b8cd60acdefec4d119
+  default=reject o1=reject OK
+  encode: source rejects: nothing minted under the own policy, len(items) == 0 (nft_minting_policy.py:18-19); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-other-policy  expect=reject artifact=reject
+  why: source rejects: mint sits under a foreign policy, mint[own].items() is empty (nft_minting_policy.py:18-19)
+  arg-sha: 9daa2c6098a815efd3e7b0f4f13392ccf7a729af0fcb2ddc6552e145d75c14fb
+  default=reject o1=reject OK
+  encode: source rejects: mint sits under a foreign policy, mint[own].items() is empty (nft_minting_policy.py:18-19); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-wrong-name  expect=reject artifact=reject
+  why: source rejects: minted name is not id+idx-bytes, derivation equality fails (nft_minting_policy.py:24-26)
+  arg-sha: 52878c05b74231a52c665f8b60e9d84895163606bf1b2930d35d52e87a1cea3c
+  default=reject o1=reject OK
+  encode: source rejects: minted name is not id+idx-bytes, derivation equality fails (nft_minting_policy.py:24-26); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-unspent-ref  expect=reject artifact=reject
+  why: source rejects: redeemer out-ref is not among the inputs (nft_minting_policy.py:28-30)
+  arg-sha: a8461223b7650a0a2036d7237d5e105330720f7839448271a2babadea98e7367
+  default=reject o1=reject OK
+  encode: source rejects: redeemer out-ref is not among the inputs (nft_minting_policy.py:28-30); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-idx-too-large  expect=reject artifact=reject
+  why: source rejects: ref.idx 256 trips assert ref.idx < 256 (nft_minting_policy.py:6)
+  arg-sha: 71030b9ed35be0d9e234e1923108965909dfee95cf4c4730dfd6c7a49835bc1a
+  default=reject o1=reject OK
+  encode: source rejects: ref.idx 256 trips assert ref.idx < 256 (nft_minting_policy.py:6); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-mint-negative-idx  expect=reject artifact=reject
+  why: source rejects: negative idx trips bytes([ref.idx]) (nft_minting_policy.py:7)
+  arg-sha: 90917448b486e7184099235584857fa622661c0134d89b38dd4f8758058fd845
+  default=reject o1=reject OK
+  encode: source rejects: negative idx trips bytes([ref.idx]) (nft_minting_policy.py:7); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+row rej-spending-purpose  expect=reject artifact=reject
+  why: source rejects: non-Minting purpose trips assert False (nft_minting_policy.py:15)
+  arg-sha: 274b8915d33ba03058c7111ab1fe92976ba4cbcc9a8b6ae0a1440d629fb2708f
+  default=reject o1=reject OK
+  encode: source rejects: non-Minting purpose trips assert False (nft_minting_policy.py:15); def: validator(context: ScriptContext) with redeemer initial_spend TxOutRef (nft_minting_policy.py:10-17)
+rows_tested=11 accepts_matched=2 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED

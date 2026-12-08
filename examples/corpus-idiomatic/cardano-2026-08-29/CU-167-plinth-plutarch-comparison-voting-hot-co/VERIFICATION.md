@@ -30,10 +30,12 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- Wave 3d (open-world re-expression): `PlutusV3.voting[Unit; vote]` with the any-input-holds-one-NFT fold over `tx.in.asset` (Voting.hs:64-74, quantity == 1 per Voting.hs:52), for the instance (cs 0xcc*28, tn NFT).
+- Net acceptance relation: the decision is the source's own, input by input. 18-row original-shaped battery, 7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3d battery: 18-row, 7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-167-plinth-plutarch-comparison-voting-hot-co.log).
 
 ## cardalog
 

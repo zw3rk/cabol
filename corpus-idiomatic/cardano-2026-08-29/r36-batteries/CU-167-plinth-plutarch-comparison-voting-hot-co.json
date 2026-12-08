@@ -1,18 +1,181 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0167",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "0a6545162ea8d66ef17e8c33e24ddfd6295b8130",
     "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
-    "note": "standing refusal at check/compile; the artifact applies no purpose combinator (voting purpose has no locked entry); the locked module form requires one",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "src/Voting/Contracts/Voting.hs",
     "repo": "seungheonoh/plinth-plutarch-comparison",
     "sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"
   },
-  "reason": "standing refusal, no overlay change; no artifact ships",
-  "refusal_re": "KARD-E1060.*the module declares no validat",
-  "rows": [],
+  "purpose": "voting",
+  "reason": "Wave 3d open-world re-expression: hot-credential NFT voting check (Voting.hs:80-95) with the any-input-holds-one-NFT fold over tx.in.asset (Voting.hs:64-74, quantity == 1 per Voting.hs:52) for the instance (cs 0xcc*28, tn NFT); exact on all 18 original-shaped rows (7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "acc-input-holds-nft",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: an input value holds the (cs, tn) entry with quantity 1, pfindTNEntry (Voting.hs:46-56) over panyInputHasNFT (Voting.hs:64-74)"
+    },
+    {
+      "name": "acc-nft-second-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: panyInputHasNFT tries the next input when the first has none (Voting.hs:64-74)"
+    },
+    {
+      "name": "acc-two-inputs-1-and-5",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 5))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: the first input holds exactly 1, which is enough for panyInputHasNFT (Voting.hs:64-74); a later input with 5 is not consulted"
+    },
+    {
+      "name": "acc-nft-with-other-assets",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 3))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #7a7a), (I 9)) ((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: other assets in the same value do not matter to pfindCSEntry and pfindTNEntry (Voting.hs:34-56)"
+    },
+    {
+      "name": "acc-voter-drep-kind",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 1 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: any PVotingScript matches, the voter payload is not read (Voting.hs:93-94)"
+    },
+    {
+      "name": "rej-no-nft",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: no input holds the NFT, panyInputHasNFT is False (Voting.hs:81-83)"
+    },
+    {
+      "name": "rej-qty-2",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: pfindTNEntry demands the quantity == 1 (Voting.hs:52), 2 fails"
+    },
+    {
+      "name": "acc-qty-1-in-two-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: two inputs hold 1 each, the first already satisfies panyInputHasNFT (Voting.hs:64-74)"
+    },
+    {
+      "name": "rej-qty-5-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 5))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: the only holding input has quantity 5, not == 1 (Voting.hs:52)"
+    },
+    {
+      "name": "rej-wrong-token-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #6f74686572), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: the token name differs, pfindTNEntry (Voting.hs:46-56) never matches"
+    },
+    {
+      "name": "rej-wrong-currency",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: the currency symbol differs, pfindCSEntry (Voting.hs:34-44) never matches"
+    },
+    {
+      "name": "rej-nft-only-in-reference-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 7)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: only the transaction inputs are searched, a reference input does not count (Voting.hs:82-83)"
+    },
+    {
+      "name": "rej-nft-only-in-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: the check reads the inputs, an output carrying the NFT does not count (Voting.hs:82-83)"
+    },
+    {
+      "name": "rej-nft-only-minted",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: the check reads the inputs, a mint of the NFT does not count (Voting.hs:82-83)"
+    },
+    {
+      "name": "rej-spend-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "datum-less spending ScriptInfo (Nothing datum, unit redeemer) against the voting-only artifact; the source runs the check only under PVotingScript, Voting.hs:92-95; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "spending",
+      "why": "source rejects: the perror arm (Voting.hs:95), a spending-purpose context"
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])]))",
+      "encoder": "minting ScriptInfo (unit redeemer) against the voting-only artifact; the source runs the check only under PVotingScript, Voting.hs:92-95; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "minting",
+      "why": "source rejects: the perror arm (Voting.hs:95), a minting-purpose context"
+    },
+    {
+      "name": "acc-duplicate-currency-first-entry-holds-1",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted"
+    },
+    {
+      "name": "rej-duplicate-currency-first-entry-holds-2",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
+      "purpose": "voting",
+      "why": "source rejects: pfindCSEntry takes the first (cs) entry, whose token quantity is 2 (Voting.hs:34-44); the later entry with 1 is not consulted"
+    }
+  ],
   "unit": "CU-167-plinth-plutarch-comparison-voting-hot-co"
 }

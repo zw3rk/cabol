@@ -27,9 +27,10 @@
 
 ## karda
 
+- Wave 3d-3 (FAITHFUL, 2026-12-09): `karda check` exit 0; `karda compile` exit 0 at default and -O1. Battery r36-batteries/CU-017: 131 rows, 41 original accepts, 90 original rejects, all 131 MATCH with 0 disclosed DIFFs at default and -O1 under the pinned pluc, covering every accept path of the three arms and each guard leg flipped alone, the from_asset_list name-order corners and the off-wire datum and redeemer rows (r36-batteries/CU-017-cardano-foundation-template-escrow-aiken.log).
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 34-row, 10 original accepts, 24 original rejects, 29 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-017-cardano-foundation-template-escrow-aiken.log).
+- (retired form, superseded w3d3) Wave 3d-2 battery of the earlier form: CancelTrade on Initiation decided with the spent input by out ref and full-address isolation; the valid deposit, the two ActiveEscrow unwinds and the crossed settlement were disclosed fail-closed DIFFs.
 
 ## pascard
 

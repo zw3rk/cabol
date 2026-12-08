@@ -28,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 110, column 5-line 110, column 31: unknown function `FaucetWithdrawalPaysAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (frozen exe karda_main.exe)
+- exit: 0
+- Wave 3d-3 battery: 48-row, 15 original accepts, 33 original rejects, 48 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-207-gimbalabs-helios-faucet.log).
 
 ## pascard
 

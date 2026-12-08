@@ -54,16 +54,12 @@ Lane uncertainties for the reviewer: Two LINKAGE compositions are authority-grou
 
 ## karda
 
-- Reject-all posture (KRD-17(b)): the artifact rejects every transaction; net acceptance relation vs source is strictly stronger — accepts nothing the source accepts.
-- No redeemer carrier on the locked surface (KRD-15(4)/(6)): the ClearString guess — the payload the entire policy consumes — never reaches the policy.
-- No sha2_256 primitive (KRD-15(5); pre-lock sha256' retired; CU-023 blake2b_256/CU-149 sha2_256 precedents): the acceptance leg is doubly inexpressible.
-- Datum reshaped: bare-bytestring HashedString becomes constrType GameDatum{secretHash}; spends additionally require a constructor-wrapped datum where the source carried a bare bytestring (combinator boundary, CU-138 wording).
-- secretHash byte-string field spelling is owned by the datum module record; no byte-string type spelling is attested on the locked contract (CU-023 convention; only PubKeyHash/POSIXTime attested).
-- GameParam (gameParamPayeePkh, gameParamStartTime) dropped: unused in source validation (:117-118, script-address parameterization only), no locked construct, not relocated, no fabricated identity/time literal (KRD-12, KRD-19(3), CU-021/CU-023 unused-argument precedent). — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's identity-valued members remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged), its non-integer Data members await a parameter-consuming form (the channel reads integer bounds through unIData), and any integer-valued member is now declarable. The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- Off-chain machinery (lock/guess endpoints, hashString/clearString, findSecretWordValue/secretWordValue, selectList contract loop, covIdx) is host code with no on-chain representation — not translated.
-- Syntax route not run: the ask prohibits builds/parsers/compilers (controller verifies); locked-surface artifacts verify per A6 accepted-pending-route at integration gates.
-
-Lane uncertainties for the reviewer: Reviewer is queued; the reject-all posture follows same-family precedents (CU-138/CU-149 contradicting-fence cases; CU-022/CU-023 hash-leg drops; adabasic sibling REJECT) but the artifact's own verdict is pending. Datum-module naming chose GameDatumV1/GameDatum over HashedStringV1/HashedString (the source type name) for consistency with the pascard sibling's GameDatum and CU-138's coining precedent — flag for reviewer. Syntax was not machine-checked: the ask prohibits running parsers/builds/compilers, and the style guide's verification note records the base-commit route rejects locked forms anyway, so A6 accepted-pending-route applies; controller to re-verify at the wave integration gate.
+- (retired form, superseded w3d3c2) The recorded gap (no redeemer carrier, no hash primitive, fail-closed body) is retired. The open-world artifact spells the guess check.
+- Wave 3d-3 continuation 2 (FAITHFUL, 2026-12-08): `PlutusV3.spending[`bytes; `bytes; game]` with `d = PlutusV3.sha256[r]`. Accept rows: acc-guess-correct, acc-guess-empty-string, acc-guess-long, acc-guess-context-ignored. Reject rows: rej-guess-wrong, rej-guess-is-the-digest, rej-datum-is-clear-text, rej-guess-differs-by-one-byte, rej-datum-integer, rej-datum-constr-wrapped, rej-redeemer-integer, rej-redeemer-constr-wrapped, rej-no-spent-datum, rej-purpose-minting.
+- 14-row battery, 4 original accepts, 10 original rejects, 14 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc. The datum and redeemer are bare byte strings on the source wire.
+- Off-wire spent datum: bare `I` (row rej-datum-integer, bare-kind): the original rejects it (the derived FromData of the newtype fails) and the artifact rejects it, a MATCH.
+- Off-wire spent datum: `Constr 0 [B]` (row rej-datum-constr-wrapped, constr-instead-of-bare): the original rejects it (HashedString is the bare bytes) and the artifact rejects it, a MATCH.
+- The GameParam lifted into the script (Alonzo.hs:57-62) is unused by the validator and not modelled. The V2 ScriptContext of the source is read as the V3 shape. Off-chain endpoints (Alonzo.hs:127-200) are not translated.
 
 ## cardalog
 

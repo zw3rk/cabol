@@ -1,18 +1,526 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0164",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "9deadefccac70c49a6a52f7b79003bb2cf21302f",
     "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
-    "note": "linear-vesting release (143-153, 211-238) with input/output ADA scans and continuation-output equality, none expressible on the locked surface; converted form refuses instead of shipping the gap",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from Vesting.hs mkVestingValidator (159-251) and the datum/redeemer types in VestingState.hs (51-59)",
     "path": "src/Vesting/Contracts/Vesting.hs",
     "repo": "seungheonoh/plinth-plutarch-comparison",
     "sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5"
   },
-  "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-164-plinth-plutarch-comparison-vesting-spend"
+  "reason": "Wave 3d-3 continuation 2: spending[Vd; Rel; vest] over the whole of mkVestingValidator: raw finite lower bound clock, flooring linear schedule, beneficiary net-lovelace accounting over inputs and outputs, continuation census with inline-datum equality; 30 of 30 original-shaped rows match (11 original accepts, 19 original rejects), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "mid-schedule-release",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: mid-schedule release of 5 ada with a matching continuation (Vesting.hs:197-247)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: mid-schedule release of 5 ada with a matching continuation (Vesting.hs:197-247); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "non-beneficiary-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a non-beneficiary signs (Vesting.hs:198-199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #12121212121212121212121212121212121212121212121212121212], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: a non-beneficiary signs (Vesting.hs:198-199); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "declared-one-over",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: declared amount one over the schedule (Vesting.hs:241-242)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000001], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: declared amount one over the schedule (Vesting.hs:241-242); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "beneficiary-output-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: beneficiary output one lovelace short (Vesting.hs:243-246)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7799999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: beneficiary output one lovelace short (Vesting.hs:243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "beneficiary-output-over",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: beneficiary output one lovelace over (Vesting.hs:243-246)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: beneficiary output one lovelace over (Vesting.hs:243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "fee-differs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the fee differs from the one the outputs assume (Vesting.hs:212,243-246)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 300000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: the fee differs from the one the outputs assume (Vesting.hs:212,243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "continuation-datum-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation datum changed (Vesting.hs:236)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: continuation datum changed (Vesting.hs:236); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "continuation-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation carries a datum hash (Vesting.hs:131-137)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: continuation carries a datum hash (Vesting.hs:131-137); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "no-continuation",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no continuation output on a partial release (Vesting.hs:229-231)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: no continuation output on a partial release (Vesting.hs:229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "two-continuations",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: two continuation outputs (Vesting.hs:229-231)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: two continuation outputs (Vesting.hs:229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "two-identical-continuations",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: two byte-identical continuation outputs are two outputs (Vesting.hs:229-231)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: two byte-identical continuation outputs are two outputs (Vesting.hs:229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "continuation-at-another-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation at another script address (Vesting.hs:108,229-231)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #34343434343434343434343434343434343434343434343434343434], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: continuation at another script address (Vesting.hs:108,229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "full-release-after-the-schedule",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: after start + duration the whole holding is released, no continuation (Vesting.hs:224-226,150-151)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 12800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: after start + duration the whole holding is released, no continuation (Vesting.hs:224-226,150-151); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "before-start-nothing-vests",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: before start nothing vests; a zero release with continuation (Vesting.hs:147-148)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: before start nothing vests; a zero release with continuation (Vesting.hs:147-148); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "at-start-plus-duration",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: at exactly start + duration the division yields the full amount (Vesting.hs:150-152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 12800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: at exactly start + duration the division yields the full amount (Vesting.hs:150-152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "open-lower-bound-reads-raw-value",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: an open lower bound reads its raw value (Vesting.hs:127-128)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: an open lower bound reads its raw value (Vesting.hs:127-128); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "inf-lower-bound-reads-zero",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a -inf lower bound reads 0, before start (Vesting.hs:129)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: a -inf lower bound reads 0, before start (Vesting.hs:129); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "+inf-lower-bound-reads-zero",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a +inf lower bound reads 0, before start (Vesting.hs:129)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: a +inf lower bound reads 0, before start (Vesting.hs:129); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "second-release",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: second release: 2.5 ada already released, 2.5 ada more (Vesting.hs:213-220)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5300000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1750], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2500000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: second release: 2.5 ada already released, 2.5 ada more (Vesting.hs:213-220); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "whole-holding-off-schedule",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: declaring the whole holding off schedule (Vesting.hs:224-226,241-242)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 12800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: declaring the whole holding off schedule (Vesting.hs:224-226,241-242); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "flooring-division",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: flooring division of 10000001 * 500 / 1000: declared 5000000 (Vesting.hs:152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]]]]))",
+      "encoder": "source accepts: flooring division of 10000001 * 500 / 1000: declared 5000000 (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "flooring-division-one-over",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: flooring division: declared 5000001 is one over (Vesting.hs:152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000001], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000001]]]]))",
+      "encoder": "source rejects: flooring division: declared 5000001 is one over (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "negative-amount-floors-down",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: negative amount floors toward minus infinity, not toward zero (Vesting.hs:152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I -7]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4800003)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I -7]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000003], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I -7]]]]))",
+      "encoder": "source accepts: negative amount floors toward minus infinity, not toward zero (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "negative-amount-truncating-would-differ",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: negative amount: truncating division would give one more (Vesting.hs:152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I -7]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4800004)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I -7]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000004], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I -7]]]]))",
+      "encoder": "source rejects: negative amount: truncating division would give one more (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "zero-duration-at-start",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: zero duration at the start instant divides by zero (Vesting.hs:152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 0, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 0, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 0, I 10000000]]]]))",
+      "encoder": "source rejects: zero duration at the start instant divides by zero (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "beneficiary-staking-address-split-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: beneficiary outputs at a staking address and split over two outputs sum (Vesting.hs:76,243-246)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source accepts: beneficiary outputs at a staking address and split over two outputs sum (Vesting.hs:76,243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "spent-reference-names-no-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spent reference names no input (Vesting.hs:36-44)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 9], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: the spent reference names no input (Vesting.hs:36-44); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "absent-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spending datum is absent (Vesting.hs:250)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+      "encoder": "source rejects: the spending datum is absent (Vesting.hs:250); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)"
+    },
+    {
+      "name": "redeemer-is-not-a-Release",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the redeemer is not a Release (Vesting.hs:175-177)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 7800000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 5000000, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000]]]]))",
+      "encoder": "source rejects: the redeemer is not a Release (Vesting.hs:175-177); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a minting purpose (Vesting.hs:251)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]))",
+      "encoder": "source rejects: a minting purpose (Vesting.hs:251); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)",
+      "purpose": "minting"
+    }
+  ],
+  "unit": "CU-164-plinth-plutarch-comparison-vesting-spend",
+  "wire": {
+    "cite": "VestingState.hs:26-31",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    ]
+  },
+  "purpose": "spending"
 }

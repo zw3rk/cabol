@@ -1,14 +1,66 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-146-plutus-apps-use-case-ping-pong.log
 unit: CU-146-plutus-apps-use-case-ping-pong  corpus-row: CC-0146
-oracle: {"blob_sha": "70db6d0c78c82a21f3dce561d80e891a4d20145a", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "converted form refuses instead of shipping the guard-free path (PingPong.hs:89-93 state-machine transition)", "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 164, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 164, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "70db6d0c78c82a21f3dce561d80e891a4d20145a", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "ping-pong transition table (PingPong.hs:89-94); unstableMakeIsData tags (PingPong.hs:183-185); verdicts read from the transition, not from an executed original", "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f", "source_lines": {"PingPong.hs": 186}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 283 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 381 backend warnings [BE-UPLC-STRUCT-W]
+row stop-from-pinged  expect=accept artifact=accept
+  why: source admits (_, Stop) from Pinged with no payment (PingPong.hs:91) (PingPong.hs:53-55)
+  arg-sha: 5062e8edc7e29f76078ec9b5b9b12e91715c7fde8ebb82330bcec140d5c40621
+  default=accept o1=accept OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row stop-from-ponged  expect=accept artifact=accept
+  why: source admits (_, Stop) from Ponged (PingPong.hs:91) (PingPong.hs:53-55)
+  arg-sha: f246eefaf57c5fa4d4429c49ffe267426a4e9449aded4c97bec88514bea42af9
+  default=accept o1=accept OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row stop-from-stopped  expect=accept artifact=accept
+  why: source admits (_, Stop) from Stopped (PingPong.hs:91) (PingPong.hs:53-55)
+  arg-sha: 6c3aeab3f8048df9092cebf0d4aa259f145ca971f2c37ef36666187c6e0b2e22
+  default=accept o1=accept OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row pong-from-pinged-continued  expect=accept artifact=accept
+  why: source admits (Pinged, Pong) continuing as Ponged with the spent value (PingPong.hs:92) (PingPong.hs:53-55)
+  arg-sha: 1238423c4e7e71471f74223daa50b505eb8d15dbaffb7d5c7b96baf15b768231
+  default=accept o1=accept OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row ping-from-ponged-continued  expect=accept artifact=accept
+  why: source admits (Ponged, Ping) continuing as Pinged with the spent value (PingPong.hs:93) (PingPong.hs:53-55)
+  arg-sha: bd92c688af5182969e14f89619aa2bc5e562df4eef630da2a837c13753994f9e
+  default=accept o1=accept OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row pong-from-pinged-overfunded  expect=accept artifact=accept
+  why: source admits a continuation whose value is at least the state value (PingPong.hs:92, mustPay geq) (PingPong.hs:53-55)
+  arg-sha: 819dc5f09bfdeea2505c91794ca301b3499280e621e7ce33d3a543d6f8b6c451
+  default=accept o1=accept OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row ping-from-pinged  expect=reject artifact=reject
+  why: source refuses (Pinged, Ping): the pair is not a transition (PingPong.hs:94) (PingPong.hs:53-55)
+  arg-sha: e28ffad4d1ab965064a9938418b3aad91b7a339ed1caa704b8eb48309cc038d5
+  default=reject o1=reject OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row ping-from-ponged-underfunded  expect=reject artifact=reject
+  why: source refuses a continuation that pays less than the state value (PingPong.hs:93) (PingPong.hs:53-55)
+  arg-sha: e7fadd9590f691f96f9e97948015ea06b40b4f2d0e196627edbdc4c967a52b05
+  default=reject o1=reject OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row ping-from-ponged-wrong-state  expect=reject artifact=reject
+  why: source refuses a continuation whose datum is not Pinged (PingPong.hs:93) (PingPong.hs:53-55)
+  arg-sha: bbe80833a32266583b3a993529f37b8c0c00620903c05f74aeef4845ca623622
+  default=reject o1=reject OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row pong-from-pinged-no-continuation  expect=reject artifact=reject
+  why: source refuses (Pinged, Pong) with no output at the script address (PingPong.hs:92) (PingPong.hs:53-55)
+  arg-sha: a6b3af6ad531f0bb4d9a1f30e26990de2192e06ba82e2c7c4df70f793d8233fe
+  default=reject o1=reject OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+row minting-purpose-stop  expect=reject artifact=reject
+  why: source's spending validator refuses a minting ScriptInfo (PingPong.hs:103-104) (PingPong.hs:53-55)
+  arg-sha: 1168507f71846d1cfcc5be6e1e5b5cbc4038ec7161b99a104d264248810987e6
+  default=reject o1=reject OK
+  encode: PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped
+rows_tested=11 accepts_matched=6 rejects_matched=5
 
 RESULT: CLAIM-VERIFIED

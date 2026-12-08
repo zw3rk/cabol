@@ -77,18 +77,10 @@ Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promo
 
 ## karda
 
-- No entry registered: module declares no validator; no withdrawal/staking combinator sanctioned (KRD-15(2)) - no-entry posture per KRD-17 (CU-084/085/089 same-repo precedent)
-- Redeemers/withdrawals TxInfo views unattested (KRD-15(6)); the fetch protocol (positional list.at under expect, source :33-38/:54-55/:59/:74) kept as contract, not code
-- ScriptPurpose value construction/inspection (utils.ak:24; source :57) inexpressible
-- Script(hash) credential wrapper has no locked spelling; equality is done over relocated comparable values
-- Higher-order callbacks (fn(Redeemer)->Bool :31; fn(Redeemer,Lovelace)->Bool :50) unexpressible; validate_withdraw's callback-only body (:33-38) and with_amount's tail (:63) have no expressible residue
-- Pair projection .1st/.2nd and the withdrawn Lovelace plumbing (:63) inexpressible
-- Residual decision rendered as a pure Boolean lambda over relocated parameters (entry credential, script hash) - KRD-19(3) instance/trust-model change, disclosed in the header
-- Net acceptance relation: no entry registered, so the artifact admits nothing; neither weaker nor stronger versus the source module, which defines no endpoint of its own (sentence recorded in the artifact header per KRD-17)
-- Worked-example citations (validators/examples/stake-validator.ak :8-11, arm 15-44, zero-check :42) are off-surface facts only, per the sibling-citation practice
-- Module docstring prose (:1-10) not translated as policy (CU-085 disposition)
-
-Lane uncertainties for the reviewer: W7 makeup promotion: license recorded exactly as the work order gives it (MIT); the pinned repo's LICENSE was independently read (MIT, Anastasia Labs 2024), but the corpus row's own license record was not consulted. Sibling artifacts for this unit (CU-083 .abas and .clog, same wave) disclose opposite net postures - abas reject-all/strictly stronger, cardalog accept-spending-entry/strictly weaker - while karda follows its own accepted same-repo twin (CU-085: no entry, residual identity lambda, neither weaker nor stronger); the controller reconciles per unit (KRD-18). Reviewer left 'queued' per law. No compiler/parser route was run (work order forbids it): locked forms are accepted-pending-route per A6, controller-verified at the integration gate.
+- Wave 3d-3 (PARTIAL, 2026-12-09): `PlutusV3.spending[`int; logic]` over validate_withdraw_minimal (stake-validator.ak:69-77). The spend redeemer is the withdrawal index. `tx.wdrl.cred @ r` must exist and decode as Script(withdrawHash). withdrawHash is `PlutusV3.param[`bytes28]` from r36-batteries/CU-083-withdraw-zero-stake-validator.params.json (0x83 repeated, 28 bytes). The amount is unread. The helper declares no datum, so the form is datum-unread.
+- NOT rendered: validate_withdraw (stake-validator.ak:27-39) and validate_withdraw_with_amount (:44-64). Both need positional `list.at` on the redeemers list (utils.ak:23) and a caller callback (:31, :50). `tx.redeemers @ purpose` looks up by purpose key (KARD-E1026), and the surface has no function-valued parameter.
+- Net acceptance relation: 12-row battery, 4 original accepts, 8 original rejects, 12 MATCH + 0 disclosed DIFFs. The two unrendered exports are the recorded gap. Claim: PARTIAL.
+- (retired form, superseded w3d3) the earlier no-entry posture (KARD-E2832, no validator) described the locked surface and is withdrawn; the appendix sections below that record it are historical.
 
 ## cardalog
 

@@ -7,57 +7,99 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[Wallets; Action; crowdfund]
+/ ROUTE (Wave 3d-3, open-world surface): PlutusV3.spending[Action; crowdfund]
 / with the three campaign parameters the source takes at script-hash time
-/ (beneficiary, goal, deadline, crowdfund.ak:27-31) as instance literals, one
-/ artifact per campaign. Datum is Constr 0 [Map pkh->int] (crowdfund.ak:23-25),
-/ redeemer the field-less Action DONATE|WITHDRAW|RECLAIM (crowdfund.ak:17-21),
-/ both decoded strictly (FAM-2).
-/ DECIDED EXACTLY: the WITHDRAW arm (crowdfund.ak:46-50): the validity lower
-/ bound at or after the deadline (valid_after), the spent UTxO's lovelace at
-/ or above the goal, and the beneficiary among the signers. The spent UTxO is
-/ the unique input at the own script hash (tx.in.script = own; the guarded
-/ unique-index form fails the script when that is not one input). Every
-/ other redeemer arm rejects, as does a non-spending purpose (else(_) fail,
-/ crowdfund.ak:125-127).
-/ FAIL-CLOSED LEGS (disclosed DIFFs, never wrong-accepts): RECLAIM and
-/ DONATE (crowdfund.ak:53-116) need a sum over the datum's wallets map
-/ (dict.from_pairs/filter/values/reduce, crowdfund.ak:56-60,106-109); the
-/ open-world surface decodes a Map field but offers no fold over it, so both
-/ arms reject. The datum-less dust rescue (None -> True, crowdfund.ak:119-121)
-/ is not stateable: the Karda spending prelude binds the datum before the
-/ logic runs, so a datum-less spend rejects (the source accepts). Spending
-/ with two inputs at the own script rejects (the source finds its input by
-/ out ref, crowdfund.ak:42).
-/ Claim: PARTIAL (26-row battery: 10 original accepts, 16 original rejects,
-/ 19 MATCH + 7 disclosed DIFFs, default and -O1 agree under the pinned pluc).
-/ The 7 DIFFs are all fail-closed: reclaim-partial-donor-signs,
-/ reclaim-last-donor-drains, donate-grows-pot, three datum-less dust rescues
-/ and withdraw-two-script-inputs. The cocktail helpers valid_after and
-/ key_signed are an external package and are read as the vodka definitions
-/ (lower bound <= earliest finite lower bound; membership in the signatories).
+/ (beneficiary 0xb1b1*28, goal 500, deadline 1000; crowdfund.ak:27-31) as
+/ instance literals, one artifact per campaign. The datum-unread spending form
+/ pins the spending purpose without decoding any datum, exactly like the source
+/ which takes Option<CrowdfundDatum> (crowdfund.ak:33): a datum-less spend
+/ verifies as the source judges it (None -> True, crowdfund.ak:119-121), and a
+/ present datum is decoded explicitly — the inline datum of the spent input,
+/ or, for a datum-hash UTxO, the witness-set datum named by the hash
+/ (tx.datums @ hash; a hash the transaction does not supply verifies as the
+/ source judges it, None -> True). The redeemer is the field-less Action
+/ DONATE|WITHDRAW|RECLAIM (crowdfund.ak:17-21), decoded strictly.
+/ DECIDED. WITHDRAW (crowdfund.ak:46-50): the validity lower bound strictly
+/ after the deadline (valid_after), the spent UTxO's lovelace at or above the
+/ goal, and the beneficiary among the signatories (rows acc-withdraw-goal-met,
+/ acc-withdraw-exactly-goal, acc-withdraw-two-script-inputs,
+/ acc-withdraw-hash-datum-utxo accept; rej-withdraw-goal-missed,
+/ rej-withdraw-lower-bound-equals-deadline, rej-withdraw-early,
+/ rej-withdraw-no-lower-bound, rej-withdraw-unsigned, rej-withdraw-wrong-signer
+/ reject). The spent UTxO is found by out ref (tx.spent, crowdfund.ak:42), so
+/ a second input at the own script is ignored exactly like the source ignores
+/ it. RECLAIM (crowdfund.ak:53-94): donated_amount sums only the contributions
+/ of the signers in this transaction (dict.from_pairs/filter/values/reduce,
+/ crowdfund.ak:56-60, stated as the each-fold donated over the decoded wallets
+/ map closing over tx.sigs); the drain leg (crowdfund.ak:64-68) and the
+/ partial leg (crowdfund.ak:69-94) are stated in full: the first output at the
+/ spent address (get_output_by_address, crowdfund.ak:73-74) carries the ledger
+/ as Some(CrowdfundDatum) (crowdfund.ak:76-77) with no signer left in it
+/ (crowdfund.ak:80-88, stated as the each-fold clearOf), lovelace conservation
+/ (crowdfund.ak:89), valid_after (crowdfund.ak:90) and lovelace below the goal
+/ (crowdfund.ak:91). DONATE (crowdfund.ak:100-116): the first output at the
+/ spent address holds more lovelace, and the new wallets map sums to the new
+/ lovelace (crowdfund.ak:106-109, the user fold +/ nd.wallets). A non-spending
+/ purpose rejects (else(_) fail, crowdfund.ak:125-127).
+/ The source asymmetry between the RECLAIM continuation datum
+/ (Some(CrowdfundDatum), crowdfund.ak:77) and the DONATE continuation datum
+/ (bare CrowdfundDatum, crowdfund.ak:105) is reproduced in the rows
+/ (rej-reclaim-partial-datum-not-some, rej-donate-datum-some-wrapped).
+/ Claim: FAITHFUL (48-row battery: 18 original accepts, 30 original rejects,
+/ 48 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The cocktail helpers valid_after and key_signed are an external package and
+/ are read as the vodka definitions (finite lower bound strictly after the
+/ given time; membership in the signatories).
 imports:`PlutusV3;
-beneficiary: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
-goal:        5000000;
-deadline:    100000;
+beneficiary: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1;
+goal:        500;
+deadline:    1000;
 Wallets: PlutusV3.constr[0; `wallets ! ,PlutusV3.map[`pkh;`int]];
+SomeW: PlutusV3.constr[0; `w ! ,Wallets];
 Action:  PlutusV3.variant[`DONATE`WITHDRAW`RECLAIM ! (
            PlutusV3.constr[0; ()!()];
            PlutusV3.constr[1; ()!()];
            PlutusV3.constr[2; ()!()])];
-crowdfund: {[tx;d;r;own]
-  cidx: & tx.in.script = own;
+donated: {[tx;w] +/ {[e] $[(tx.sigs ? e.k) < #tx.sigs; e.v; 0]}' w};
+clearOf: {[tx;m] &/ {[e] (tx.sigs ? e.k) = #tx.sigs}' m};
+reclaim: {[tx;si;w]
+  don: donated[tx; w];
+  lin: tx.in.lovelace @ si;
+  $[don = lin;
+    (tx.valid.from > deadline) & (lin <= goal);
+    [ oi: *& (tx.out.addr = tx.in.addr @ si);
+      $[2 = tx.out.dkind @ oi;
+        [ sw: SomeW $ tx.out.datum @ oi;
+          clearOf[tx; sw.w.wallets]
+            & (lin <= (tx.out.lovelace @ oi) + don)
+            & (tx.valid.from > deadline) & (lin < goal) ];
+        0b] ] ]};
+decide: {[tx;r;si;d]
   $[r.tag ~ `WITHDRAW;
-    $[1 = #cidx;
-      [ ci: *cidx;
-        (tx.valid.from >= deadline)
-          & ((tx.in.lovelace @ ci) >= goal)
-          & ((tx.sigs ? beneficiary) < #tx.sigs) ];
-      0b];
-    0b]
- };
-validator: PlutusV3.spending[Wallets; Action; crowdfund];
+    (tx.valid.from > deadline)
+      & ((tx.in.lovelace @ si) >= goal)
+      & ((tx.sigs ? beneficiary) < #tx.sigs);
+    $[r.tag ~ `DONATE;
+      [ oi: *& (tx.out.addr = tx.in.addr @ si);
+        $[2 = tx.out.dkind @ oi;
+          [ nd: Wallets $ tx.out.datum @ oi;
+            ((tx.in.lovelace @ si) < (tx.out.lovelace @ oi))
+              & ((+/ nd.wallets) = (tx.out.lovelace @ oi)) ];
+          0b] ];
+      $[r.tag ~ `RECLAIM; reclaim[tx; si; d.wallets]; 0b]]] };
+crowdfund: {[tx;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      k: tx.in.dkind @ si;
+      $[k = 2; decide[tx; r; si; Wallets $ tx.in.datum @ si];
+        $[k = 1;
+          [ lk: tx.datums @ (tx.in.dhb @ si);
+            $[lk.tag ~ `Some; decide[tx; r; si; Wallets $ lk.v]; 1b] ];
+          1b]] ];
+    0b] };
+validator: PlutusV3.spending[Action; crowdfund];
 PlutusV3.export[`validator; validator];

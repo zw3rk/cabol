@@ -1,18 +1,201 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0095",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "3db5250e6d74b1b4a65c62abc37f30d594b62799",
     "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
-    "note": "minting NFT policy: token-name mint view unspellable (E2801); no locked minting combinator use",
+    "note": "minting plutus_nft (plutus_nft.ak:18-41); RMint oracle-input name singleton; RBurn only-burn",
     "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak",
     "repo": "MeshJS/mesh",
-    "sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021"
+    "sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021",
+    "source_lines": {
+      "plutus_nft.ak": 160,
+      "oracle.ak": 282
+    }
   },
-  "reason": "standing located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-095-mesh-nft-minting-machine"
+  "purpose": "minting",
+  "reason": "Wave 3d-3: minting[Polarity] over oracle-held count name and whole-mint singleton / only-burn; 22/22 rows match at default and -O1.",
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-095-mesh-nft-minting-machine.params.json",
+  "unit": "CU-095-mesh-nft-minting-machine",
+  "wire": null,
+  "rows": [
+    {
+      "name": "rmint-count-zero",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: count 0 names collection (0) with the oracle input inline (plutus_nft.ak:21-32)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-count-nine",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: count 9 names collection (9) (plutus_nft.ak:26-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 9, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283929, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-count-twelve",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: count 12 names collection (12), two digits (plutus_nft.ak:26-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 12, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e2028313229, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-extra-plain-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: other inputs without the oracle policy are ignored (plutus_nft.ak:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 1], Constr 0 [Constr 0 [Constr 0 [B #02020202020202020202020202020202020202020202020202020202], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-ignored-price",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: lovelace_price is decoded but never read (plutus_nft.ak:25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 3, I 999, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283329, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-single",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: one own-policy burn and nothing else (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-other-policy",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: burns under other policies are unconstrained (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I -1)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #78, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-empty",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: no own-policy entry is vacuously only-burn (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-no-own-policy",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: mint under other policies only is only-burn (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #78, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: count 0 does not name collection (1) (plutus_nft.ak:26-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283129, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-extra-other-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the whole mint is not the singleton when another policy mints (plutus_nft.ak:31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-qty-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: quantity is 2, not 1 (plutus_nft.ak:31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-no-oracle",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: no input holds the oracle policy (plutus_nft.ak:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 1], Constr 0 [Constr 0 [Constr 0 [B #02020202020202020202020202020202020202020202020202020202], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-two-oracle",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: two inputs hold the oracle policy, not exactly one (plutus_nft.ak:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 3], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-hash-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the oracle datum is a hash, not inline (plutus_nft.ak:24)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-wrong-datum-tag",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the inline datum is not an OracleDatum (plutus_nft.ak:25)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 1 [I 5]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-count-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: count 5 does not name collection (0) (plutus_nft.ak:26-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 5, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rmint-bad-redeemer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: redeemer tag 2 is neither RMint nor RBurn (plutus_nft.ak:20-35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-mint-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: a +1 own-policy entry is a mint, not a burn (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-mix",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: a +1 own-policy entry beside a burn is not only-burn (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I -1), (B #31, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "rburn-zero",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: a zero own-policy entry is not a burn (plutus_nft.ak:34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }"
+    },
+    {
+      "name": "purpose-spending",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the mint entry admits no spending purpose (plutus_nft.ak:38-40)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []]]], Constr 1 []]]], List [], List [], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+      "encoder": "plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }"
+    }
+  ]
 }

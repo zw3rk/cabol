@@ -28,10 +28,8 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 130, column 5-line 130, column 27: unknown function `MultisigSignContinuity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3d-3 (PARTIAL, 2026-12-09): command `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3d3 karda executable; exit 0 (check), 0 (compile default), 0 (compile -O1).
+- Wave 3d-3 battery: 100-row, 26 original accepts, 74 original rejects, 96 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-061-aiken-upgradable-multisig.log). Rows: 100 tested. Example accept row sign-basic; example reject row sign-funds-over-limit. Every verdict was re-derived from validators/multisig.ak and validation.ak:14-223, utils.ak:23-81, types.ak:7-24; the four DIFF rows are the signer-order sweep (utils.ak:38-49) and keep expect=reject, artifact=accept.
 
 ## pascard
 

@@ -1,14 +1,101 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-035-cardano-foundation-template-token-transf.log
 unit: CU-035-cardano-foundation-template-token-transf  corpus-row: CC-0035
-oracle: {"blob_sha": "49e21c547ae3dc78023346f00c48d62b0e2f18a3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a live reason: value enumeration is not statable on the open-world surface.", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 116, column 42: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 116, column 42: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "49e21c547ae3dc78023346f00c48d62b0e2f18a3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 145 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 243 backend warnings [BE-UPLC-STRUCT-W]
+row acc-asset-present-receiver-signed  expect=accept artifact=accept
+  why: source accepts: the spent value carries the policy and the token name (token-transfer.ak:34-36,66), no output leaves with foreign assets (token-transfer.ak:42-62,64) and the receiver signed (token-transfer.ak:67)
+  arg-sha: bd753b855b1d7db5d54b61e7619cbeb56955f5e41658e82f9266f490dfed72ff
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row acc-relock-same-address  expect=accept artifact=accept
+  why: source accepts: an output back at the input address is never counted as leaving (token-transfer.ak:58), here carrying the asset plus a foreign token
+  arg-sha: e26db92b5d750ccdcd539affcc139c75a0e7b3cbd2934bd884ea677edb5db2d7
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row acc-dust-no-policy-unsigned  expect=accept artifact=accept
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent value holds no expected policy, no signature, an output with a foreign token
+  arg-sha: b67d88cdc5e99029f635871bb1edee1a1f63e1529b4ea7de4bbdc1fca7ab744c
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row acc-dust-ada-only-unsigned  expect=accept artifact=accept
+  why: source accepts: the None arm is True (token-transfer.ak:73); an ada-only UTxO holds no expected policy
+  arg-sha: afbfcb0a8f71c0f8f6598d3d2681db501b5c41a4bf0650f42793f3baf8994667
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-asset-present-unsigned  expect=reject artifact=reject
+  why: source rejects: key_signed(extra_signatories, receiver) fails (token-transfer.ak:67)
+  arg-sha: 292daddb3df08c4ad1a4dc1bf3debe9ec2d5affc5a3899c58ed90f809c1d1436
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-asset-present-wrong-signer  expect=reject artifact=reject
+  why: source rejects: a signature by a key other than the receiver (token-transfer.ak:67)
+  arg-sha: 8109db68bf288581105afc887bf18864ff08ed392e08093f008091c0ecbfab69
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-foreign-policy-leaves  expect=reject artifact=reject
+  why: source rejects: an output at another address carries a policy other than the expected one, has_unexpected_policies (token-transfer.ak:47-51)
+  arg-sha: 99917a81a7e18619cdc8d025737f642bf5cbd307b36c3ddd5f5ee3fbf9e9db1f
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-foreign-name-leaves  expect=reject artifact=reject
+  why: source rejects: an output at another address carries a different asset name under the expected policy, has_unexpected_names (token-transfer.ak:52-57)
+  arg-sha: ef785116135e42d59c8358e263759487d1c47683d9000336dd2ed8f0f422c21c
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-mixed-output-leaks  expect=reject artifact=reject
+  why: source rejects: one output carries the expected token and an unexpected name together (token-transfer.ak:52-57,59)
+  arg-sha: f986f339b98c38a9fa5cb8ccc3ff42ad4a723e377701d93ec884f56b4def5605
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-leak-in-second-output  expect=reject artifact=reject
+  why: source rejects: list.any over outputs finds the leaking second output (token-transfer.ak:43-62)
+  arg-sha: 071851098527bb975622ee1cc31dbd919a9e678269cbf9b929c220ce16c6bb7e
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-leak-to-staked-variant-of-input-address  expect=reject artifact=reject
+  why: source rejects: the same script hash with a staking part is a different address (token-transfer.ak:58), so the foreign token leaves
+  arg-sha: 4f062b32f87e259a21fe103d6d1e5eebe2595c7e76f26a539dc7765dcd834744
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-name-absent-from-policy  expect=reject artifact=reject
+  why: source rejects: the policy is present but dict.has_key(expected_tokens, assetName) fails (token-transfer.ak:66)
+  arg-sha: 1e47e9033bc0cd85f2d2904414830f98f8c7ed9a78b455262991fa86f2682ee5
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-unsigned-with-other-redeemer  expect=reject artifact=reject
+  why: source rejects: the asset-bearing UTxO needs the receiver signature whatever the redeemer carries (token-transfer.ak:67)
+  arg-sha: 23ebdeb2ec214e34cd5be0750f9ed2dd03f0f90e452bc2fdfa6d710129f59a2c
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: source rejects: every non-spend purpose fails (token-transfer.ak:77-79)
+  arg-sha: 15317d5011e9edf3703509959bb24262dbd72c104e3886351829d5a88aa5f2a9
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row FAILCLOSED-second-script-input-asset-unsigned  expect=accept artifact=accept
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 0) holds no expected policy; a second UTxO of the same script in the transaction is irrelevant to this invocation (token-transfer.ak:32). Wave 3c-2: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)
+  arg-sha: 3e80a1a34bf85b7712da7fa90a4eb880be2c64a0b016cc5374ddf7ffac8b74a6
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row acc-spent-dust-second-input  expect=accept artifact=accept
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 1, second in the inputs list) holds no expected policy, so the asset-bearing first input is irrelevant to this invocation (token-transfer.ak:32). Wave 3c-2: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts
+  arg-sha: 0ada629a02703ee70ed3c470cc07d82958e2367d2dd4fe86537a0eb915824586
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-spent-asset-unsigned-second-input  expect=reject artifact=reject
+  why: source rejects: the spent UTxO (ref index 1) carries the policy and the token name, and key_signed(extra_signatories, receiver) fails with no signatures (token-transfer.ak:34-36,66) and (token-transfer.ak:67); the dust input at index 0 is irrelevant to this invocation (token-transfer.ak:32). Wave 3c-2: the artifact checks the selected input and rejects
+  arg-sha: 0b4c7850994d91cad0b80ee0a0fee7638a75807db2f889f842f33bb4df173c61
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+row rej-unknown-out-ref  expect=reject artifact=reject
+  why: source rejects: find_input(inputs, utxo) finds no input for the ScriptInfo out-ref, so expect Some fails (token-transfer.ak:32). Wave 3c-2: the artifact requires exactly one matching input (SpentCount = 1) and rejects
+  arg-sha: 756d7721645003fd495d36b50c5d30e1713676ade21c592591d432e7f5954d5f
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; datum Option<Data> and redeemer Data are ignored, parameters receiver/policy/assetName (token-transfer.ak:20-30); def: validator token_transfer(receiver: VerificationKeyHash, policy: PolicyId, assetName: ByteArray) with spend(_datum_opt: Option<Data>, _redeemer: Data, utxo: OutputReference, tx: Transaction) (token-transfer.ak:20-30)
+rows_tested=18 accepts_matched=6 rejects_matched=12
 
 RESULT: CLAIM-VERIFIED

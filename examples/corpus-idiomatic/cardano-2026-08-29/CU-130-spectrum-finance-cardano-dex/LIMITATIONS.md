@@ -58,20 +58,13 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 
 ## karda
 
-- Five-arm redeemer dispatch (Deposit/Redeem/Swap/Destroy/ChangeStakingPool, PPool.hs:60-75, 262-279) has no locked construct (KRD-15(4)/(6)); no arm is enforced — all kept as contract comments.
-- Self-identity leg (198-206) unstated: needs redeemer selfIx, the inputs view, and the purpose's own outRef; the locked SpendingScript cast deliberately ignores the output reference.
-- readPoolState (141-162): reservesX/reservesY/liquidity come from per-asset-class value-of over input/output values; no value view exists — contract comments only.
-- findPoolOutput successor scan (164-175), including its 'Pool output not found' failure: no outputs traversal — contract comments only.
-- Destroy arm (215): lq0 <= burnLqInitial=1000 (Contracts/Pool.hs:72); operand is an input-value read — contract comment only.
-- Swap arm (263-274): feeNum/feeDen=1000 constant-product legs and dlq==0; operands are value reads — contract comments only.
-- ChangeStakingPool arm (177-184, 275): mint holds exactly 1 of [head stakeAdminPolicy, token name 0x746e] (PConstants.hs:32-39); no tx-mint view or byte-literal spelling — contract comment only.
-- Deposit/Redeem arm (276-279): dlq*rx0<=dx*lq0 and dlq*ry0<=dy*lq0; operands are value reads — contract comments only.
-- Shared legs confPreserved/noMoreTokens/scriptPreserved/swapAllowed (246-261): output-datum equality, value-length equality, address equality, and lqBound-vs-value — all unsanctioned views; contract comments only.
-- Net acceptance relation: strictly stronger than the source — the artifact admits no spend (empty acceptance set, liveness loss only) (0b fail-closed, KRD-17(b)) while the source admits self-identified, successor-preserving deposit/redeem/swap/destroy/stake-change transitions.
-- Datum module PoolConfigV1 stand-in: only PubKeyHash/POSIXTime field spellings are attested on the locked contract; asset-class and currency-symbol-list spellings are owned by the module record and the gap is recorded.
-- Syntax route not run (ask forbids parsers/compilers; route rejects the locked surface at this base commit per the style-guide verification note) — accepted-pending-route per A6.
+Wave 3d-3: PlutusV3.spending of PoolConfig and PoolRedeemer is poolValidatorT (PPool.hs:186-282). The datum is the PoolConfig newtype (PPool.hs:34-48), the same record as the off-chain data PoolConfig (Contracts/Pool.hs:17-26, tag 0). The redeemer is Constr 0 [action, selfIx] (PPool.hs:91-100). Action 0 is Deposit, 1 Redeem, 2 Swap, 3 Destroy, and every other integer, negatives included, is ChangeStakingPool (PPool.hs:77-89).
 
-Lane uncertainties for the reviewer: PoolConfigV1 is referenced, not present in the repo — the installed-module-set stand-in convention (CU-103's PoolStateV1 precedent); module provisioning is controller-owned. pelemAt's out-of-range error semantics are unrecorded; the artifact describes it only as positional indexing. The syntax route was NOT run: the ask forbids running parsers/compilers, and the campaign's route rejects the locked surface at this base commit anyway (style-guide verification note) — verification posture is accepted-pending-route (A6), re-verified at the wave integration gate. The sibling .abas/.clog/.pascard files in the unit directory belong to other language lanes; I did not read or modify them. Checks I ran this session: shasum -a 256 on the source (matched d938ba79…a63391) and grep-based self-checks for header tokens, forbidden constructs, and ASCII purity.
+The own input is the input at selfIx (PPool.hs:198). Its out-ref must equal the spending purpose out-ref (PPool.hs:201-207). A non-spending purpose fails that match (PPool.hs:201). readPoolState (PPool.hs:141-162) reads poolX and poolY quantities and liquidity = 9223372036854775807 minus the poolLq quantity. Destroy (PPool.hs:215) accepts when that liquidity is <= 1000 and reads nothing else. Every other action finds the first output whose pool NFT quantity is exactly 1 (PPool.hs:165-175), requires inline datums on the spent output and that successor (PPool.hs:238-239), and reads lqBound as an integer (PPool.hs:241). Swap (PPool.hs:263-274) also requires equal value-entry counts, equal inline datums, equal addresses, lqBound <= 2 * reservesX, unchanged liquidity, and the fee-adjusted constant-product bound (denominator 1000; a non-positive dx takes the second branch). Deposit and Redeem (PPool.hs:276-279) require that preservation plus dlq * rx0 <= dx * lq0 and dlq * ry0 <= dy * lq0. ChangeStakingPool (PPool.hs:177-184 and PPool.hs:275) mints exactly 1 of (head of stakeAdminPolicy, token name 0x746e) and does not compare datums, addresses, entry counts, or reserves.
+
+Off-wire datums both match the source verdicts. Constr 0 [Constr, Constr, Constr, Constr, I, List, B] matches Destroy, which never reads lqBound. bare B matches a non-record datum (both reject). Constr 0 [Constr, Constr, I, Constr, I, List, I] matches an integer poolY (both reject).
+
+FAITHFUL (87-row battery, 35 original accepts, 52 original rejects, 87 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc). Rows: 87 tested.
 
 ## cardalog
 

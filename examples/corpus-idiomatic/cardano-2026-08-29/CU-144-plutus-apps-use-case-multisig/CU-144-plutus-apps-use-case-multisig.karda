@@ -6,21 +6,44 @@
 / source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
 / license: Apache-2.0
 / purpose: spending
-/ base-commit: 68f46c5423621eff4dce67e15aab2fcb68cb4faa
-/ lane: w3a
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ Multisig (plutus-apps use-case MultiSig.hs) -- RECORDED GAP on the open-world
-/ surface (Wave 3a). The source counts how many of the configured signatories
-/ (a validator parameter, MultiSig.hs:51-52) signed and compares with the
-/ threshold (MultiSig.hs:62-65). The open-world surface folds only over ledger
-/ column vectors; a DATUM list (the configured signatories relocated into the
-/ datum) is not a ledger vector, so `{[s] ...}' d.signatories` is refused with
-/ a located KARD-E1010. This probe states the intended translation and ships
-/ no artifact.
+/ n-out-of-m multisig validator (IntersectMBO/plutus-apps, validate,
+/ MultiSig.hs:62-65) on the open-world Karda surface:
+/ PlutusV3.spending[Unit; Unit; msig]. The source counts the configured
+/ signatories whose key hash signs the transaction (MultiSig.hs:64: length of
+/ the filter of txSignedBy over signatories) and requires present >=
+/ minNumSignatures (MultiSig.hs:65). The signatories and the threshold are the
+/ parameter of the typed validator (MultiSig, MultiSig.hs:43-56,67-76): here
+/ they are the script parameters s1/s2/s3 (PlutusV3.param[`pkh]) and minNum
+/ (PlutusV3.param[`int]), bound per deployment by a --params sidecar. The
+/ artifact is the 3-entry signatories instantiation: each position is its own
+/ membership test and the three are summed, so a duplicated entry counts once
+/ per position exactly like the source filter (rows dup-acc-*), and a zero or
+/ negative threshold admits an unsigned spend (row m0-acc-unsigned).
+/ Signatory lists of another length need their own sum of positions.
+/ The datum and redeemer are both `()` and ignored (validate binds _ _,
+/ MultiSig.hs:63; DatumType and RedeemerType are both `()`,
+/ MultiSig.hs:67-69), so the Unit codecs decode Constr 0 [] and any other
+/ shape rejects on both sides, as the typed-wrapper decode does (rows
+/ rej-nonunit-datum, rej-nonunit-redeemer). A Minting ScriptInfo rejects
+/ through the spending combinator, as the source is a spending typed
+/ validator only (rows rej-mint-purpose-twin, m0-rej-mint-twin). The
+/ off-chain endpoints (lock/unlock, MultiSig.hs:80-110) are wallet code with
+/ no on-chain form and are not translated; the traceIfFalse text is dropped.
+/ Claim: FAITHFUL (15-row battery over three deployment instances: 6
+/ original accepts, 9 original rejects, 15 MATCH, default and -O1 agree under
+/ the pinned pluc).
 imports:`PlutusV3;
-MultiSig: PlutusV3.constr[0; `signatories`minNumSignatures ! (PlutusV3.list[`pkh]; `int)];
-signedBy: {[tx;s] (tx.sigs ? s) < #tx.sigs};
-multisig: {[tx;d;r;own] (+/ {[s] signedBy[tx;s]}' d.signatories) >= d.minNumSignatures};
-validator: PlutusV3.spending[MultiSig; `unit; multisig];
+s1: PlutusV3.param[`pkh];
+s2: PlutusV3.param[`pkh];
+s3: PlutusV3.param[`pkh];
+minNum: PlutusV3.param[`int];
+Unit: PlutusV3.constr[0; ()];
+msig: {[tx;d;r;own]
+  n: (((tx.sigs ? s1) < #tx.sigs) + ((tx.sigs ? s2) < #tx.sigs)) + ((tx.sigs ? s3) < #tx.sigs);
+  minNum <= n};
+validator: PlutusV3.spending[Unit; Unit; msig];
 PlutusV3.export[`validator; validator];

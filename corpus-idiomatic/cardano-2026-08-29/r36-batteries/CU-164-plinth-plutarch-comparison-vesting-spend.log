@@ -1,14 +1,162 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-164-plinth-plutarch-comparison-vesting-spend.log
 unit: CU-164-plinth-plutarch-comparison-vesting-spend  corpus-row: CC-0164
-oracle: {"blob_sha": "9deadefccac70c49a6a52f7b79003bb2cf21302f", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "linear-vesting release (143-153, 211-238) with input/output ADA scans and continuation-output equality, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "src/Vesting/Contracts/Vesting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 120, column 45: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 120, column 45: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9deadefccac70c49a6a52f7b79003bb2cf21302f", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from Vesting.hs mkVestingValidator (159-251) and the datum/redeemer types in VestingState.hs (51-59)", "path": "src/Vesting/Contracts/Vesting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 215 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 373 backend warnings [BE-UPLC-STRUCT-W]
+row mid-schedule-release  expect=accept artifact=accept
+  why: source accepts: mid-schedule release of 5 ada with a matching continuation (Vesting.hs:197-247)
+  arg-sha: d8e37e0ccba6664c31b053bb873de60c7f1d6669ddd2677a3074714d66a21c4f
+  default=accept o1=accept OK
+  encode: source accepts: mid-schedule release of 5 ada with a matching continuation (Vesting.hs:197-247); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row non-beneficiary-signs  expect=reject artifact=reject
+  why: source rejects: a non-beneficiary signs (Vesting.hs:198-199)
+  arg-sha: 5c831a2df5e3a520d2bb8e3c903dbc0e8e6586cdcdbf29d8ae1799540cb942b5
+  default=reject o1=reject OK
+  encode: source rejects: a non-beneficiary signs (Vesting.hs:198-199); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row declared-one-over  expect=reject artifact=reject
+  why: source rejects: declared amount one over the schedule (Vesting.hs:241-242)
+  arg-sha: 86b0cd0f50b2bb5b85d7cf832b3cf25375a24a3b3ee04931061a6eab9a503779
+  default=reject o1=reject OK
+  encode: source rejects: declared amount one over the schedule (Vesting.hs:241-242); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row beneficiary-output-short  expect=reject artifact=reject
+  why: source rejects: beneficiary output one lovelace short (Vesting.hs:243-246)
+  arg-sha: 14f1d770b2410d45ba7d6368db037995bcb52bb8c9741e2366dd467d1a757bbe
+  default=reject o1=reject OK
+  encode: source rejects: beneficiary output one lovelace short (Vesting.hs:243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row beneficiary-output-over  expect=reject artifact=reject
+  why: source rejects: beneficiary output one lovelace over (Vesting.hs:243-246)
+  arg-sha: 5cec81d669a8ff3cc07a286050131678e94ffc24f280faa011371d6d6302c082
+  default=reject o1=reject OK
+  encode: source rejects: beneficiary output one lovelace over (Vesting.hs:243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row fee-differs  expect=reject artifact=reject
+  why: source rejects: the fee differs from the one the outputs assume (Vesting.hs:212,243-246)
+  arg-sha: d4605e30d503f53a15a967a1a5d8aa4a2c411151569574c329cec618616cb325
+  default=reject o1=reject OK
+  encode: source rejects: the fee differs from the one the outputs assume (Vesting.hs:212,243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row continuation-datum-changed  expect=reject artifact=reject
+  why: source rejects: continuation datum changed (Vesting.hs:236)
+  arg-sha: f81a3c4896890d242bc18f03d79f21738f4dbec9ae7143ecbb7133f92e35cfad
+  default=reject o1=reject OK
+  encode: source rejects: continuation datum changed (Vesting.hs:236); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row continuation-datum-hash  expect=reject artifact=reject
+  why: source rejects: continuation carries a datum hash (Vesting.hs:131-137)
+  arg-sha: 8c849adb4e638da6fd4dd586024b5d0cdbbf865db323d396b9e4ede7f3e09e9c
+  default=reject o1=reject OK
+  encode: source rejects: continuation carries a datum hash (Vesting.hs:131-137); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row no-continuation  expect=reject artifact=reject
+  why: source rejects: no continuation output on a partial release (Vesting.hs:229-231)
+  arg-sha: e137c6c24a604efae82ad55c4e73001aa57f58b9e6bd1817828ec9c5ce7c47d8
+  default=reject o1=reject OK
+  encode: source rejects: no continuation output on a partial release (Vesting.hs:229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row two-continuations  expect=reject artifact=reject
+  why: source rejects: two continuation outputs (Vesting.hs:229-231)
+  arg-sha: da5d94b4d68713742e3cac7ad27f9aebb3684d1d91445285903236ae07938908
+  default=reject o1=reject OK
+  encode: source rejects: two continuation outputs (Vesting.hs:229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row two-identical-continuations  expect=reject artifact=reject
+  why: source rejects: two byte-identical continuation outputs are two outputs (Vesting.hs:229-231)
+  arg-sha: 28a590c37884339f1a1469842d528ec540e7ad63d8b7f18a8c2376212927a5b7
+  default=reject o1=reject OK
+  encode: source rejects: two byte-identical continuation outputs are two outputs (Vesting.hs:229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row continuation-at-another-script  expect=reject artifact=reject
+  why: source rejects: continuation at another script address (Vesting.hs:108,229-231)
+  arg-sha: 0ebb7e0b90d0943ff59de14009d323e18d49a6d6b0fdbb98b97026b290940c58
+  default=reject o1=reject OK
+  encode: source rejects: continuation at another script address (Vesting.hs:108,229-231); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row full-release-after-the-schedule  expect=accept artifact=accept
+  why: source accepts: after start + duration the whole holding is released, no continuation (Vesting.hs:224-226,150-151)
+  arg-sha: 9aef9d4f1a96a52b17bdd215b7f88b5f359e33d72a7d39de5e06bc7baf23c36f
+  default=accept o1=accept OK
+  encode: source accepts: after start + duration the whole holding is released, no continuation (Vesting.hs:224-226,150-151); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row before-start-nothing-vests  expect=accept artifact=accept
+  why: source accepts: before start nothing vests; a zero release with continuation (Vesting.hs:147-148)
+  arg-sha: f8d24273b203066e7fd358ca8c8ae2957e2f0f5b8d7c7159ed01d2dc00bdb5e1
+  default=accept o1=accept OK
+  encode: source accepts: before start nothing vests; a zero release with continuation (Vesting.hs:147-148); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row at-start-plus-duration  expect=accept artifact=accept
+  why: source accepts: at exactly start + duration the division yields the full amount (Vesting.hs:150-152)
+  arg-sha: 2e7232f5ec29780ca4252d542966ab933b2460be2ffb81282d2cc16f50712105
+  default=accept o1=accept OK
+  encode: source accepts: at exactly start + duration the division yields the full amount (Vesting.hs:150-152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row open-lower-bound-reads-raw-value  expect=accept artifact=accept
+  why: source accepts: an open lower bound reads its raw value (Vesting.hs:127-128)
+  arg-sha: d4b8e733a191561a7561aa887e7d9acfb77433fcd091e2ef9b00c6411f3e924e
+  default=accept o1=accept OK
+  encode: source accepts: an open lower bound reads its raw value (Vesting.hs:127-128); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row inf-lower-bound-reads-zero  expect=accept artifact=accept
+  why: source accepts: a -inf lower bound reads 0, before start (Vesting.hs:129)
+  arg-sha: e5bc77ea64473bec7d431da51f0bfe65c223c3c9bfe907ee62211feb9060cf3a
+  default=accept o1=accept OK
+  encode: source accepts: a -inf lower bound reads 0, before start (Vesting.hs:129); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row +inf-lower-bound-reads-zero  expect=accept artifact=accept
+  why: source accepts: a +inf lower bound reads 0, before start (Vesting.hs:129)
+  arg-sha: c3da017ba8b87d01f7438164064c5e766e6a6e46b55df099036891c40637a795
+  default=accept o1=accept OK
+  encode: source accepts: a +inf lower bound reads 0, before start (Vesting.hs:129); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row second-release  expect=accept artifact=accept
+  why: source accepts: second release: 2.5 ada already released, 2.5 ada more (Vesting.hs:213-220)
+  arg-sha: 42611d63ceca0fcee634ce9f23f228a7cab4bbea26de56ece3311546ecd6764a
+  default=accept o1=accept OK
+  encode: source accepts: second release: 2.5 ada already released, 2.5 ada more (Vesting.hs:213-220); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row whole-holding-off-schedule  expect=reject artifact=reject
+  why: source rejects: declaring the whole holding off schedule (Vesting.hs:224-226,241-242)
+  arg-sha: f2019b84417346cdd60dda2947e382be4eb974d6b832185ad7026ce024ba52ef
+  default=reject o1=reject OK
+  encode: source rejects: declaring the whole holding off schedule (Vesting.hs:224-226,241-242); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row flooring-division  expect=accept artifact=accept
+  why: source accepts: flooring division of 10000001 * 500 / 1000: declared 5000000 (Vesting.hs:152)
+  arg-sha: 619f85542ac3e3e937ee1e2b35c1e9314c37d7759b7b48b56a285e913b716561
+  default=accept o1=accept OK
+  encode: source accepts: flooring division of 10000001 * 500 / 1000: declared 5000000 (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row flooring-division-one-over  expect=reject artifact=reject
+  why: source rejects: flooring division: declared 5000001 is one over (Vesting.hs:152)
+  arg-sha: 0c2a714c231e63b0e0b0f83d2b7b16d530a68137cec6b43d4b7d7791e61b08d4
+  default=reject o1=reject OK
+  encode: source rejects: flooring division: declared 5000001 is one over (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row negative-amount-floors-down  expect=accept artifact=accept
+  why: source accepts: negative amount floors toward minus infinity, not toward zero (Vesting.hs:152)
+  arg-sha: ab5ab6ccb94f567051a3db981530806c1624f6c1f1b059baf3dda76365d745af
+  default=accept o1=accept OK
+  encode: source accepts: negative amount floors toward minus infinity, not toward zero (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row negative-amount-truncating-would-differ  expect=reject artifact=reject
+  why: source rejects: negative amount: truncating division would give one more (Vesting.hs:152)
+  arg-sha: ef3d37b9c02652e3b41a0bfbd47a7712b97a460d66033f35826bb2ba75c00683
+  default=reject o1=reject OK
+  encode: source rejects: negative amount: truncating division would give one more (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row zero-duration-at-start  expect=reject artifact=reject
+  why: source rejects: zero duration at the start instant divides by zero (Vesting.hs:152)
+  arg-sha: 01fdf9d7c93af6d81205fe61ac98e21e6d5bd3d1a1d763916bff65e71bd0ecaf
+  default=reject o1=reject OK
+  encode: source rejects: zero duration at the start instant divides by zero (Vesting.hs:152); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row beneficiary-staking-address-split-outputs  expect=accept artifact=accept
+  why: source accepts: beneficiary outputs at a staking address and split over two outputs sum (Vesting.hs:76,243-246)
+  arg-sha: 843f9e5d6bc9fcac834060807666d5e58d819c51683c9df1d64693ddec2ecf32
+  default=accept o1=accept OK
+  encode: source accepts: beneficiary outputs at a staking address and split over two outputs sum (Vesting.hs:76,243-246); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row spent-reference-names-no-input  expect=reject artifact=reject
+  why: source rejects: the spent reference names no input (Vesting.hs:36-44)
+  arg-sha: 8bb32dd0c90aed28a85899f27f777612646876bdf9bf1319d7f179d450b1d93e
+  default=reject o1=reject OK
+  encode: source rejects: the spent reference names no input (Vesting.hs:36-44); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row absent-datum  expect=reject artifact=reject
+  why: source rejects: the spending datum is absent (Vesting.hs:250)
+  arg-sha: 74ffa17262f0813888c86030e1ac006504fba97c2d8fd77ace7784593854b942
+  default=reject o1=reject OK
+  encode: source rejects: the spending datum is absent (Vesting.hs:250); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row redeemer-is-not-a-Release  expect=reject artifact=reject
+  why: source rejects: the redeemer is not a Release (Vesting.hs:175-177)
+  arg-sha: 63aff4bb1defd67b2786a216b9cefbfed2f15324553a753f40bfed8dd60ddfd1
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_5000000))_failed:_expected_Constr,_got_non-tagged_data
+  encode: source rejects: the redeemer is not a Release (Vesting.hs:175-177); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+row minting-purpose  expect=reject artifact=reject
+  why: source rejects: a minting purpose (Vesting.hs:251)
+  arg-sha: b030936394c18640896fa0fa59ac3afee687978c0637fc17df636b0d01cd3dc5
+  default=reject o1=reject OK
+  encode: source rejects: a minting purpose (Vesting.hs:251); def: data PVestingDatum { pvdBeneficiary pvdStartTimestamp pvdDuration pvdAmount } deriving DeriveAsDataStruct (VestingState.hs:51-59), mkVestingValidator Release declaredAmount (Vesting.hs:159-251)
+rows_tested=30 accepts_matched=11 rejects_matched=19
 
 RESULT: CLAIM-VERIFIED

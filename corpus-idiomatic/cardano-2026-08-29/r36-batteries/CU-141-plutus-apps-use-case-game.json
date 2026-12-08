@@ -1,18 +1,192 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-141-plutus-apps-use-case-game",
   "corpus_row": "CC-0141",
-  "expect_compiles": false,
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.karda",
   "oracle": {
     "blob_sha": "47da38447e11997a5194d930e807b3d41ea88aff",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "spend game (Game/Alonzo.hs): sha2_256 guess equality (:123-125) inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-141-plutus-apps-use-case-game"
+  "purpose": "spending",
+  "claim": "FAITHFUL",
+  "reason": "Wave 3d-3c2: promoted, all rows match at default and -O1.",
+  "expect_compiles": true,
+  "wire": {
+    "cite": "Alonzo.hs:82-83",
+    "shapes": [
+      {
+        "tag": "B",
+        "fields": []
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "acc-guess-correct",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the datum equals sha2_256 of the guess (Alonzo.hs:124-125, isGoodGuess)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-guess-empty-string",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: sha2_256 of the empty guess equals the datum (Alonzo.hs:125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-guess-long",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a 100-byte guess hashes to the datum (Alonzo.hs:125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #09ecb6ebc8bcefc733f6f2ec44f791abeed6a99edf0cc31519637898aebd52d8], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #09ecb6ebc8bcefc733f6f2ec44f791abeed6a99edf0cc31519637898aebd52d8]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-guess-context-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: mkValidator ignores the ScriptContext (Alonzo.hs:121 binds _): other outputs, signers and an extra input do not matter",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #32323232323232323232323232323232323232323232323232323232], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #41414141414141414141414141414141414141414141414141414141], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-guess-wrong",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: sha2_256 of hunter3 is not the datum hash of hunter2 (Alonzo.hs:125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657233, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-guess-is-the-digest",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the redeemer is the digest itself, sha2_256 of the digest is not the digest (Alonzo.hs:125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-is-clear-text",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the datum holds the clear text, not its digest (Alonzo.hs:125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #68756e74657232], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #68756e74657232]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-guess-differs-by-one-byte",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a one-byte difference changes the digest (Alonzo.hs:125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e7465723200, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: HashedString derives FromData as the bare bytestring (Alonzo.hs:82-83, deriving newtype); an integer datum does not decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 5], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [I 5]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-kind"
+    },
+    {
+      "name": "rej-datum-constr-wrapped",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a Constr-wrapped datum does not decode as the bare newtype bytestring (Alonzo.hs:82-83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "rej-redeemer-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: ClearString derives FromData as the bare bytestring (Alonzo.hs:87-88); an integer redeemer does not decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-constr-wrapped",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a Constr-wrapped redeemer does not decode as the bare newtype bytestring (Alonzo.hs:87-88)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #68756e74657232], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7]]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString",
+      "datum_shape": {
+        "tag": "B",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-no-spent-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a spend carrying no datum cannot decode the typed HashedString (Alonzo.hs:98-99, wrap mkUntypedValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 1 []]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString"
+    },
+    {
+      "name": "rej-purpose-minting",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the validator is a spending validator over a typed datum (Alonzo.hs:98-99); a minting ScriptInfo carries no datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], B #68756e74657232, Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a]]))",
+      "encoder": "Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString"
+    }
+  ]
 }

@@ -33,9 +33,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
-- exit: 0
-- Wave 3a battery: 61-row, 18 original accepts, 43 original rejects, 55 MATCH + 6 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-027-cardano-foundation-template-price-bet-ai.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen `karda` exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 62-row, 19 original accepts, 43 original rejects, 62 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-027-cardano-foundation-template-price-bet-ai.log).
 
 ## cardalog
 

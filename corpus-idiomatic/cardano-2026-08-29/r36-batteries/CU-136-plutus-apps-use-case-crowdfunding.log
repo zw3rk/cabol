@@ -1,14 +1,204 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-136-plutus-apps-use-case-crowdfunding.log
 unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-0136
-oracle: {"blob_sha": "645299e42c01d239d8fb8b4e4039056d78117576", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "converted form refuses instead of shipping the redeemer-blind Refund guards (Collect-labeled fail-open, Crowdfunding.hs:147-160)", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 175, column 65: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 175, column 65: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "645299e42c01d239d8fb8b4e4039056d78117576", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-136-plutus-apps-use-case-crowdfunding.params.json
+compile default exit=0
+  diag: 108 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 189 backend warnings [BE-UPLC-STRUCT-W]
+row acc-collect-in-window-owner  expect=accept artifact=accept
+  why: validCollection: tx range [1000,1999] inside collectionRange [1000,2000) (:126-127,:158) and the owner signed (:160)
+  arg-sha: 450aeb41eb2690ea82ca04c71f3d5bb1d17564f148a0227403beafd72dcf6b47
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-inner-window  expect=accept artifact=accept
+  why: tx range [1200,1800] inside [1000,2000) (:158)
+  arg-sha: 7031081244e23416104c13de726b01bb7cdf33bc39569b3b605941f026a82bc1
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-lower-open-at-deadline  expect=accept artifact=accept
+  why: lower endpoint 1000 OPEN at the deadline: Interval.contains lower order accepts an equal endpoint of either closure (:158)
+  arg-sha: f837eeef1d7c8d6d02ba259d37368d44f5fdcb3903fcd4998f4eb6c79d13ceab
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-upper-open-at-collection  expect=accept artifact=accept
+  why: upper endpoint 2000 OPEN at the collection deadline: the range excludes 2000, so it lies in [1000,2000) (:127,:158)
+  arg-sha: 0abe55946307c87e4d0d6bbfbfd3ece6746117b7839ca4a9c3ae651087310c7e
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-upper-closed-at-collection  expect=reject artifact=reject
+  why: upper endpoint 2000 CLOSED includes the collection deadline, outside [1000,2000) (:127,:158)
+  arg-sha: 9c9bd86c8911396fbc7fcd3a971edd3ed9ce8a9e6d54bdac8663c00bf3cb97d0
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-upper-past  expect=reject artifact=reject
+  why: upper endpoint 2001 beyond the collection deadline (:158)
+  arg-sha: 3b12d8475838d1ca27878b6967e8d1d185c19647f31e822d39417a0ac3836db9
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-early-lower  expect=reject artifact=reject
+  why: lower endpoint 999 before the deadline 1000 (:158)
+  arg-sha: 194253261963e384cef9be496936c1a976a4adebe0aed03656310b63b1dc0d92
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-lower-open-early  expect=reject artifact=reject
+  why: lower endpoint 999 open is still before 1000 (:158)
+  arg-sha: a9787f715a9f46155ecd6429a4b416129fb5f63763989781f52f10309a393cf3
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-no-upper  expect=reject artifact=reject
+  why: unbounded upper bound is not inside [1000,2000) (:158)
+  arg-sha: b10e23dce78d0ebac4a05612eac04e6a0643bb60bd079b9b5229589a0dc26bea
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-no-lower  expect=reject artifact=reject
+  why: unbounded (NegInf) lower bound starts before the deadline (:158)
+  arg-sha: 663a7afc2e23ad7e85645bfae8713a6d74933f3fda363becc8fc080ff622920c
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-always-range  expect=reject artifact=reject
+  why: an unbounded range is not inside the collection window (:158)
+  arg-sha: f4dcfaaabe934718d0057db0c883805197937ef88ebbe24d487ec2ecb47a9854
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-wrong-signer  expect=reject artifact=reject
+  why: the contributor signed, not the campaign owner (:160)
+  arg-sha: c88199504141be077883a85cb20eb37aeed51c17d195b9b384f4d1d77faa4fb9
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-no-signers  expect=reject artifact=reject
+  why: no signatories (:160)
+  arg-sha: b955512564e89f697ea6dd8d88e01cd6fc4f8c175d433b6be1edca2ba1878f45
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-both-signed  expect=accept artifact=accept
+  why: owner among the signers (:160)
+  arg-sha: 2c184bfcbda688990f659ebab90a3a68d57f37aa6f3074ce07387cb878c5761c
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-datum-other-bytes  expect=accept artifact=accept
+  why: the datum is only decoded as PaymentPubKeyHash bytes on Collect (:137,:170): any byte string decodes
+  arg-sha: f89790442880fea4d61011b4fb267e9adbec43a3dc380b368f8f105cb918358d
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-datum-integer  expect=reject artifact=reject
+  why: the typed validator decodes the datum before dispatching (:170): an integer is not a PaymentPubKeyHash
+  arg-sha: 1beab44f66d1ddce7c58028bc308dd3949cdb8cdf66057d47e5ceed56ee732c7
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-datum-constr-wrapped  expect=reject artifact=reject
+  why: PaymentPubKeyHash (de)serialises as the bare bytes (:137): a Constr-wrapped datum fails the decode
+  arg-sha: e10d1fe285b9df8a85dc0b7dc0bece3e685babe574c4089dcb008d6010a5f767
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-refund-after-collection  expect=accept artifact=accept
+  why: validRefund: tx range from 2000 inside refundRange [2000,+inf) (:131-132,:150) and the datum contributor signed (:152)
+  arg-sha: 749c101c1333dc356bdac7565b1e457b7ac1ae9db6326702d4090108cd098a97
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-refund-lower-open-at-collection  expect=accept artifact=accept
+  why: lower endpoint 2000 OPEN: equal endpoint of either closure passes the lower order (:150)
+  arg-sha: 54f93218ddef57eec9e6228f957b7313da31b146d05ccc7bd9294cdd6a2f2e0d
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-refund-later  expect=accept artifact=accept
+  why: lower endpoint 3000 >= 2000 (:150)
+  arg-sha: 70eb61f3641203d731da15251f70055b6f6114c8f355cd712a5de797d40f9717
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-refund-bounded-upper  expect=accept artifact=accept
+  why: refundRange is unbounded above, so a bounded tx range from 2500 is inside (:132,:150)
+  arg-sha: 550829ca01d645563138e1c6db44e4ece6c5cdeeff231d755c508df9eee21b5d
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-lower-before  expect=reject artifact=reject
+  why: lower endpoint 1999 before the collection deadline (:150)
+  arg-sha: 92ecebb9d9ac7c075f683c94b365f26aded07ab9c18b12def1eb8f0cde7f9591
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-lower-open-before  expect=reject artifact=reject
+  why: lower endpoint 1999 open is still before 2000 (:150)
+  arg-sha: b01108b00c78ee0290117390e75279d60e6e17b6ca1df4adfb3810c01a50c2c6
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-no-lower  expect=reject artifact=reject
+  why: unbounded (NegInf) lower bound is before the collection deadline (:150)
+  arg-sha: c109699375e328a6640a76147485c76f25ce08c3e10749631f91c9aa3209e704
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-owner-not-contributor  expect=reject artifact=reject
+  why: the campaign owner signed but the datum names another contributor (:152)
+  arg-sha: bc9528359c1ab91f98679f781056a88ed442c006ccd1c42eb2c3160eda9dbbe7
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-unsigned  expect=reject artifact=reject
+  why: no signatories (:152)
+  arg-sha: c84cad5dcda198ca6c41ee3a7db0655556bfe090a09604bfb7bd09d89513bfd5
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-stranger-signs  expect=reject artifact=reject
+  why: a stranger signed (:152)
+  arg-sha: 577c00226ec19a615eba327c599eb310a1dc8fcc8775ce506126d7c5f3605c43
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-refund-owner-is-contributor  expect=accept artifact=accept
+  why: datum contributor equals the owner key and signs (:152)
+  arg-sha: 4539e675e52718410fe7241fbaa550698aa9e9cbe2da6fce36f31d0f2c04b07c
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-datum-integer  expect=reject artifact=reject
+  why: datum decoded before dispatch (:170): an integer rejects on Refund too
+  arg-sha: f4b9562d9105e5bfa137232b6d430f2d0d8867aaec3a44b361c626e9aaad4968
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-datum-constr-wrapped  expect=reject artifact=reject
+  why: a Constr-wrapped datum fails the PaymentPubKeyHash decode (:137)
+  arg-sha: 76f9a40a7e14176f8868c1b753fc9258db3383a3548caf80d0f9deaeb2ca9418
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-redeemer-constr2  expect=reject artifact=reject
+  why: CampaignAction has Collect(0) and Refund(1) only (:99-101,:171-175)
+  arg-sha: 6671b404742c85d35c1144d092a733f187a94d97d9473ac1d47d2f50f63bef49
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: an integer is not a CampaignAction (:99-101)
+  arg-sha: 77ed03cb7781bce766c4ac70b0b2fddae85d2866f109bb707c15d33e20ac19b7
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-redeemer-payload  expect=accept artifact=accept
+  why: source accepts: the unstableMakeIsData decoder of CampaignAction dispatches on the constructor index (:101,:171-175) so Constr 0 [B] reads as Collect and the nullary constructor ignores its arguments; owner signed in the window; artifact reads only the redeemer tag
+  arg-sha: 69257ee917a81748c9c40a705fb4c9e17f64eb5b95281f11bcf0b1ce72ed8150
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-refund-redeemer-payload  expect=accept artifact=accept
+  why: source accepts: Constr 1 [B] reads as Refund by constructor index, the argument list of the nullary constructor is unread (:101,:171-173); contributor signed after the collection deadline; artifact reads only the redeemer tag
+  arg-sha: 9cb0af64b2aea63c413a9de7e688305afffd51f5195f63bf29784f7d575c1d81
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row acc-collect-redeemer-two-payload  expect=accept artifact=accept
+  why: source accepts: Collect is nullary, any argument list is unread by the constructor-index dispatch (:101,:171-175); owner signed in the window as in acc-collect-in-window-owner
+  arg-sha: d22a64a4d73e861e7769f35061c5e934d3022143320ab43c4f39fbc99fd08b86
+  default=accept o1=accept OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-collect-redeemer-payload-wrong-signer  expect=reject artifact=reject
+  why: source rejects: a payload on Collect does not change validCollection, the contributor signed and not the campaign owner (:160)
+  arg-sha: f4ee6b9629faa769f486b88585c752c024975b1ce20c67af45926cdd0e3ab773
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-refund-redeemer-payload-unsigned  expect=reject artifact=reject
+  why: source rejects: a payload on Refund does not change validRefund, no signatory (:152)
+  arg-sha: aa5f8bd81750c03605fd6350e25fa41dcf63c7f1818d1f92880cb629af607120
+  default=reject o1=reject OK
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+row rej-redeemer-list  expect=reject artifact=reject
+  why: source rejects: a List is not a CampaignAction (:99-101)
+  arg-sha: 65466f30e2ff27a1df4f50bda40faa76340dcc8e1d508e1c9eb8d678911d6e5b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Crowdfunding.hs:83-91 Campaign (campaignDeadline, campaignCollectionDeadline, campaignOwner) as the lifted parameter + Crowdfunding.hs:99-101 CampaignAction (Collect | Refund) unstableMakeIsData + Crowdfunding.hs:136-137 DatumType Crowdfunding = PaymentPubKeyHash; def: data CampaignAction = Collect | Refund
+rows_tested=38 accepts_matched=14 rejects_matched=24
 
 RESULT: CLAIM-VERIFIED

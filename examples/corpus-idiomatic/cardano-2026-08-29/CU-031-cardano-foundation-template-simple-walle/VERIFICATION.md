@@ -28,9 +28,11 @@
 
 ## karda
 
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.spending[Action; funds]` with the datum-unread spending form over the source's ExecuteTx | Withdraw action; both validator parameters are instance literals. The v0.1.0 `PlutusV3.anyValidator` route no longer exists, and this artifact replaces it.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 10-row, 5 original accepts, 5 original rejects, 7 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-031-cardano-foundation-template-simple-walle.log).
+- Wave 3d-3 battery: 10-row, 5 original accepts, 5 original rejects, 10 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-031-cardano-foundation-template-simple-walle.log). Rows cover Withdraw (owner, stranger, datum-less, datum-carrying, junk redeemer, minting purpose) and ExecuteTx (owner-signed without intent, co-signed without intent, fully valid intent).
 
 ## pascard
 

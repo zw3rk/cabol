@@ -28,12 +28,10 @@
 
 ## karda
 
-- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[AD; Act; logic]` over the source's AuctionDatum and Action records; the v0.1.0 `PlutusV3.anyValidator` route and its KARD-E2905 refusal no longer exist, and this artifact replaces them.
-- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 0
-- Wave 3a battery: 61-row, 15 original accepts, 46 original rejects, 55 MATCH + 6 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-005-cardano-foundation-template-auction-aike.log). Rows cover every BID, END (no bid and winner), WITHDRAW, datum-less and purpose path of the source.
-- The 6 disclosed DIFFs are all fail-closed (the artifact rejects, the source accepts): two own-script inputs (BID and END), the asset token name pinned to the datum, END with several seller outputs, a non-28-byte asset_policy, and the START mint purpose. See LIMITATIONS.md for each.
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.dispatch` with the spending arm (`AD; Act; logic`) and the minting arm (opaque `data`; `start`) over the source's AuctionDatum and Action records.
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen karda_main.exe (no build)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 61-row, 15 original accepts, 46 original rejects, 61 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-005-cardano-foundation-template-auction-aike.log). Rows cover every BID, END (no bid and winner), WITHDRAW, START, datum-less and purpose path of the source. Example accept row bid-first-bid-valid; example reject row bid-refund-missing.
 
 ## pascard
 

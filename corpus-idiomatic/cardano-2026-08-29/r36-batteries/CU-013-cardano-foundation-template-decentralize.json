@@ -4,16 +4,16 @@
   "oracle": {
     "blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7",
     "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "Wave 3a open-world: spend handler TransferOwner (owner-signed rotation over a single continuing identity cell) plus fail-closed AddDelegate/RemoveDelegate (identity.ak:40-109)",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "decentralized-identity/onchain/aiken/validators/identity.ak",
     "repo": "cardano-foundation/cardano-templates",
     "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"
   },
   "purpose": "spending",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.karda",
   "expect_compiles": true,
-  "reason": "Wave 3a open-world route: spending[`data;Action]; TransferOwner decided from the spent cell's inline IdentityDatum; AddDelegate/RemoveDelegate fail closed (datum lists are not iterable); 24/29 rows match, 5 disclosed DIFFs (4 fail-closed, 1 wrong-accept: whole-value equality is lovelace-only).",
+  "reason": "Wave 3d-3 open-world re-expression: TransferOwner, AddDelegate and RemoveDelegate stated in full on the original wire shape (membership each-folds over decoded delegate lists, length deltas, strict valid_before); 29-row battery matches the source at default and -O1",
   "wire": {
     "cite": "identity.ak:25-28",
     "shapes": [
@@ -93,7 +93,7 @@
       "why": "ScriptInfo carries no datum: the handler ignores datum_opt and re-reads the spent input's inline datum (identity.ak:40-55)",
       "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
-      "artifact": "reject"
+      "artifact": "accept"
     },
     {
       "name": "transfer-not-owner-signed",
@@ -243,7 +243,7 @@
         ]
       },
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
-      "artifact": "accept"
+      "artifact": "reject"
     },
     {
       "name": "two-script-inputs-transfer",
@@ -258,7 +258,7 @@
         ]
       },
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
-      "artifact": "reject"
+      "artifact": "accept"
     },
     {
       "name": "add-delegate-valid",
@@ -273,7 +273,7 @@
         ]
       },
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
-      "artifact": "reject"
+      "artifact": "accept"
     },
     {
       "name": "remove-delegate-valid",
@@ -288,7 +288,7 @@
         ]
       },
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]]]]))",
-      "artifact": "reject"
+      "artifact": "accept"
     },
     {
       "name": "add-delegate-not-owner-signed",

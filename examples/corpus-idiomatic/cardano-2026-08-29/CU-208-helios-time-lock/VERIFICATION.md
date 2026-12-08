@@ -28,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r36, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 52, column 5-line 52, column 27: unknown function `ListDatumTimeLockHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3d-3 battery: 16-row, 6 original accepts, 10 original rejects, 16 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-208-helios-time-lock.log).
 
 ## pascard
 

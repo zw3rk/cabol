@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-005-cardano-foundation-template-auction-aike.log
 unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
 oracle: {"blob_sha": "3ebda981da467679191e6cd00028670f13f3906f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend BID/WITHDRAW/END and mint START over AuctionDatum; auction.ak:43-247; Wave 3a open-world re-expression, original-shaped ScriptContext rows", "path": "auction/onchain/aiken/validators/auction.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 527 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 608 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 898 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 999 backend warnings [BE-UPLC-STRUCT-W]
 row bid-first-bid-valid  expect=accept artifact=accept
   why: first bid (sentinel "" bidder): one continuing output with the NFT, new datum, new bidder signed, valid_before; no refund needed; auction.ak:114-173
   arg-sha: ae70afc2cda4c4f5ddbcdb148d1af8b16cb9a08b15077e573184b589567f8ac6
@@ -141,15 +141,15 @@ row bid-continuing-at-staked-script-address  expect=reject artifact=reject
   arg-sha: b3afb494da494f9748d55765c4471a70085674d3bfb93d706f8b40a2a9c3a805
   default=reject o1=reject OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
-row bid-with-two-own-inputs  expect=accept artifact=reject
+row bid-with-two-own-inputs  expect=accept artifact=accept
   why: a second UTxO at the same script is spent in the tx: the source finds its own input by out-ref and is unaffected; auction.ak:94-96
   arg-sha: 8ad4727151aed8341db142f4e2687d01e3d8ad239fcfce313bf83a968e9672f1
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
-row bid-asset-other-token-name  expect=accept artifact=reject
+row bid-asset-other-token-name  expect=accept artifact=accept
   why: the source tests only the policy (policies(value)); another token name under the same policy in input and output passes; auction.ak:131-141
   arg-sha: c0864643d55a948ec9c2e638d301f872d8e1100be1fe05582f30b67f486e78aa
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
 row withdraw-always-fails  expect=reject artifact=reject
   why: WITHDRAW is fail; auction.ak:179
@@ -266,35 +266,35 @@ row end-win-two-asset-outputs  expect=reject artifact=reject
   arg-sha: 40b7a29b4aafc0616fc54259287889b92367c3b8dc8448ce33d058132a4b760f
   default=reject o1=reject OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
-row end-win-first-seller-output-pays  expect=accept artifact=reject
+row end-win-first-seller-output-pays  expect=accept artifact=accept
   why: two seller outputs: the FIRST (head) pays >= highest_bid; the source only reads head(seller_outputs); auction.ak:217-228
   arg-sha: 7866769c66cb56319b7fa7a3d378870fe01c7e8a96495dd4dd81db8fc0af9aa9
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
 row end-win-first-seller-output-short  expect=reject artifact=reject
   why: two seller outputs: the first pays 1 ada < highest_bid although the second pays enough; the source reads only the head; auction.ak:222,228
   arg-sha: 40516b1f57bd3deed51e958a98ad1944588795afe4f388afce5fd9c1b33191be
   default=reject o1=reject OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
-row end-win-two-own-inputs  expect=accept artifact=reject
+row end-win-two-own-inputs  expect=accept artifact=accept
   why: a second UTxO at the same script is spent in the tx: the source finds its own input by out-ref and is unaffected; auction.ak:94-96
   arg-sha: 799ef06835a0ad46fbf8a31a4df751630c8073e41d94940687ee28ca0bae3dcf
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
 row spend-without-datum  expect=reject artifact=reject
   why: spend without a datum: expect Some(datum_data) = input_datum fails; auction.ak:98
   arg-sha: 308e8b49a5737b886a0bdc50a41c2d4d6fd51cfef97d5b7cb7cbe542432187ae
   default=reject o1=reject OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
-row bid-short-policy-bytes  expect=accept artifact=reject
+row bid-short-policy-bytes  expect=accept artifact=accept
   why: the source's asset_policy is an unconstrained ByteArray: a 4-byte policy that the value really holds is accepted; auction.ak:27,131-141
   arg-sha: 137d93e5f230f9ac5815f1fe0dbe0ac32f4a628f915ae5a9a3d20b4da9451b07
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
-row start-mint-valid  expect=accept artifact=reject
+row start-mint-valid  expect=accept artifact=accept
   why: START: one script output with the inline datum, seller signed, sentinel bidder, bid >= 0, valid_before expiration, asset present; auction.ak:43-82
   arg-sha: 97612736241fcac2011c1611ef46e5f70ef33c936276b597a8618074baea1922
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)
 row start-mint-unsigned  expect=reject artifact=reject
   why: START: seller did not sign; auction.ak:74

@@ -1,18 +1,156 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0227",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "98121e9eda07160f4f89f0386b573c76e0343376",
     "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420",
-    "note": "mint view does not spell the expected token-name string (standing refusal, no overlay change)",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "src/main/scala/starter/MintingPolicy.scala",
     "repo": "scalus3/scalus-starter",
     "sha256": "73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a"
   },
-  "reason": "standing refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-227-scalus-starter-hello-cardano"
+  "reason": "Wave 3d-3 open-world re-expression: PlutusV3.minting[`data; hello] with the deployment config (admin key 0x00 x28 and token name \"HelloCardano\", placeholders because the source carries no literals) as instance literals and the own policy id from the minting ScriptInfo; the source's decision as one m",
+  "rows": [
+    {
+      "name": "acc-mint-valid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: mintedTokens singleton Cons((tokName, amount), Nil) with the tokenName match (MintingPolicy.scala:85-87); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: mintedTokens singleton Cons((tokName, amount), Nil) with the tokenName match (MintingPolicy.scala:85-87); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "acc-mint-qty-two",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts a multi-quantity singleton mint: mintedTokens entry Cons((tokName, amount), Nil) with amount 2 carries no quantity-one rule (MintingPolicy.scala:85-86); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts a multi-quantity singleton mint: mintedTokens entry Cons((tokName, amount), Nil) with amount 2 carries no quantity-one rule (MintingPolicy.scala:85-86); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "acc-mint-open-upper-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: an open upper bound at mintDeadline passes require(to <= mintDeadline) (MintingPolicy.scala:90-92)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1893456000000)]) (Constr 0 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: an open upper bound at mintDeadline passes require(to <= mintDeadline) (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "acc-burn-valid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a burn skips the finiteOrFail deadline gate, which sits inside the amount branch (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97); the redeemer is never read (MintingPolicy.scala:114-121)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I -5))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 [(I 7)]) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: a burn skips the finiteOrFail deadline gate, which sits inside the amount branch (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97); the redeemer is never read (MintingPolicy.scala:114-121); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "acc-burn-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a burn stays allowed past mintDeadline because the finiteOrFail gate only runs for a positive amount (MintingPolicy.scala:88-92)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1893456005000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: a burn stays allowed past mintDeadline because the finiteOrFail gate only runs for a positive amount (MintingPolicy.scala:88-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "acc-mint-foreign-policy-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: mintedTokens reads only the ownPolicyId slice (MintingPolicy.scala:79-86); the extra foreign-policy entry is invisible to the Cons match (MintingPolicy.scala:85-86)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #48656c6c6f43617264616e6f), (I 9))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: mintedTokens reads only the ownPolicyId slice (MintingPolicy.scala:79-86); the extra foreign-policy entry is invisible to the Cons match (MintingPolicy.scala:85-86); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tokName mismatch against tokenName (MintingPolicy.scala:85-87)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #4f54484552), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: tokName mismatch against tokenName (MintingPolicy.scala:85-87); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no entry under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: no entry under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-two-entries",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: two entries under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1)) ((B #4f54484552), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: two entries under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no admin isSignedBy signature (MintingPolicy.scala:94-97)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: no admin isSignedBy signature (MintingPolicy.scala:94-97); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-late",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: finite upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1893456005000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: finite upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-infinite-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: unbounded validity interval, finiteOrFail fails (MintingPolicy.scala:90-92)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: unbounded validity interval, finiteOrFail fails (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-mint-open-upper-past-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: open upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1893456000001)]) (Constr 0 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: open upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-burn-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: burn with no admin isSignedBy signature (MintingPolicy.scala:94-97)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I -3))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: burn with no admin isSignedBy signature (MintingPolicy.scala:94-97); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "rej-burn-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: burn tokName mismatch against tokenName (MintingPolicy.scala:85-87)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #4f54484552), (I -2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source rejects: burn tokName mismatch against tokenName (MintingPolicy.scala:85-87); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "FAILCLOSED-mint-closed-upper-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: finiteOrFail gives mintDeadline and require(to <= mintDeadline) holds at equality (MintingPolicy.scala:90-92); the artifact strict EndsBefore fence rejects the closed boundary (disclosed D1)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1893456000000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: finiteOrFail gives mintDeadline and require(to <= mintDeadline) holds at equality (MintingPolicy.scala:90-92); the artifact strict EndsBefore fence rejects the closed boundary (disclosed D1); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    },
+    {
+      "name": "FAILCLOSED-mint-zero-qty",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the Cons((tokName, amount), Nil) match (MintingPolicy.scala:85-86) with amount 0 skips the finiteOrFail gate (MintingPolicy.scala:90-92); the artifact MintQty point query reads 0 and rejects (disclosed D2)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D), (Map [((B #48656c6c6f43617264616e6f), (I 0))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #00000000000000000000000000000000000000000000000000000000)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D)])]))",
+      "encoder": "source accepts: the Cons((tokName, amount), Nil) match (MintingPolicy.scala:85-86) with amount 0 skips the finiteOrFail gate (MintingPolicy.scala:90-92); the artifact MintQty point query reads 0 and rejects (disclosed D2); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)"
+    }
+  ],
+  "unit": "CU-227-scalus-starter-hello-cardano",
+  "purpose": "minting",
+  "wire": null,
+  "expect_compiles": true
 }

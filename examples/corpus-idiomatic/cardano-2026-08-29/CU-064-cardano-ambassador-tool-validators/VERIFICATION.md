@@ -32,10 +32,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 135, column 5-line 135, column 28: unknown function `OnlyProposalTokenBurned`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3d3c2 karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3c2 battery: 35-row, 11 original accepts, 24 original rejects, 35 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-064-cardano-ambassador-tool-validators.log). Rows: 35 tested. Example accept row acc-burn-proposal-token; example reject row rej-no-burn. Every verdict was re-derived from spend.ak and utils.ak and agrees with an independent Python model of the handler on all 35 rows.
+- (retired form, superseded w3d3c2) the former located refusal (KARD-E1013 unknown PlutusV3 entry) is gone.
 
 ## cardalog
 

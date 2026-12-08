@@ -37,16 +37,12 @@ Lane uncertainties for the reviewer: Two judgment calls flagged for the senior r
 
 ## karda
 
-- Whole source policy inexpressible: valueSpent (whole-input value sum) and multi-asset Value geq have no sanctioned locked view (KRD-15(5)) -> fail-closed 0b body (KRD-17(b)); net acceptance relation strictly stronger — rejects every transaction, accepts nothing the source accepts.
-- Validator parameter Account (AssetClass) relocated into the spent datum's accountOwner field — instance/trust-model change: account instance chosen per lock-up via output datum instead of at script creation (KRD-19(3), CU-148 route).
-- Per-account distinct-script-address deployment property of typedValidator/address (:131-142) not preserved under the relocation.
-- Datum-shape deviation: source datum is () (:76-79, locked via mustPayToTheScriptWithDatumInTx () :149); artifact requires a Just AccountDatum on the spent output.
-- AssetClass (CurrencySymbol, TokenName) byte-string pair has no sanctioned type spelling (KRD-12, KRD-15(1)); AccountDatumV1 owns the structure and the field is unread by the policy (CU-149 byte-string/unread-field dispositions).
-- Off-chain client machinery — endpoints and loop (:106-121), payTx/pay (:145-149,:152-167), redeemTx/redeem (:170-203), balance (:207-214), newAccount (:217-228) — has no representation; locked surface expresses on-chain validators only.
-- newAccount's token minting delegates to the separate Currency contract's policy (Currency.mintContract :226) — untranslated: different module's policy and minting is outside sanctioned purposes (KRD-15(2)).
-- Parser check not run (forbidden by ask; base route rejects locked surface) — accepted-pending-route per A6, controller re-verifies at wave gate.
-
-Lane uncertainties for the reviewer: Syntax route check NOT run: the ask forbids parsers/compilers, and the style guide's verification note records that the campaign-base route rejects the locked fixture; artifact stands as accepted-pending-route (A6), re-verified at the wave integration gate. AccountDatumV1's module body follows the CU-148/CU-149 described-in-header convention (no datum-module files exist in-tree); the exact module text, whose AssetClass field type is unspellable on this surface, is deferred to the controller's module resolution. Pinned-source citations for the gate use plutus-ledger-api V1 definitions (V1/Contexts.hs:267-269, V1/Value.hs:410-411, 485-500) which the V2 Contexts the source imports re-exports; I verified the V2 re-export line exists (V2/Contexts.hs:38) but read the semantics in V1. Value.geq's vacuous-true empty-value edge is unreachable here (right operand is a nonzero singleton).
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.spending[Unit; Unit; hold]` with the account asset class (28-byte `0x77` policy, token name `account`) as an instance literal pair and the source's own gate, `valueSpent geq accountToken` (TokenAccount.hs:129), as the masked fold `(+/ tx.in.asset . (Cur;Tok)) >= 1` over the asset-class column of every transaction input (valueSpent is the fold over input values; reference inputs, mints and outputs are not read).
+- Strict unit decode: datum and redeemer are `Unit` (`Constr 0 []`) exactly as the source's `()` types (TokenAccount.hs:77-78); a non-unit datum or redeemer, a datum-less spend and non-spending purposes reject.
+- Parameter position: the source's Account parameter (TokenAccount.hs:69,131-137) is the instance literal pair, one artifact per deployment, not a datum field.
+- Net acceptance relation: 15-row original-shaped battery, 5 original accepts, 10 original rejects, 15 MATCH + 0 disclosed DIFFs, 0 wrong-accepts. Claim: FAITHFUL.
+- The off-chain client machinery (endpoints and loop, pay/redeem/balance, newAccount, TokenAccount.hs:106-228) has no on-chain representation; newAccount's minting delegates to the separate Currency contract.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 

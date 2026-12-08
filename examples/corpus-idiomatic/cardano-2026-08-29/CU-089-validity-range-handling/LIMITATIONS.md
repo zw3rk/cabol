@@ -61,17 +61,10 @@ Lane uncertainties for the reviewer: 1) determinism(normalized_class_tag/1, semi
 
 ## karda
 
-- NormalizedTimeRange (5 variants, source:16-22) undeclarable: no inline type declarations and no user-variant value construction on the locked surface; type carried in header comments only.
-- normalize_time_range's bound_type dispatch (NegativeInfinity/Finite/PositiveInfinity pairs, source:40-59) untranslatable: no branching (KRD-07) and no sanctioned checked view for upper bound, bound types, or inclusivity flags (KRD-06, KRD-15(6)).
-- Infinite-bound classes FromNegInf/ToPosInf/Always unreachable: the locked tx[`validity;`from] view rejects infinite bounds on access rather than classifying them (authority 977-981).
-- resolve_lower/resolve_upper (source:62-76) untranslatable: is_inclusive branch needs branching; exclusive-to-inclusive +/-1 needs integer arithmetic, outside the sanctioned locked set (KRD-15 list; no locked artifact attests it).
-- Deviation: the expressible InvalidRange re-check takes the resolved inclusive bounds as parameters (the resolution itself is inexpressible) — inputs-by-parameter, CU-084 amounts precedent.
-- Deviation: class-valued decision rendered as Boolean projection closedRangeValid (1b iff ClosedRange, 0b iff InvalidRange, equal bounds invalid); the other four classes have no Boolean projection.
-- No-export posture: source declares no validator/datum, so no imports:/spendingValidator/exportValidator registration; net acceptance: the source module defines no acceptance relation, so the artifact is neither stronger nor weaker against it (KRD-17 sentence).
-- aiken/interval and cardano/transaction imports are library plumbing, not policy; not translated.
-- accepted-pending-route: locked-form artifact; syntax check not run (forbidden by this ask: no parsers/compilers); campaign-base route rejects the locked surface per the style guide's verification note; controller verifies at the integration gate.
-
-Lane uncertainties for the reviewer: purpose token: source has no script purpose; I wrote 'none (library module ...)' mirroring the pascard sibling read this session — controller reconciles the unit. Boolean polarity: the class-valued decision is rendered as closedRangeValid (1b iff ClosedRange, 0b iff InvalidRange incl. equal bounds), documented in-artifact. Arithmetic gap: I conservatively record integer arithmetic as outside the sanctioned locked set (KRD-15 list omits it; no locked artifact attests it; the pascard sibling recorded the same gap as PAS-15(11)) — reviewer should confirm. Syntax route NOT run: the ask forbids parsers/compilers; per the style guide's verification note the campaign-base route rejects the locked surface anyway, so the artifact is accepted-pending-route (A6) pending the controller's integration-gate re-verification. Senior review pending; reviewer token left 'queued' (KRD-19(1)).
+- Wave 3d-3 (FAITHFUL, 2026-12-09): the source is a pure library module (`normalize_time_range`, validity-range-normalization.ak:25-60, with `resolve_lower` :62-68 and `resolve_upper` :70-76, over `NormalizedTimeRange` :16-22). It declares no validator, datum, redeemer, or accept/reject relation. The vehicle is `PlutusV3.spending[Norm; classify]` over a harness relation added by the artifact, disclosed here: the redeemer claims a NormalizedTimeRange (ClosedRange = Constr 0 [lower, upper], FromNegInf = Constr 1 [upper], ToPosInf = Constr 2 [lower], Always = Constr 3, InvalidRange = Constr 4) and the script accepts iff the claim equals the classification of the transaction's own raw validity interval (`tx.validity`, decoded as Interval = Constr 0 [LowerBound, UpperBound], each bound Constr 0 [Extended, Bool], Extended = NegInf | Finite t | PosInf). The datum is not read.
+- Classifier (every arm of the source, all stated): (NegInf, PosInf) is Always (row acc-always); (NegInf, Finite) is FromNegInf with the upper bound made inclusive (rows acc-fromneginf-inclusive, acc-fromneginf-exclusive); (Finite, PosInf) is ToPosInf with the lower bound made inclusive (rows acc-toposinf-inclusive, acc-toposinf-exclusive); (Finite, Finite) resolves an exclusive lower to b+1 and an exclusive upper to b-1 and is ClosedRange when lower < upper, InvalidRange otherwise (rows acc-closed-both-inclusive, acc-closed-lower-exclusive, acc-closed-upper-exclusive, acc-closed-both-exclusive, acc-equal-bounds-invalid, acc-reversed-invalid, acc-both-exclusive-collapse-invalid, acc-both-exclusive-width-one, acc-both-exclusive-adjacent-invalid); every other pairing is InvalidRange (rows acc-neginf-neginf-invalid, acc-posinf-posinf-invalid, acc-posinf-finite-invalid, acc-posinf-neginf-invalid, acc-finite-neginf-invalid). A wrong claim rejects (rows rej-always-claimed-invalid, rej-fromneginf-inclusive-off-by-minus-one, rej-toposinf-exclusive-unadjusted, rej-closed-wrong-upper, rej-invalid-claimed-closed, rej-valid-claimed-invalid and the other rej- shape rows), as does a malformed claim (rows rej-redeemer-unknown-constructor, rej-redeemer-integer, rej-redeemer-wrong-arity).
+- Claim: FAITHFUL (40-row battery: 21 original accepts, 19 original rejects, 40 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc). Rows: 40 tested. The `expect` of each row is the verdict the harness relation assigns to the source classification (derived by hand from validity-range-normalization.ak:40-59); the source returns values and never rejects.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 
@@ -90,21 +83,6 @@ Lane uncertainties for the reviewer: purpose token: source has no script purpose
 (retired form, superseded w3d2) Lane uncertainties for the reviewer: none open — the purpose pinning, the accept-all spending behavior and the untranslatable classifier are value-proven in r27-batteries/CU-089.json (5/5 shape rows accept at default and -O1, pinned pluc).
 - (retired form, superseded w3d2) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-089-validity-range-handling agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 - (retired form, superseded w3d2) Lane l88 r31 (2026-11-25): real-claim fix (review r30 B3a) — no enum in the file; purpose-pinned accept-all spending validator stated exactly (battery rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value — all accept, agreeing with the source).
-
-## karda — R1 K1 residual disposition (2026-10-07, lane K1)
-
-- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
-  the module span ("this artifact applies none") — and the refusal is CORRECT
-  under the register: the no-export posture records a gap in LIMITATIONS, it
-  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
-  rewritten to force a route pass.
-- Sharpened blocking form: a LIBRARY-ONLY module (the source declares no validator or script purpose of its own): the locked four-part module form requires exactly one purpose combinator and an explicit export (KRD-03, KRD-05), so any registration would fabricate an entry the source does not have.
-- Unblocks at: a queued controller decision — a sanctioned library-module form (a recognized no-endpoint module kind), not any current stage.
-- Net acceptance relation: no entry is registered — the artifact deploys nothing; it accepts nothing and rejects nothing.
-- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
-  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
-  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
-  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

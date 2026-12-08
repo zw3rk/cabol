@@ -1,14 +1,101 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-057-fluidswaps.log
 unit: CU-057-fluidswaps  corpus-row: CC-0057
-oracle: {"blob_sha": "9b32675a8d7d28670e8eb281f3474a906f121b38", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "note": "spend swap.ak; artifact reads datum key deadline the declared SwapDatum does not declare (KRD-06), locked check refuses located", "path": "validators/swap.ak", "repo": "FluidTokens/ft-cardano-fluidswaps-sc", "sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 119, column 58: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 119, column 58: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9b32675a8d7d28670e8eb281f3474a906f121b38", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "validators/swap.ak", "repo": "FluidTokens/ft-cardano-fluidswaps-sc", "sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 32 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 56 backend warnings [BE-UPLC-STRUCT-W]
+row acc-claim-source-test-vector  expect=accept artifact=accept
+  why: source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:19-129); Claim needs no validity range and no signature of the transaction
+  arg-sha: d2b599581a8d4403ddff7d4d5f82e62ff379d9ead208e71149b48b79a23c7e4a
+  default=accept o1=accept OK
+  encode: source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:19-129); Claim needs no validity range and no signature of the transaction; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-claim-wrong-preimage  expect=reject artifact=reject
+  why: source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29)
+  arg-sha: 7d1b8c591688c26f509fc3581ef63d8ca6efed5afafef940e1a704c04c4586d0
+  default=reject o1=reject OK
+  encode: source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-claim-tampered-signature  expect=reject artifact=reject
+  why: source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41)
+  arg-sha: 34a5e1346ca6a163d4ce4e128e7d6d56095cd3ac879f56928f8870b8fa580710
+  default=reject o1=reject OK
+  encode: source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-claim-signature-by-other-key  expect=reject artifact=reject
+  why: source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41)
+  arg-sha: 060abfb1538f70898801005f4461ec5622fe0b72d7c294c5df028a12413d339a
+  default=reject o1=reject OK
+  encode: source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-claim-short-signature  expect=reject artifact=reject
+  why: source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:19-101)
+  arg-sha: 170c739b8e4c61ecea51fd793813cc60f01070492ae6af1f65c265001f961f84
+  default=reject o1=reject OK
+  encode: source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:19-101); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-claim-empty-signature  expect=reject artifact=reject
+  why: source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:19-101)
+  arg-sha: eb506753df0511af1209d49d82bced795be38316d3c2014294f9a4da0a07ebe9
+  default=reject o1=reject OK
+  encode: source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:19-101); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row acc-cancel-after-deadline-signed  expect=accept artifact=accept
+  why: source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:19-47)
+  arg-sha: cce1bcc67ddb5d7709bd52fce1f603f7e38bd9d5cac0c2e020edbdeadf097b4e
+  default=accept o1=accept OK
+  encode: source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row acc-cancel-owner-among-signers  expect=accept artifact=accept
+  why: source accepts: list.has finds the owner among several signatories (swap.ak:19-47)
+  arg-sha: 118d3289d17ae7b59dc8e37b1e3f18b313bcbb3114d8cb4d9dd82e22adb774e5
+  default=accept o1=accept OK
+  encode: source accepts: list.has finds the owner among several signatories (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row acc-cancel-open-lower-bound-above-deadline  expect=accept artifact=accept
+  why: source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3)
+  arg-sha: afc3897251c3957dc3d78589b242ce784d4843756ef263809acbfd8bd0220526
+  default=accept o1=accept OK
+  encode: source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-cancel-at-deadline  expect=reject artifact=reject
+  why: source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)
+  arg-sha: 49935e76dbbd99154b457924c00802095f63c583db4890d45796e4a6194cb2da
+  default=reject o1=reject OK
+  encode: source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-cancel-before-deadline  expect=reject artifact=reject
+  why: source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60)
+  arg-sha: f795d01fca8a7744ff22e4ef6b557f926309b283ada53927a8333795f6d2c130
+  default=reject o1=reject OK
+  encode: source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-cancel-no-lower-bound  expect=reject artifact=reject
+  why: source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62)
+  arg-sha: 5138c950dd1b69862df6b490c34dcaa8a64a2a2adccdd8ec14cb4c7b205de001
+  default=reject o1=reject OK
+  encode: source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-cancel-posinf-lower-bound  expect=reject artifact=reject
+  why: source rejects: a positive-infinite lower bound is not Finite, the default arm is False (swap.ak:59-62)
+  arg-sha: 1dd22f3e718d8ef54043e2649326b94d69c4f3441da9a0d07bfbe1d59aa54dde
+  default=reject o1=reject OK
+  encode: source rejects: a positive-infinite lower bound is not Finite, the default arm is False (swap.ak:59-62); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-cancel-unsigned  expect=reject artifact=reject
+  why: source rejects: the owner is not among the signatories, list.has fails (swap.ak:19-47)
+  arg-sha: 35f2703166f63c470fd120658fed10e5a01bede66d8b18fe64780b5b8c7abb1e
+  default=reject o1=reject OK
+  encode: source rejects: the owner is not among the signatories, list.has fails (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-cancel-wrong-signer  expect=reject artifact=reject
+  why: source rejects: a signature by a key other than owner_ada_pubkey_hash, list.has fails (swap.ak:19-47)
+  arg-sha: 001c56319acc241861127a8f12b0274aca5320f1c55c286bb8be3346a9cbb5c1
+  default=reject o1=reject OK
+  encode: source rejects: a signature by a key other than owner_ada_pubkey_hash, list.has fails (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-unknown-redeemer-constructor  expect=reject artifact=reject
+  why: source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither
+  arg-sha: aac99f037d3c1b5b681a998968ed45ee6cf25cdac2519b590652cdab347e1d1f
+  default=reject o1=reject OK
+  encode: source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: source rejects: the else handler is fail for every other purpose (swap.ak:19-54), a minting-purpose context
+  arg-sha: 8d5411ad28124e60abe16db2f35829187d149d810cf96fb6f32bfeaaddfe1f25
+  default=reject o1=reject OK
+  encode: source rejects: the else handler is fail for every other purpose (swap.ak:19-54), a minting-purpose context; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+row DIFF-LD-A3-cancel-open-lower-bound-at-deadline  expect=reject artifact=reject
+  why: source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts
+  arg-sha: 9fb054efee89274a60fbc28b33435079447e726b54a899c81bdb97533203686a
+  default=reject o1=reject OK
+  encode: source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)
+rows_tested=18 accepts_matched=4 rejects_matched=14
 
 RESULT: CLAIM-VERIFIED

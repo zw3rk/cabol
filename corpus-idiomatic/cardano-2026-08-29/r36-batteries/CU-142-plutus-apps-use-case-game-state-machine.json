@@ -1,18 +1,1132 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0142",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "6590a871a0d97f5c0b635e89cc8d5c238a006e93",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "MintToken/Guess transition arms (GameStateMachine.hs transition :197-219); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-142-plutus-apps-use-case-game-state-machine"
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.params.json",
+  "purpose": "spending",
+  "reason": "Wave 3d-3: spending GameState/GameInput transition plus the forwarding minting policy. 69-row original-shaped battery, 27 original accepts, 42 original rejects, 69 MATCH, 0 disclosed DIFF.",
+  "rows": [
+    {
+      "name": "mint-same-value",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: (Initialised, MintToken) mints exactly 1 and re-locks Locked with the same value (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-nothing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: mustMintCurrency mph tn 1 unmet, nothing minted (GameStateMachine.hs:199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: two units minted, not 1 (GameStateMachine.hs:199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-burn",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: burn of the guess token is not a mint of 1 (GameStateMachine.hs:199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-other-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: another token name minted under the policy (GameStateMachine.hs:199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6f74686572, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-other-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the name minted under another policy (GameStateMachine.hs:199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: re-locked lovelace short of the spent value (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1999999)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-datum-initialised",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation datum still Initialised, not Locked (GameStateMachine.hs:202)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-other-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation Locked with another hash (GameStateMachine.hs:202)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #6ef7d287517536a0e176c399e835a90ded2e18c2fd1b99472b5095a6e3e3bcf7]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-other-tn",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation Locked with another token name (GameStateMachine.hs:202)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #78, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no continuation datum (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-surplus",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: surplus value re-locked, coverage is leq (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-split",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: value split over two outputs at the address, datum on the first (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-other-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: value paid at another address (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-datum-elsewhere",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: datum half on a separate output, value on the script output (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-skip-unrelated",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: an earlier output with an unrelated inline datum is skipped (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [I 7], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-drop-asset",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: spent extra asset dropped from the continuation (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-keep-asset",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: spent extra asset carried over (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-sibling-second",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: sibling input at the script, own input second (GameStateMachine.hs:198-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #6ef7d287517536a0e176c399e835a90ded2e18c2fd1b99472b5095a6e3e3bcf7]], Constr 1 []]], Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-from-locked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: MintToken from a Locked state (GameStateMachine.hs:219)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "mint-from-finished",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: MintToken from a Finished state (GameStateMachine.hs:219)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 2 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 2 []]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 2,
+        "fields": []
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-from-initialised",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Guess from an Initialised state (GameStateMachine.hs:219)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-right",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: right word, take 3M, 7M re-locked under the next hash, token paid (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-wrong-word",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: wrong word, sha2_256 mismatch (GameStateMachine.hs:207, GameStateMachine.hs:176-177)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #77726f6e67, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-token-unpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: token not paid to anyone (GameStateMachine.hs:208)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-token-other-addr",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: token paid to another address (GameStateMachine.hs:208)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-token-other-stake",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: token paid to the recipient with another staking part (GameStateMachine.hs:208)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-staked-recipient",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: recipient with a staking part is paid at that address (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-token-two",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: token paid in two units, payment is leq (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-token-split",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: token units split over two recipient outputs (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-token-other-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: token of another name paid (GameStateMachine.hs:208)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #78, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: re-locked lovelace short (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6999999)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-surplus",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: surplus re-locked (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-old-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation carries the old hash instead of the next (GameStateMachine.hs:216)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-third-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation carries a third hash (GameStateMachine.hs:216)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #6ef7d287517536a0e176c399e835a90ded2e18c2fd1b99472b5095a6e3e3bcf7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-datum-initialised",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation datum Initialised (GameStateMachine.hs:216)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-other-tn",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: continuation Locked under another token name (GameStateMachine.hs:216)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #78, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-no-continuation",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no continuation while Ada remains (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-take-nothing",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: take nothing, everything re-locked (GameStateMachine.hs:210)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map []], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-take-9m",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: take 9M, 1M re-locked (GameStateMachine.hs:216-217)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 9000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-finish",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: take everything, Finished, no continuation (GameStateMachine.hs:213-214)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 10000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-finish-stray",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: Finished, a stray output with a Locked datum is irrelevant (GameStateMachine.hs:213-215, GameStateMachine.hs:226-227)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 10000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-finish-no-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: take everything, token not paid (GameStateMachine.hs:208)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 10000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-ada-zero-asset-left",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: take all Ada but an asset remains, whole new value is not zero (GameStateMachine.hs:213-215)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 10000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-finish-with-asset",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: take all Ada and the asset, Finished (GameStateMachine.hs:213-215)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-ada-zero-asset-part",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: take all Ada and part of the asset, remainder not zero (GameStateMachine.hs:213-215)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 2)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-take-asset-only",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: take the asset only, Ada stays, Locked, continuation without the asset (GameStateMachine.hs:210)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-asset-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: take part of the asset, continuation lacks the remainder (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 2)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-asset-remainder",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: take part of the asset, continuation holds the remainder (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 1)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 2)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-negative-ada",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: taken exceeds the spent Ada, negative remainder stays Locked (GameStateMachine.hs:210-217)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 12000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-gained-asset",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: taken names an asset the machine does not hold, continuation covers the gain (GameStateMachine.hs:210)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 2)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I -2)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-gained-asset-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: negative taken asset, remainder not re-locked (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I -2)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-mint-same-token",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the guess token minted in the same transaction, mustMint 0 is empty (GameStateMachine.hs:209)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-mint-other",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: another token minted, no mint constraint on Guess (GameStateMachine.hs:209)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #79, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-sibling-second",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: sibling input at the script first, own input second (GameStateMachine.hs:206-218)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 40000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #6ef7d287517536a0e176c399e835a90ded2e18c2fd1b99472b5095a6e3e3bcf7]], Constr 1 []]], Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-from-finished",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Guess from a Finished state (GameStateMachine.hs:219)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 2 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 2 []]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 2,
+        "fields": []
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-empty-word",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: empty word with its hash stored (GameStateMachine.hs:177)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "guess-hash-as-word",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the hash itself offered as the word (GameStateMachine.hs:177)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, Map [(B #, Map [(B #, I 3000000)])]], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "redeemer-tag-2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: redeemer constructor tag 2 (GameStateMachine.hs:180-184)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "redeemer-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: integer redeemer (GameStateMachine.hs:180-184)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "redeemer-taken-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: guess redeemer with a non-map taken value (GameStateMachine.hs:183)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], B #73776f726466697368, B #7d61c0f363a869f6d5690bbde478e0c5d2ec0fecce620a7b87ea8b36f316252a, I 3], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "datum-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: integer datum (GameStateMachine.hs:156-165)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 0], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [I 0]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-kind"
+    },
+    {
+      "name": "datum-tag-3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: datum constructor tag 3 (GameStateMachine.hs:156-165)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 3 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 3 []]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)",
+      "datum_shape": {
+        "tag": 3,
+        "fields": []
+      },
+      "non_wire": "constr-instead-of-bare"
+    },
+    {
+      "name": "datum-absent",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: absent datum on the spending purpose (GameStateMachine.hs:233-238)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 1 []]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)"
+    },
+    {
+      "name": "fwd-input-at-validator",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: forwarding policy, an input sits at the validator (GameStateMachine.hs:240-241)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)"
+    },
+    {
+      "name": "fwd-other-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: forwarding policy, no input at the validator (GameStateMachine.hs:240-241)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)"
+    },
+    {
+      "name": "fwd-key-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: forwarding policy, only a key input (GameStateMachine.hs:240-241)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)"
+    },
+    {
+      "name": "fwd-key-and-script",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: forwarding policy, a key input beside an input at the validator (GameStateMachine.hs:240-241)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6775657373, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)"
+    },
+    {
+      "name": "purpose-rewarding",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: rewarding purpose is outside the spending validator and the forwarding policy (GameStateMachine.hs:233-241)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777, B #6775657373, B #b9f195c5cc7ef6afadbfbc42892ad47d3b24c6bc94bb510c4564a90a14e8b799]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))",
+      "encoder": "HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)"
+    }
+  ],
+  "unit": "CU-142-plutus-apps-use-case-game-state-machine",
+  "wire": {
+    "cite": "GameStateMachine.hs:82-86",
+    "shapes": [
+      {
+        "tag": "B",
+        "fields": []
+      }
+    ]
+  }
 }

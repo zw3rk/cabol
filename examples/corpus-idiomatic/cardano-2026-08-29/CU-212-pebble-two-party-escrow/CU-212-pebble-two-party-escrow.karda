@@ -7,39 +7,104 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ Two-party escrow (HarmonicLabs/pebble, index.pebble) on the open-world surface:
-/ the contract's state is Constr 0 [deadline: Int] (index.pebble:37-38) and its
-/ endpoints Accept | Refund | Settle | Recover are the redeemer constructors
-/ 0..3 (index.pebble:41-95). The buyer and seller keys are the instance's
-/ constants (0xaa.. / 0xbb.., one artifact per instance). Refund requires the
-/ buyer signature and a validity range strictly after the deadline
-/ (tx.valid.from > d.deadline, index.pebble:76-81); Settle requires both
-/ signatures (index.pebble:87-88). Accept (seller payment and input scan,
-/ index.pebble:49-69) and the Recover fallback (which accepts datum-less and
-/ non-canonical-datum spends, an unconditional escape in the source) are not
-/ stated: Accept and Recover fail closed (disclosed DIFFs where the source
-/ accepts). Strict codecs also reject extra datum or redeemer fields the
-/ source ignores.
-/ Claim: PARTIAL (24-row battery: 12 original accepts, 12 original
-/ rejects, 15 MATCH + 9 disclosed DIFFs, default and -O1 agree).
+/ Two-party escrow (HarmonicLabs/pebble, index.pebble) on the open-world
+/ surface: PlutusV3.spending[Endpoint; escrow] over the Escrow state Constr 0
+/ [deadline: Int] (index.pebble:37-38). buyer, seller and price are script
+/ parameters (index.pebble:33-35) bound from the sidecar
+/ r36-batteries/CU-212-pebble-two-party-escrow.params.json. The endpoints
+/ Accept | Refund | Settle are the redeemer constructors 0..2 (index.pebble:
+/ 41,73,85); the bare recover fallback (index.pebble:92-95) is reached when
+/ the spent output's datum is no Escrow state and is redeemer Constr 0 with an
+/ empty body.
+/ The datum is read from the spent input (tx.spent, tx.in.dkind): inline, or
+/ named by its hash in tx.datums; absent, a non-Constr value and a Constr with
+/ another tag are no state (a lenient first-byte test of the serialised Data
+/ plus unConstrTag), so the recover arm takes them (rows
+/ acc-recover-datum-wrong-tag, acc-recover-datum-tag-seven,
+/ acc-recover-missing-datum, acc-recover-datum-hash-wrong-tag,
+/ acc-recover-datum-integer, acc-recover-datum-bytes, acc-recover-datum-list,
+/ acc-recover-datum-map); a state datum behind a datum hash dispatches like an
+/ inline one (rows acc-refund-state-datum-by-hash,
+/ rej-refund-state-datum-by-hash-unsigned).
+/ Accept (index.pebble:41-70): the seller signs; the RAW upper bound is Finite
+/ and at most the deadline (closure not consulted; rows
+/ acc-accept-upper-closed-at-deadline, rej-accept-unbounded-upper); exactly one
+/ input shares the escrow's payment credential (tx.in.script, rows
+/ rej-accept-second-input-same-credential,
+/ acc-accept-second-input-other-credential); the seller output carries at least
+/ price lovelace and an inline datum equal to the spent out-ref (rows
+/ rej-accept-payout-one-short, rej-accept-payout-no-datum,
+/ rej-accept-payout-datum-hash, rej-accept-payout-tag-wrong-id,
+/ rej-accept-payout-tag-wrong-index). Refund requires the buyer signature and
+/ the RAW lower bound strictly after the deadline; Settle both signatures.
+/ First seller output. The source takes the FIRST output paying the seller key
+/ (find, index.pebble:61-63); the artifact reads it with `col @ *& mask`, the
+/ element at the least index of the non-unique mask `tx.out.pkh = seller`
+/ (an empty match fails the script, like the source's Some destructure). Rows
+/ rej-accept-first-seller-output-underpaid and
+/ rej-accept-first-seller-output-untagged reject on the first output;
+/ acc-accept-first-seller-output-ok-second-underpaid and
+/ acc-accept-two-seller-outputs-both-tagged accept although a later seller
+/ output is not.
+/ Out of battery: a Constr 0 datum whose deadline is no integer or that carries
+/ extra fields is decoded strictly (rejects); recover under a redeemer other
+/ than Constr 0 rejects.
+/ Claim: FAITHFUL (51-row battery: 24 original accepts, 27 original rejects,
+/ 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
-buyer:  0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
-seller: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+buyer:  PlutusV3.param[`pkh];
+seller: PlutusV3.param[`pkh];
+price:  PlutusV3.param[`int];
 Escrow: PlutusV3.constr[0; `deadline ! ,`int];
-Endpoint: PlutusV3.variant[`Accept`Refund`Settle`Recover ! (
+Endpoint: PlutusV3.variant[`Accept`Refund`Settle ! (
             PlutusV3.constr[0; ()!()];
             PlutusV3.constr[1; ()!()];
-            PlutusV3.constr[2; ()!()];
-            PlutusV3.constr[3; ()!()])];
+            PlutusV3.constr[2; ()!()])];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `t ! ,`int];
+          PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;`data)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+Ref: PlutusV3.constr[0; `id`ix ! (`bytes;`int)];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
-escrow: {[tx;d;act;own]
-  $[act.tag ~ `Refund;
-    hasSig[tx;buyer] & tx.valid.from > d.deadline;
-    $[act.tag ~ `Settle;
-      hasSig[tx;buyer] & hasSig[tx;seller];
-      0b]]};
-validator: PlutusV3.spending[Escrow; Endpoint; escrow];
+isConstr: {[v] b: PlutusV3.slice[0;1;PlutusV3.serialise[v]]; (b = 0xd8) | (b = 0xd9)};
+isState: {[v] $[isConstr[v]; (PlutusV3.unConstrTag[v]) = 0; 0b]};
+accept: {[tx;st;ii]
+  iv: Iv $ tx.validity;
+  ub: iv.hi.ext;
+  sr: Ref $ tx.spent;
+  hasSig[tx;seller]
+    & $[ub.tag ~ `Finite; ub.t <= st.deadline; 0b]
+    & (1 = #& tx.in.script = tx.in.script @ ii)
+    & ((tx.out.lovelace @ *& tx.out.pkh = seller) >= price)
+    & ((tx.out.dkind @ *& tx.out.pkh = seller) = 2)
+    & ((Ref $ tx.out.datum @ *& tx.out.pkh = seller) ~ sr)};
+refund: {[tx;st]
+  iv: Iv $ tx.validity;
+  lb: iv.lo.ext;
+  hasSig[tx;buyer] & $[lb.tag ~ `Finite; lb.t > st.deadline; 0b]};
+settle: {[tx] hasSig[tx;buyer] & hasSig[tx;seller]};
+onDatum: {[tx;r;dd;ii]
+  $[isState[dd];
+    [ st: Escrow $ dd;
+      $[r.tag ~ `Accept; accept[tx;st;ii];
+        $[r.tag ~ `Refund; refund[tx;st]; settle[tx]]] ];
+    $[r.tag ~ `Accept; 1b; 0b]]};
+escrow: {[tx;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ ii: *sidx;
+      dk: tx.in.dkind @ ii;
+      $[dk = 2;
+        onDatum[tx;r;tx.in.datum @ ii;ii];
+        $[dk = 1;
+          [ hl: tx.datums @ (tx.in.dhb @ ii);
+            $[hl.tag ~ `Some; onDatum[tx;r;hl.v;ii]; $[r.tag ~ `Accept; 1b; 0b]] ];
+          $[r.tag ~ `Accept; 1b; 0b]]] ];
+    0b]};
+validator: PlutusV3.spending[Endpoint; escrow];
 PlutusV3.export[`validator; validator];

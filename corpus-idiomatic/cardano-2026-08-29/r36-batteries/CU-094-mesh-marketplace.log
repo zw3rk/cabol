@@ -1,14 +1,188 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-094-mesh-marketplace.log
 unit: CU-094-mesh-marketplace  corpus-row: CC-0094
 oracle: {"blob_sha": "04880bed815dff3e53d36eaa410110b4c3d10ad9", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "converted form refuses instead of shipping the guard-free Buy path (redeemer-blind Close guard fail-open, marketplace.ak:32-56)", "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak", "repo": "MeshJS/mesh", "sha256": "b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 104, column 44: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 104, column 44: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-094-mesh-marketplace.params.json
+compile default exit=0
+  diag: 137 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 221 backend warnings [BE-UPLC-STRUCT-W]
+row acc-buy-exact  expect=accept artifact=accept
+  why: source accepts: one script input; seller output holds price + spent lovelace 7000000 (marketplace.ak:41-45); owner output holds the fee 125000 (marketplace.ak:46-50); get_all_value_to/value_geq pass
+  arg-sha: d7f62355dadef3fd89dfa96960f48755a77e148391f35a341f070ec65db5d82f
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-overpay-and-token-out  expect=accept artifact=accept
+  why: source accepts: seller 9000000 and owner 300000 exceed both floors; the token output to the buyer is ignored (marketplace.ak:41-50)
+  arg-sha: e821de2659ac67fabbbb0d04da0c8646b3bedb3502ab1fe44f84e8f4b605faae
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-seller-paid-in-two-outputs  expect=accept artifact=accept
+  why: source accepts: get_all_value_to merges every output at the seller address: 3000000 + 4000000 = 7000000 (marketplace.ak:41-45)
+  arg-sha: 4a663831eb0d0b6a74c5458619156de8a3db5b3129de1bfbe0a3094bd12fd371
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-fee-split-in-two-outputs  expect=accept artifact=accept
+  why: source accepts: owner outputs merge: 100000 + 25000 = 125000 (marketplace.ak:46-50)
+  arg-sha: dcce85cfa37c4a6362c1d72a36324ff1b9bb6f06c3a686a54c1e1412a4d6968e
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-extra-nonscript-inputs  expect=accept artifact=accept
+  why: source accepts: inputs_at(own_address) counts only inputs at the whole script address: the two pubkey inputs do not count, the list is [_] (marketplace.ak:35-39)
+  arg-sha: bacd5e9b4875d854654b9409392c9805b663d481a7432696423d8ebac1ecbc15
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-fee-floors-to-zero  expect=accept artifact=accept
+  why: source accepts: price 39 * 250 / 10000 = 0: from_lovelace(0) is zero, value_geq is vacuously true, so no owner output is needed; the seller needs 39 + 2000000 (marketplace.ak:41-50)
+  arg-sha: eeade90e73c2678fa377489e49dcd9d0fdfa29ba9afb156a3ff81e2995fe42b3
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 39, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-price-zero-needs-stepup  expect=accept artifact=accept
+  why: source accepts: price 0: seller must still receive the spent input lovelace 2000000 (marketplace.ak:41-45); fee 0 (marketplace.ak:46-50)
+  arg-sha: 3773fa754d86102af4aebcce38342d9ac1e5b68c5f641449b2d80a16c7048278
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 0, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-seller-is-owner-one-output  expect=accept artifact=accept
+  why: source accepts: seller == owner address: one output of 7000000 satisfies both get_all_value_to checks independently (marketplace.ak:41-50)
+  arg-sha: 2d16836e5974097468f5be0311b1e728d2c554eb720d26c97c6d064aa646deab
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-staked-seller-whole-address  expect=accept artifact=accept
+  why: source accepts: the seller Address carries a stake credential: get_all_value_to compares the whole Address (marketplace.ak:41-45), the output carries the same one
+  arg-sha: 68c801bfd40a4c1fc49440df91477a33a36575fe0bcce1efe296dc0b66024b31
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-buy-script-seller-tolerated  expect=accept artifact=accept
+  why: source accepts: a script-credential seller is fine on Buy: address_pub_key is only evaluated on the Close arm (marketplace.ak:53-55), the proceeds are by whole address (marketplace.ak:41-45)
+  arg-sha: 69dd4e8d4833c87d48cb6fc8f0c8b69220668ec31671d0f6f28eda29578bf844
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-close-seller-signed  expect=accept artifact=accept
+  why: source accepts: Close: the pubkey seller signs, key_signed(extra_signatories, pub_key) holds (marketplace.ak:53-56); no payment is required
+  arg-sha: 7227b33d3aef151773645458fd9567e3450d9652f667f44446dd37ccb90b2f09
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-close-seller-among-signers  expect=accept artifact=accept
+  why: source accepts: Close with several signatories: list.has finds the seller key (marketplace.ak:55)
+  arg-sha: ae9ccee07b62184f0525888e73847e1d64bc5a5c9219a22469de5db5ea098e3b
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row acc-close-staked-seller-signed  expect=accept artifact=accept
+  why: source accepts: Close: a staked pubkey seller address still yields its payment key hash (address_pub_key reads payment_credential only, :53-55)
+  arg-sha: 9929af0f75eca631e9c4d1d7096b7777964c0e6f6622d26455e1ead8445a9b81
+  default=accept o1=accept OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-price-only-no-stepup  expect=reject artifact=reject
+  why: source rejects: seller receives only the price 5000000; the floor is price + the spent input lovelace 7000000 (marketplace.ak:41-45) -- the fail-open shape of the retired form
+  arg-sha: 81c61632ad1dfc36f8fee1c322ed677de3b69307fb5bf278da0ad4bc43c44e57
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-seller-short-by-one  expect=reject artifact=reject
+  why: source rejects: seller 6999999 < 7000000 (marketplace.ak:41-45)
+  arg-sha: b1af19ae095166a8dff72a7de432d610ec3e02acef88a4f11f94e4ef45cc09bc
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-fee-unpaid  expect=reject artifact=reject
+  why: source rejects: no output to the owner: from_lovelace(125000) exceeds the empty value (marketplace.ak:46-50)
+  arg-sha: af5753ba1074572183c4ed98ce7d9df953166259838ad3cfcf2a9288942eedb7
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-fee-short-by-one  expect=reject artifact=reject
+  why: source rejects: owner 124999 < 125000 (marketplace.ak:46-50)
+  arg-sha: 507c4153b3fc0e42fa15aa7fb6494d6ac26cf42d982534f07ee9af1806c42781
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-fee-to-stranger  expect=reject artifact=reject
+  why: source rejects: the fee goes to a stranger, not the owner address (marketplace.ak:46-50)
+  arg-sha: 27fdc10465daa08a348a7144fb067bb5d105f8e37b6521fad0f3c34b4112d9a9
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-proceeds-to-stranger  expect=reject artifact=reject
+  why: source rejects: proceeds paid to a stranger instead of the seller (marketplace.ak:41-45)
+  arg-sha: 6aab0d3a0f8128763c4b571347f2d1188e360e57ee53025dcced2ba7a1cca5dd
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-seller-stake-mismatch  expect=reject artifact=reject
+  why: source rejects: the seller datum Address has a stake credential but the paid output has none: the whole addresses differ, get_all_value_to is zero (marketplace.ak:41-45)
+  arg-sha: 250a22d5e907c23d2ee90f500a8191dad33605f3e152478f04030aa60d1688a8
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-double-script-input  expect=reject artifact=reject
+  why: source rejects: a second input at the script address makes inputs_at length 2, not [_] (marketplace.ak:35-39) although both payments are made
+  arg-sha: 3496734fe1d71a21ed6a457745e15971c9751149c47ca71c01bd5dcd7c929c80
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-double-script-input-fee-less  expect=reject artifact=reject
+  why: source rejects: the fee-less double-spend Buy of the retired battery: two script inputs, no owner fee, seller paid only the price (marketplace.ak:35-50)
+  arg-sha: a488c189333dea663d42a4cbd15c2e565a40d7768516f0718a8362310479da91
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-no-datum  expect=reject artifact=reject
+  why: source rejects: datum_opt is None: expect Some(datum) fails (marketplace.ak:30)
+  arg-sha: a730ae34ca20d6132824572efe70d9e341a6698c666585b14e13df9a2a192f42
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21)
+row rej-buy-own-input-missing  expect=reject artifact=reject
+  why: source rejects: expect Some(own_input) = find_input(tx.inputs, input) fails when no input has the spent out-ref (marketplace.ak:33); every other check would pass
+  arg-sha: 23a4f8e94d99b8afa0fcaf858800d7a37e5b9fcf2dde21374e988cfb1eeeb8fc
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-buy-datum-not-constr  expect=reject artifact=reject
+  why: source rejects: the datum is the integer 7 and the Buy reads datum.seller (marketplace.ak:41-45) from a non-constr datum, which fails
+  arg-sha: b4f4abf8ddda1bed58d25d1670e1211b4f122079c8158230e9e0b7e1ec844160
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum I 7
+row rej-buy-signed-but-unpaid  expect=reject artifact=reject
+  why: source rejects: the seller signs a Buy with no payments: signatures play no part on the Buy arm (marketplace.ak:32-52), the proceeds check fails
+  arg-sha: 022a0144e81557ac0deb35f04573d1df21c47a9d8f4b18c02dd02869e985ad6d
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-close-unsigned  expect=reject artifact=reject
+  why: source rejects: no signatory: key_signed(extra_signatories, pub_key) is False (marketplace.ak:55)
+  arg-sha: 60529dcef830b15e7be5e92113a1824bdf95b3b42a70eae6c587d1794dffeb02
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-close-signed-by-stranger  expect=reject artifact=reject
+  why: source rejects: only a stranger signs; the seller key is absent (marketplace.ak:55)
+  arg-sha: ab1e91d256aeba9561c535f249d2eb720a5ca44b47eef5621586002a60b217fd
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-close-signed-by-owner-not-seller  expect=reject artifact=reject
+  why: source rejects: the fee owner signs, which is not the datum seller (marketplace.ak:55)
+  arg-sha: bc8326c692daf9f6e94b34b3a736dbdbedd5a03f84ef86618f1b6a9baec4241f
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-close-payment-without-signature  expect=reject artifact=reject
+  why: source rejects: paying the seller in full does not close the listing: Close needs the seller signature (marketplace.ak:53-56)
+  arg-sha: 309bd640227cc655c845fb0f2a7cd78c89775daca5e66cc03ac5e0e031ecfd60
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-close-script-seller  expect=reject artifact=reject
+  why: source rejects: a script-credential seller: address_pub_key is None, expect Some(pub_key) fails on Close (marketplace.ak:54) even though a signatory equals the script hash
+  arg-sha: d133c4e781d6f46f0b941e074c97c15cb6b8be5e3c0ef326c88a537e5778fc2e
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21); datum Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], I 5000000, B #99999999999999999999999999999999999999999999999999999999, B #544f4b]
+row rej-close-no-datum  expect=reject artifact=reject
+  why: source rejects: datum_opt is None: expect Some(datum) fails before the redeemer is examined (marketplace.ak:30)
+  arg-sha: 55c76f15e450960dcd933cb4e67330d2ce75ed046e276a3907c6890d928a44dc
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21)
+row rej-purpose-minting  expect=reject artifact=reject
+  why: source rejects: a Minting purpose runs else(_) { fail } (marketplace.ak:60-62)
+  arg-sha: b01279f6a8388008e228209e47abb38b4d9cb200f4b17dbffb13a059c10480ab
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21)
+row rej-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: a Rewarding purpose runs else(_) { fail } (marketplace.ak:60-62)
+  arg-sha: 054ff9d0362775f5c13c8345adb7978bc0071da89f8ea4860174e500b71d672a
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21)
+row rej-purpose-certifying  expect=reject artifact=reject
+  why: source rejects: a Certifying purpose runs else(_) { fail } (marketplace.ak:60-62)
+  arg-sha: 76698ed66c4365cf27e8900cfb9262593783c7bd593d22b17d7e84a1ddd99e6a
+  default=reject o1=reject OK
+  encode: MarketplaceDatum Constr 0 [Address seller, I price, B policy, B tokenName] and MarketplaceRedeemer Buy = Constr 0 [] / Close = Constr 1 [], marketplace.ak:9-21; parameters owner/fee_percentage_basis_point, marketplace.ak:23; def: pub type MarketplaceDatum { MarketplaceDatum { seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray } } (marketplace.ak:9-16); def: pub type MarketplaceRedeemer { Buy Close } (marketplace.ak:18-21)
+rows_tested=35 accepts_matched=13 rejects_matched=22
 
 RESULT: CLAIM-VERIFIED

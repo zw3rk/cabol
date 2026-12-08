@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0048",
   "expect_compiles": true,
   "oracle": {
@@ -15,7 +15,26 @@
     }
   },
   "purpose": "spending",
-  "reason": "Wave 3a open-world route: Trade/Action codecs; Cancel exact, Sell/Buy payment legs fail closed.",
+  "reason": "Wave 3d-3 open-world route: PlutusV3.spending with raw datum/redeemer mirroring Aiken lazy decode and last-branch when fallthrough (verified against the pinned plutus.json build); params protocol None + royalty token from the sidecar; Cancel exact incl. script owners, Sell narrow (Bid/SpecificValue, empty-recipient royalty, protocol None, exact buyer value), Buy narrow (Listing, private-listing check, seller paid); 46/46 rows match, 0 disclosed DIFFs, default and -O1 agree.",
+  "unit": "CU-048-nebula",
+  "wire": {
+    "cite": "types.ak:71-74",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      },
+      {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    ]
+  },
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-048-nebula.params.json",
   "rows": [
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], I 10000000, Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 2 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], I 10000000, Constr 1 []]]]]]))",
@@ -61,7 +80,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], I 10000000, Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 0], Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 2 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], I 10000000, Constr 1 []]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -70,8 +89,8 @@
       },
       "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
       "expect": "accept",
-      "name": "disclosed-cancel-script-owner-input",
-      "why": "DISCLOSED DIVERGENCE (artifact rejects, source accepts; r38 rebuild): Cancel with Listing(script S) + same-script input; source accepts via script-credential arm (nebula.ak:53; utils.ak:47,51-66); the artifact inputs traversal is dropped fail-closed. Rebuilt with the extra input address un-double-wrapped (the wrapped arg the original refuses is gone)."
+      "name": "acc-cancel-script-owner-input",
+      "why": "Cancel with Listing(script S) + same-script input: source accepts via the script-credential arm (nebula.ak:53; utils.ak:47,51-66); the artifact reads script inputs through the address credential"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], I 10000000, Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], I 10000000, Constr 1 []]]]]]))",
@@ -99,7 +118,7 @@
       "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
       "expect": "reject",
       "name": "reject-sell-bid",
-      "why": "ARTIFACT rejects at Sell dispatch (payment legs dropped); source rejects on this context (paid_fee expect fails, no royalty settlement); nebula.ak:23-27"
+      "why": "Sell with Bid datum on a context whose fee trail cannot complete (no royalty reference input): paid_fee fails closed; nebula.ak:24-25; validation.ak:76-102"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 2 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]]]]))",
@@ -148,7 +167,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 3 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -162,7 +181,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [I 0])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -176,7 +195,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -191,7 +210,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 [], I 9]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 [], I 9]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -205,7 +224,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [], I 9], I 50000000, Constr 1 []]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [], I 9], I 50000000, Constr 1 []]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -219,7 +238,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #6e6674, I 1)])]], I 9]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #6e6674, I 1)])]], I 9]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -230,24 +249,427 @@
       "expect": "accept",
       "name": "extra-datum-bid-arity",
       "why": "oracle accepts: BiddingDetails arity 3; artifact arity gate rejects \u2014 disclosed DIFF"
-    }
-  ],
-  "unit": "CU-048-nebula",
-  "wire": {
-    "cite": "types.ak:71-74",
-    "shapes": [
-      {
+    },
+    {
+      "name": "acc-cancel-listing-private-some",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Cancel with Listing whose private_listing is Some, owner signs: Cancel ignores the private listing; nebula.ak:49-53",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
         "tag": 0,
         "fields": [
           "Constr"
         ]
-      },
-      {
+      }
+    },
+    {
+      "name": "acc-cancel-listing-staked-owner",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]], I 5000000, Constr 1 []]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Cancel with Listing owner address carrying a stake key hash, owner signs: only the payment credential is read; nebula.ak:53; utils.ak:46",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-cancel-listing-pointer-owner",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [Constr 1 [I 1, I 2, I 3]]], I 5000000, Constr 1 []]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Cancel with Listing owner address carrying a stake pointer, owner signs: only the payment credential is read; nebula.ak:53; utils.ak:46",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-cancel-bid-script-owner-own-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Cancel with Bid script owner where the own input sits at that script: the own input counts as the script input; nebula.ak:53; utils.ak:51-66",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:51-53 (Bid details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
         "tag": 1,
         "fields": [
           "Constr"
         ]
       }
-    ]
-  }
+    },
+    {
+      "name": "acc-cancel-listing-script-owner-key-signer-also",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Cancel with Listing script owner, other input at that script, unrelated signer present: the script arm ignores signatories; nebula.ak:53; utils.ak:51-66",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-bid-no-signer",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with Bid, no signatory: owner key is not among extra_signatories; nebula.ak:53; utils.ak:46",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:51-53 (Bid details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-listing-script-owner-wrong-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 1], Constr 0 [Constr 0 [Constr 1 [B #5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with Listing script owner, input at another script hash: signed_with_input finds no matching script input; nebula.ak:53; utils.ak:51-66",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-bid-script-owner-key-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 1], Constr 0 [Constr 0 [Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with Bid script owner, key-credential input with the same hash bytes: a key input never signs for a script owner; nebula.ak:53; utils.ak:51-66",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:51-53 (Bid details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-listing-script-owner-in-signers",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with Listing script owner, the script hash among signatories: a script owner is not satisfied by a signature; nebula.ak:53; utils.ak:45-46",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-bid-key-owner-script-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 1], Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with Bid key owner, script input carrying the owner key bytes: a script input does not satisfy a key owner; nebula.ak:53; utils.ak:46",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:51-53 (Bid details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-own-input-missing",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 3], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with the own input missing from the inputs: get_own_input fails closed; nebula.ak:16; utils.ak:14-22",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-cancel-integer-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [I 3]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with a bare integer datum: the datum is not a TradeDatum; nebula.ak:14",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; types.ak:71-74"
+    },
+    {
+      "name": "rej-cancel-no-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 1 []]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel with no ScriptInfo datum: the datum argument is required; nebula.ak:14",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)"
+    },
+    {
+      "name": "rej-cancel-minting-purpose-twin",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Cancel under a minting purpose: get_own_input demands a Spend purpose; nebula.ak:16",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)"
+    },
+    {
+      "name": "acc-sell-honest",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Sell over a Bid with SpecificValue: empty-recipient royalty trail keeps the own-input lovelace, protocol None, buyer paid exact; nebula.ak:21-31; validation.ak:76-102,168-186; utils.ak:91-107",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-no-royalty-ref",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid with no reference inputs: paid_fee needs the royalty token reference input; nebula.ak:24-25",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-royalty-qty-two",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 2)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid whose royalty reference carries two royalty tokens: paid_fee expects exactly one; nebula.ak:24-25",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-royalty-hash-unresolved",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 1 [B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid whose royalty reference datum is an unresolvable hash: get_data fails like expect on dict.get; utils.ak:24-33",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-buyer-wrong-token",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #7a7a, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid whose tagged bidder output carries another token: requested value differs from paid value; validation.ak:168-186",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-buyer-untagged",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid whose bidder output carries no datum: the payment must carry the inline PaymentDatum; utils.ak:91-107",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-buyer-wrong-tag",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 2 [Constr 1 [I 5]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid whose bidder output carries a non-PaymentDatum inline tag: the datum never equals the payment tag; utils.ak:91-107",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-sell-buyer-paid-twice",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Sell over a Bid with two identical tagged bidder outputs: the paid value must be the single match; utils.ak:91-107",
+      "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80; Sell demands the Bid datum (nebula.ak:22); paid_fee over the first royalty reference input carrying one royalty token (validation.ak:76-102); paid_buyer SpecificValue arm compares the non-ADA part of the requested Value with the non-ADA part of the tagged bidder output value (validation.ak:168-186; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-honest",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Buy over a Listing: empty-recipient royalty trail keeps the requested lovelace, protocol None, seller paid in full; nebula.ak:32-47; validation.ak:76-102,332-341; utils.ak:91-107",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-private-signer",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Buy over a private Listing with the private address signing: the private signer holds and the seller is paid; nebula.ak:34-36",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-private-owner-signs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Buy over a private Listing with the owner instead of the private address signing: the private address must sign; nebula.ak:34-36",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-seller-underpaid",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Buy over a Listing whose tagged seller output is one lovelace short: paid_seller needs the full remaining amount; validation.ak:332-341",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-seller-untagged",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Buy over a Listing whose seller output carries no datum: the seller payment needs the inline PaymentDatum; nebula.ak:37-40",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-no-royalty-ref",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 1 []]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Buy over a Listing with no reference inputs: paid_fee needs the royalty token reference input; nebula.ak:35-36",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-bid-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 0)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6e667431, I 1)])]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Buy over a Bid datum: expect Listing fails on tag 1; nebula.ak:33",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-private-script-owner-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []]]]]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Buy over a Listing private to a script address with an input at that script: the script owner signs via input; nebula.ak:34-36; utils.ak:51-66",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-private-script-owner-no-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, I 7], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #726f79, I 1)])], Constr 2 [Constr 0 [List [], I 1, I 0]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], I 5000000, Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []]]]]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Buy over a Listing private to a script address with no input at that script: no signature; nebula.ak:34-36; utils.ak:51-66",
+      "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Buy = Constr 1 [], types.ak:76-80; Buy demands the Listing datum (nebula.ak:33); paid_fee over the first royalty reference input (validation.ak:76-102); private_listing checked by tx_signed_by_address (nebula.ak:34-36; utils.ak:43-66); paid_seller over the tagged seller output (validation.ak:332-341; PaymentDatum tagging utils.ak:91-107); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); def: pub type PaymentDatum { output_reference: OutputReference } (types.ak:82-84); spend ascription fn(datum: TradeDatum, action: TradeAction, ctx) (nebula.ak:14)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    }
+  ]
 }

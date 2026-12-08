@@ -30,7 +30,9 @@
 
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 60-row, 11 original accepts, 49 original rejects, 57 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-024-cardano-foundation-template-lottery-scal.log).
+- Wave 3d-2 (open-world re-expression): `PlutusV3.spending[State; Act; lottery]` with the spent input found by out ref and the Lose arms decided (opponent-preimage hash, in-range index, winner payout).
+- Net acceptance relation: the decision is the source's own, arm by arm. 60-row original-shaped battery, 11 original accepts, 49 original rejects, 60 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- battery: 60-row original-shaped battery via the pinned pluc, 11 original accepts, 49 original rejects, 60 MATCH + 0 disclosed DIFFs, default and -O1 agree (r36-batteries/CU-024-cardano-foundation-template-lottery-scal.log).
 
 ## pascard
 

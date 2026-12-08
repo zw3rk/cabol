@@ -34,17 +34,25 @@ Lane uncertainties for the reviewer: Boundary moods: the source reads the RAW In
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[Escrow; Endpoint; escrow]` with `Escrow: PlutusV3.constr[0; `deadline ! ,`int]`, `Endpoint: PlutusV3.variant[`Accept`Refund`Settle`Recover ! (constr 0..3, no fields)`; Refund = buyer signature with `tx.valid.from > d.deadline`, Settle = buyer and seller signatures (instance literals 0xaa.. and 0xbb..), Accept and Recover = `0b`. The v0.1.0 `PlutusV3.anyValidator` / `on[...]` route no longer exists; this artifact replaces it.
-- Accept (seller payment and tagged-output scan, index.pebble:49-69) needs output traversal and is not stated: it fails closed (DIFF rows where the source accepts a paid, tagged, in-window spend).
-- Recover: the source's fallback arm accepts datum-less spends and non-canonical datums without reading a redeemer (pinned compile); the artifact does not state that unconditional escape, so those rows fail closed (disclosed DIFFs).
-- Strict decode (FAM-2): datum or redeemer values with extra fields that the source ignores are rejected by the artifact (fail-closed DIFFs).
-- Net acceptance relation: 24-row original-shaped battery, 12 original accepts, 12 original rejects, 15 MATCH + 9 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: PARTIAL.
+- Wave 3d-3 (lane w3d3c2-karda): `PlutusV3.spending[Endpoint; escrow]` with `Escrow: PlutusV3.constr[0; `deadline ! ,`int]`, `Endpoint: PlutusV3.variant[`Accept`Refund`Settle ! (constr 0..2, no fields)]`, and `buyer`, `seller`, `price` as `PlutusV3.param` script parameters bound from `r36-batteries/CU-212-pebble-two-party-escrow.params.json`. The datum is read from the spent input (`tx.spent`, `tx.in.dkind`, `tx.datums`), so the recover fallback is stated: an absent datum, a non-Constr value or a Constr with another tag takes the recover arm (redeemer Constr 0, empty body, index.pebble:92-95).
+- Accept (index.pebble:41-70), Refund (:73-82) and Settle (:85-89) are stated. Accept: seller signature, raw finite upper bound at most the deadline, exactly one input at the escrow payment credential (`tx.in.script`), and a seller output with at least `price` lovelace and an inline datum equal to the spent out-ref.
+- First seller output: the source takes the first output paying the seller key (index.pebble:61-63); the artifact reads it with `col @ *& mask`, so every row matches, including the two-seller-output rows acc-accept-first-seller-output-ok-second-underpaid and acc-accept-two-seller-outputs-both-tagged.
+- Out of battery: a Constr 0 datum with a non-integer deadline or extra fields decodes strictly (rejects); recover under a redeemer other than Constr 0 rejects; the spent output must be among the inputs (always true on chain).
+- Net acceptance relation: 51-row original-shaped battery, 24 original accepts, 27 original rejects, 51 MATCH + 0 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: FAITHFUL.
 
-Off-wire datum shape Constr 0 [I, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows disclosed-settle-datum-extra-field.
+Off-wire datum shape Constr 1 [I] (tag-1): the source accepts it through the recover arm and the artifact accepts it (match); rows acc-recover-datum-wrong-tag, acc-recover-datum-hash-wrong-tag.
 
-Off-wire datum shape Constr 1 [I] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows recover-datum-tag1.
+Off-wire datum shape Constr 7 [] (tag-7): the source accepts it through the recover arm and the artifact accepts it (match); row acc-recover-datum-tag-seven.
 
-- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+Off-wire datum shape I (bare integer): the source accepts it through the recover arm and the artifact accepts it (match); row acc-recover-datum-integer.
+
+Off-wire datum shape B (bare bytes): the source accepts it through the recover arm and the artifact accepts it (match); row acc-recover-datum-bytes.
+
+Off-wire datum shape List (bare list): the source accepts it through the recover arm and the artifact accepts it (match); row acc-recover-datum-list.
+
+Off-wire datum shape Map (bare map): the source accepts it through the recover arm and the artifact accepts it (match); row acc-recover-datum-map.
+
+- `karda compile` exit 0 at default and -O1 (with the params sidecar); `karda check` exit 0.
 
 ## cabol
 

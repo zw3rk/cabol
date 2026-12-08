@@ -1,14 +1,101 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-167-plinth-plutarch-comparison-voting-hot-co.log
 unit: CU-167-plinth-plutarch-comparison-voting-hot-co  corpus-row: CC-0167
-oracle: {"blob_sha": "0a6545162ea8d66ef17e8c33e24ddfd6295b8130", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "standing refusal at check/compile; the artifact applies no purpose combinator (voting purpose has no locked entry); the locked module form requires one", "path": "src/Voting/Contracts/Voting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 118, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 118, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "0a6545162ea8d66ef17e8c33e24ddfd6295b8130", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/Voting/Contracts/Voting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 31 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 51 backend warnings [BE-UPLC-STRUCT-W]
+row acc-input-holds-nft  expect=accept artifact=accept
+  why: source accepts: an input value holds the (cs, tn) entry with quantity 1, pfindTNEntry (Voting.hs:46-56) over panyInputHasNFT (Voting.hs:64-74)
+  arg-sha: f82d90383ec409f55ec28010faec282714003e56049e9b02d28ce9c3ebaf75de
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row acc-nft-second-input  expect=accept artifact=accept
+  why: source accepts: panyInputHasNFT tries the next input when the first has none (Voting.hs:64-74)
+  arg-sha: d59a86ed98df407b6f067dceeac636e615c16b505059dbddb35fcfae1224bb93
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row acc-two-inputs-1-and-5  expect=accept artifact=accept
+  why: source accepts: the first input holds exactly 1, which is enough for panyInputHasNFT (Voting.hs:64-74); a later input with 5 is not consulted
+  arg-sha: 955a6f060d29e7b175eaf1151ab8fc7dea7d281a76282533232c7ce6e1e9a0a6
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row acc-nft-with-other-assets  expect=accept artifact=accept
+  why: source accepts: other assets in the same value do not matter to pfindCSEntry and pfindTNEntry (Voting.hs:34-56)
+  arg-sha: d328d8cc00eb989771e8002b8ad5b9e69e7c714d6e5731d2734584241ef52e0b
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row acc-voter-drep-kind  expect=accept artifact=accept
+  why: source accepts: any PVotingScript matches, the voter payload is not read (Voting.hs:93-94)
+  arg-sha: 32f58cefd76036672bc96bd2edfbe01799b9ce57191a48ca0a93ba432fcac5bc
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-no-nft  expect=reject artifact=reject
+  why: source rejects: no input holds the NFT, panyInputHasNFT is False (Voting.hs:81-83)
+  arg-sha: 25c344ba5b99cd577845f947241458c0d6a44558431bea18e40341e52058137d
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-qty-2  expect=reject artifact=reject
+  why: source rejects: pfindTNEntry demands the quantity == 1 (Voting.hs:52), 2 fails
+  arg-sha: 439bc40361f1bea1a9e4eb7bc7a36fb4782e33f0be608efac83baa4ab6b1481a
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row acc-qty-1-in-two-inputs  expect=accept artifact=accept
+  why: source accepts: two inputs hold 1 each, the first already satisfies panyInputHasNFT (Voting.hs:64-74)
+  arg-sha: a62c1a967b28c9845a9a0f91aacbaa9d4343dfb9f5697137c441ccb3b7b20637
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-qty-5-only  expect=reject artifact=reject
+  why: source rejects: the only holding input has quantity 5, not == 1 (Voting.hs:52)
+  arg-sha: 14bec08f6ec990687147eac2c388af90bd40ba2e6e2a2537e98fd2781dc50a83
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-wrong-token-name  expect=reject artifact=reject
+  why: source rejects: the token name differs, pfindTNEntry (Voting.hs:46-56) never matches
+  arg-sha: 195e23cab661c2fd6e7dcf3f1afad0bdd1343cbf5422097e26047b414483a9c0
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-wrong-currency  expect=reject artifact=reject
+  why: source rejects: the currency symbol differs, pfindCSEntry (Voting.hs:34-44) never matches
+  arg-sha: 6110f1b7e1c4cc2036b664bc8dcd0082cbb206f47c0d49de0617a65c9843d99f
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-nft-only-in-reference-input  expect=reject artifact=reject
+  why: source rejects: only the transaction inputs are searched, a reference input does not count (Voting.hs:82-83)
+  arg-sha: 86c5d7ee7672852b3c8bca5c86855d7003efbb3bfaafa56f1e9da83f7c2e2b4e
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-nft-only-in-output  expect=reject artifact=reject
+  why: source rejects: the check reads the inputs, an output carrying the NFT does not count (Voting.hs:82-83)
+  arg-sha: 612872f6e5da8818c48d18ed4799b798c177fcfa95131edd6146da471ca4cf21
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-nft-only-minted  expect=reject artifact=reject
+  why: source rejects: the check reads the inputs, a mint of the NFT does not count (Voting.hs:82-83)
+  arg-sha: 89afafea3aaeb8d7572fa8b71447f81cf6e5e5b0963f75e2fc30ce70680cc77d
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-spend-purpose-twin  expect=reject artifact=reject
+  why: source rejects: the perror arm (Voting.hs:95), a spending-purpose context
+  arg-sha: db01f47d7dfca358cc94b5ce4dfb76a870922544f8542c08fe2b8e863c896241
+  default=reject o1=reject OK
+  encode: datum-less spending ScriptInfo (Nothing datum, unit redeemer) against the voting-only artifact; the source runs the check only under PVotingScript, Voting.hs:92-95; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: source rejects: the perror arm (Voting.hs:95), a minting-purpose context
+  arg-sha: 350946fdf9b56c1b56b1f766a179aa027b3143a79bd245a66f0e7cd8940f5e22
+  default=reject o1=reject OK
+  encode: minting ScriptInfo (unit redeemer) against the voting-only artifact; the source runs the check only under PVotingScript, Voting.hs:92-95; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row acc-duplicate-currency-first-entry-holds-1  expect=accept artifact=accept
+  why: source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted
+  arg-sha: ae5bcd7be034d1df4cb70c6a163ea86a36e17fbb36c735da66fe94ba03c218da
+  default=accept o1=accept OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+row rej-duplicate-currency-first-entry-holds-2  expect=reject artifact=reject
+  why: source rejects: pfindCSEntry takes the first (cs) entry, whose token quantity is 2 (Voting.hs:34-44); the later entry with 1 is not consulted
+  arg-sha: 80f7fadc484bd3cab40caa21f142b771810679135f9751cccee337e1bcafb463
+  default=reject o1=reject OK
+  encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
+rows_tested=18 accepts_matched=7 rejects_matched=11
 
 RESULT: CLAIM-VERIFIED

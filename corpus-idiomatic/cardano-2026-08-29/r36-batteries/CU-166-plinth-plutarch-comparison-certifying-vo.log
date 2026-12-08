@@ -1,14 +1,208 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166-plinth-plutarch-comparison-certifying-vo.log
 unit: CU-166-plinth-plutarch-comparison-certifying-vo  corpus-row: CC-0166
-oracle: {"blob_sha": "0a2ce09e89edee5a0bb0728a01816b7372831043", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "sole certifying endpoint (Certifying.hs); no locked certifying combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)", "path": "src/Certifying/Contracts/Certifying.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 104, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 104, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "0a2ce09e89edee5a0bb0728a01816b7372831043", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/Certifying/Contracts/Certifying.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-166.params.json
+compile default exit=0
+  diag: 45 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 77 backend warnings [BE-UPLC-STRUCT-W]
+row acc-registration  expect=accept artifact=accept
+  why: source accepts: index 0 passes outright (Certifying.hs:66)
+  arg-sha: 694e5737aa6c96f6534e76cbd42ab61dd6cf22c41c4d50f97fb1bf3544544180
+  default=accept o1=accept OK
+  encode: source accepts: index 0 passes outright (Certifying.hs:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-registration-with-deposit  expect=accept artifact=accept
+  why: source accepts: index 0 ignores its fields (:66)
+  arg-sha: 2f4060a617dbceab2909f480855ac7b504a67a328baaf9fff56a488f19764104
+  default=accept o1=accept OK
+  encode: source accepts: index 0 ignores its fields (:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-registration-unbounded-validity  expect=accept artifact=accept
+  why: source accepts: registration needs no time check (:66)
+  arg-sha: 5694b59fc3554a7f9a32459b3da44f600aa6fea997e383e7abd0dcce9730ec3a
+  default=accept o1=accept OK
+  encode: source accepts: registration needs no time check (:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-unreg-after-sunset-closed  expect=accept artifact=accept
+  why: source accepts: index 1: lower 1001 closed, 1001 > 1000 (:67,36-38)
+  arg-sha: 010bce89e618d0b22183d331567be6ab45d44349ae1ea1bc422e03799ce0d42f
+  default=accept o1=accept OK
+  encode: source accepts: index 1: lower 1001 closed, 1001 > 1000 (:67,36-38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-unreg-at-sunset-closed  expect=reject artifact=reject
+  why: source rejects: index 1: lower 1000 closed, 1000 > 1000 false (:36-38)
+  arg-sha: 4000980c2f30f23661e723a178dc72bf2aa8b5994c15156ed2d0b170ec058408
+  default=reject o1=reject OK
+  encode: source rejects: index 1: lower 1000 closed, 1000 > 1000 false (:36-38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-unreg-open-lower-at-sunset  expect=accept artifact=accept
+  why: source accepts: index 1: lower 1000 open, the closure flag is False so 1000 >= 1000 (:38)
+  arg-sha: 9d2a0e022553be141e0aeb133b09b9467051cd684f300306bc95c5b2d363a119
+  default=accept o1=accept OK
+  encode: source accepts: index 1: lower 1000 open, the closure flag is False so 1000 >= 1000 (:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-unreg-open-lower-below-sunset  expect=reject artifact=reject
+  why: source rejects: index 1: lower 999 open, 999 >= 1000 false (:38)
+  arg-sha: fb4f54e3ed925022fb53092a4e4129d5081e1334b4e22fc953a5279fee614d72
+  default=reject o1=reject OK
+  encode: source rejects: index 1: lower 999 open, 999 >= 1000 false (:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-unreg-posinf-lower  expect=accept artifact=accept
+  why: source accepts: index 1: positive-infinite lower bound passes (PPosInf -> True, :40)
+  arg-sha: db4de17354d3baf903918f815fa7b3cebee9bc9917dce45c0d0dd2c51ffc28b4
+  default=accept o1=accept OK
+  encode: source accepts: index 1: positive-infinite lower bound passes (PPosInf -> True, :40); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-unreg-neginf-lower  expect=reject artifact=reject
+  why: source rejects: index 1: unbounded lower bound fails (PNegInf -> False, :39)
+  arg-sha: d551bf6bf501300abe3d244c4653fa2002babcf4f3316c6c2c3434b212c9f557
+  default=reject o1=reject OK
+  encode: source rejects: index 1: unbounded lower bound fails (PNegInf -> False, :39); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-unreg-bounded-upper  expect=accept artifact=accept
+  why: source accepts: index 1 reads only the lower bound (:33-38): lower 2000 closed with an upper bound
+  arg-sha: f9688f008fb60f5dd05964e956b0d0ee1b195d5cf345e32d50d49d2fe477229e
+  default=accept o1=accept OK
+  encode: source accepts: index 1 reads only the lower bound (:33-38): lower 2000 closed with an upper bound; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-unreg-lower-before-sunset  expect=reject artifact=reject
+  why: source rejects: index 1: lower 0 closed, 0 > 1000 false (:36-38)
+  arg-sha: 9a5d4fc8152ea056662246960ce083fa90497c488cb081f5893db0d69f306154
+  default=reject o1=reject OK
+  encode: source rejects: index 1: lower 0 closed, 0 > 1000 false (:36-38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-deleg-vote-abstain  expect=accept artifact=accept
+  why: source accepts: index 2: DelegVote (index 1) with DRepAlwaysAbstain (index 1) (:69-71, 42-52)
+  arg-sha: d3ae39a34b4a63734513699dce43d8f6ac069b40b33b5e3a04b5c23a4aa7ef08
+  default=accept o1=accept OK
+  encode: source accepts: index 2: DelegVote (index 1) with DRepAlwaysAbstain (index 1) (:69-71, 42-52); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-deleg-vote-no-confidence  expect=reject artifact=reject
+  why: source rejects: index 2: the DRep index is 2, not 1 (:50-51)
+  arg-sha: 4f4ef7af2c84b2c5c2ffb46989015ee6f4a62f28bc732639754c6b86835b83a9
+  default=reject o1=reject OK
+  encode: source rejects: index 2: the DRep index is 2, not 1 (:50-51); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-deleg-vote-drep-credential  expect=reject artifact=reject
+  why: source rejects: index 2: the DRep index is 0, not 1 (:50-51)
+  arg-sha: 0054629138b8bb27133ea32712901674cfd3f07e8fa6e50c998a2715e7bb2475
+  default=reject o1=reject OK
+  encode: source rejects: index 2: the DRep index is 0, not 1 (:50-51); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-deleg-stake-only  expect=reject artifact=reject
+  why: source rejects: index 2: DelegStake has delegatee index 0, not 1 (:46-47,53)
+  arg-sha: 9214140f95b76ae2987989d9e995a2c6ed4acb5d8186acc3974a142f7c91d25c
+  default=reject o1=reject OK
+  encode: source rejects: index 2: DelegStake has delegatee index 0, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-deleg-stake-vote-abstain  expect=reject artifact=reject
+  why: source rejects: index 2: DelegStakeVote has delegatee index 2, not 1 (:46-47,53)
+  arg-sha: 18f000234b53dc1577cc5b58a4c9ecb88edea91207fe1799fa2a256e1e6b2b99
+  default=reject o1=reject OK
+  encode: source rejects: index 2: DelegStakeVote has delegatee index 2, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-regdeleg-vote-abstain  expect=accept artifact=accept
+  why: source accepts: index 3: DelegVote with DRepAlwaysAbstain (:73-75, 42-52)
+  arg-sha: d31eab1d97c8dcdb307ab67872935d961c65928d569a324bf262a0209da0b661
+  default=accept o1=accept OK
+  encode: source accepts: index 3: DelegVote with DRepAlwaysAbstain (:73-75, 42-52); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-regdeleg-vote-no-confidence  expect=reject artifact=reject
+  why: source rejects: index 3: the DRep index is 2 (:50-51)
+  arg-sha: fa64c6c8683ce6cafd38f07ccfd5c61ee931e14724df96a44005814dfc9e0b71
+  default=reject o1=reject OK
+  encode: source rejects: index 3: the DRep index is 2 (:50-51); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-regdeleg-stake-vote-abstain  expect=reject artifact=reject
+  why: source rejects: index 3: delegatee index 2, not 1 (:46-47,53)
+  arg-sha: 653787e78ccf19626ef55b6371873fb4be8d7c5740a34fc20a1b3957d6cfceb7
+  default=reject o1=reject OK
+  encode: source rejects: index 3: delegatee index 2, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-regdeleg-stake-only  expect=reject artifact=reject
+  why: source rejects: index 3: delegatee index 0, not 1 (:46-47,53)
+  arg-sha: 17e172a8b6161590646fb9fbc442921a5d4481f25848b597289ed30156599d09
+  default=reject o1=reject OK
+  encode: source rejects: index 3: delegatee index 0, not 1 (:46-47,53); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-cert-unreg-deleg  expect=reject artifact=reject
+  why: source rejects: index 4 is not 0-3: the fallthrough is False (:77)
+  arg-sha: ced5fc4013d54b2a5af7976fe4981036c04eb621584c1ee428f9280c2ecdf828
+  default=reject o1=reject OK
+  encode: source rejects: index 4 is not 0-3: the fallthrough is False (:77); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-cert-reg-drep  expect=reject artifact=reject
+  why: source rejects: index 5 is not 0-3 (:77)
+  arg-sha: a5bb6c70de331daa58b2065995a4ad7f1c7a9b5176e58c64729b2b42b760630a
+  default=reject o1=reject OK
+  encode: source rejects: index 5 is not 0-3 (:77); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-cert-auth-hot  expect=reject artifact=reject
+  why: source rejects: index 9 is not 0-3 (:77)
+  arg-sha: 8c454e00263d125252934e69a7f2463d6273423ef7397d5d8addcae5d89fb4ff
+  default=reject o1=reject OK
+  encode: source rejects: index 9 is not 0-3 (:77); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-scriptinfo-cert-not-in-list  expect=accept artifact=accept
+  why: source accepts: the validator reads the certificate carried by the ScriptInfo (certData, :88-89), not the Tx list: a registration ScriptInfo certificate accepts although the list is empty
+  arg-sha: f8bc9ef4e8e6d73f4dea23b2f5811fa01136c1276c26a0a712f7b30691d897bd
+  default=accept o1=accept OK
+  encode: source accepts: the validator reads the certificate carried by the ScriptInfo (certData, :88-89), not the Tx list: a registration ScriptInfo certificate accepts although the list is empty; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-scriptinfo-cert-differs-from-list  expect=reject artifact=reject
+  why: source rejects: the ScriptInfo certificate is a non-abstain delegation (:89,69-71) although the list entry is a registration; the source judges certData
+  arg-sha: 7707f078845737e73e048b9642e4a0fce9c8c902790435c96e1623fa9a7a1fed
+  default=reject o1=reject OK
+  encode: source rejects: the ScriptInfo certificate is a non-abstain delegation (:89,69-71) although the list entry is a registration; the source judges certData; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-scriptinfo-index-ignored  expect=accept artifact=accept
+  why: source accepts: the ScriptInfo index (_idx, :88) is not read: an index outside the list still accepts a registration
+  arg-sha: e8c116f04b60f44c216679c1b75176e01090b47062aee77af67bce7fd37ab7ce
+  default=accept o1=accept OK
+  encode: source accepts: the ScriptInfo index (_idx, :88) is not read: an index outside the list still accepts a registration; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-scriptinfo-cert-not-constr  expect=reject artifact=reject
+  why: source rejects: pasConstr on a non-constructor certificate fails (:61)
+  arg-sha: c7141f06d28a49d87f73df44ffed549ce9b619c3c5c26cfef62cf972784dc722
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: source rejects: pasConstr on a non-constructor certificate fails (:61); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-spending-purpose-twin  expect=reject artifact=reject
+  why: source rejects: any ScriptInfo other than PCertifyingScript perrors (:90)
+  arg-sha: f5f0ee5363f0849891caefdacb5f59c321dff7314243b6a80246fa5751500588
+  default=reject o1=reject OK
+  encode: source rejects: any ScriptInfo other than PCertifyingScript perrors (:90); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: source rejects: any ScriptInfo other than PCertifyingScript perrors (:90)
+  arg-sha: f0a8eefce3e17a2acd043f5e85a1377fae8221cf6bfbaae062865fd7b6ac05ee
+  default=reject o1=reject OK
+  encode: source rejects: any ScriptInfo other than PCertifyingScript perrors (:90); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-rewarding-purpose-twin  expect=reject artifact=reject
+  why: source rejects: any ScriptInfo other than PCertifyingScript perrors (:90)
+  arg-sha: 7618588b1279f46108738ee00fecd3a7bd7e6f54d70e6f1112d927f2f86aa16a
+  default=reject o1=reject OK
+  encode: source rejects: any ScriptInfo other than PCertifyingScript perrors (:90); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-cert-deleg-extra-cert-field  expect=accept artifact=accept
+  why: source accepts: index 2 with a third field: the source reads only the second field (phead (ptail certFields), Certifying.hs:70-73) and accepts
+  arg-sha: c9785d76030674e150050ace72fa3f8a44e7d551e84079e8b241b8e54f4bd56e
+  default=accept o1=accept OK
+  encode: source accepts: index 2 with a third field: the source reads only the second field (phead (ptail certFields), Certifying.hs:70-73) and accepts; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-cert-deleg-extra-delegatee-field  expect=accept artifact=accept
+  why: source accepts: the delegatee has an extra field: the source reads delegIdx and the head field only (Certifying.hs:42-52) and accepts
+  arg-sha: 53620c75919e6824c560a06ff27c4a6d446b8b34ff2f2d1663e3cac5b63009ea
+  default=accept o1=accept OK
+  encode: source accepts: the delegatee has an extra field: the source reads delegIdx and the head field only (Certifying.hs:42-52) and accepts; def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row acc-cert-registration-fields-ignored  expect=accept artifact=accept
+  why: source accepts: index 0 accepts outright whatever the fields are (Certifying.hs:66)
+  arg-sha: d609b5fb0c9275ec1714e600e8f8dff1c9300c644e673c187479754639b91efe
+  default=accept o1=accept OK
+  encode: source accepts: index 0 accepts outright whatever the fields are (Certifying.hs:66); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row rej-cert-deleg-missing-second-field  expect=reject artifact=reject
+  why: source rejects: index 2 with no second field: phead (ptail certFields) fails on the empty tail (Certifying.hs:70-73)
+  arg-sha: 443330a997ea5c054e4d13ae3cf59e3513dc393a550dde872c0c1a78624e63ab
+  default=reject o1=reject OK
+  encode: source rejects: index 2 with no second field: phead (ptail certFields) fails on the empty tail (Certifying.hs:70-73); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row inst500-acc-unreg-closed-600  expect=accept artifact=accept
+  why: source accepts: expiration 500: a closed lower bound 600 is above it, time > threshold (Certifying.hs:38)
+  arg-sha: a1986102132418bbdf93b1c5ca49181c6bf5ab85a0bcc89fcb57ad5ba8ca6c0e
+  default=accept o1=accept OK
+  encode: source accepts: expiration 500: a closed lower bound 600 is above it, time > threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row inst500-rej-unreg-closed-500  expect=reject artifact=reject
+  why: source rejects: expiration 500: a closed lower bound equal to it fails time > threshold (Certifying.hs:38)
+  arg-sha: 92699a3f0830605adb15e9a9627b837ffd35c095a7ed80408c0a36484ea91e8f
+  default=reject o1=reject OK
+  encode: source rejects: expiration 500: a closed lower bound equal to it fails time > threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row inst500-acc-unreg-open-500  expect=accept artifact=accept
+  why: source accepts: expiration 500: an open lower bound equal to it passes time >= threshold (Certifying.hs:38)
+  arg-sha: 373a37508b304dec00defd64cc047a0c5d2900b3ca62a1f163655706d6d71702
+  default=accept o1=accept OK
+  encode: source accepts: expiration 500: an open lower bound equal to it passes time >= threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row instneg-acc-unreg-closed-0  expect=accept artifact=accept
+  why: source accepts: expiration -5: a closed lower bound 0 is above it, time > threshold (Certifying.hs:38)
+  arg-sha: 9a5d4fc8152ea056662246960ce083fa90497c488cb081f5893db0d69f306154
+  default=accept o1=accept OK
+  encode: source accepts: expiration -5: a closed lower bound 0 is above it, time > threshold (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+row instneg-rej-unreg-closed-minus-9  expect=reject artifact=reject
+  why: source rejects: expiration -5: a closed lower bound -9 is below it, time > threshold fails (Certifying.hs:38)
+  arg-sha: edeca7f1fa21e93dec4332c20f0f411de361c6b9b2681dfcd6805a0fac5aae0b
+  default=reject o1=reject OK
+  encode: source rejects: expiration -5: a closed lower bound -9 is below it, time > threshold fails (Certifying.hs:38); def: mkCertifyingValidator :: Term s (PData :--> PScriptContext :--> PUnit) with the PCertifyingScript certificate Data dispatched by constructor index (Certifying.hs:83-90)
+rows_tested=39 accepts_matched=17 rejects_matched=22
 
 RESULT: CLAIM-VERIFIED

@@ -28,9 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 0
-- Wave 3a battery: 50-row, 29 original accepts, 21 original rejects, 27 MATCH + 23 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-112-opshin-example-vesting.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen w3d3c2 karda exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 continuation 2 battery: 50-row, 29 original accepts, 21 original rejects, 50 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-112-opshin-example-vesting.log). Rows: 50 tested. Example accept row own:can-open-lower-D (open lower bound at the deadline); example reject row own:can-open-lower-D-minus-1.
 
 ## pascard
 

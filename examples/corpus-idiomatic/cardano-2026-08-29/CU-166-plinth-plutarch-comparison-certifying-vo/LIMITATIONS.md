@@ -33,16 +33,10 @@ Lane uncertainties for the reviewer: 1) REDEEMER OF SCRIPT-CONTEXT as the VALIDA
 
 ## karda
 
-- No certifying combinator on the locked surface (KRD-15(2)) — no entry registered (KRD-17 no-export); the artifact deploys nothing on-chain.
-- ScriptInfo/PCertifyingScript access (:86-90) and the four-way certificate constr-index dispatch (:62-77) are unspellable — recorded (KRD-15(4)/(6)).
-- Registration arm's unconditional accept (:66, KRD-15(8), CU-162 precedent) and the reject fall-through (:77) are recorded, not rendered.
-- pisDelegateToAbstain's constructor-index inspections and positional field traversal (:42-53, :70/:74) are recorded; only the conjoined equality decision is rendered over relocated tags.
-- PPosInf validity lower bound: source accepts (:40), locked view rejects on access — artifact stronger on that class; PNegInf (:39): both reject.
-- expiration has no locked destination — named contract parameter only (KRD-19(3) datum relocation unavailable on a non-spending path); no identity literals involved, so no placeholder question arises.
-- Syntax route not run (ask prohibits parsers/builds) — locked-form artifact is accepted-pending-route (checklist A6), controller verifies.
-- Plinth twin CertifyingPlinth.hs (sha256 aa4f39ee…, hashed this session) is cited for constructor names/helper semantics only; the row-pinned Plutarch source alone is translated.
-
-Lane uncertainties for the reviewer: 1) Novelty disclosed in-artifact for reviewer: the entirelyAfter kernel takes tx and reads the documented tx[`validity;`from] view — no accepted karda kernel has taken tx before (attested tx-lambdas are combinator policies, e.g. CU-020's validateSpend). The CU-089 bounds-by-parameter alternative was declined because it would record a KRD-15-sanctioned view as a gap; it is offered in-artifact as a reviewer fallback leaving the decision and net relation unchanged. 2) pisEntirelyAfter is the repo's own helper, not one of KRD-16's two pinned library helpers; its closure branch (Certifying.hs:38, twin :43-44) is arm-for-arm the vodka derivation, so the strict > spelling was applied — the reviewer may want this recorded as added KRD-16 grounds. 3) Syntax check NOT run (ask prohibits parsers/builds); accepted-pending-route per the style-guide verification note/A6 — the campaign-base route rejects locked forms; controller verifies at the integration gate. 4) Only the .karda file is mine; the .abas/.cabol/.clog/.pascard in the unit dir are sibling lanes' concurrent outputs.
+- Wave 3d-3 continuation 2 (FAITHFUL, 2026-12-08): `PlutusV3.certifying[`data; cert]` with the sunset expiration as `PlutusV3.param[`int]` (Certifying.hs:83-85), bound per deployment by a `--params` sidecar (the old hard-coded 1000 literal is retired). Only a CertifyingScript ScriptInfo is judged; any other purpose rejects (perror, line 90; rows rej-spending-purpose-twin, rej-minting-purpose-twin, rej-rewarding-purpose-twin).
+- The ScriptInfo's own certificate (certData, lines 88-89) is dispatched by constructor index, never the transaction's certificate list (rows acc-scriptinfo-cert-not-in-list, rej-scriptinfo-cert-differs-from-list, acc-scriptinfo-index-ignored). Index 0 accepts outright (row acc-registration); index 1 needs the RAW lower bound entirely after the expiration (closed `t > expiration`, open `t >= expiration`, negative infinity False, positive infinity True: rows acc-unreg-after-sunset-closed, rej-unreg-at-sunset-closed, acc-unreg-open-lower-at-sunset, acc-unreg-posinf-lower, rej-unreg-neginf-lower); indexes 2 and 3 need a vote delegatee (index 1) whose DRep has index 1 (rows acc-deleg-vote-abstain, acc-regdeleg-vote-abstain, rej-deleg-vote-no-confidence, rej-deleg-stake-only); every other index rejects (rows rej-cert-unreg-deleg, rej-cert-reg-drep, rej-cert-auth-hot).
+- The certificate fields are read by position through `unConstrFields` and `unConstrTag` with no arity check, as the source does (Certifying.hs:61, 70-73): an extra certificate or delegatee field is accepted where the source accepts it (rows acc-cert-deleg-extra-cert-field, acc-cert-deleg-extra-delegatee-field, acc-cert-registration-fields-ignored) and a missing second field rejects like `phead` of an empty tail (row rej-cert-deleg-missing-second-field). The validity interval is decoded strictly as the ledger builds it.
+- 39-row battery over three deployment instances (expiration 1000 default sidecar, 500 sidecar, -5 sidecar: rows inst500-acc-unreg-closed-600, inst500-rej-unreg-closed-500, inst500-acc-unreg-open-500, instneg-acc-unreg-closed-0, instneg-rej-unreg-closed-minus-9), 17 original accepts, 22 original rejects, 39 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc. Rows: 39 tested.
 
 ## cardalog
 
@@ -58,26 +52,6 @@ Lane uncertainties for the reviewer: 1) Novelty disclosed in-artifact for review
 - Accepted-pending-route per A6: locked-form artifact; no parser/build/compiler run in this lane (work-order prohibition) — controller verifies.
 
 Lane uncertainties for the reviewer: 1. Reviewer token queued per CLG-19.1; senior review pending, never self-accepted. 2. CU-166 unit directory did not exist; this lane created it with the cardalog artifact only — SOURCE.md/LIMITATIONS.md/VERIFICATION.md assembly is controller-owned (CU-164 layout); sibling language lanes may land later. 3. Lane id written w5-cu-166-cardalog following the same-day same-repo sibling CU-162; CLG-19.2 spells wave-<unit-slug>-cardalog — controller may normalize across the wave. 4. Scalus sibling citations (TxCert/Delegatee/DRep enum indices, Contexts.scala:184-194/136-139/87-90, sha256 4a55e6c7… recomputed this session) are off-surface facts used only to name the raw indices the source dispatches on. 5. Check route NOT run — work order forbids parsers/builds/compilers; accepted-pending-route per A6/HARNESS baseline 2026-09-22; controller verifies.
-
-## karda — R1 K1 residual disposition (2026-10-07, lane K1)
-
-- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
-  the module span ("this artifact applies none") — and the refusal is CORRECT
-  under the register: the no-export posture records a gap in LIMITATIONS, it
-  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
-  rewritten to force a route pass.
-- Sharpened blocking form: the CERTIFYING purpose (the source's sole endpoint): no certifying combinator exists (the KRD-15(2) amendment keeps certifying recorded), and registering a spending/rewardingValidator would swap the source's purpose (KRD-03).
-- Unblocks at: R3 purposes (a certifying combinator).
-- Net acceptance relation: no entry is registered — the artifact deploys nothing on-chain; it accepts nothing and rejects nothing.
-- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
-  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
-  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
-  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
-
-## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
-
-- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): the CERTIFYING purpose (the source's sole endpoint): no certifying combinator exists (the KRD-15(2) amendment keeps certifying recorded), and registering a spending/rewardingValidator would swap the source's purpose (KRD-03). Unblocks at R3 purposes (a certifying combinator). R4-P2 parameterization finding: expiration is integer-valued (POSIXTime) and the bullet's own record says 'no identity literals involved' — this is one of exactly two parameters in the karda recorded-gap set the landed KRD-29 channel could carry — but the artifact is a lambda library with no entry: KRD-03/KRD-05 give no certifying endpoint to state, a `params:` block on a no-export module would still refuse (KARD-E2832), and no `tx`-independent consuming body exists for a library lambda. When the certifying combinator lands, entirelyAfter re-expresses with a `params:` block naming `expiration` plus the deployment sidecar.
-- Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
 
 ## r29 (lane 94, ADDENDUM 16)
 - Class: PARTIAL, rows=6 accepts=1/2 rejects=4/4 dflt_o1_agree=True.

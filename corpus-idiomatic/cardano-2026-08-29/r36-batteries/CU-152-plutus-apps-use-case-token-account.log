@@ -1,14 +1,88 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-152-plutus-apps-use-case-token-account.log
 unit: CU-152-plutus-apps-use-case-token-account  corpus-row: CC-0152
-oracle: {"blob_sha": "d4e4fcca2d0a100591d29337be1cf3cc4d1f3768", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend token account (TokenAccount.hs validate :129): whole-input value traversal and multi-asset comparison inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 129, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 129, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "d4e4fcca2d0a100591d29337be1cf3cc4d1f3768", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 33 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 52 backend warnings [BE-UPLC-STRUCT-W]
+row acc-token-in-own-input  expect=accept artifact=accept
+  why: source accepts: valueSpent holds the account token, geq accountToken (TokenAccount.hs:129,125)
+  arg-sha: 85d35c9882a0b658b4efc9488a8b4ead171e5b97fae76ceddb9150c5b6b7b40c
+  default=accept o1=accept OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row acc-token-in-second-input  expect=accept artifact=accept
+  why: source accepts: valueSpent sums every transaction input, the token sits in a wallet input (TokenAccount.hs:129)
+  arg-sha: 6bebfc6e7cc8a942234e2d69fa56aeca791b1296c98658bdcadd1be67f869a72
+  default=accept o1=accept OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row acc-token-qty-3  expect=accept artifact=accept
+  why: source accepts: geq holds for 3 >= 1 (TokenAccount.hs:129)
+  arg-sha: 7421be67a99e4adc12676a2bbc0fe316d6a06f8716eda51c4f6287416a21aa7c
+  default=accept o1=accept OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row acc-token-split-over-inputs  expect=accept artifact=accept
+  why: source accepts: valueSpent adds the token over two inputs, 1 + 1 >= 1 (TokenAccount.hs:129)
+  arg-sha: 46279fe26a5000483d3ceb1132c8c9716a3e7999d3fd5d83654f34355319e86f
+  default=accept o1=accept OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row acc-token-with-other-assets  expect=accept artifact=accept
+  why: source accepts: other assets in valueSpent do not matter to geq (TokenAccount.hs:129)
+  arg-sha: 5d70dfbd989be0d224c2f5530ded837b3893457980035f280959d8cdf192f2bb
+  default=accept o1=accept OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-no-token  expect=reject artifact=reject
+  why: source rejects: valueSpent lacks the account token (TokenAccount.hs:129)
+  arg-sha: 64750937298def523ab030993a31bd2aa2c71f104f0fe9256c23ef59074380b5
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-wrong-token-name  expect=reject artifact=reject
+  why: source rejects: the valueSpent holds the other name, geq fails (TokenAccount.hs:129)
+  arg-sha: e643d4e430f134108887906a979731055868fda032e0e702a9eb3c77efd253bd
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-wrong-currency  expect=reject artifact=reject
+  why: source rejects: the valueSpent holds the same name under another currency, geq fails (TokenAccount.hs:129)
+  arg-sha: ef2db986acd6c2c2e7bc7162a86019498bbb0664c61a384aa5c27b2a769cc8ec
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-token-only-minted  expect=reject artifact=reject
+  why: source rejects: valueSpent counts the inputs only, a mint of the token does not count (TokenAccount.hs:129)
+  arg-sha: 34ce64f231927fb9a0a011d732945d1ac8ee4ba91cdb219f20f112c08619dbc7
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-token-only-in-reference-input  expect=reject artifact=reject
+  why: source rejects: valueSpent folds the spent inputs only, a reference input holding the token does not count (TokenAccount.hs:129)
+  arg-sha: a8d1cb2e9db7993d9991a8d4f0077f9ad13df555a2e8b4b14689d059aba87cdc
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-token-only-in-output  expect=reject artifact=reject
+  why: source rejects: valueSpent is read from the inputs, an output carrying the token does not count (TokenAccount.hs:129)
+  arg-sha: f01634b2256a0f2b64cbed66402945415b0f83efab670d626cc614a3f04c8623
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-nonunit-datum  expect=reject artifact=reject
+  why: source rejects: the datum is not the DatumType TokenAccount (TokenAccount.hs:77-78), an integer datum
+  arg-sha: 5cfc4b71a37bd1a30cec3bde28a6b6cd0cca52053ecc278070ca92b480299112
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses datum I 3; () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-nonunit-redeemer  expect=reject artifact=reject
+  why: source rejects: the redeemer is not the RedeemerType TokenAccount (TokenAccount.hs:77-78), an integer redeemer
+  arg-sha: 271ad0418b4508efefa3d2579b6f2f136f0cf8933e11939d9f77a4627523b735
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses redeemer I 3; () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-redeemer-constr-with-field  expect=reject artifact=reject
+  why: source rejects: the redeemer is not the RedeemerType TokenAccount (TokenAccount.hs:77-78), a constructor with a field
+  arg-sha: 9f99efd86f910706406549837920351ed126fda2bb7d2220b99a415357364ee2
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 0 [I 1]; () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: source rejects: typedValidator is a spending validator only, mkTypedValidatorParam over validate (TokenAccount.hs:131-136); a minting-purpose context
+  arg-sha: 69b3c2be55f320256517f8665a900e23350f09283de4821b4dc796e122c0af31
+  default=reject o1=reject OK
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
+rows_tested=15 accepts_matched=5 rejects_matched=10
 
 RESULT: CLAIM-VERIFIED

@@ -1,14 +1,206 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-107-opshin-example-nft-marketplace-validator.log
 unit: CU-107-opshin-example-nft-marketplace-validator  corpus-row: CC-0107
-oracle: {"blob_sha": "20ad556aa5b41c89f180b66e146ab5d039cc67b6", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "Cancel admits a spend iff the cancel key signs (:43-45); Buy needs seller paid the exact price with spent-outref inline datum (:14-26,:42); converted form refuses instead of shipping the guard-free Buy path", "path": "examples/smart_contracts/nft_marketplace_validator.py", "repo": "OpShin/opshin", "sha256": "fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 105, column 55: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 105, column 55: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "20ad556aa5b41c89f180b66e146ab5d039cc67b6", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/smart_contracts/nft_marketplace_validator.py", "repo": "OpShin/opshin", "sha256": "fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 74 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 124 backend warnings [BE-UPLC-STRUCT-W]
+row acc-buy-honest  expect=accept artifact=accept
+  why: accept: Buy (:41-42); one output at the datum address whose value is data-equal to the price and whose inline datum is data-equal to the spent out-ref (has_valid_payment, :19-25)
+  arg-sha: f63735a6bbb84c01553f9b13080b8ecdc8a1417ce7a42b83c74641396f9562c8
+  default=accept o1=accept OK
+  encode: accept: Buy (:41-42); one output at the datum address whose value is data-equal to the price and whose inline datum is data-equal to the spent out-ref (has_valid_payment, :19-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-payment-among-other-outputs  expect=accept artifact=accept
+  why: accept: the loop scans every output, a qualifying one anywhere returns True (:19-25)
+  arg-sha: 4b9f33eaa6cbaf7939b17ed61f0f6329e323713301fa547553bcc331fd34a0e0
+  default=accept o1=accept OK
+  encode: accept: the loop scans every output, a qualifying one anywhere returns True (:19-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-first-candidate-lacks-link-second-has  expect=accept artifact=accept
+  why: accept: an output with the right address and value but no inline datum does not return; the loop continues to the qualifying one (:20-25)
+  arg-sha: 9b02ebcc40a471e8852c576459b29065c00b781360b56725c1fe85ddae83b042
+  default=accept o1=accept OK
+  encode: accept: an output with the right address and value but no inline datum does not return; the loop continues to the qualifying one (:20-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-first-candidate-wrong-link-second-ok  expect=accept artifact=accept
+  why: accept: an output linked to another out-ref does not return; the next qualifying output does (:20-25)
+  arg-sha: 6ec37f0cb7d82f931823cce5ad88c66fd1f799de3ba560d2550e02d36d73cd10
+  default=accept o1=accept OK
+  encode: accept: an output linked to another out-ref does not return; the next qualifying output does (:20-25); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-first-candidate-wrong-value-second-ok  expect=accept artifact=accept
+  why: accept: an output paying the wrong value is skipped, the next qualifies (:20)
+  arg-sha: 6ab32432eb6abba1bfb83630392b9674490df415f5b39eb32982cacc6cfc6c83
+  default=accept o1=accept OK
+  encode: accept: an output paying the wrong value is skipped, the next qualifies (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-token-price  expect=accept artifact=accept
+  why: accept: the price is a multi-asset Value; the output value must be data-equal to it (:20)
+  arg-sha: 464bce421c10a4a1961f3d96dd9bcd2e96eadf87d1ae51e3d29c78f702c24efe
+  default=accept o1=accept OK
+  encode: accept: the price is a multi-asset Value; the output value must be data-equal to it (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-vendor-with-stake-part  expect=accept artifact=accept
+  why: accept: the whole vendor Address, staking part included, is compared (:20)
+  arg-sha: 7ba1f9e77c50717f22a05af4908e54e9629f4a320a68b5a353e939ccdb266cfd
+  default=accept o1=accept OK
+  encode: accept: the whole vendor Address, staking part included, is compared (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-script-vendor  expect=accept artifact=accept
+  why: accept: the vendor address may be a script address (:20)
+  arg-sha: b854e1d0ee7b16b3efc1149032feec9cf88aab752ed793445b1099589c0ba6ea
+  default=accept o1=accept OK
+  encode: accept: the vendor address may be a script address (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-no-signature-needed  expect=accept artifact=accept
+  why: accept: Buy checks no signatory (:41-42)
+  arg-sha: f63735a6bbb84c01553f9b13080b8ecdc8a1417ce7a42b83c74641396f9562c8
+  default=accept o1=accept OK
+  encode: accept: Buy checks no signatory (:41-42); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-buy-cancel-key-signs-too  expect=accept artifact=accept
+  why: accept: a signature by the cancel key does not affect Buy (:41-42)
+  arg-sha: f743882d61eac327cad16ab6cbb5286de060a42953d44aed202ce6b0e7086472
+  default=accept o1=accept OK
+  encode: accept: a signature by the cancel key does not affect Buy (:41-42); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-no-outputs  expect=reject artifact=reject
+  why: reject: no output at all, has_valid_payment returns False (:26)
+  arg-sha: d73b775a530bc10b97f415ff814319db5821cdbae6d933006e6ac46c670ffba6
+  default=reject o1=reject OK
+  encode: reject: no output at all, has_valid_payment returns False (:26); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-overpay  expect=reject artifact=reject
+  why: reject: equals_data(output.value, price) fails for 5000001 lovelace (:20)
+  arg-sha: ab81085b98714fa01de3ef92baacc6c5493afcf1d357d22f50d1ef47379b6d37
+  default=reject o1=reject OK
+  encode: reject: equals_data(output.value, price) fails for 5000001 lovelace (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-underpay  expect=reject artifact=reject
+  why: reject: 4999999 lovelace differs from the price (:20)
+  arg-sha: 595e7143253a03093d40b0ce4b81949d729ab14536f792bc4add9018e9ab2943
+  default=reject o1=reject OK
+  encode: reject: 4999999 lovelace differs from the price (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-extra-token  expect=reject artifact=reject
+  why: reject: the exact value comparison fails when the output holds an extra token (:20)
+  arg-sha: 75e1c972514ffdc4b27d58a4686185b9f4c39ac51df101e7d9860e88fe71cfc3
+  default=reject o1=reject OK
+  encode: reject: the exact value comparison fails when the output holds an extra token (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-missing-token  expect=reject artifact=reject
+  why: reject: the price carries a token and the output pays only lovelace (:20)
+  arg-sha: 594b0338cf4484cce878ff9add8c76c5accd78d44c12c08022a80707be215856
+  default=reject o1=reject OK
+  encode: reject: the price carries a token and the output pays only lovelace (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-wrong-vendor-key  expect=reject artifact=reject
+  why: reject: the output address is another key (:20)
+  arg-sha: 5d36d9e61fb74a67924aaaf040a835f13c0cf79c87c2c71dd8d1162df9d8ff5d
+  default=reject o1=reject OK
+  encode: reject: the output address is another key (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-vendor-stake-part-differs  expect=reject artifact=reject
+  why: reject: whole-address equality, a staking part the datum does not name makes it differ (:20)
+  arg-sha: de1be19e4539c8a87ef2b98bc80a762a242d79698ee688ffa8e0d1cc268476ae
+  default=reject o1=reject OK
+  encode: reject: whole-address equality, a staking part the datum does not name makes it differ (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-vendor-key-vs-script-same-hash  expect=reject artifact=reject
+  why: reject: a script credential with the vendor hash is not the vendor's key address (:20)
+  arg-sha: 97588092e22aafea34ce443760f49e02ed3a50525571d518a370351da170903f
+  default=reject o1=reject OK
+  encode: reject: a script credential with the vendor hash is not the vendor's key address (:20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-no-datum-on-payment  expect=reject artifact=reject
+  why: reject: the paying output has no datum, not SomeOutputDatum (:22)
+  arg-sha: 6ce052db3057536c2d15df38cf0d46af32151624f6869d213212f28cf8518da2
+  default=reject o1=reject OK
+  encode: reject: the paying output has no datum, not SomeOutputDatum (:22); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-datum-hash-on-payment  expect=reject artifact=reject
+  why: reject: a datum-hash output is not SomeOutputDatum (:22)
+  arg-sha: c0cc77ef3daa490a28d714a679f68bb4a8c9ecdcb031c33300c8118b67e65de1
+  default=reject o1=reject OK
+  encode: reject: a datum-hash output is not SomeOutputDatum (:22); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-datum-other-outref-index  expect=reject artifact=reject
+  why: reject: the inline datum names index 1 of the same txid, not the spent out-ref (:22-24)
+  arg-sha: fb299c1d555c5000b44f07ab04e28d9f96d60b0b48b469a5712c2caa74b1e1fd
+  default=reject o1=reject OK
+  encode: reject: the inline datum names index 1 of the same txid, not the spent out-ref (:22-24); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-datum-other-outref-txid  expect=reject artifact=reject
+  why: reject: the inline datum names another txid (:22-24)
+  arg-sha: 19689537a354c39905b81b832241e6034a5684c06e4edc114815110cf44fda53
+  default=reject o1=reject OK
+  encode: reject: the inline datum names another txid (:22-24); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-datum-not-an-outref  expect=reject artifact=reject
+  why: reject: an inline datum of another shape is not data-equal to the out-ref (:23-24)
+  arg-sha: 31cb2d1c3e53109bc90f6e5c5306e87717e8e6edfc5e5d77f4c64e8e0f289882
+  default=reject o1=reject OK
+  encode: reject: an inline datum of another shape is not data-equal to the out-ref (:23-24); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-price-split-over-two-outputs  expect=reject artifact=reject
+  why: reject: payments are not summed; each output is compared whole (:19-20)
+  arg-sha: a11646c162be6fe1b2e3900ce95acefee573813f36529df4fa5997e030d38ea6
+  default=reject o1=reject OK
+  encode: reject: payments are not summed; each output is compared whole (:19-20); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-buy-cancel-key-signs-but-no-payment  expect=reject artifact=reject
+  why: reject: the cancel key's signature cannot stand in for the payment on the Buy branch (:41-42)
+  arg-sha: f2c4421b3ed1e50da875f3b9696bc7290108a16fa95795e6f1b25a70a70f3e50
+  default=reject o1=reject OK
+  encode: reject: the cancel key's signature cannot stand in for the payment on the Buy branch (:41-42); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-cancel-signed  expect=accept artifact=accept
+  why: accept: Cancel (:43-45); the cancel key is among the signatories
+  arg-sha: 4c81a72c9c1a741b18f825e7337a1ec9faf90a58dbe7eda0237df2ee14cb6a63
+  default=accept o1=accept OK
+  encode: accept: Cancel (:43-45); the cancel key is among the signatories; def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-cancel-among-several-signers  expect=accept artifact=accept
+  why: accept: any signatory list containing the cancel key (:44)
+  arg-sha: 537ff861f9a35f9ecc8c77896d7613d5720960c84303e56b9ca81cc3462fdd7e
+  default=accept o1=accept OK
+  encode: accept: any signatory list containing the cancel key (:44); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-cancel-needs-no-payment  expect=accept artifact=accept
+  why: accept: Cancel reads no output (:43-45)
+  arg-sha: ace5e0657bbd6a8ca00b1c0aac7c982d463d14ac279143c3ffe627c77281335a
+  default=accept o1=accept OK
+  encode: accept: Cancel reads no output (:43-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row acc-cancel-with-payment-too  expect=accept artifact=accept
+  why: accept: a payment present does not matter on Cancel (:43-45)
+  arg-sha: adb1fb42956e8294d46d7a3b528a70dae516d3f6364ef568b43f207b32fd7a9f
+  default=accept o1=accept OK
+  encode: accept: a payment present does not matter on Cancel (:43-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-cancel-unsigned  expect=reject artifact=reject
+  why: reject: no signatory, cancel_key in tx.signatories is False (:44-45)
+  arg-sha: d24d1530df5a246cee0dcfcbdbd6a4d210b747c7e5a8882dd6509a83dc33de8d
+  default=reject o1=reject OK
+  encode: reject: no signatory, cancel_key in tx.signatories is False (:44-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-cancel-vendor-signs-not-cancel-key  expect=reject artifact=reject
+  why: reject: the vendor's key is not the cancel key (:44-45)
+  arg-sha: 07c8300314c788e1f84a35d4ffa4155bfe576f5ef7b18d93cfff4226ac3658a5
+  default=reject o1=reject OK
+  encode: reject: the vendor's key is not the cancel key (:44-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-cancel-other-signer  expect=reject artifact=reject
+  why: reject: a stranger's signature (:44-45)
+  arg-sha: e2ae93c47aeed7abf2724876064d20047fe0a9c0e9407d12aeacc256def18433
+  default=reject o1=reject OK
+  encode: reject: a stranger's signature (:44-45); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-redeemer-two  expect=reject artifact=reject
+  why: reject: neither Buy (0) nor Cancel (1), assert False 'Invalid redeemer' (:46-47)
+  arg-sha: fe3083883204d88ccabc85309d003ff33bf6f7f15c7af25cfcfcf7b18f2fb900
+  default=reject o1=reject OK
+  encode: reject: neither Buy (0) nor Cancel (1), assert False 'Invalid redeemer' (:46-47); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-redeemer-negative  expect=reject artifact=reject
+  why: reject: -1 matches neither constant (:46-47)
+  arg-sha: ac557642739df52058e5208eb912449a0da0d43e7d4a16267ce2440bb9ae6173
+  default=reject o1=reject OK
+  encode: reject: -1 matches neither constant (:46-47); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-redeemer-constr-not-int  expect=reject artifact=reject
+  why: reject: the redeemer is a data Integer; Constr 0 [] cannot be unIData'd (:38)
+  arg-sha: 54560e127f53ac8de3d1277fd00bf2ed31f009240153cf4a07d1d614944e968f
+  default=reject o1=reject OK
+  encode: reject: the redeemer is a data Integer; Constr 0 [] cannot be unIData'd (:38); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-redeemer-bytes  expect=reject artifact=reject
+  why: reject: a ByteString redeemer is not an Integer (:38)
+  arg-sha: b48dee7d4de8d6091c1db6bd3c9717deaa430ea0076a7b337a9124fa32e09c04
+  default=reject o1=reject OK
+  encode: reject: a ByteString redeemer is not an Integer (:38); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-datum-two-items  expect=reject artifact=reject
+  why: reject: the three-item tuple unpack needs the cancel key (:39)
+  arg-sha: db84f714385430f42df7bed29532a5a5253cf550e5d681c602fa40578ac462b0
+  default=reject o1=reject OK
+  encode: reject: the three-item tuple unpack needs the cancel key (:39); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-datum-constr-not-list  expect=reject artifact=reject
+  why: reject: the Tuple datum is a list; a Constr cannot be unListData'd (:37)
+  arg-sha: e8f63ad4aaad5c15cb1e6fa7cbad92d7a3a362df4bfc25c96b62b4ac88197694
+  default=reject o1=reject OK
+  encode: reject: the Tuple datum is a list; a Constr cannot be unListData'd (:37); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: reject: purpose is not Spending, assert False 'Invalid purpose' (:32-35)
+  arg-sha: 3862779225aa4e0dc9f57242b6c709f8c1c42165900657553939434e74726712
+  default=reject o1=reject OK
+  encode: reject: purpose is not Spending, assert False 'Invalid purpose' (:32-35); def: NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash] and NftMarketplaceRedeemer = int (nft_marketplace_validator.py:7-11)
+rows_tested=39 accepts_matched=14 rejects_matched=25
 
 RESULT: CLAIM-VERIFIED

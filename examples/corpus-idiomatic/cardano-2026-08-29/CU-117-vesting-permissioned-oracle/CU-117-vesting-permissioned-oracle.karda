@@ -7,113 +7,61 @@
 / license: unknown
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-117-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the source-signed Refund the source accepts
-/ (value-proven: r34 battery CU-117-vesting-permissioned-oracle.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface: output/reference-input/datum traversal (fee output, oracle ref datum) has no
-/ sanctioned spelling, so the unit refuses instead of shipping: the honest
-/ guard below spells the source check, but the operand is inexpressible, so
-/ `karda check` and `karda compile` (default and -O1) refuse with the located
-/ KARD-E2905 unknown-function diagnostic and no artifact is written.
-/ Battery refs: r34 battery CU-117-vesting-permissioned-oracle.prefail (gap proof vs the pre-gap form) and
-/ CU-117-vesting-permissioned-oracle.json (refusal, CLAIM-VERIFIED).
-
-/ Vesting with a permissioned oracle fee (cardano-apexpool
-/ opshin-smart-contract-examples, vesting_oracle_fee/vesting,
-/ validator), translated onto the locked Karda surface. The spending
-/ datum VestingParams (contract.py:4-22) carries the source -- who
-/ may reclaim the UTxO anytime -- the beneficiary, who may claim
-/ after the deadline, the fee address and fee, the deadline, and the
-/ oracle info limit. The redeemer is Claim (constructor 0) or Refund
-/ (constructor 1) (contract.py:39-48): Claim requires the
-/ beneficiary's signature (61-63), the whole validity range at or
-/ after the deadline (64-66, opshin contains(make_from(d), r)), a
-/ payment of at least fee to fee_address among the transaction
-/ outputs (70-78), and a reference input whose script-less output
-/ carries a PublishParams datum with info > limit (82-91); Refund
-/ requires the source's signature alone (92-93).
-/
-/ Mapping: the spending purpose, the raw ScriptContext decode, the
-/ required-Just datum handling, and the Boolean-to-Unit conversion
-/ are boundary work the spendingValidator combinator owns (purpose
-/ stated at the call site). The redeemer stays at the boundary as
-/ raw unused Data: no redeemer reaches the locked policy
-/ (KRD-15(4)), so the Claim/Refund dispatch, the "Wrong redeemer"
-/ else arm (95 -- unreachable in opshin's decoded Union), and the
-/ refund gate have no policy-level translation.
-/
-/ Inexpressible legs, recorded not silenced: the fee leg needs the
-/ TxInfo outputs view, output payment-credential resolution, and the
-/ lovelace lookup in a value (contract.py:73,75); the oracle leg
-/ needs the reference-inputs view, reference-script and output-datum
-/ inspection, and a second datum decode (PublishParams,
-/ contract.py:25-36). No TxInfo view beyond signatories and the
-/ validity start is sanctioned on the locked surface
-/ (KRD-15(5)/(6)). The beneficiary-signature and deadline gates are
-/ individually spellable -- membership over the complete checked
-/ signatory list, and the deadline gate the source's opshin
-/ contains(make_from(d), r) helper pins as INCLUSIVE, i.e.
-/ tx[`validity;`from] >= datum`deadline over the documented
-/ effective finite lower-bound view (closed t -> t, open t -> t+1,
-/ infinite bounds reject; KRD-16, the CU-112 opshin precedent) --
-/ but enforcing them without the fee and oracle cores admits
-/ source-rejected spends (a beneficiary-signed post-deadline claim
-/ paying no fee, refused by the source with "Fee too small!" /
-/ "Claim condition not met!"), so none is enforced: the policy fails
-/ closed and never admits (KRD-17(b); the CU-017/CU-040/CU-042 karda
-/ posture).
-/
-/ Net acceptance relation against the source: strictly stronger --
-/ this artifact rejects every transaction; it accepts nothing the
-/ source accepts (neither claim nor source-signed refund) and
-/ nothing it rejects.
-/
-/ VestingDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1; this
-/ unit's shape carries the source's six VestingParams fields)
-/ declares VestingDatum as constrType tag 0 with the fields source
-/ and beneficiary (PlutusV3.PubKeyHash), fee_address (the source's
-/ bytes, role-mapped to the 28-byte payment-key-hash credential it
-/ is compared against, contract.py:73), fee and limit
-/ (arbitrary-precision integers, the source's int), and deadline
-/ (PlutusV3.POSIXTime), in the source field order
-/ (contract.py:17-22). Only the PubKeyHash and POSIXTime field
-/ spellings are attested on the locked contract; the bare-integer
-/ spelling is owned by the module record (the adjudicated
-/ CU-144/CU-019 convention) and is a recorded gap. None of
-/ fee_address, fee, or limit is read by the policy (their gates are
-/ fail-closed), so no unattested spelling enters artifact code.
-
-imports:`PlutusV3`VestingDatumV1;
-
-/ Pure business logic receives checked TxInfo and VestingDatum values.
-vestingLogic:{[tx;datum]
-  / Source obligations in claim order (contract.py:56-91), none
-  / reachable on this surface: beneficiary signature ("Collect
-  / signature missing!"); whole validity range at or after the
-  / deadline, opshin contains inclusive ("TX submitted too
-  / early!"); an output paying at least fee to fee_address ("Fee
-  / address not found in outputs!", "Fee too small!"); a
-  / script-less reference input carrying a PublishParams datum
-  / with info > limit ("Claim condition not met!"). The refund
-  / path (92-93) needs the redeemer, which never reaches the
-  / policy. No admissible input can be verified without the fee
-  / and oracle cores, so admit nothing.
-  require["claim pays the fee and checks the oracle (recorded gap: no output/reference-input traversal)";
-    VestingClaimFeeAndOracle[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type. The source's Claim|Refund redeemer stays at the
-/ boundary.
-compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
-  vestingLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Vesting with a permissioned oracle (cardano-apexpool/opshin-smart-contract-
+/ examples, vesting_oracle_fee/vesting/contract.py) on the open-world surface:
+/ PlutusV3.spending[`data; `data; vest]. The datum (VestingParams: source,
+/ beneficiary, fee_address, fee, deadline, limit, :4-22) and the redeemer
+/ (ClaimRedeemer = Constr 0, RefundRedeemer = Constr 1, :39-48) are read as raw
+/ Data the way the source's positional casts read them (type_impls.py:596-611):
+/ the redeemer by its constructor tag only (unConstrTag), the datum fields by
+/ position only when the arm reads them, with no tag check and no arity check.
+/ REFUND (tag 1, :92-93): the source key (field 0, bytes) is among the
+/ signatories; no other field is read.
+/ CLAIM (tag 0, :56-91): the beneficiary (field 1) signed; the validity range
+/ is contained in make_from(deadline) (field 4), read from the raw interval
+/ (tx.validity): NegInf rejects, PosInf is accepted, a Finite lower bound t is
+/ accepted if and only if t >= deadline for a closed and an open bound (the
+/ source compares the raw limits, interval.py:46-83); some output pays the fee
+/ address (field 2 equals the payment credential hash of an output, key or
+/ script credential alike) at least `fee` lovelace (field 3, :70-78); some
+/ reference input without a reference script (tx.ref.rscript) and with an
+/ inline datum (tx.ref.dkind) has an integer third field (info) above `limit`
+/ (field 5, :82-91). A qualifying reference input whose datum has no integer
+/ third field aborts the read and rejects, exactly as the source's positional
+/ read does; reference inputs with a script, a datum hash or no datum are
+/ skipped before their datum is read.
+/ Any other redeemer tag or a non-constructor redeemer rejects (:94-95), as do
+/ other purposes and a spend without a datum (:51-55).
+/ Not battery-witnessed and not claimed: a Claim or Refund redeemer carrying
+/ fields (the source's isinstance reads the tag only) and an own TxOutRef
+/ absent from the inputs; the datum is read from the ScriptInfo.
+/ Claim: FAITHFUL (44-row battery: 19 original accepts, 25 original rejects,
+/ 44 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+imports:`PlutusV3;
+credHash: {[a] PlutusV3.unB[(PlutusV3.unConstrFields[(PlutusV3.unConstrFields[a]) @ 0]) @ 0]};
+oracleInfo: {[dd] PlutusV3.unI[(PlutusV3.unConstrFields[dd]) @ 2]};
+vest: {[tx;d;r;own]
+  rt: PlutusV3.unConstrTag[r];
+  fs: PlutusV3.unConstrFields[d];
+  $[rt = 1;
+    (tx.sigs ? PlutusV3.unB[fs @ 0]) < #tx.sigs;
+  $[rt = 0;
+    [ ben: PlutusV3.unB[fs @ 1];
+      fa:  PlutusV3.unB[fs @ 2];
+      fee: PlutusV3.unI[fs @ 3];
+      dl:  PlutusV3.unI[fs @ 4];
+      lim: PlutusV3.unI[fs @ 5];
+      ext: (PlutusV3.unConstrFields[(PlutusV3.unConstrFields[tx.validity]) @ 0]) @ 0;
+      tg:  PlutusV3.unConstrTag[ext];
+      timeOk: $[tg = 2; 1b; $[tg = 1; (PlutusV3.unI[(PlutusV3.unConstrFields[ext]) @ 0]) >= dl; 0b]];
+      hs:   credHash ' tx.out.addr;
+      feeN: +/ (hs = fa) * (tx.out.lovelace >= fee);
+      info: oracleInfo ' tx.ref.datum;
+      orN:  +/ (tx.ref.rscript = 0x) * (tx.ref.dkind = 2) * (info > lim);
+      ((tx.sigs ? ben) < #tx.sigs) & timeOk & (feeN > 0) & (orN > 0) ];
+    0b]]};
+validator: PlutusV3.spending[`data; `data; vest];
+PlutusV3.export[`validator; validator];

@@ -28,10 +28,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 133, column 5-line 133, column 38: unknown function `AuctionSettlementOutputsPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the frozen `karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 continuation 2 battery: 53-row battery: 15 original accepts, 38 original rejects, 53 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-123-plinth-template-auction.log). Rows: 53 tested. Example accept row acc-newbid-outbid-with-refund; example reject row rej-newbid-too-late-open.
+- (retired form, superseded w3d3c2) The prior located refusal gap is retired.
 
 ## pascard
 

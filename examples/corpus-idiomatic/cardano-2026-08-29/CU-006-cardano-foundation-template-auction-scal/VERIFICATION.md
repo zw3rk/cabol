@@ -28,12 +28,9 @@
 
 ## karda
 
-- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[`data; Act; logic]` over the source's Datum and Action records; the v0.1.0 `PlutusV3.anyValidator` route and its KARD-E2905 refusal no longer exist, and this artifact replaces them.
-- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 0
-- Wave 3a battery: 76-row, 18 original accepts, 58 original rejects, 63 MATCH + 13 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-006-cardano-foundation-template-auction-scal.log). Rows cover every Bid, End (no bidder and winner), Start-in-spend, mint and burn path of the source.
-- The 13 disclosed DIFFs: 11 fail-closed (winner settlements x3, ScriptInfo datum absent x2, second candidate for one indexed element x4, mint purpose x2) and 2 wrong-accepts (the no-bid End with a second token of the auction policy in the seller output or the spent input). See LIMITATIONS.md for each.
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen `karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 100-row, 21 original accepts, 79 original rejects, 100 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-006-cardano-foundation-template-auction-scal.log). Example accept row end-win-settles; example reject row bid-output-index-points-at-refund.
 
 ## pascard
 

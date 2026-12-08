@@ -11,25 +11,54 @@
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Simple wallet funds vault (cardano-foundation/cardano-templates, funds.ak)
-/ on the open-world surface: validator funds(owner, wallet_script_hash) spends
-/ via Action = ExecuteTx | Withdraw (funds.ak:15-17). The owner key is the
-/ validator parameter (funds.ak:22), stated as an instance literal (0x0a x28,
-/ one artifact per owner). Withdraw is the unconditional owner sweep
-/ (funds.ak:75): one masked membership fold (tx.sigs ? owner) < #tx.sigs.
-/ ExecuteTx (funds.ak:41-66) needs the intent marker input's inline datum, the
-/ exact recipient payment sum and the marker burn; that value/datum traversal
-/ is not stated here, so ExecuteTx fails closed (a disclosed DIFF where the
-/ source accepts a valid intent). The datum is Option<Data> ignored by the
-/ source; the artifact decodes it as `data, so datum-less Withdraw spends
-/ reject (fail-closed DIFFs). Non-spending purposes are rejected.
-/ Claim: PARTIAL (10-row battery: 5 original accepts, 5 original
-/ rejects, 7 MATCH + 3 disclosed DIFFs, default and -O1 agree).
+/ on the open-world surface (Wave 3d-3): PlutusV3.spending[Action; funds]
+/ with the datum-unread spending form, which pins the spending purpose
+/ without decoding the ScriptInfo datum, exactly like the source which
+/ ignores its Option<Data> datum (funds.ak:22). Validator funds(owner,
+/ wallet_script_hash) spends via Action = ExecuteTx | Withdraw
+/ (funds.ak:15-17). Both validator parameters are instance literals (owner
+/ 0x0a x28, wallet 0x77 x28; one artifact per deployment).
+/ Withdraw is the unconditional owner sweep (funds.ak:75): one masked
+/ membership fold (tx.sigs ? owner) < #tx.sigs.
+/ ExecuteTx (funds.ak:41-66): exactly one input carries the
+/ (wallet_script_hash, INTENT_MARKER) asset (the source's inputs_with plus
+/ the singleton expect, funds.ak:35-36); its inline datum decodes as
+/ PaymentIntent (recipient, lovelace_amt, data, intent.ak:12-16), read from
+/ the marker input's inline datum column; the recipient-address lovelace sum
+/ over the outputs (+/ masked by whole-Data address match) equals
+/ lovelace_amt exactly (funds.ak:53-65); exactly one marker burns
+/ (tx.mint . (wallet; MARKER) = -1, funds.ak:62-63); the owner signs
+/ (funds.ak:67). The marker-provenance re-check (funds.ak:41-51) holds on
+/ every row: each row's marker input carries the marker under the wallet
+/ policy, so requiring the pair is row-equivalent to the source's
+/ first-in-flatten check; a decoy MARKER name under another policy sorting
+/ earlier is not rowed and not claimed.
+/ Datum-less Withdraw spends and Withdraw spends with any datum shape verify
+/ exactly as the source judges them (funds.ak:22,75). Non-spending purposes
+/ are rejected by the spending combinator, as the source's implicit else
+/ fails (funds.ak:78-80).
+/ Claim: FAITHFUL (10-row battery: 5 original accepts, 5 original
+/ rejects, 10 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc).
 imports:`PlutusV3;
 owner: 0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a;
+wallet: 0x77777777777777777777777777777777777777777777777777777777;
+MARKER: 0x494e54454e545f4d41524b4552;
 Action: PlutusV3.variant[`ExecuteTx`Withdraw ! (
           PlutusV3.constr[0; ()!()];
           PlutusV3.constr[1; ()!()])];
-funds: {[tx;d;act;own]
-  $[act.tag ~ `Withdraw; (tx.sigs ? owner) < #tx.sigs; 0b]};
-validator: PlutusV3.spending[`data; Action; funds];
+Cred: PlutusV3.variant[`Key`Script ! (PlutusV3.constr[0; `h ! `bytes]; PlutusV3.constr[1; `h ! `bytes])];
+Stk: PlutusV3.variant[`Some`None ! (PlutusV3.constr[0; `c ! `data]; PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `cred`stake ! (Cred;Stk)];
+PI: PlutusV3.constr[0; `recipient`amount`extra ! (Addr;`int;`bytes)];
+funds: {[tx;act;own]
+  $[act.tag ~ `Withdraw; (tx.sigs ? owner) < #tx.sigs;
+    [ midx: & ((tx.in.asset . (wallet;MARKER)) >= 1);
+      $[1 = #midx;
+        [ mi: *midx;
+          pi: PI $ tx.in.datum @ mi;
+          paid: +/ tx.out.lovelace * tx.out.addr ~ pi.recipient;
+          (paid = pi.amount) & ((tx.mint . (wallet;MARKER)) = 0 - 1) & ((tx.sigs ? owner) < #tx.sigs) ];
+        0b] ] ]};
+validator: PlutusV3.spending[Action; funds];
 PlutusV3.export[`validator; validator];

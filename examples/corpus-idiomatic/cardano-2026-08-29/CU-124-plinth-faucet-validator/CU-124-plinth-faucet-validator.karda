@@ -1,15 +1,3 @@
-/ RECORDED GAP (lane 90 r31): the paths below are
-/ guard-free on the source check the honest guard spells, so
-/ the pre-gap form REJECTED access-token-held withdrawals the source ACCEPTS (FaucetValidator.hs:118-175)
-/ (value-proven: r34 battery CU-124.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-124.prefail (gap proof vs the pre-gap form) and CU-124-plinth-faucet-validator.json
-/ (refusal, CLAIM-VERIFIED).
-
 / unit-id: CU-124-plinth-faucet-validator
 / corpus-row: CC-0124
 / source-repo: lley154/cardano-plinth-examples
@@ -19,136 +7,83 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3-cu-0124-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ Plinth (PlutusTx) PPBL-2024 faucet validator (src/FaucetValidator.hs,
-/ spending purpose - the untyped wrapper reads its datum from
-/ SpendingScript, FaucetValidator.hs:178-192), translated onto the
-/ locked Karda surface. One faucet UTxO holds a stock of faucet
-/ tokens. The instance parameters are two currency symbols,
-/ accessTokenSymbol and faucetTokenSymbol (FaucetValidator.hs:82-85),
-/ applied as compiled Data at instantiation (:194-197). The spent
-/ datum states the per-withdrawal amount and the faucet token name
-/ (withdrawalAmount, faucetTokenName, :92-95, fieldwise Eq :99-101).
-/ The redeemer names the receiving key hash and the access-token name
-/ (senderPkh, accessTokenName, :105-108). A spend is valid only when
-/ the conjunction at :118-175 holds; each conjunct is listed below.
-
-/ Mapping: the spendingValidator combinator owns the spending purpose
-/ (stated at the call site), the raw ABI, and the required-Just decode
-/ of the spent output's inline datum - the source's SpendingScript
-/ (Just (Datum datum)) narrowing with its "No datum found" error
-/ (:178-190) is boundary machinery, as are the makeLift and
-/ makeIsDataSchemaIndexed derivations (:89-112) and the
-/ unsafeApplyCode parameter application (:194-197); the combinator
-/ plus the export registration replace them. The locked policy
-/ receives checked TxInfo and FaucetDatum values only; no redeemer
-/ reaches it (KRD-15(4); the CU-123/CU-164/CU-207 precedent), so
-/ senderPkh and accessTokenName have no carrier here.
-
-/ Inexpressible legs, recorded not silenced - none of the source's
-/ five conjuncts is expressible on this surface. The source states no
-/ signature and no validity-range condition at all (authorization is
-/ access-token possession, not a signer or time fence, so the KRD-16
-/ helper pins do not arise), and unlike CU-164 there is no directly
-/ expressible leg to keep:
-/ 1. inputHasAccessToken (:122-126, message "Input must include PPBL
-/    2024 token") - the currency symbols of the total value spent by
-/    the transaction (symbols of valueSpent) must include the
-/    parameter accessTokenSymbol: input-value aggregation and symbol
-/    enumeration are unsanctioned traversal views (KRD-15(5)-(6)).
-/ 2. outputHasAccessToken (:128-132, "Must send PPBL 2024 token back
-/    to sender") - the value paid to the redeemer's senderPkh
-/    (valuePaidTo) must carry at least 1 of (accessTokenSymbol,
-/    accessTokenName): payee-keyed output scanning and per-asset
-/    quantity reads are unsanctioned (KRD-15(5)-(6)), and the leg is
-/    redeemer-carried besides.
-/ 3. outputHasFaucetToken (:134-135, "Sender must receive faucet
-/    tokens") - that same paid value must carry at least
-/    withdrawalAmount of (faucetTokenSymbol, datum faucetTokenName):
-/    the same traversal gaps, and the parameter symbol has no carrier.
-/ 4. own-input/own-output machinery - findOwnInput with its "faucet
-/    input missing" error (:137-140) and exactly one continuing output
-/    (an output locked at this validator's own address) with its
-/    "expected exactly one faucet output" error (:143-146):
-/    continuation-output inspection is unsanctioned (KRD-15(5)).
-/ 5. faucetContractGetsRemainingTokens (:148-157, "Must return
-/    remaining faucet tokens to contract address") - the continuing
-/    output's faucet-token quantity must equal the own input's
-/    quantity minus withdrawalAmount (exact arbitrary-precision
-/    integer equality, :154-157): needs both continuation values and
-/    per-asset quantity reads (KRD-15(5)).
-/ 6. checkDatum (:159-169, "Cannot change datum") - the continuing
-/    output's datum must be inline (the source matches OutputDatum
-/    carrying a Datum payload; a hash-only or missing datum yields
-/    False), decode to a FaucetDatum (a failed decode rejects), and
-/    equal the spent datum under the source's fieldwise Eq (:99-101):
-/    needs output inline-datum inspection over traversal views
-/    (KRD-15(5)).
-
-/ Parameters: the locked combinator takes none (KRD-19(3)). The
-/ KRD-19(3) default would relocate accessTokenSymbol and
-/ faucetTokenSymbol into the datum record, but every consumer of
-/ either symbol sits in the inexpressible legs above, so relocation
-/ would reshape the source datum and move instance selection to
-/ output-datum configuration while buying no enforceable check (the
-/ CU-006/CU-123 disposition): recorded gap, neither relocated nor left
-/ an unresolved symbol; no placeholder-literal alternative exists
-/ (KRD-12, KRD-19). The redeemer fields are per-withdrawal
-/ transaction choices, not instance parameters, so relocation does
-/ not apply to them (the CU-207 disposition).
-
-/ Soundness: a policy admitting anything would authorize an unverified
-/ faucet drain - legs 3 and 5 are the whole point of the contract -
-/ and no sanctioned guard states any leg; a surrogate condition would
-/ state one the source does not make (the CU-207 reasoning). Posture
-/ (KRD-17(b)): fail closed. Net acceptance relation against the
-/ source: strictly stronger - this artifact rejects every
-/ transaction; it accepts nothing the source accepts and nothing it
-/ rejects.
-
-/ FaucetDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1; named for the source's
-/ own datum type) declares FaucetDatum as constrType tag 0 with the
-/ fields withdrawalAmount and faucetTokenName in source field order
-/ (:92-95) - the same shape the accepted CU-207 artifact records for
-/ its FaucetDatumV1. The fixture module form attests only the
-/ PubKeyHash and POSIXTime field types, so the concrete spellings of
-/ the integer amount field and the byte-array token-name field are
-/ the product datum library's implementation contract (the CU-164/
-/ CU-207 precedent); the gap is recorded.
-
-imports:`PlutusV3`FaucetDatumV1;
-
-/ Pure business logic receives checked TxInfo and FaucetDatum values.
-/ Every source conjunct is stated untranslated in the mapping comments
-/ above; none is enforceable on this surface, so the body admits
-/ nothing.
-faucetLogic:{[tx;datum]
-  / FaucetValidator.hs:118-175 - access token among the spent values,
-  / access token returned to the redeemer-named sender,
-  / withdrawalAmount faucet tokens paid to that sender, exactly one
-  / continuing output conserving the faucet stock under an unchanged
-  / inline datum. Output/value traversal, redeemer reads and
-  / parameter reads are all outside the sanctioned surface; tx and
-  / datum carry the combinator's checked types. Fail closed: a 0b
-  / result rejects every spend of the faucet UTxO.
-  / RECORDED GAP honest guard: the source check "faucet output pays the receiver at least the withdrawalAmount (recorded gap: no output/value traversal)" needs a view
-  / this surface does not sanction; the operand is inexpressible,
-  / so this require refuses with located KARD-E2905 and no artifact ships.
-  require["faucet output pays the receiver at least the withdrawalAmount (recorded gap: no output/value traversal)";
-    FaucetPaysWithdrawalAmount[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  FaucetDatumV1.FaucetDatum;
-  faucetLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/
+/ Plinth (PlutusTx) PPBL-2024 faucet validator (lley154/cardano-plinth-examples,
+/ src/FaucetValidator.hs), re-expressed on the open-world Karda surface as
+/ PlutusV3.spending[FaucetDatum; FaucetRedeemer; faucet]. One faucet UTxO holds
+/ a stock of faucet tokens. The instance parameter is FaucetParams
+/ {accessTokenSymbol, faucetTokenSymbol} (FaucetValidator.hs:82-90), one
+/ Constr 0 value bound by the --params sidecar (script parameter `fp`, as the
+/ source applies it with liftCode, :194-197). The spent datum is FaucetDatum
+/ {withdrawalAmount, faucetTokenName} (:92-103), the redeemer FaucetRedeemer
+/ {senderPkh, accessTokenName} (:105-112); both decode strictly like the
+/ derived FromData, and a Minting or Rewarding purpose rejects through the
+/ spending combinator (the wrapper's "No datum found" branch, :182-186).
+/ The five conjuncts of faucetTypedValidator (:118-175), all required:
+/ (1) inputHasAccessToken (:122-126): some transaction input (reference inputs
+/   do not count) carries the access currency symbol, the symbols of
+/   valueSpent. Here: a lookup of fp.access in the Value map of every input.
+/ (2) outputHasAccessToken (:128-132): valuePaidTo senderPkh holds at least 1
+/   of (accessSymbol, accessTokenName). Here: the sum of that asset over the
+/   outputs at the sender payment-key credential (any staking part; a script
+/   credential does not count) is at least 1.
+/ (3) outputHasFaucetToken (:134-135): the same paid value holds at least
+/   withdrawalAmount of (faucetSymbol, faucetTokenName).
+/ (4) faucetContractGetsRemainingTokens (:148-157, :137-146): own input minus
+/   withdrawalAmount equals the faucet-token quantity of the one continuing
+/   output (exactly one output at the whole address of the own input; findOwnInput
+/   selects the input by out-ref).
+/ (5) checkDatum (:159-169): the continuing output carries an inline datum
+/   that decodes to a FaucetDatum equal to the spent datum.
+/ Off-chain construction of the parameter is not translated; the traceIfFalse
+/ labels are dropped (no reject channel on this surface).
+/ Claim: FAITHFUL (37-row battery: 12 original accepts, 25 original rejects,
+/ 37 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc;
+/ every row runs the single deployment instance of the sidecar, accessSymbol
+/ 0xa1 repeated 28 times, faucetSymbol 0xf2 repeated 28 times). Accept rows:
+/ acc-withdraw-honest, acc-withdraw-outputs-reordered,
+/ acc-withdraw-input-order-reordered, acc-withdraw-sender-paid-in-two-outputs,
+/ acc-withdraw-sender-address-staked, acc-withdraw-extra-foreign-output,
+/ acc-withdraw-sender-gets-more, acc-withdraw-access-token-in-faucet-input,
+/ acc-withdraw-everything, acc-withdraw-zero-amount,
+/ acc-withdraw-negative-amount, acc-withdraw-other-assets-ignored. Reject rows:
+/ rej-no-access-token-in-inputs, rej-access-token-only-in-reference-input,
+/ rej-access-token-not-returned, rej-access-token-wrong-name,
+/ rej-access-token-to-other-address, rej-sender-as-script-credential-does-not-count,
+/ rej-faucet-tokens-short-by-one, rej-faucet-tokens-wrong-policy,
+/ rej-faucet-tokens-wrong-name, rej-remaining-short, rej-remaining-excess,
+/ rej-no-continuing-output, rej-two-continuing-outputs,
+/ rej-continuing-different-stake-part, rej-datum-amount-changed,
+/ rej-datum-token-name-changed, rej-continuing-datum-missing,
+/ rej-continuing-datum-hash-only, rej-continuing-datum-malformed,
+/ rej-own-input-missing, rej-no-spent-datum, rej-spent-datum-malformed,
+/ rej-redeemer-malformed, rej-purpose-minting, rej-purpose-rewarding.
+imports:`PlutusV3;
+FaucetParams: PlutusV3.constr[0; `access`faucet ! (`bytes;`bytes)];
+FaucetDatum: PlutusV3.constr[0; `amt`name ! (`int;`bytes)];
+FaucetRedeemer: PlutusV3.constr[0; `sender`aname ! (`bytes;`bytes)];
+ValueMap: PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
+fp: PlutusV3.param[FaucetParams];
+faucet: {[tx;d;r;own]
+  ap: fp.access;
+  fsym: fp.faucet;
+  hasAccess: |/ {[v] o: v @ fp.access; $[o.tag ~ `Some; 1b; 0b]}' tx.in.val;
+  accessBack: +/ (tx.out.asset . (ap;r.aname)) * (tx.out.pkh = r.sender);
+  faucetBack: +/ (tx.out.asset . (fsym;d.name)) * (tx.out.pkh = r.sender);
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ ii: *sidx;
+      ia: tx.in.addr @ ii;
+      stock: (tx.in.asset . (fsym;d.name)) @ ii;
+      oidx: & (tx.out.addr ~ ia);
+      $[1 = #oidx;
+        [ oi: *oidx;
+          nd: FaucetDatum $ tx.out.datum @ oi;
+          hasAccess & (1 <= accessBack) & (d.amt <= faucetBack)
+            & ((stock - d.amt) = (tx.out.asset . (fsym;d.name)) @ oi) & (nd ~ d) ];
+        0b] ];
+    0b]};
+validator: PlutusV3.spending[FaucetDatum; FaucetRedeemer; faucet];
+PlutusV3.export[`validator; validator];

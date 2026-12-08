@@ -32,10 +32,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 169, column 5-line 169, column 34: unknown function `YieldFarmAddRewardsGrowsValue`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the frozen w3d3c2 karda exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 39-row, 10 original accepts, 29 original rejects, 39 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-157-anastasia-yield-farming.log). Rows: 39 tested. Example accept row acc-add-new-token-appears; example reject row rej-add-ada-only-growth.
+- Deployment sidecar: r36-batteries/CU-157.params.json (batcher policy 0xba x28, token name CBTN).
 
 ## cardalog
 

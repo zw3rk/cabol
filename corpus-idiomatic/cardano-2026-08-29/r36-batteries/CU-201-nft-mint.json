@@ -1,18 +1,102 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0201",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "dc8d0ee250af6a911e4afff6c501702c639532b4",
     "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
-    "note": "standing refusal at check; source at pinned path (see oracle)",
+    "note": "minting nft (nft.hl:1,13-27); whole minted Value equality and authority out-ref; redeemer discarded",
     "path": "nft/contracts/nft.hl",
     "repo": "lley154/helios-examples",
-    "sha256": "aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3"
+    "sha256": "aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3",
+    "source_lines": {
+      "nft.hl": 28
+    }
   },
-  "reason": "standing refusal: karda check/compile refuse with a located diagnostic and no artifact ships; nothing to convert",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
+  "purpose": "minting",
+  "reason": "Wave 3d-3: minting policy, whole-Value singleton plus raw out-ref #abc123#0; 10/10 rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "mint-one-auth",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: one empty-name token under the own policy and input #abc123#0 (nft.hl:22-27) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "mint-one-auth-int-redeemer",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: redeemer is discarded (nft.hl:13) so a bare integer still mints (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "mint-one-auth-among-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: inputs.any matches #abc123#0 beside another input (nft.hl:24-27) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "no-auth-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: no input output_id equals TxOutputId(#abc123, 0) (nft.hl:24-27) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "auth-wrong-index",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the authority index is 1, not 0 (nft.hl:8-10) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 1], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "qty-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: minted quantity is 2, not 1 (nft.hl:22-23) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "named-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: token name is not the empty TN (nft.hl:11,22-23) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "two-names",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: two names under the policy (nft.hl:22-23) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1), (B #41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "foreign-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: whole minted Value is not exactly the one asset (nft.hl:22-23) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)]), (B #dead, Map [(B #5a, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    },
+    {
+      "name": "spending-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the policy is minting (nft.hl:1,13) (nft.hl:23)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abc123, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 1 []]]))",
+      "encoder": "nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator"
+    }
+  ],
   "unit": "CU-201-nft-mint"
 }

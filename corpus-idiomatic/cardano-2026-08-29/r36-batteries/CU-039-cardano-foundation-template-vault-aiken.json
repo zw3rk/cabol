@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0039",
   "expect_compiles": true,
   "oracle": {
@@ -15,227 +15,7 @@
     }
   },
   "purpose": "spending",
-  "reason": "Wave 3a open-world route: Vault datum with relocated owner/wait; FINALIZE exact, WITHDRAW/CANCEL fail-closed DIFFs.",
-  "rows": [
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "accept",
-      "encoder": "Action FINALIZE=Constr 1 [], vault.ak:20-23; WithdrawDatum lock_time, vault.ak:26-28; instance params in artifact WithdrawDatum Constr 0 [owner,waitTime,lockTime]; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)",
-      "expect": "accept",
-      "name": "accept-finalize-late-owner",
-      "why": "key_signed + valid_after lock+wait (vault.ak:76-78)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "reject",
-      "encoder": "Action FINALIZE=Constr 1 [], vault.ak:20-23; cool-down sum waitTime+lockTime, vault.ak:78; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "reject",
-      "name": "reject-finalize-exact-boundary",
-      "why": "strict fence: from == sum fails valid_after (vault.ak:78)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "accept",
-      "encoder": "Action FINALIZE=Constr 1 [], vault.ak:20-23; cool-down sum waitTime+lockTime, vault.ak:78; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "accept",
-      "name": "accept-finalize-open-boundary",
-      "why": "open lower == sum reads effective sum+1 (tick); valid_after holds (vault.ak:78)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "reject",
-      "encoder": "Action FINALIZE=Constr 1 [], vault.ak:20-23; owner key_signed, vault.ak:77; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "reject",
-      "name": "reject-finalize-stranger",
-      "why": "key_signed fails for stranger (vault.ak:77)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 []]]]))",
-      "artifact": "reject",
-      "encoder": "datum Option<WithdrawDatum> None=Constr 1 [], vault.ak:26-28,32; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)",
-      "expect": "reject",
-      "name": "reject-finalize-none-datum",
-      "why": "expect Some fails on None datum (vault.ak:75)",
-      "datum_shape": {
-        "tag": 1,
-        "fields": []
-      },
-      "non_wire": "tag-variant; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
-      "artifact": "reject",
-      "encoder": "datum Option<WithdrawDatum> (spent-output datum); expect Some, vault.ak:75; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)",
-      "expect": "reject",
-      "name": "reject-finalize-no-datum",
-      "why": "missing spent datum fails expect Some (vault.ak:75)"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6001], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))\n",
-      "artifact": "reject",
-      "encoder": "Action WITHDRAW=Constr 0 [], vault.ak:20-23; continuing output carries bare lock_time already past, vault.ak:60-62; def: WithdrawDatum record { lock_time } (vault.ak:26-28); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)",
-      "expect": "accept",
-      "name": "disclosed-withdraw-conserving-owner",
-      "why": "DISCLOSED DROP (original-shaped, r38 rebuild): source accepts the conserving WITHDRAW (past locks + owner, vault.ak:45-67); the WITHDRAW arm fails closed (no output traversal, KRD-15(5),(6)) \u2014 artifact rejects. Rebuilt without the Some-wrap the original refuses (vault.ak:60-61).",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 4000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 4000]]]]))",
-      "artifact": "reject",
-      "encoder": "Action CANCEL=Constr 2 [], vault.ak:20-23; conservation leg, vault.ak:85-96; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "accept",
-      "name": "disclosed-cancel-conserving-owner",
-      "why": "DISCLOSED DROP: source accepts (conservation + owner, vault.ak:85-96); arm fails closed (KRD-15(5)) Artifact rejects (CANCEL arm fails closed); source-accept disclosed.",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 3 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "reject",
-      "encoder": "Action has 3 nullary constructors, vault.ak:20-23; this row uses Constr 3 []; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "reject",
-      "name": "reject-junk-redeemer",
-      "why": "no Action arm for Constr 3 (vault.ak:20-23)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "reject",
-      "encoder": "non-Constr redeemer matches no Action arm (spend sig takes redeemer: Action, vault.ak:32-33); constructors vault.ak:20-23; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "reject",
-      "name": "reject-redeemer-I0",
-      "why": "`when redeemer is` cannot match a non-Constr redeemer (vault.ak:38)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
-      "artifact": "reject",
-      "encoder": "ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Purpose gate: else-fail on non-spend, vault.ak:101-103.; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)",
-      "expect": "reject",
-      "name": "reject-minting-purpose",
-      "purpose": "minting",
-      "why": "spending validator vault/spend (vault.ak:30-31); Minting ScriptInfo fails the Spending cast (else fail, vault.ak:101-103)"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6001], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000, I 7]]]]))",
-      "artifact": "reject",
-      "encoder": "datum Constr 0 [I lock, B owner, X extra] (vault.ak); this row uses extra-field datum; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "accept",
-      "name": "extra-datum-extra-field",
-      "why": "FINALIZE arm reads only lock_time + owner (vault.ak:74-80); extra field never read, source accepts; artifact exact-shape gate rejects \u2014 disclosed wrong-reject (fail-closed)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "extra-field; vault.ak:26-28"
-    },
-    {
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6001], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))",
-      "artifact": "reject",
-      "encoder": "datum Constr 1 [I lock, B owner] tag-1 (vault.ak); this row uses tag-1 datum; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28",
-      "expect": "accept",
-      "name": "extra-datum-tag1",
-      "why": "FINALIZE arm reads only fields (tag never checked, vault.ak:74-80); source accepts tag-1 datum; artifact tag-0 gate rejects \u2014 disclosed wrong-reject (fail-closed)",
-      "datum_shape": {
-        "tag": 1,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "tag-variant; vault.ak:26-28"
-    },
-    {
-      "name": "extra-datum-tag2",
-      "expect": "accept",
-      "artifact": "reject",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 2 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6001], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 2 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 1000, I 5000]]]]))\n",
-      "datum_shape": {
-        "tag": 2,
-        "fields": [
-          "B",
-          "I",
-          "I"
-        ]
-      },
-      "non_wire": "tag-variant; vault.ak:26-28",
-      "encoder": "datum Constr 2 tag-2 (vault.ak:26-28); the executed original accepts any tag; def: WithdrawDatum record { lock_time } (vault.ak:26-28); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)",
-      "why": "FINALIZE arm reads only fields (tag never checked, vault.ak:74-80); the executed original accepts tag-2 (any tag); the artifact tag-0 gate rejects \u2014 disclosed wrong-reject (fail-closed)"
-    }
-  ],
+  "reason": "Wave 3d-3c2 open-world re-expression on the original wire shape: owner and waitTime script parameters (sidecar), Action redeemer Constr 0/1/2, spent datum Option<WithdrawDatum>; WITHDRAW, FINALIZE and CANCEL all stated",
   "unit": "CU-039-cardano-foundation-template-vault-aiken",
   "wire": {
     "cite": "vault.ak:26-28",
@@ -247,5 +27,465 @@
         ]
       }
     ]
-  }
+  },
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-039-cardano-foundation-template-vault-aiken.params.json",
+  "rows": [
+    {
+      "name": "acc-withdraw-datumless-drain",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "idle vault (no spent datum), the single script output returns 10 ada = spent lovelace (:47-51, :66), no datum so no lock check (:55), owner signs (:67)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-reschedule",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the continuing output carries an inline WithdrawDatum with lock 1000 < lower bound 2000 (:52-64), conservation holds",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-split-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lovelace is summed over every output at the spent address, 4 + 6 = 10 ada (:47-51), mixed datum-less and scheduled outputs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-other-address-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "outputs at another script or a key do not count and are not datum-checked (:49, :55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #41414141414141414141414141414141414141414141414141414141], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 999999]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-datumless-no-lower-bound",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "with no datum-bearing continuing output valid_after is never called, so an unbounded lower validity is fine (:52-64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-spent-with-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the spent datum is never read in WITHDRAW (:45-69); a scheduled vault can be re-scheduled",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 500]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 500]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-lock-one-below-bound",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lock 1999 < lower bound 2000 (strict valid_after, :62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1999]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-lock-equals-bound",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lock 2000 is not strictly before lower bound 2000 (vodka valid_after strict, :62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 2000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-lock-in-future",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lock 5000 is after the lower bound; the clock may not be pushed forward (:42-44, :62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 5000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-datum-output-no-lower-bound",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a datum-bearing continuing output needs valid_after, an unbounded lower validity is False (:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-second-output-future",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "one of two continuing outputs has a future lock (:53-64 checks every datum-bearing output)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [I 9000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-datum-hash-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a continuing output with a datum hash fails `expect InlineDatum` (:60)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-malformed-inline-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an inline datum that is not a WithdrawDatum fails `expect WithdrawDatum { lock_time }` (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [I 5], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-lovelace-one-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "9999999 returned vs 10000000 spent (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-lovelace-one-over",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "10000001 returned, conservation is equality (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-no-output-to-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "nothing returns to the vault address, 0 != 10 ada (:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-staked-address-not-counted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an output at the same payment credential but with a staking part has a different address (:49), so nothing returns",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "owner did not sign (:67)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-stranger-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "only another key signed (:67)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-withdraw-own-input-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "expect Some(spent_utxo) = find_input fails when the spent out-ref is absent (:46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4141414141414141414141414141414141414141414141414141414141414141, I 3], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-finalize-after-cooldown",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "owner signs (:77), lower bound 4601 > waitTime 3600 + lock 1000 (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-finalize-later",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "far past the cool-down (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 99999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-at-boundary",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower bound 4600 == waitTime + lock, valid_after is strict (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4600], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-in-cooldown",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower bound 2000 is inside (lock, lock + waitTime], the cool-down window (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-no-lower-bound",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an unbounded lower validity is not valid_after (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "owner did not sign (:77)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-stranger-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "only another key signed (:77)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "expect Some(withdraw_datum) = datum fails on a datum-less vault (:75)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 99999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-finalize-lock-zero",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lock 0 + wait 3600 < lower bound 3601 (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-cancel-conserving",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "conservation holds (:93-94) and the owner signs (:95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-cancel-future-lock-output-unchecked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "CANCEL has no continuing-output datum check (:85-96), a future-lock inline datum output is allowed",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 9000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-cancel-datum-hash-output-unchecked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "CANCEL does not inspect continuing datums, a datum-hash output is allowed (:85-96)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-cancel-spent-with-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "scheduled vault aborted back to the script, conservation and owner signature (:93-96)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-cancel-lovelace-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "9999999 returned vs 10000000 spent (:94)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-cancel-lovelace-over",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "10000001 returned (:94)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-cancel-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "owner did not sign (:95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-cancel-own-input-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "find_input fails (:86)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4141414141414141414141414141414141414141414141414141414141414141, I 3], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-redeemer-unknown-tag",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Action has three constructors, tag 3 fails the redeemer cast (:20-24, :33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action Constr 3 [] (no such Action arm) (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-multiple-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "other inputs do not matter; find_input picks the spent out-ref (:46), conservation against the spent input only",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4141414141414141414141414141414141414141414141414141414141414141, I 3], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-finalize-hash-datum-utxo",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the spent UTxO carries a datum HASH and the transaction supplies the WithdrawDatum (lock 1000) in its witness-set datums, so the ScriptInfo datum is Some(lock 1000) and `expect Some(withdraw_datum) = datum` holds (:75); owner signs (:77), lower bound 4601 > 3600 + 1000 (:78). The artifact resolves the hash through Tx.DatumByHash",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [(B #0000000000000000000000000000000000000000000000000000000000000000, Constr 0 [I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-withdraw-hash-datum-utxo",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "WITHDRAW never reads the spent datum (:45-69), so a datum-hash spent UTxO behaves like any other; conservation holds and the owner signs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action WITHDRAW=Constr 0 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "acc-cancel-hash-datum-utxo",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "CANCEL never reads the spent datum (:85-96)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action CANCEL=Constr 2 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-hash-datum-unsupplied",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the spent UTxO carries a datum hash the transaction does not supply, so the ScriptInfo datum is None and `expect Some(withdraw_datum)` fails (:75)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-hash-datum-other-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the witness set supplies a datum under a different hash, so the spent hash resolves to nothing (:75)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [(B #0101010101010101010101010101010101010101010101010101010101010101, Constr 0 [I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 1 []]]))",
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); no spent datum (Option<WithdrawDatum> None, expect Some in FINALIZE, vault.ak:75); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-hash-datum-in-cooldown",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the supplied datum has lock 1000, lower bound 2000 is inside the cool-down (lock, lock + waitTime], valid_after is false (:78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [(B #0000000000000000000000000000000000000000000000000000000000000000, Constr 0 [I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [I 1000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      },
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    },
+    {
+      "name": "rej-finalize-hash-datum-malformed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the supplied datum is not a WithdrawDatum, `expect Some(withdraw_datum)` fails the typed read at the validator boundary (:75)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 1 [B #40404040404040404040404040404040404040404040404040404040], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4601], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [(B #0000000000000000000000000000000000000000000000000000000000000000, I 5)], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [I 5]]]))",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; vault.ak:26-28",
+      "encoder": "redeemer Action FINALIZE=Constr 1 [] (vault.ak:20-24, spend sig vault.ak:31-36); spent datum Option<WithdrawDatum> = Just (WithdrawDatum { lock_time }) (vault.ak:26-28,32); def: pub type WithdrawDatum { lock_time: Int } (vault.ak:26-28); pub type Action { WITHDRAW FINALIZE CANCEL } (vault.ak:20-24)"
+    }
+  ]
 }

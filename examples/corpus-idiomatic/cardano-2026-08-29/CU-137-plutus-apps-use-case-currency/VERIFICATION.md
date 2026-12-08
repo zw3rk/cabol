@@ -32,10 +32,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the frozen `karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 continuation 2 battery: 14-row, 3 original accepts, 11 original rejects, 14 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-137-plutus-apps-use-case-currency.log). Rows: 14 tested. Example accept row acc-mint-exact-reordered; example reject row rej-mint-missing-token.
+- (retired form, superseded w3d3c2) The prior PARTIAL carried one disclosed DIFF (FAILCLOSED-multi-token-instance); the policy is now parameterized over amts and the two-token instance matches.
 
 ## cardalog
 

@@ -30,7 +30,7 @@
 
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 19-row, 11 original accepts, 8 original rejects, 16 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log).
+- Wave 3d-3 battery: 19-row, 11 original accepts, 8 original rejects, 19 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log).
 
 ## pascard
 

@@ -31,18 +31,22 @@
 / Cancel (scala:163-186): recovery key signs; Pending; one vault output with
 / an inline State of the same owner, recovery key, amount and waitTime, Idle
 / status, lovelace equal to the amount.
-/ Deposit (scala:81-103) is NOT stated: its ADA-only check
-/ (out.value.withoutLovelace.isZero) needs the output's whole asset list and
-/ the surface exposes only per-(policy;token) lookups, so the arm fails closed
-/ (rejects) rather than shipping a deposit without that leg.
-/ Every arm requires exactly one own-script input (the own out-ref is not
-/ exposed), so a spend of a second vault input fails closed.
-/ Fence note: the source reads the RAW upper bound value (finiteOrFail); the
-/ fence reads the closed integral bound (U for a closed bound, U-1 for an open
-/ one), so an open upper bound shifts the deadline equality by one (disclosed
-/ DIFF rows).
-/ Claim: PARTIAL (74-row battery: 23 original accepts, 51 original
-/ rejects, 68 MATCH + 6 disclosed DIFFs, default and -O1 agree).
+/ Deposit (scala:81-103): one output at the vault credential carrying an inline
+/ State with the same owner and recovery key; the output Value holds only
+/ lovelace (the raw output Value map has exactly one policy key, the
+/ source's value.withoutLovelace.isZero); output lovelace strictly above
+/ the input; the datum amount equals the input lovelace and the new datum
+/ amount equals the output lovelace; waitTime, finalizationDeadline and
+/ status unchanged.
+/ Every arm finds the spent input by out ref (tx.spent, findOwnInputOrFail),
+/ so a second vault input is ignored exactly like the source ignores it.
+/ Upper bound: InitiateWithdrawal reads the RAW finite upper bound of the
+/ validity interval (tx.validity decoded as Interval; finiteOrFail reads the
+/ value, not its closure, scala:136-141), so open and closed bounds agree
+/ with the source and a non-finite upper bound rejects.
+/ Claim: FAITHFUL (74-row battery: 23 original accepts, 51 original
+/ rejects, 74 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc).
 imports:`PlutusV3;
 Status: PlutusV3.variant[`Idle`Pending ! (
           PlutusV3.constr[0; ()!()];
@@ -53,29 +57,54 @@ Action: PlutusV3.variant[`Deposit`InitiateWithdrawal`FinalizeWithdrawal`Cancel !
           PlutusV3.constr[1; ()!()];
           PlutusV3.constr[2; ()!()];
           PlutusV3.constr[3; ()!()])];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `t ! ,`int];
+          PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;`data)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
 vault: {[tx;d;act;own]
-  iidx: & tx.in.script = own;
+  sidx: & (tx.in.ref ~ tx.spent);
   oidx: & tx.out.script = own;
-  $[act.tag ~ `InitiateWithdrawal;
-    $[1 = #iidx;
-      [ ii: *iidx;
+  $[act.tag ~ `Deposit;
+    $[1 = #sidx;
+      [ ii: *sidx;
         $[1 = #oidx;
           [ oi: *oidx;
             nd: State $ tx.out.datum @ oi;
+            vv: tx.out.val @ oi;
+            (nd.owner ~ d.owner)
+              & (nd.recoveryKey ~ d.recoveryKey)
+              & (1 = #!vv)
+              & ((tx.out.lovelace @ oi) > (tx.in.lovelace @ ii))
+              & (d.amount = tx.in.lovelace @ ii)
+              & (nd.amount = tx.out.lovelace @ oi)
+              & (nd.waitTime = d.waitTime)
+              & (nd.finalizationDeadline = d.finalizationDeadline)
+              & $[d.status ~ (`Idle; ()!()); nd.status ~ (`Idle; ()!()); nd.status ~ (`Pending; ()!())] ];
+          0b] ];
+      0b];
+  $[act.tag ~ `InitiateWithdrawal;
+    $[1 = #sidx;
+      [ ii: *sidx;
+        $[1 = #oidx;
+          [ oi: *oidx;
+            nd: State $ tx.out.datum @ oi;
+            iv: Iv $ tx.validity;
+            ub: iv.hi.ext;
             (d.status ~ (`Idle; ()!()))
               & hasSig[tx;d.owner]
               & (nd.owner ~ d.owner)
               & (nd.recoveryKey ~ d.recoveryKey)
               & ((tx.out.lovelace @ oi) >= (tx.in.lovelace @ ii))
               & (nd.status ~ (`Pending; ()!()))
-              & (tx.valid.before <= nd.finalizationDeadline - d.waitTime)
-              & ~(tx.valid.before < nd.finalizationDeadline - d.waitTime) ];
+              & $[ub.tag ~ `Finite; nd.finalizationDeadline = ub.t + d.waitTime; 0b] ];
           0b] ];
       0b];
     $[act.tag ~ `FinalizeWithdrawal;
-      $[1 = #iidx;
-        [ ii: *iidx;
+      $[1 = #sidx;
+        [ ii: *sidx;
           (d.status ~ (`Pending; ()!()))
             & (tx.valid.from > d.finalizationDeadline)
             & (d.amount = tx.in.lovelace @ ii)
@@ -84,7 +113,7 @@ vault: {[tx;d;act;own]
             & ((+/ tx.out.lovelace * tx.out.pkh = d.owner) >= d.amount) ];
         0b];
       $[act.tag ~ `Cancel;
-        $[1 = #iidx;
+        $[1 = #sidx;
           $[1 = #oidx;
             [ oi: *oidx;
               nd: State $ tx.out.datum @ oi;
@@ -98,6 +127,6 @@ vault: {[tx;d;act;own]
                 & (nd.waitTime = d.waitTime) ];
             0b];
           0b];
-        0b]]]};
+        0b]]]]};
 validator: PlutusV3.spending[State; Action; vault];
 PlutusV3.export[`validator; validator];

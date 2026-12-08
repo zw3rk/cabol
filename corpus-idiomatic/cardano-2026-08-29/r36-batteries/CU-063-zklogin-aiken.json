@@ -1,18 +1,181 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0063",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "ff0969befbac4b0ab8aa6f06622b370b4cf7edff",
-    "commit": "315893c64eb782634906992d47191489eb0f01c8",
-    "note": "fail closed: every conjunct inexpressible (redeemer-carried Groth16/ephemeral/validity legs, zk_login.ak:22-34; header :62-94); body admits nothing (header :96-107); converted form refuses instead of shipping the reject-all policy",
-    "path": "backend/validators/zk_login.ak",
-    "repo": "eryxcoop/zklogin-aiken",
-    "sha256": "78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.karda",
+ "corpus_row": "CC-0063",
+ "unit": "CU-063-zklogin-aiken",
+ "purpose": "spending",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-063-zklogin-aiken.params.json",
+ "claim": "FAITHFUL",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "ff0969befbac4b0ab8aa6f06622b370b4cf7edff",
+  "commit": "315893c64eb782634906992d47191489eb0f01c8",
+  "note": "spend handler zk_login.ak:16-35 with script parameter zk_login_id (:15), redeemer ZK<ZkLoginRedeemer> (:10-13, types.ak:3-6), ephemeral_auth.ak:6-9 signer, entirely_before validity (:30) and the ak_381 groth_verify equation (library outside the pin: e(A,B)=e(alpha,beta)e(vk_x,gamma)e(C,delta), vk_x=IC0+sum(input_i*IC_i)); the accepting row is the upstream test_example context (:86-126)",
+  "path": "backend/validators/zk_login.ak",
+  "repo": "eryxcoop/zklogin-aiken",
+  "sha256": "78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9"
+ },
+ "reason": "Wave 3d-3: spending[ZK] with the BLS12-381 Groth16 equation, validity entirely_before and the ephemeral signer; 19/19 rows match at default and -O1.",
+ "wire": {
+  "cite": "zk_login.ak:17",
+  "shapes": []
+ },
+ "rows": [
+  {
+   "name": "accept-valid-zklogin-spend",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the upstream test_example context (zk_login.ak:86-126): redeemer key/epoch/proof as in test_proof_is_valid (:98-108), signer blake2b_224(key) (ephemeral_auth.ak:6-9), validity entirely_before(max_epoch) (:30), proof verifies over [high, low, id, epoch] (:32)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-063-zklogin-aiken"
+  {
+   "name": "accept-datum-present-ignored",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts any datum: _datum: Option<Data> (zk_login.ak:17), is never read",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [I 7]]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)",
+   "datum_shape": {
+    "tag": "I",
+    "fields": []
+   },
+   "non_wire": "unwired-probe; zk_login.ak:17"
+  },
+  {
+   "name": "accept-extra-signers",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: list.has(tx.extra_signatories, hashed_ephemeral_public_key) (ephemeral_auth.ak:8) is a membership test, other signers are irrelevant",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e, B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "accept-second-proof-ignored",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: only list.head(zk_redeemer.proofs) is verified (zk_login.ak:65); a trailing proof is never used",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582], Constr 0 [B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-no-signer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: list.has(tx.extra_signatories, hashed_ephemeral_public_key) (ephemeral_auth.ak:8) is false with no signatory, so the && (zk_login.ak:34) is false",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: list.has(tx.extra_signatories, hashed_ephemeral_public_key) (ephemeral_auth.ak:8) is false when only a different hash signs, so the && (zk_login.ak:34) is false",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-validity-upper-plus-one",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an upper bound of max_epoch+1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160001], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-validity-upper-closed",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an inclusive upper bound (entirely_before makes it exclusive)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 1 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-validity-lower-finite",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for a finite lower bound (entirely_before has a NegativeInfinity lower bound)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-validity-lower-open",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an exclusive lower bound (entirely_before has it inclusive)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 0 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-validity-unbounded",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an unbounded range (upper bound PosInf)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-validity-upper-neginf",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an upper bound of NegativeInfinity",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-wrong-max-epoch",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: redeemer max_epoch differs from the epoch the proof commits to; validity and signer follow the new epoch so legs 1-2 hold, but the Groth16 public input [.., max_epoch] (zk_login.ak:32) changes and groth_verify fails (:75-81)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160001], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160001, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-wrong-ephemeral-key",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a different ephemeral key (signed for via its own blake2b_224) changes the split public inputs eph_pk_high/low (zk_login.ak:22-32), so groth_verify fails (:75-81)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #8cee7c4bae298cafc7025da433f6fc1c44b049e4b7458edf868c922a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c06], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-swapped-proof-points",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: piA and piC exchanged is not a valid Groth16 proof for the vk (zk_login.ak:75-81)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-valid-proof-second-only-first-bad",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: only list.head is verified (zk_login.ak:65), the valid proof in second position is never used and the head fails (:75-81)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081], Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-empty-proof-list",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: expect Some(proof) = list.head(zk_redeemer.proofs) fails on [] (zk_login.ak:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List []], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-malformed-g1-proof",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a 48-zero-byte piA is not a valid compressed G1 point so the uncompress inside groth_verify fails (zk_login.ak:75)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  },
+  {
+   "name": "reject-minting-purpose",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the validator declares only a spend handler (zk_login.ak:16-35), any other purpose has no handler and fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1773682160000], Constr 0 []]], List [B #fda34979ff83273bfe3160b693ee15fd65c844dac1f5d48d78b7cf6e], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 1773682160000, B #fb6f79e1239c9f2db1c7a35ad06d72a4993971c90bc8d0d68c063cdbd9213c05], List [Constr 0 [B #96b7e34a3418f3c5f0504a062b94b1901e7a5a7c7d58c71832c8949dc57f4accb5bfd04ba24c3fc17d9e9f252c05d081, B #806b5dc799f4e691826781d1071d4c20101cdb2acddb35a6f2a5074410136cdba3ba07c878c31f58aaa8f3fe863dfeb5082097cf3e09351d3ddd6a38a7f5b5cd008ae3c2838b971b82886dd2eba8e6e23b09623472bdaa1b695142a963ac42a3, B #8ebc3dbdceddf187f81e2bacbbfe4c30b2bd3abbf441c592319c8c204f8bc30d26167cc59b1c764b3b47d31dcba68582]]], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]))",
+   "encoder": "Redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [I max_epoch, B ephemeral_public_key], List [Proof Constr 0 [B piA, B piB, B piC]]] (zk_login.ak:10-13, zk_login.ak:87-91, types.ak:3-6); datum Option<Data> is ignored (zk_login.ak:16-21); def: pub type ZK<redeemer_type> { redeemer: redeemer_type, proofs: List<Proof> } (zk_login.ak:10-13); def: spend(_datum: Option<Data>, redeemer: ZK<ZkLoginRedeemer>, _own_ref: OutputReference, self: Transaction) (zk_login.ak:16-21)"
+  }
+ ]
 }

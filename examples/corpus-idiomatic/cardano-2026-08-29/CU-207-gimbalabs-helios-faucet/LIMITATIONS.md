@@ -46,21 +46,14 @@ Lane uncertainties for the reviewer: 1. The two symbol constants are bare `#` li
 
 ## karda
 
-- No redeemer in the locked policy ABI (KRD-15(4)): the Withdraw dispatch and its senderPkh/accessTokenName fields are unrepresentable; no KRD-19(3) relocation exists (per-transaction choices, not instance parameters) — redeemer unrepresented.
-- ACCESS_TOKEN_SYMBOL and FAUCET_TOKEN_SYMBOL (empty byte arrays, faucet.hl:15-16) unrepresented: no frozen byte-array literal spelling (KRD-12) and no placeholder literals (KRD-19(3)); their only consumers are inexpressible regardless. — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's value is non-integer Data (TxOutRef/ByteArray/Value/list), and the landed channel consumes declared parameters as integer bounds (unIData) — a parameter-consuming form for non-integer Data is the named unblocking stage. The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- MintingPolicyHash::new / AssetClass::new asset-class construction has no locked construct.
-- SPV1 faucet-stock conservation untranslated: needs current-input value, output traversal, and per-asset-class value reads (KRD-15(5); TxInfo views beyond signatories/validity unsanctioned, KRD-06).
-- SPV2 payout-amount leg untranslated: sender-keyed output traversal and value.get have no sanctioned view.
-- SPV3 access-token-count leg untranslated for the same reason (its asset class is also redeemer-named).
-- SPV4 continuation-output inline-datum equality untranslated: output inline-datum inspection and output datum equality have no sanctioned view (the combinator constrains only the spent input's datum).
-- SPV5 output-shape check untranslated: no validator-hash view or output-length traversal.
-- SPV6 wrong-redeemer arm unreachable in-policy (single-variant redeemer; no redeemer in ABI); its reject behavior is subsumed by the fail-closed posture.
-- Posture KRD-17(b) fail-closed: policy result is constant 0b; net acceptance relation is strictly stronger than the source — rejects every spend, accepts nothing the source accepts and nothing it rejects.
-- FaucetDatum constrType field types: no attested spelling for an integer or ByteArray field (fixture module form attests only PubKeyHash/POSIXTime); concrete spellings owned by the product datum library implementation contract (CU-040 status-field precedent); gap recorded.
-- No syntax route run: the ask forbids parsers/builds; locked-form verification deferred to the A6 accepted-pending-route integration gate.
+- Wave 3d-3 (lane w3d3c2-karda): `PlutusV3.spending[`data; Withdraw; faucet]` with `Withdraw: PlutusV3.constr[0; `sender`access ! (`bytes;`bytes)]` and the Helios list datum read by position (`PlutusV3.unList`, `xs @ 0`, `xs @ 1`). The v0.1.0 refusal (no output or Value traversal) is replaced by a stated body: one output at the own script credential, the first output at the sender key credential, SPV1 to SPV3 with `PlutusV3.valueOf` over `tx.in.val` / `tx.out.val` plus a presence test (Value.get errors on an absent asset class), and SPV4 as an inline datum equal to the spent datum.
+- First sender output: the source reads `txOutputsPkh.head` (faucet.hl:38-46); the artifact reads it with `col @ *& mask`, so rows acc-second-sender-output-ignored and rej-head-sender-output-incomplete both match.
+- Out of battery: the redeemer decodes strictly (extra fields reject where the source reads fields by position); an asset present with quantity zero counts as present.
+- Net acceptance relation: 48-row original-shaped battery, 15 original accepts, 33 original rejects, 48 MATCH + 0 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: FAITHFUL.
 
-Lane uncertainties for the reviewer: Provenance verified by running shasum -a 256 on the pinned local file; output equaled the controller's pre-verified digest, so provenance_ok is first-hand. The pinned source's two symbol constants are literally the empty byte array (faucet.hl:15-16) — read as the committed placeholder state of the PPBL example; translated as-written with no policy id invented. FaucetDatumV1 is described, not authored (one-artifact lane; datum modules are product-library implementation contract per the CU-029/CU-040/CU-031 precedent), so its exact integer/ByteArray field-type spellings remain the library's to pin. No parse/check route was run: the ask forbids running parsers/builds, and at the base commit the route rejects the locked surface anyway (style guide Verification note); verification is per A6 accepted-pending-route at the controller's integration gate.
-- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. the Withdraw continuation-output, recipient-payment and access-token legs need output traversal and per-asset value reads the locked surface has no spelling for, so the artifact admitted nothing. Battery CU-207-gimbalabs-helios-faucet.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-207-gimbalabs-helios-faucet.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 FaucetWithdrawalPaysAmount).
+Off-wire datum shape Constr 0 [I, B] (tag-0): the source rejects it (the Helios struct datum is a bare list) and the artifact rejects it (match); row rej-datum-constr-not-list.
+
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 

@@ -1,14 +1,376 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-210-helios-escrow.log
 unit: CU-210-helios-escrow  corpus-row: CC-0210
-oracle: {"blob_sha": "c9fdce19b3c0cc1b0e528d84beae63728e842176", "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7", "note": "Cancel/Complete/Recycle paths (EscrowContract.hl:77-132) over redeemer-located inputs, value-sent legs and fee/expiry arithmetic, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "src/Escrow/helios/EscrowContract.hl", "repo": "PiotrNap/escrow-smart-contract", "sha256": "446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 156, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 156, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "c9fdce19b3c0cc1b0e528d84beae63728e842176", "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/Escrow/helios/EscrowContract.hl", "repo": "PiotrNap/escrow-smart-contract", "sha256": "446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65", "source_lines": {"EscrowContract.hl": 135}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 1514 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2683 backend warnings [BE-UPLC-STRUCT-W]
+row acc-cancel-benefactor-in-window  expect=accept artifact=accept
+  why: accept: now 2000 is inside the closed window [1000,5000] (TimeRange::new, :76), the benefactor signs, receives the whole 10000000 (:91) and the beneficiary gets the 2000000 minimum since cFeeLove = 10000000*10/100 = 1000000 < 2000000 (:88,93-94)
+  arg-sha: 36a8d110810eaeba86ab031f64db96d9748e57e11e4528debe454d210ffc0d1f
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-fee-above-min  expect=accept artifact=accept
+  why: accept: locked 30000000 at fee 10 gives cFeeLove 3000000 >= 2000000 so the beneficiary must get >= 3000000 (:88,95-96), and does
+  arg-sha: d47a6d85a53653ef6fb4876412eda2e560bad4a54fe8b06547cac8c19a6256bf
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-fee-exactly-two-ada  expect=accept artifact=accept
+  why: accept: locked 20000000 at fee 10 gives cFeeLove 2000000, not < 2000000, so the beneficiary needs >= 2000000 (:93-96)
+  arg-sha: 5149db6eef679f0d1a7d6b1b1b744dd1799f491a7a8c372f944e7ab5f224abb8
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-benefactor-outputs-summed  expect=accept artifact=accept
+  why: accept: value_sent_to sums every output at the benefactor key, 6000000 + 4000000 (:91)
+  arg-sha: dfa9044ef7a681252f37355bd2f4d12423517ff094ffb6788b6333449e0fea4e
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-with-token-returned  expect=accept artifact=accept
+  why: accept: the benefactor receives lovelace and the 5 tokens (value_sent_to >= the input value, :89)
+  arg-sha: 0efd724c90cef4f8db70830020d66c753e48dd0cd47c50ed3c9c228cdc4229ea
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-benefactor-gets-more  expect=accept artifact=accept
+  why: accept: >= allows an excess of lovelace and extra tokens (:91)
+  arg-sha: 766031eb98d02d5c29e2e37653a1af75121b68ff8468d482f130541cea0bfdf4
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-beneficiary-signs  expect=accept artifact=accept
+  why: accept: in the window the beneficiary alone may cancel when the benefactor gets everything back; no fee is checked (:98-99)
+  arg-sha: e40161c7b8d93148a9ff8bc0a61a6a8f843fef954b2df74129385ac2575dbcb0
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-both-sign-fee-paid  expect=accept artifact=accept
+  why: accept: the benefactor branch is tried first and needs the fee; both signed and the fee is paid (:87-96)
+  arg-sha: 68ab0f92f315ea5b4bf56fffd8772d4363adde4b91fc98b4c1e783bccfda0a61
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-before-window-no-signature  expect=accept artifact=accept
+  why: accept: now 500 is before the window, the end 5000 is still ahead (:84), so the else arm needs only the refund to the benefactor, no signature (:103-104)
+  arg-sha: 49b0fa8803ec333c6d4bb1a787c6b8b55aaf3ac66a3e7d8724a07ec3a92542e0
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-window-start-boundary  expect=accept artifact=accept
+  why: accept: now == cancelWindowStart is inside the closed range (:78); the benefactor signs and pays the fee
+  arg-sha: 5af1f2ec9099a768cdea5cb9c997d1874cc223ac46b0279c017a1ce9afd4950a
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-last-tick-before-end  expect=accept artifact=accept
+  why: accept: now 4999 < 5000 and inside the window (:84-86)
+  arg-sha: 1ec15337b7b0b842f49718df4e9ad767a504ea5c3e5d485d360d555bb9ebecda
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-open-lower-bound-read-raw  expect=accept artifact=accept
+  why: accept: time_range.start is the raw finite lower value whether the bound is open or closed (:70, timerange__start)
+  arg-sha: 316de2720e0f4a322430399809f271c460fb408bd9215d9f13ffa67dc46a6c94
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-names-second-input  expect=accept artifact=accept
+  why: accept: the redeemer names input #1 with the token; the benefactor must cover that input's value only (find, :77-80)
+  arg-sha: 9adc8dbb1e1d60861f4b5f74ffba77ae01ab2ce58959b2cdce4f9acbb60bb5e6
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-staking-part-ignored  expect=accept artifact=accept
+  why: accept: is_sent_to tests the pubkey credential only
+  arg-sha: 7508ccb58053dfdde82c4cac29b538c7f0dbfec7bb34f4215076788e4e03c4b0
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-cancel-spent-script-ref-unrelated  expect=accept artifact=accept
+  why: accept: the validator never reads its own out-ref; the cancel is about the redeemer-named input (:79-82)
+  arg-sha: 509d50e66e556191d467a2f719f2187311a13db933a3f1617029a248a32004b6
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-no-signature-in-window  expect=reject artifact=reject
+  why: reject: inside the window neither party signed, the final else is false (:100-101)
+  arg-sha: dda14fcd7778b2340fdc06195bc432cc86e75c1fbe40c2fb6d10f168d0b34f4a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-third-party-signs  expect=reject artifact=reject
+  why: reject: a stranger's signature satisfies neither branch (:87,98,100)
+  arg-sha: 2f47a3e8d59919b842584d17e71fda2dd7830fcdf2ec242da3fe8e28562b4a1f
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-benefactor-underpaid  expect=reject artifact=reject
+  why: reject: the benefactor gets 9999999 < 10000000 (:91)
+  arg-sha: 7cf4c75e9a605a4249293bf4f684df5de6ba3bbfa4686e5a24f41c3ce18c6c37
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-token-not-returned  expect=reject artifact=reject
+  why: reject: the 5 tokens of the locked value are not returned (:91)
+  arg-sha: 809c06748ad7f77d7ca13e08abae7ccfd22a7b0526451f6f9e3471778d5c2eae
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-token-partly-returned  expect=reject artifact=reject
+  why: reject: 4 of 5 tokens returned (:91)
+  arg-sha: 4a7aac52b5ceaf9763cd0f80227ad2d74f948f162e180b5cb13819cf754cfb33
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-fee-below-min  expect=reject artifact=reject
+  why: reject: cFeeLove 1000000 < 2000000 needs 2000000 but the beneficiary gets 1999999 (:93-94)
+  arg-sha: fd2d8968b488f94c9abc044b2913d1b64e702d077a6a1ff1b59a508617f171bc
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-fee-missing  expect=reject artifact=reject
+  why: reject: the benefactor cancels but nothing goes to the beneficiary (:93-94)
+  arg-sha: 69eef4e95bf74fc1c307d37a7a7fcd574b2a2189096408830ae0e351fe4df52d
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-fee-above-min-underpaid  expect=reject artifact=reject
+  why: reject: cFeeLove 3000000, the beneficiary gets 2999999 (:95-96)
+  arg-sha: 02b7ab46077241442c531030e92aa72eee583fe8b036e8c92b9275e0e649c160
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-both-sign-fee-unpaid  expect=reject artifact=reject
+  why: reject: the benefactor's signature selects the fee arm even when the beneficiary also signed (:87-96)
+  arg-sha: 2041564b6b105808469ca323f88683dc565af2a9db24360ea5b13180dd8ac405
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-beneficiary-signs-benefactor-underpaid  expect=reject artifact=reject
+  why: reject: the beneficiary-only arm still requires the benefactor refund (:98-99)
+  arg-sha: a8544482618a87d96a94516dad866db19cd801067f6ce53e39f8c4ed18a938f1
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-before-window-benefactor-underpaid  expect=reject artifact=reject
+  why: reject: outside the window the else arm requires the refund (:103-104)
+  arg-sha: 03e00f1633a0b30e057727c0213dcd1e4b7f0908be8542482a193c43be89b77a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-at-window-end  expect=reject artifact=reject
+  why: reject: cancelWindowEnd > now fails for now == 5000 (:84)
+  arg-sha: ac09da2797ab3847fa8e731275b8fa1d73b0672ecccb6a5860b73534955c115a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-after-window-end  expect=reject artifact=reject
+  why: reject: cancelWindowEnd > now fails for now 6000 (:84)
+  arg-sha: 67d3387761cb6b5b113687f8d5acd2f037ffde4d567a7c8a501762c940848acb
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-wrong-index  expect=reject artifact=reject
+  why: reject: no input has index 1; find fails (:79-82)
+  arg-sha: 835f2452c23d81a1043ac42d45bd7c2d881b932baeb4da91a29c1ddbf1a8eabb
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-wrong-txid  expect=reject artifact=reject
+  why: reject: no input has this TxId; find fails (:79-82)
+  arg-sha: fe855aec3a21e4d4bf3594ab2b0cc432e4c2fc61872912d08d7c96d85c7c2d75
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-named-input-needs-its-own-value  expect=reject artifact=reject
+  why: reject: the redeemer names the 6000000+2 token input, the benefactor gets only 6000000 (:79-82,91)
+  arg-sha: 39e35796c38e6f56b60a6b93f21f38d15889276329432ca683b590dbd1a61c1c
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-benefactor-hash-at-script-credential  expect=reject artifact=reject
+  why: reject: an output whose SCRIPT credential has the benefactor hash is not sent to the key (:91)
+  arg-sha: 9ce740a4b2aa24166dfee444200dc89c8876d91024c3963c7adf76fdd2d6195a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-neginf-lower-bound  expect=reject artifact=reject
+  why: reject: time_range.start of a -infinity lower bound has no value to read (:70)
+  arg-sha: 3fd3a5b75868819e738cade6e4179c9df96a71be4b5b55c047331255221020fd
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-cancel-posinf-lower-bound  expect=reject artifact=reject
+  why: reject: a +infinity lower bound has no value either (:70)
+  arg-sha: f35bc5d9e2a2de8f1bbb92fecd2a3b9ebcd1d6e876b955089d7618231e49837f
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-honest  expect=accept artifact=accept
+  why: accept: the beneficiary signs (:118), now 10000 > release 9000 (:120), receives the input value (:122) and the treasury exactly the 3000000 fee since payout/100 = 100000 < 3000000 (:41-48,125)
+  arg-sha: 263b9114afe03a5dc46b51c165654c91cb08f4e8299d0a2dfc24b5aae4f284ce
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-release-plus-one  expect=accept artifact=accept
+  why: accept: now 9001 > 9000 (:120)
+  arg-sha: 2beb8b12f001155f2ef1b439b3fadb445f5704ce3d864343766060ea3d4aec51
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-treasury-two-outputs-sum  expect=accept artifact=accept
+  why: accept: value_sent_to sums the treasury outputs, 1500000 + 1500000 = 3000000 (:125)
+  arg-sha: 2c9a51af3e03bed91a3b4b96b3f3dd1755fa70ca89f99ac9e61ba14c0c67d826
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-with-token  expect=accept artifact=accept
+  why: accept: the beneficiary receives lovelace and the token (:122)
+  arg-sha: d5abe2cebea85539fb78a2262dfdffec29c92bb3b48ca161350c74c124375bdf
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-beneficiary-gets-more  expect=accept artifact=accept
+  why: accept: >= allows a surplus (:122)
+  arg-sha: f12aed018f7e2b12b62e629e3e3a0fc3a5910a875d1d8f259ef527812afda989
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-two-listed-inputs  expect=accept artifact=accept
+  why: accept: two listed inputs sum to 15000000 (:108-115) and the beneficiary receives 15000000
+  arg-sha: 9ce841799083d03377b3d9ef8b22198f8afc95ad0421010c46564e811400cf20
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-unlisted-input-not-owed  expect=accept artifact=accept
+  why: accept: an input not named by txOutIds is not counted (filter, :113-118)
+  arg-sha: 947d5a28f92746934ab279947a1fa6710c9e8dc9cf921bc2ffcde0bb459f5df6
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-duplicate-id-counted-once  expect=accept artifact=accept
+  why: accept: filter keeps an input once even if listed twice (:108-115)
+  arg-sha: c4edd7bb28efe9a7ab3cec9ffe7311377411cb422ef431e3b7a8e2ebf735cd7a
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-empty-id-list  expect=accept artifact=accept
+  why: accept: no listed input, payout 0, fee 3000000; the beneficiary is owed zero (:108-115,125)
+  arg-sha: 6a818ad60d261f7b8e754349c02d8564f98228203233de49d4fd494eadb9b9d3
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-unmatched-id-ignored  expect=accept artifact=accept
+  why: accept: a listed id that matches no input contributes nothing
+  arg-sha: a7a43fce4b77bdd7553e2d55fbb4d266efd4a68d0d428c8eae509a439fe65eeb
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-payout-just-below-300-ada  expect=accept artifact=accept
+  why: accept: payout 299999999 gives payout/100 = 2999999 < 3000000, so the fee is 3000000 (:41-48)
+  arg-sha: dea0abaa723df062a26823adf2c9c641a629b0e57475a5381020351e5f6df844
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-payout-300-ada-fee-zero  expect=accept artifact=accept
+  why: accept: payout 300000000 gives payout/100 = 3000000, not below the minimum, so the fee is payout * (3/100) = payout * 0 = 0 and the treasury must get nothing (:46-47)
+  arg-sha: 5e9630f752575e24b8439aa6e415b160f0016c024d465efbfb4d035078eac16a
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-beta-token-fee-zero  expect=accept artifact=accept
+  why: accept: an input holding the beta-tester policy makes the fee zero (:42-43,71); the treasury gets nothing
+  arg-sha: 5f082b33a9e74fbe202624f7ce4dba9feceb12610bc05f0a5f759836003c3ae7
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-complete-treasury-zero-lovelace-output  expect=accept artifact=accept
+  why: accept: a treasury output that is all zeros leaves the value equal to lovelace(0) when the fee is zero (Value == is quantity-wise, :108)
+  arg-sha: 4248dc58ca440f8f50a933f219984f31b4f53bb004dae1fd5bc6c734bb67325a
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-no-signature  expect=reject artifact=reject
+  why: reject: the beneficiary did not sign (:118)
+  arg-sha: e7059a1f1f83ca7e728d404e337a25f41854307d502ab652b218cd18045f737a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-benefactor-signs-not-beneficiary  expect=reject artifact=reject
+  why: reject: the benefactor's signature does not count (:118)
+  arg-sha: 3b834dc7cb61a682709820c9817c033f7c1a7122ee967dd526ff77a28276e6f4
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-at-release-date  expect=reject artifact=reject
+  why: reject: now 9000 > release 9000 fails (:120)
+  arg-sha: 2161e31ff16b91051a6d0c4c13cd8895d233ba3efcb045686eac21819011fcf4
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-before-release  expect=reject artifact=reject
+  why: reject: now 8000 is before release (:120)
+  arg-sha: 7c658a5ac4c9fcc1472848e04fa6357dc2dc9f87ce1a061cc8c1754e72212e68
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-beneficiary-underpaid  expect=reject artifact=reject
+  why: reject: the beneficiary gets 9999999 < 10000000 (:122)
+  arg-sha: b46f4cc79933788c8eeb46fae0ffedb53b79b57ff6ca43440ac12830be8bf656
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-token-missing  expect=reject artifact=reject
+  why: reject: the listed input's token is not delivered (:122)
+  arg-sha: 7f6904bfe340478f4b0fde9da867343b2d27a3a7631e1ba108d233dc58262567
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-second-listed-input-unpaid  expect=reject artifact=reject
+  why: reject: the sum of both listed inputs, 15000000, is owed and only 10000000 arrives (:108-115,122)
+  arg-sha: 28e05e1c5db93f40edf5332ddbfc7d4a2c9a5c98140fd69c4cca17a8731b55cb
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-fee-short  expect=reject artifact=reject
+  why: reject: the treasury gets 2999999 != 3000000 (:125)
+  arg-sha: 6fa96c68a18d21c9ebe5663dfdb301dd0237e4ba8b25ae436bf4d15a4ce1ca8d
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-fee-over  expect=reject artifact=reject
+  why: reject: Value == is exact, 3000001 != 3000000 (:125)
+  arg-sha: e60b6a736368b79146657b6cb94d857ea340943660dbd7920bccd2ce7155f456
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-fee-missing  expect=reject artifact=reject
+  why: reject: no treasury output, the treasury value is zero != 3000000 (:125)
+  arg-sha: 4742cea300a63a9b2a751a4ab6ec2551f1a731702e62aa5494ac81849a0d71d1
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-treasury-extra-token  expect=reject artifact=reject
+  why: reject: the treasury output holds a token besides the fee, so == lovelace(3000000) fails (:125)
+  arg-sha: 7e890e773109cdfc79ce915b0344d5b7887c277417c457367815b94ac6864c7e
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-payout-300-ada-fee-charged  expect=reject artifact=reject
+  why: reject: at 300000000 the fee is 0 (3/100 = 0 in integer division), so a 3000000 treasury payment is not equal (:46-47,125)
+  arg-sha: 90648612c1d7429d6680ebc92082f37f10d390e59ba8fea176d9bba0f76d2e3b
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-below-300-ada-fee-skipped  expect=reject artifact=reject
+  why: reject: at 299999999 the fee is 3000000, so paying the treasury nothing fails (:46-47,125)
+  arg-sha: f6b223774328caf1c8d70784f9a3f3eafa3efb07d66bae4bb45e1a0221295856
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-beta-token-treasury-paid  expect=reject artifact=reject
+  why: reject: with a beta token the fee is lovelace(0), so any payment to the treasury makes value_sent_to != serviceFee (:42-43,125)
+  arg-sha: ee4a975f5b6a16aeded2723d8db92f764896cd2d917b8ce6337863b76d299954
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-treasury-hash-at-script-credential  expect=reject artifact=reject
+  why: reject: a script credential with the treasury hash is not sent to the key (:125)
+  arg-sha: b3d8f8cb572cc2acdfa386045b43572c37310b441d8d06f5594bdb969509edeb
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-complete-neginf-lower-bound  expect=reject artifact=reject
+  why: reject: an unbounded lower bound has no time to read (:70)
+  arg-sha: 8c5889852524325daf460831ef2429bff19e2473d827664a2876de138df7ac1c
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-recycle-honest  expect=accept artifact=accept
+  why: accept: the treasury signs (:129) and now exceeds createdAt + one year by one (:131)
+  arg-sha: 1e81377f5a97e44ff9cb09d4fd7b82c877206ef3b4208515686fcca64035a86a
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-recycle-needs-no-outputs  expect=accept artifact=accept
+  why: accept: Recycle checks only the signature and the age; the outputs are free (:128-131)
+  arg-sha: 786c877da9c5d30e73f2cb49b44139f96ef76435694a7c9df1904ae358cae624
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-recycle-open-lower-bound-raw  expect=accept artifact=accept
+  why: accept: an open lower bound is read raw (:70)
+  arg-sha: 1a7c4da326d77de1d5190fca18cb2033b2d95d9d7093dd8b0b926499be396b36
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row acc-recycle-extra-signers  expect=accept artifact=accept
+  why: accept: the treasury among several signers (:129)
+  arg-sha: 123d74bb37daad0f822158b65b08eeb3dabfa60ac6b315c9d968e3ee9ec6f7f6
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-recycle-one-year-exactly  expect=reject artifact=reject
+  why: reject: now == createdAt + one year is not strictly later (:131)
+  arg-sha: 0f8469344cbb068a7de4e6889126e20463f05c0964c5eacbe7a51223ba1d0eda
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-recycle-too-young  expect=reject artifact=reject
+  why: reject: the UTxO is younger than a year (:131)
+  arg-sha: 7f270960bd4c07928d523bd4d74caac956d396b01e73b71d7d69b3261dad7156
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-recycle-no-signature  expect=reject artifact=reject
+  why: reject: the treasury did not sign (:129)
+  arg-sha: 5ef4a8bcc415728a897c1a26a4dba9ce606268e785aa9ab663eeb8a72b5cd374
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-recycle-beneficiary-signs-not-treasury  expect=reject artifact=reject
+  why: reject: only the treasury may recycle (:129)
+  arg-sha: 221256ac902f4e1e2f61f5b5576507f34d3009e86efd4261489f07afb748627d
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+row rej-recycle-neginf-lower-bound  expect=reject artifact=reject
+  why: reject: no lower time to read (:70)
+  arg-sha: 39f3a624c5cd9e813acb7de81d2afa2eb94e4c2ec4aa3e6cdb7ff20a0dd9aea3
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare eight-item List (EscrowContract.hl:5-14); enum Redeemer Cancel = Constr 0 [TxId, utxoIdx], Complete = Constr 1 [txOutIds], Recycle = Constr 2 (EscrowContract.hl:16-30); this row carries datum List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252; def: struct Datum { beneficiaryPkh : PubKeyHash benefactorPkh : PubKeyHash releaseDate : Time cancelFee: Int cancelWindowStart: Time cancelWindowEnd: Time createdAt : Time paymentTokens : String } and enum Redeemer { Cancel Complete Recycle } (EscrowContract.hl:5-30)
+rows_tested=73 accepts_matched=33 rejects_matched=40
 
 RESULT: CLAIM-VERIFIED

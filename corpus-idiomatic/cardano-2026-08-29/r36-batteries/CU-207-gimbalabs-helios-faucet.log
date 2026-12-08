@@ -1,14 +1,254 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-207-gimbalabs-helios-faucet.log
 unit: CU-207-gimbalabs-helios-faucet  corpus-row: CC-0207
-oracle: {"blob_sha": "07b2cbf8241b915e33f630b7ac444c6ff18101e4", "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd", "note": "spending Withdraw over SPV1-SPV4 + shape checks (faucet.hl:24-57); every check needs output traversal keyed by validator hash/sender key, per-asset-class value reads, inline-datum inspection; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-207-gimbalabs-helios-faucet.prefail.karda", "path": "contracts/faucet.hl", "repo": "gimbalabs/ppbl-2024-helios-examples", "sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 116, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 116, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "07b2cbf8241b915e33f630b7ac444c6ff18101e4", "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "contracts/faucet.hl", "repo": "gimbalabs/ppbl-2024-helios-examples", "sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03", "source_lines": {"faucet.hl": 61}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 353 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 581 backend warnings [BE-UPLC-STRUCT-W]
+row acc-honest-withdraw  expect=accept artifact=accept
+  why: accept: one contract output, one sender output; in-out = 100 = withdrawalAmount (SPV1), sender gets 100 (SPV2) and 1 access token (SPV3), datum returned unchanged inline (SPV4) (faucet.hl:40-57)
+  arg-sha: 06208d52db986fe794572af82815622e340e7eee5fecfb5608bc44212393f7e5
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-sender-output-first  expect=accept artifact=accept
+  why: accept: outputs_locked_by and outputs_sent_to filter independently of order (faucet.hl:25,38)
+  arg-sha: 8999aebca4509086c3e38d25ae34fe55e7715aa0c91199fa2d25f09bf8c5d864
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-other-withdrawal-amount  expect=accept artifact=accept
+  why: accept: amount 250 from 1000 leaves 750 (SPV1), sender gets 250 (SPV2)
+  arg-sha: 117bcb782e840b2d921af3e3741b09ca3a75161a68ec03c5d8e3c28b7760269a
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 250, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-contract-output-staking-part  expect=accept artifact=accept
+  why: accept: outputs_locked_by tests only the script credential, not the staking part (faucet.hl:25)
+  arg-sha: 554321d514c38711e1e94e7a9a98a8337ec3f04638d71ceec906a00bf417736e
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-sender-output-staking-part  expect=accept artifact=accept
+  why: accept: outputs_sent_to tests only the pubkey credential (faucet.hl:38)
+  arg-sha: ce20d4a95670b80bb3b1d3b1543c1104142e246ece53fa5e0a4a328c2bc6b401
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-second-sender-output-ignored  expect=accept artifact=accept
+  why: accept: only txOutputsPkh.head is read; a later sender output is irrelevant (faucet.hl:44-46)
+  arg-sha: 47685674a6ab73b74377316eadf2a77699d02b0130a751e56129d3a07bc19f59
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-foreign-outputs-ignored  expect=accept artifact=accept
+  why: accept: outputs at other keys and other scripts are not counted (faucet.hl:25,38)
+  arg-sha: 495e746bb2924f4b19a111fdf5eaca0941910c4659a32750e7de3887c08e14fb
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-second-script-input-irrelevant  expect=accept artifact=accept
+  why: accept: other inputs, even at the own script, are not inspected (only get_current_input, faucet.hl:26)
+  arg-sha: f15de0885f10d27e297fa4b7f96624e9beb0098309988877005acbcc670ef261
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-contract-output-ada-not-checked  expect=accept artifact=accept
+  why: accept: only the faucet asset class is compared, lovelace on the contract output is free (faucet.hl:40-48)
+  arg-sha: 3b5a8b24bcd9af3766721856dcb442c4c9142cf387016436a6f109ab5f26bf5f
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-extra-tokens-allowed  expect=accept artifact=accept
+  why: accept: the contract output may carry additional tokens; only the faucet asset class is counted
+  arg-sha: e6caeaf86bd0d6eba9b70e668a2df16342fa205c220a033fcd77caed053ac367
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-different-token-name  expect=accept artifact=accept
+  why: accept: faucetTokenName comes from the datum (faucet.hl:30-33)
+  arg-sha: 3dc5293515b7d5dbb496df334a98031f731e660f52162639a599ba87feb566a6
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #4f54484552]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-redeemer-access-name-other  expect=accept artifact=accept
+  why: accept: accessTokenName comes from the redeemer (faucet.hl:35-37)
+  arg-sha: 92e18e92163644d7654fbba9bfab708a81c8c02cfa394c0f393623f31c229eae
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-sender-other-key  expect=accept artifact=accept
+  why: accept: senderPkh is the redeemer's key (faucet.hl:38)
+  arg-sha: 8a453ed411e317e08661974d738ef147e5c2f57ba8044763b6bff5754fac0940
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-input-datum-ref-in-script-info-only  expect=accept artifact=accept
+  why: accept: the spent datum is the ScriptInfo datum; input datum field is not read (faucet.hl:13,40-57)
+  arg-sha: 3cc07ba7171fb4bc4ba503a6ac305ef967881738690e3221e603db61fb2481a9
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row acc-ada-access-token  expect=accept artifact=accept
+  why: accept: an empty accessTokenName names the lovelace asset class; the sender output then carries lovelace 1 (SPV3 reads get = 1)
+  arg-sha: a072c91b8103cb53259977ec035c54d792244b442d402da16edf03f6ed33df63
+  default=accept o1=accept OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-two-contract-outputs  expect=reject artifact=reject
+  why: reject: txOutputsContract.length == 1 fails (SPV5, faucet.hl:40-41,59)
+  arg-sha: c2f6ffe18774e83eee75748dd52d12bf421bf6d4f952bd67fc58163ecd2dad93
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-no-contract-output  expect=reject artifact=reject
+  why: reject: no continuing output, length == 0 (SPV5, faucet.hl:40-41)
+  arg-sha: f95b0b0b6ac9b73e727becb6144acef62de524dc689892e8d3dcdbb56e8741bb
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-no-sender-output  expect=reject artifact=reject
+  why: reject: txOutputsPkh.length >= 1 fails (SPV5, faucet.hl:41)
+  arg-sha: d5c59b43e92954eee614510e213c868b119dfa037393f50b7b9a8429bd9a4657
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-sender-output-at-other-key  expect=reject artifact=reject
+  why: reject: outputs_sent_to(senderPkh) finds nothing for another key (faucet.hl:38)
+  arg-sha: 65e620d2564098ce50760dac6f8427f7a27c5f53ef64bb326c29d3b1f6026bfa
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-sender-hash-as-script-credential  expect=reject artifact=reject
+  why: reject: an output whose SCRIPT credential has the sender hash is not sent to the pubkey (faucet.hl:38)
+  arg-sha: fb24225ed44085174caa7d7b79fa554739996a96dccd3be148c5e492afdffc8d
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-contract-output-drains-too-much  expect=reject artifact=reject
+  why: reject: in - out = 101 != 100 (SPV1, faucet.hl:48)
+  arg-sha: 803bae32ef2f22c91bd8aa681e122f48e4f04242339d5c9aa658daa64947282e
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-contract-output-drains-too-little  expect=reject artifact=reject
+  why: reject: in - out = 99 != 100 (SPV1, faucet.hl:48)
+  arg-sha: dbcfa3860521f66fffdef5653b737ad7c6c8425adce3412dc864470fd7828a6a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-sender-gets-too-little  expect=reject artifact=reject
+  why: reject: sender receives 99 != 100 (SPV2, faucet.hl:49)
+  arg-sha: 373cca7885768a020b3a554b3b2ada912373e0389f1a51821a8beb619becd07b
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-sender-gets-too-much  expect=reject artifact=reject
+  why: reject: sender receives 101 != 100 (SPV2, faucet.hl:49)
+  arg-sha: e15ee287fce40acbdb6d96880f80b4264f0c1b8bedc8d0ad14246fe04906d9bd
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-no-access-token  expect=reject artifact=reject
+  why: reject: the sender output lacks the access token, Value.get errors (SPV3, faucet.hl:46,50)
+  arg-sha: 56459a30590bd39e11876d595c11632d05efe98bc948c5366459bc391b66a967
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-two-access-tokens  expect=reject artifact=reject
+  why: reject: accessTokenPkhOut == 1 fails for 2 (SPV3, faucet.hl:50)
+  arg-sha: 5fc2dc21d46e924aca09a54b50e11fe67480b280c673f053fa4d762c5ff2ddbf
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-wrong-access-token-name  expect=reject artifact=reject
+  why: reject: the redeemer names ACC but the sender holds only BCC (SPV3, faucet.hl:36-37,50)
+  arg-sha: 6f5d47125162c2312d497ac3e56638220fcb5f6996496dc00ebd71f3b8d6a45c
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-sender-output-lacks-faucet-token  expect=reject artifact=reject
+  why: reject: the head sender output has no faucet token, Value.get errors (faucet.hl:45)
+  arg-sha: c097c5d9b534f0a3f13e11ce46cf592a4f679e78a1937c07522f6b0148cd8196
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-head-sender-output-incomplete  expect=reject artifact=reject
+  why: reject: head selects the FIRST sender output; a complete second one does not help (faucet.hl:44-46)
+  arg-sha: 719732893bdd3c886c481d036a576732349ea6109938e4978ac94b1a39a0b50d
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-contract-output-lacks-faucet-token  expect=reject artifact=reject
+  why: reject: the continuing output has no faucet token, Value.get errors (faucet.hl:43)
+  arg-sha: 115adeec07ca26ef0c60cca99f3b3c0c174be25f813757a60456a2bef43d006a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-own-input-lacks-faucet-token  expect=reject artifact=reject
+  why: reject: the spent input has no faucet token, Value.get errors (faucet.hl:44)
+  arg-sha: c65898634d368feb8227b7ec109cfbcaf6bc370a268409b7de9ec9b3b83d428e
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-datum-changed-amount  expect=reject artifact=reject
+  why: reject: datumOut != datumIn (SPV4, faucet.hl:51-55)
+  arg-sha: 1d8d55e4a77c863d43ff67c3a49c29807cb8975feae6276a45d685b6ab88c7fd
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-datum-changed-token-name  expect=reject artifact=reject
+  why: reject: datumOut != datumIn, token name differs (SPV4)
+  arg-sha: 44654007bac377a17ce4f4ad25d3c3aeea6036cd4ec0c020c73e92b66ac39919
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-continuing-output-datum-hash  expect=reject artifact=reject
+  why: reject: a datum-hash output is not Inline (SPV4 else branch, faucet.hl:56)
+  arg-sha: 5eefa1a57afc2ca4d20344d6f54728cbb23dd8ff69187c629ae656dbcc4dbb6b
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-continuing-output-no-datum  expect=reject artifact=reject
+  why: reject: a datum-less output is not Inline (SPV4 else branch, faucet.hl:56)
+  arg-sha: ef23940f311c078bc6b734e59962a0b04ca62ad348c0bbdecf36d95daaf86cc0
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-continuing-output-datum-extra-field  expect=reject artifact=reject
+  why: reject: an inline datum with a third field is not data-equal to datumIn (SPV4, faucet.hl:55)
+  arg-sha: e8b1d3f6221386c470f6a61e2f31ba832214865bb8aa08b06fa038a494bb86c2
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-redeemer-wrong-tag  expect=reject artifact=reject
+  why: reject: the only variant is tag 0; tag 1 hits else => false (SPV6, faucet.hl:59-60)
+  arg-sha: 46443ada2141ec12c704c94df11d21e6c68877d55533b5c63ca38a3c25fb7f0a
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: reject: a non-constr redeemer cannot be switched on (faucet.hl:59-60)
+  arg-sha: e6a0e2c3e940b2548c591a38b4fbed9eba91277019c6539ac8688e5b8fc4f0fa
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-redeemer-missing-access-name  expect=reject artifact=reject
+  why: reject: red.accessTokenName is read and the field is absent (faucet.hl:35-37)
+  arg-sha: 66168386d43d23df3598de7523f3749a95c709b3dff3a788b71c0601522ea966
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-redeemer-pkh-not-bytes  expect=reject artifact=reject
+  why: reject: red.senderPkh is read as a PubKeyHash and an Integer is not bytes (faucet.hl:38)
+  arg-sha: d38e9d240c89dd84b9218ef6a5522f1705ad3473fb5ea7310787d18af7d6a7b4
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-datum-too-short  expect=reject artifact=reject
+  why: reject: faucetTokenName is read (faucet.hl:30-33) and a one-item datum list has none
+  arg-sha: 170dc011f16bf4d8ec0e834b2a1dc9b86628411d6e7fdc4d8b001bc980b56e9f
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-datum-amount-not-integer  expect=reject artifact=reject
+  why: reject: withdrawalAmount is read as an Int (SPV1, faucet.hl:48)
+  arg-sha: 337c42ed352068d1dab59760c6997b450893c21f4d56f4b0f5fcc52efc1f2b42
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#78))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [B #78, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-datum-name-not-bytes  expect=reject artifact=reject
+  why: reject: faucetTokenName is read as a ByteArray (faucet.hl:30-33)
+  arg-sha: 3441d318460501ffc3a7fd8339e0da671d3137d37195fd4128ceb9d61d5143e6
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_7))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, I 7]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-datum-constr-not-list  expect=reject artifact=reject
+  why: reject: the Helios struct Datum is a bare list; a Constr cannot be unListData'd
+  arg-sha: 5ed6203b8362787a361283ee89d7d750fcb0f91f2ab8534d7eb5b4cc9e5d9955
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum Constr 0 [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-own-input-at-key-address  expect=reject artifact=reject
+  why: reject: get_current_validator_hash fails when the spent input is at a pubkey address (faucet.hl:25)
+  arg-sha: fb891109f1fc2be1c48994b45bb0572dd1b2aee98c7bb352c7cc4e3659d720d6
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-own-input-missing  expect=reject artifact=reject
+  why: reject: get_current_input finds no input for the ScriptInfo out-ref (faucet.hl:26)
+  arg-sha: f954300883288b96d294d87b91075c9a25b4d53cac19ea5a3033104dcebf2cef
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-contract-output-at-other-script  expect=reject artifact=reject
+  why: reject: an output at another script hash is not locked by the own validator (faucet.hl:25)
+  arg-sha: f7a1227f623560754b9e431597e5f3e90e3dc567391f6e26f429c0eab2ccb844
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries datum List [I 100, B #464354]; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: reject: the script is a Helios spending script; get_current_input fails outside spending (faucet.hl:26)
+  arg-sha: 2a1ed746fc0638ee95980ae3c4735ae011ed42eb16fc23bd2a6a53bc7de65fa9
+  default=reject o1=reject OK
+  encode: Helios struct Datum is a bare List [withdrawalAmount, faucetTokenName] (faucet.hl:3-6); enum Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName] (faucet.hl:8-13); this row carries no spending datum; def: struct Datum { withdrawalAmount: Int faucetTokenName: ByteArray } and enum Redeemer { Withdraw { senderPkh: PubKeyHash accessTokenName: ByteArray } } (faucet.hl:3-13)
+rows_tested=48 accepts_matched=15 rejects_matched=33
 
 RESULT: CLAIM-VERIFIED

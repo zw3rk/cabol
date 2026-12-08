@@ -7,32 +7,91 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Vault (cardano-foundation/cardano-templates, vault.ak) on the open-world
-/ surface. The source validator vault(owner, waitTime) takes a WithdrawDatum
-/ {lock_time: Int} (vault.ak:26-28) and an Action WITHDRAW | FINALIZE | CANCEL
-/ (vault.ak:20-23). The artifact relocates the two validator parameters into
-/ the datum (Constr 0 [owner, waitTime, lockTime]); this is a disclosed
-/ trust-model change (a depositor-written datum configures owner and wait, not
-/ the script hash). FINALIZE is stated exactly: the owner signs (masked
-/ membership fold) and tx.valid.from > waitTime + lockTime (vault.ak:74-80).
-/ WITHDRAW and CANCEL (vault.ak:45-67, 85-97) need lovelace conservation over
-/ the script's own outputs against the spent input plus continuing-datum
-/ decoding; they are not stated and fail closed (disclosed DIFFs where the
-/ source accepts a conserving owner spend).
-/ Claim: PARTIAL (14-row battery: 7 original accepts, 7 original
-/ rejects, 9 MATCH + 5 disclosed DIFFs, default and -O1 agree).
+/ surface, on the ORIGINAL wire shape: owner (VerificationKeyHash) and
+/ waitTime (Int) are the validator's two script parameters (vault.ak:30),
+/ applied from a --params sidecar; the redeemer is Action WITHDRAW |
+/ FINALIZE | CANCEL = Constr 0 / 1 / 2 (vault.ak:20-24); the spent datum is
+/ Option<WithdrawDatum> with WithdrawDatum = Constr 0 [lock_time]
+/ (vault.ak:26-28), read only by FINALIZE (vault.ak:75).
+/ WITHDRAW (vault.ak:45-69): the spent input is found by out ref (tx.spent);
+/ the lovelace of every output at the spent input's whole address sums to
+/ the spent lovelace; every datum-bearing output at that address must carry
+/ an inline WithdrawDatum (a datum hash fails) whose lock_time is strictly
+/ below the finite lower validity bound (vodka valid_after, read on the RAW
+/ validity Interval; an infinite lower bound is false; no datum-bearing
+/ output means valid_after is never asked); the owner signs. The masked
+/ lock check decodes only the masked outputs, so outputs at other addresses
+/ and datum-less continuing outputs are never decoded.
+/ FINALIZE (vault.ak:74-80): the spent UTxO's datum must be a present
+/ WithdrawDatum (inline, or the witness-set datum named by the datum hash,
+/ tx.datums @ hash; none rejects), the owner signs and the finite lower
+/ validity bound is strictly above waitTime + lock_time.
+/ CANCEL (vault.ak:85-97): the same lovelace conservation and the owner
+/ signature, with no continuing-output datum check. Other purposes and any
+/ other redeemer reject (vault.ak:101-103; Action has three constructors).
+/ The spent datum is the ScriptInfo datum, which the ledger resolves from the
+/ spent input (inline datum, or the witness-set datum for a datum hash); the
+/ datum-unread spending form reads it from the resolved input instead, so
+/ FINALIZE also needs the spent out ref among the inputs (always true on a
+/ ledger-valid context; a row without it exists only for WITHDRAW/CANCEL).
+/ Claim: FAITHFUL (46-row battery: 18 original accepts, 28 original rejects,
+/ 46 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned
+/ pluc). Rows include acc-withdraw-datumless-drain, acc-withdraw-reschedule,
+/ rej-withdraw-lock-equals-bound, rej-withdraw-datum-hash-output,
+/ acc-finalize-after-cooldown, rej-finalize-at-boundary,
+/ acc-finalize-hash-datum-utxo, rej-finalize-no-datum, acc-cancel-conserving
+/ and rej-redeemer-unknown-tag. vodka valid_after is read as the strict
+/ lock_time < finite lower bound (the vodka source is not in the fetched
+/ file; family ruling CLG-16).
 imports:`PlutusV3;
-Vault: PlutusV3.constr[0; `owner`waitTime`lockTime ! (`pkh;`int;`int)];
+owner: PlutusV3.param[`pkh];
+waitTime: PlutusV3.param[`int];
 Action: PlutusV3.variant[`Withdraw`Finalize`Cancel ! (
           PlutusV3.constr[0; ()!()];
           PlutusV3.constr[1; ()!()];
           PlutusV3.constr[2; ()!()])];
-vault: {[tx;d;act;own]
-  $[act.tag ~ `Finalize;
-    ((tx.sigs ? d.owner) < #tx.sigs) & tx.valid.from > d.waitTime + d.lockTime;
+WD: PlutusV3.constr[0; `lock ! ,`int];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `t ! ,`int];
+          PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;`data)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+lockOf: {[w] w.lock};
+vault: {[tx;act;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ ii: *sidx;
+      ia: tx.in.addr @ ii;
+      back: +/ tx.out.lovelace * (tx.out.addr ~ ia);
+      conserved: back = tx.in.lovelace @ ii;
+      iv: Iv $ tx.validity;
+      lo: iv.lo.ext;
+      $[act.tag ~ `Withdraw;
+        [ dm: (tx.out.addr ~ ia) * (tx.out.dkind > 0);
+          lockv: lockOf' WD $ tx.out.datum;
+          conserved
+            & hasSig[tx;owner]
+            & (0 = #& dm * (tx.out.dkind = 1))
+            & $[0 = #& dm; 1b; $[lo.tag ~ `Finite; 0 = #& dm * (lockv >= lo.t); 0b]] ];
+        $[act.tag ~ `Cancel;
+          conserved & hasSig[tx;owner];
+          [ dk: tx.in.dkind @ ii;
+            $[dk = 2;
+              [ wdI: WD $ tx.in.datum @ ii;
+                (hasSig[tx;owner]) & $[lo.tag ~ `Finite; (waitTime + wdI.lock) < lo.t; 0b] ];
+              $[dk = 1;
+                [ lk: tx.datums @ tx.in.dhb @ ii;
+                  $[lk.tag ~ `Some;
+                    [ wdL: WD $ lk.v;
+                      (hasSig[tx;owner]) & $[lo.tag ~ `Finite; (waitTime + wdL.lock) < lo.t; 0b] ];
+                    0b] ];
+                0b]] ]]] ];
     0b]};
-validator: PlutusV3.spending[Vault; Action; vault];
+validator: PlutusV3.spending[Action; vault];
 PlutusV3.export[`validator; validator];

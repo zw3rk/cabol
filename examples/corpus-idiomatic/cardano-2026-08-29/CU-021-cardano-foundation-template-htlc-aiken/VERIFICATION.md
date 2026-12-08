@@ -28,12 +28,12 @@
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[`data; Htlc; htlc]` with the sha256 preimage check against a 32-byte instance literal (htlc.ak:29) and the strict fence plus owner membership fold (htlc.ak:33-36), dispatched on the Htlc variant tag.
-- Net acceptance relation: the decision is the source's own, arm by arm. 26-row original-shaped battery, 12 original accepts, 14 original rejects, 24 MATCH, 2 disclosed DIFFs (datum-less spends the open-world spending combinator rejects, fail-closed), 0 wrong-accepts at default and -O1. Claim: PARTIAL.
+- Wave 3d-2 (open-world re-expression): `PlutusV3.spending[Htlc; htlc]` with the sha256 preimage check against a 32-byte instance literal (htlc.ak:29) and the strict fence plus owner membership fold (htlc.ak:33-36), dispatched on the Htlc variant tag. The datum-unread spending form states no datum codec, exactly like the source which ignores its Option<Data> datum (htlc.ak:19).
+- Net acceptance relation: the decision is the source's own, arm by arm. 26-row original-shaped battery, 12 original accepts, 14 original rejects, 26 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 26-row, 12 original accepts, 14 original rejects, 24 MATCH, 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-021-cardano-foundation-template-htlc-aiken.log).
+- Wave 3d-2 battery: 26-row, 12 original accepts, 14 original rejects, 26 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-021-cardano-foundation-template-htlc-aiken.log).
 
 ## pascard
 

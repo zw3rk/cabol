@@ -36,10 +36,11 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.minting[Ref; nft]` over the redeemer TxOutRef; the v0.1.0 locked-surface refusal no longer exists, and this artifact replaces it.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3d-3 battery: 11-row, 2 original accepts, 9 original rejects, 11 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-108-opshin-example-nft-minting-policy.log). Rows cover the one-shot mint, the name derivation (idx 0 and 3, too-large and negative idx), the spent-ref pin and the minting purpose.
 
 ## cardalog
 

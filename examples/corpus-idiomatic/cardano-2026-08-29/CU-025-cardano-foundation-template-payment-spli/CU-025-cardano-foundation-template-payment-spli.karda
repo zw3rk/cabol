@@ -12,48 +12,37 @@
 /
 / Cardano Foundation payment splitter (Aiken validator split_payment/spend,
 / payment-splitter.ak:23-100) on the open-world surface:
-/ PlutusV3.spending[Datum; Redeemer; splitPayment]. The source takes its
+/ PlutusV3.spending[`data; splitPayment]. The source takes its
 / payees as a script parameter (script_hashes, :23); here the five payees are
 / the instance literals q1..q5, the test vector's key hashes, one artifact per
-/ payee group. Datum is Constr 0 [owner] (:15-17), redeemer Constr 0 [message]
-/ (:19-21), both decoded strictly.
+/ payee group. The source ignores both its datum (`Option<Datum>`) and its
+/ redeemer, so the datum-unread spending form pins the spending purpose with
+/ no datum codec and the redeemer codec stays `data (every redeemer shape is
+/ admitted exactly as the source admits it).
 / DECIDED: the closed-set rule, every output pays one of the payee keys
 / (:35-41; a script-credential output is no payee), and the equal-net rule,
 / every payee's net (lovelace paid to the payee, less the payee's own change
 / input - fee when the payee has an input) equals the first payee's (:47-94).
-/ The Karda column view has no fee field: the artifact reads the fee as the
-/ value-balance residual, inputs + withdrawals - outputs, which equals the
-/ source's tx.fee on every ledger-valid transaction without certificates,
-/ proposals and treasury donation.
-/ DISCLOSED DIFFS: (1) a transaction with certificates or proposals rejects
-/ (their deposits make the residual differ from the fee), where the source
-/ accepts (fail-closed). (2) a treasury donation is invisible: the artifact
-/ rejects a donating transaction the source accepts (fail-closed) and accepts
-/ one the source rejects when the fee payer's net falls short by exactly the
-/ donation (wrong-accept). (3) a context whose fee field is off the balance
-/ (not ledger-valid) is judged on the residual (wrong-accept). (4) the Karda
-/ spending prelude binds the datum first, so a datum-less spend rejects where
-/ the source (Option<Datum>, unread) accepts (fail-closed).
-/ Claim: PARTIAL (22-row battery: 11 original accepts, 11 original rejects,
-/ 17 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The fee is the ledger fee field (`tx.fee`), exactly the source's `fee`
+/ (:33): certificates, proposals and treasury donations verify as the source
+/ judges them, and a datum-less spend verifies as the source judges it.
+/ Claim: FAITHFUL (22-row battery: 11 original accepts, 11 original rejects,
+/ 22 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 q1: 0x92e2ae51fb03dcc55c471506fe35bdedad9c266b0d09c2b8bc7cb445;
 q2: 0x3cea9e9f66482d00cdacd2087d27173d534b76ce7e3cc86e8a07f434;
 q3: 0x01f3855a5b36569e6ce1bdd8286f2b8b4e764b0e1a90a3e3d8357490;
 q4: 0xce63d3ad78867ac366cabe17e3f15f76d05e0f99827986f92413c4d8;
 q5: 0x06cae4f91a7e73521cfb42a0dcfe0d90feff52ffa096467995bfb503;
-Datum:    PlutusV3.constr[0; `owner ! `pkh];
-Redeemer: PlutusV3.constr[0; `message ! `bytes];
 isPayee: {[tx] (tx.out.pkh = q1) | (tx.out.pkh = q2) | (tx.out.pkh = q3) | (tx.out.pkh = q4) | (tx.out.pkh = q5)};
 outSum:  {[tx;p] +/ tx.out.lovelace * tx.out.pkh = p};
 inSum:   {[tx;p] +/ tx.in.lovelace * tx.in.pkh = p};
 net: {[tx;p;fee] $[0 < inSum[tx;p]; outSum[tx;p] - (inSum[tx;p] - fee); outSum[tx;p]]};
-splitPayment: {[tx;d;r;own]
-  fee: ((+/ tx.in.lovelace) + (+/ tx.wdrl.lovelace)) - (+/ tx.out.lovelace);
+splitPayment: {[tx;r;own]
+  fee: tx.fee;
   closed: (#& isPayee[tx]) = #tx.out.pkh;
   n1: net[tx;q1;fee];
   equal: (net[tx;q2;fee] = n1) & (net[tx;q3;fee] = n1) & (net[tx;q4;fee] = n1) & (net[tx;q5;fee] = n1);
-  noDeposits: (0 = #tx.certs) & (0 = #tx.proposals);
-  closed & equal & noDeposits };
-validator: PlutusV3.spending[Datum; Redeemer; splitPayment];
+  closed & equal };
+validator: PlutusV3.spending[`data; splitPayment];
 PlutusV3.export[`validator; validator];

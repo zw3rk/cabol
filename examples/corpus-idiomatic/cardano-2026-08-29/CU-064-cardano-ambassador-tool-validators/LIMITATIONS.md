@@ -42,13 +42,11 @@ Lane uncertainties for the reviewer: 1) The cocktail dependency (value_policy_in
 
 ## karda
 
-- Reference-input, own-input-value, and mint-field TxInfo views do not exist on the locked surface (KRD-15(5)/(6)) — the oracle scan, token identification, and burn legs stay contract, not code.
-- No expect-failure decode or list.find-with-predicate vocabulary (KRD-15(4) family) — the typed OracleDatum/Option decodes stay contract.
-- Datum-less spending unattested (KRD-15(3)) — required-Just datum added; acceptance-moot because the body rejects every input.
-- PolicyId datum-field spelling module-owned (only PubKeyHash/POSIXTime attested) — gap recorded per CU-094/CU-124 convention.
-- Parameter relocated to output-datum configuration (KRD-19(3)) — instance/trust-model change, disclosed; differs from the AdaBasic sibling only by surface capability (its datum-less spending form), unit subject consistent, both reject-all.
-
-Lane uncertainties for the reviewer: 1) cocktail helpers (policy_only_minted_token, value_policy_info) are not vendored: aiken.lock pins only stdlib v2.2.0 + vodka 0.1.13 (verified first-hand), so the burn-gate reading is from the call site alone; the AdaBasic sibling records the same reading. 2) PolicyId's exact byte-width is not re-verified (stdlib not vendored); the artifact only claims the module owns the field spelling. 3) The karda surface check route was NOT run: the ask forbids parsers/compilers (controller verifies); per the style guide's verification note the base-commit route rejects the locked surface anyway, so A6 accepted-pending-route applies at the wave gate.
+- Wave 3d-3c2 (FAITHFUL, 2026-12-08): the RECORDED-GAP refusal is retired. `PlutusV3.spending[`data; proposal]` states the proposal burn gate (spend.ak:14-23) with `oracle_nft` as a script parameter (sidecar r36-batteries/CU-064-cardano-ambassador-tool-validators.params.json, instance aa*28). The datum and redeemer are never read in the source (spend.ak:9-10), so the datum-unread spending form is used.
+- Stated legs: the reference input holding quantity 1 of oracle_nft under the empty asset name supplies an inline OracleDatum (19 fields, types.ak:19-39, nested Address codecs); the spent input is found by its out ref; the spent Value holds exactly one token under the datum's proposal_token policy; the mint is exactly that token at -1 (rows acc-burn-proposal-token, acc-redeemer-ignored, acc-oracle-ref-second, acc-other-inputs-present, acc-own-value-other-policy-ignored, acc-oracle-ref-carries-other-tokens, acc-empty-asset-name-proposal-token, acc-oracle-admins-empty, acc-oracle-proposal-token-other-policy, acc-spent-quantity-two-burn-one, acc-oracle-first-candidate-valid-second-bogus accept; rej-no-burn, rej-mint-instead-of-burn, rej-burn-two, rej-burn-wrong-name, rej-burn-wrong-policy, rej-burn-two-names-same-policy, rej-no-reference-inputs, rej-oracle-nft-quantity-two, rej-oracle-nft-wrong-policy, rej-oracle-nft-named-token, rej-oracle-no-datum, rej-oracle-datum-hash, rej-oracle-datum-not-constr, rej-oracle-datum-short, rej-oracle-proposal-token-not-bytes, rej-oracle-admin-malformed, rej-oracle-admin-bad-credential-tag, rej-oracle-admin-bad-stake, rej-oracle-datum-wrong-tag, rej-own-input-missing, rej-own-value-no-proposal-policy, rej-own-value-ada-only, rej-oracle-first-candidate-wrong-proposal-token, rej-minting-purpose reject).
+- Every `admins` element is validated like the source's typed `expect OracleDatum` (on-chain/lib/utils.ak:31): an each over the decoded list tests the payment and stake credential of each Address (rows rej-oracle-admin-malformed, rej-oracle-admin-bad-credential-tag, rej-oracle-admin-bad-stake reject). The oracle input is the first reference input holding the NFT, stated as a first-match index (`col @ *& mask`) like `list.find` (on-chain/lib/utils.ak:19-23): rows rej-oracle-first-candidate-wrong-proposal-token and acc-oracle-first-candidate-valid-second-bogus match.
+- Library semantics not in the fetched source: cocktail `value_policy_info` and `policy_only_minted_token` (the repository vendors only aiken-lang/stdlib and vodka by lock file) are read from their call sites: the spent value must hold exactly one token under the proposal policy, and the mint must be exactly that token at -1. Corners that depend on the library (several tokens under the proposal policy in the spent value, other policies minted alongside the burn) carry no battery row. Whether the Aiken boundary casts the unused `Option<ProposalDatum>` before the body runs is a compiler behaviour not in the fetched file; no row asserts a malformed spent datum, and the battery carries no row with a present spending datum.
+- Net acceptance relation: 35-row original-shaped battery, 11 original accepts, 24 original rejects, 35 MATCH + 0 disclosed DIFFs. Claim: FAITHFUL.
 
 ## cardalog
 
@@ -114,10 +112,3 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
-
-## karda r34 battery (CU-064)
-
-- RECORDED GAP (lane 90 r31): REJECTED proposal-token burns the source ACCEPTS (spend.ak:23); converted to a located
-  KARD-E2905 refusal (`OnlyProposalTokenBurned`), no artifact ships. Gap proof:
-  r34-batteries/CU-064-cardano-ambassador-tool-validators.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r34-batteries/CU-064-cardano-ambassador-tool-validators.log (CLAIM-VERIFIED).

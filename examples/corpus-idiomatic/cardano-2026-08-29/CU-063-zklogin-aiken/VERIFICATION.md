@@ -26,10 +26,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 154, column 5-line 154, column 27: unknown function `ZkGroth16ProofVerifies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3d3d karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 19-row, 4 original accepts, 15 original rejects, 19 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-063-zklogin-aiken.log). Rows: 19 tested. Example accept row accept-valid-zklogin-spend (the upstream test_example proof); example reject row reject-wrong-max-epoch. Verdicts were derived from zk_login.ak:16-35 and ephemeral_auth.ak:6-9; the groth_verify equation (ak_381, outside the pin) is the standard form and is corroborated by the accepting upstream proof.
+- (retired form, superseded w3d3) the earlier exit 1 / KARD-E2905 refusal record is withdrawn.
 
 ## cardalog
 

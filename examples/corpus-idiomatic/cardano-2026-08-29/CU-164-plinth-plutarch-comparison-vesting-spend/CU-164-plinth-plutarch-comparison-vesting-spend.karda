@@ -7,134 +7,81 @@
 / license: BSD-3-Clause
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-164-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ RECORDED GAP (lane 90 r31 batch-07): vesting schedule satisfied  -- the linear-schedule and payout legs (143-153, 211-238),
-/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
-/ CU-164-plinth-plutarch-comparison-vesting-spend.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
-/ be restored on the locked surface, so the unit refuses instead of
-/ shipping: the honest guard below spells the source check, but the
-/ operand is inexpressible, so `karda check` and `karda compile` (default
-/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
-/ and no artifact is written. Battery refs: r34 battery CU-164-plinth-plutarch-comparison-vesting-spend.prefail
-/ (gap proof vs the pre-gap form) and CU-164-plinth-plutarch-comparison-vesting-spend.json (refusal,
-/ CLAIM-VERIFIED).
-
-/ Plinth-Plutarch comparison vesting, spending side (the Plutarch
-/ mkVestingValidator), translated onto the locked Karda surface. One
-/ vesting UTxO carries the schedule in its datum: a beneficiary
-/ PubKeyHash, a POSIX-millisecond startTimestamp, a duration, and a
-/ total amount (VestingState.hs:26-30 in the same pinned commit). A
-/ spend names, in a single Release redeemer, the integer
-/ declaredAmount being released (VestingState.hs:42). The validator
-/ requires the beneficiary's signature (Vesting.hs:199) and, reading
-/ the raw Finite validity LOWER bound as the clock (Vesting.hs:123,
-/ 128: a non-finite bound maps to 0), requires declaredAmount ==
-/ linearVesting(startTimestamp, duration, amount, t) - released,
-/ where released is amount minus the own input's lovelace
-/ (Vesting.hs:211-220); the beneficiary's net ADA (lovelace in
-/ outputs at their pubkey credential minus lovelace in inputs
-/ resolved to them, Vesting.hs:46-99) must equal declaredAmount -
-/ fee, and a partial claim (declaredAmount unequal to the whole
-/ contract balance) must keep exactly one output at the contract
-/ address whose datum equals the current one (Vesting.hs:223-238).
-
-/ Mapping: the spendingValidator combinator owns the spending purpose
-/ (stated at the call site), the raw ABI, and the required-Just
-/ decode of the spent state datum -- the source's PSpendingScript
-/ narrowing and PDJust/PDNothing branch (Vesting.hs:169, 171, 250)
-/ and its punsafeCoerce data casts (Vesting.hs:128, 136, 174, 177)
-/ are boundary and host machinery. The locked policy receives only
-/ the checked TxInfo and the decoded VestingDatum; no redeemer
-/ reaches the locked policy (KRD-15(4); the CU-204/CU-207
-/ precedent), so the Release declaredAmount payload has no carrier
-/ here.
-
-/ Time mapping: the source has no standalone time-fence guard -- the
-/ earliest-time read feeds the linear-vesting arithmetic, not a
-/ deadline leg -- so the KRD-16 helper pins do not arise. The locked
-/ tx[`validity;`from] view is the documented checked reading of the
-/ bound the source destructures as Finite (Vesting.hs:123-129), with
-/ two recorded deviations, both moot under the fail-closed posture
-/ below: the source maps a non-finite lower bound to 0 where the
-/ locked view rejects on access, and the source reads the raw finite
-/ bound ignoring closure where the locked view normalizes an open
-/ bound to t + 1 ms.
-
-/ Inexpressible legs, recorded not silenced: the linear schedule
-/ (0 below startTimestamp, amount above startTimestamp + duration,
-/ else amount * (t - startTimestamp) div duration, Vesting.hs:143-153)
-/ needs value-producing branching (control flow is guard-clause
-/ require, KRD-07) and multiplication, integer division and
-/ subtraction, none in the sanctioned locked set (KRD-15); released
-/ (Vesting.hs:213) and the fee term (Vesting.hs:212) need the
-/ own-input lovelace and Value access (KRD-15(5)-(6)); the
-/ beneficiary input and output ADA scans need credential-inspecting
-/ collection folds over tx inputs and outputs (Vesting.hs:46-99;
-/ KRD-15(5), and TxInfo views beyond the documented ones are
-/ unsanctioned, KRD-15(6)); and the partial-claim continuation --
-/ outputs collected at the contract address, the single-output
-/ count, and the output-datum equality (Vesting.hs:223-238) -- needs
-/ address, output and inline-datum views this surface does not
-/ sanction. No regime leaves these legs vacuous: even a fully vested
-/ whole-balance spend must satisfy the declaredAmount equation and
-/ the balance identity, and a partial spend must carry the schedule
-/ forward under an equal datum, so a signature-only policy would
-/ admit draining unvested funds and abandoning the schedule --
-/ exactly the state transitions the source exists to prevent.
-
-/ Posture (KRD-17(b)): fail closed. The one directly expressible leg
-/ -- the beneficiary signature (Vesting.hs:199, pmustBeSignedBy over
-/ the complete signatory list, equivalent to locked membership) --
-/ is stated below; the 0b result rejects every spend. Net acceptance
-/ relation against the source: strictly stronger -- this artifact
-/ rejects every transaction; it accepts nothing the source accepts
-/ and nothing it rejects.
-
-/ VestingDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares VestingDatum
-/ as constrType tag 0 with the fields beneficiary, startTimestamp,
-/ duration, amount, in the source field order (Vesting.hs:178-188;
-/ types at VestingState.hs:26-30, same pinned commit): beneficiary of
-/ type PubKeyHash; startTimestamp of type POSIXTime (the source's
-/ POSIX-millisecond clock, the arbitrary-precision integer);
-/ duration and amount are integer quantities (a millisecond span and
-/ a lovelace total). The fixture module form attests only the
-/ PubKeyHash and POSIXTime field types, so the concrete integer
-/ field spellings are the product datum library's implementation
-/ contract, as with the CU-207 amount field and the CU-144
-/ bare-integer record; the gap is recorded.
-
-imports:`PlutusV3`VestingDatumV1;
-
-/ Pure business logic receives checked TxInfo and VestingDatum values.
-/ The signature require is the source's directly expressible subset;
-/ the schedule, balance and continuation obligations live in the
-/ mapping comments above, and the 0b below fails closed on every
-/ spend.
-vestingLogic:{[tx;datum]
-  / Vesting.hs:199 -- the beneficiary signs (complete checked
-  / signatory list).
-  require["unauthorized";(datum`beneficiary) in tx`signatories];
-  / Vesting.hs:209-247 -- the Release declaredAmount redeemer, the
-  / linear schedule, the released subtraction, the beneficiary
-  / balance identity and the partial-claim continuation are
-  / unspellable on this surface; tx and datum carry the combinator's
-  / checked types. Fail closed: a 0b result rejects every spend of
-  / the vesting UTxO.
-  require["recorded gap: vesting schedule satisfied (linear equation 211-220, ADA scans 46-99, continuation 223-238) (inexpressible operand)";
-    VestingScheduleSatisfied[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
-  vestingLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/
+/ Plinth-Plutarch comparison vesting, spend leg (seungheonoh/plinth-plutarch-
+/ comparison, Vesting.hs, the Plutarch side) on the open-world Karda surface
+/ (Wave 3d-3 continuation 2): PlutusV3.spending[Vd; Rel; vest]. The datum is
+/ the four-field VestingDatum Constr 0 [beneficiary, startTimestamp, duration,
+/ amount] (VestingState.hs:51-59) and the redeemer Release declaredAmount =
+/ Constr 0 [int] (Vesting.hs:209-210). A spend without a datum or any other
+/ purpose rejects (Vesting.hs:250-251; rows absent-datum, minting-purpose).
+/ The validator accepts iff (1) the beneficiary key is among the signatories
+/ (pmustBeSignedBy, Vesting.hs:198-199; row non-beneficiary-signs); (2)
+/ declaredAmount == plinearVesting(start, duration, amount, t) - released,
+/ released = amount - contractAmount, contractAmount the spent input's
+/ lovelace (own input found by output reference, Vesting.hs:36-44, 203-220;
+/ row spent-reference-names-no-input), t the raw finite lower bound of the
+/ validity interval with its closure unread, 0 for a non-finite bound
+/ (pgetEarliestTime, Vesting.hs:123-129; rows open lower bound reads raw
+/ value, inf-lower-bound-reads-zero, +inf-lower-bound-reads-zero);
+/ plinearVesting (Vesting.hs:143-153) is 0 before start, the whole amount
+/ after start + duration and the FLOORING integer division
+/ div(amount * (t - start), duration) between (the truncating `%` plus a
+/ one-step correction for a negative inexact quotient: rows negative amount
+/ floors down, negative-amount-truncating-would-differ; a zero duration at
+/ the start instant divides by zero and rejects: row zero-duration-at-start);
+/ (3) the beneficiary's net lovelace is exact: the sum over every output at
+/ the beneficiary's payment key (any staking part) equals declaredAmount + the
+/ sum over every spent input at that key - fee (Vesting.hs:221-222, 243-246,
+/ folds 67-99; rows beneficiary-output-short, beneficiary-output-over, fee
+/ differs, beneficiary staking address split outputs); and (4) either the
+/ declared amount equals the whole contract holding, or exactly one output
+/ sits at the spent input's full address and carries an inline datum equal to
+/ the spent datum (checkContractOutput, Vesting.hs:223-238, 101-113, 131-137;
+/ rows continuation-datum-changed, continuation-datum-hash, no-continuation,
+/ two-continuations, two-identical-continuations, continuation at another
+/ script). Lovelace reads take the ada entry of the value (pgetLovelaceAmount
+/ reads the first entry of a sorted value, which on a ledger value is ada).
+/ The datum and redeemer are decoded with their exact arity; the source reads
+/ them by position through unsafe coercion, so a datum or redeemer with extra
+/ fields is accepted there and rejected here (no row asserts that shape;
+/ fail-closed).
+/ Net acceptance relation: FAITHFUL. 30-row original-shaped battery, 11
+/ original accepts, 19 original rejects, 30 MATCH + 0 disclosed DIFFs, default
+/ and -O1 agree under the pinned pluc.
+/ Claim: FAITHFUL (30-row battery: 11 original accepts, 19 original rejects,
+/ 30 MATCH, default and -O1 agree).
+imports:`PlutusV3;
+Vd: PlutusV3.constr[0; `ben`start`dur`total ! (`pkh;`int;`int;`int)];
+Rel: PlutusV3.constr[0; `declared ! ,`int];
+Iv: PlutusV3.constr[0; `lo`hi ! (`data;`data)];
+Bd: PlutusV3.constr[0; `ext`closed ! (`data;`data)];
+Fin: PlutusV3.constr[1; `t ! ,`int];
+vest: {[tx;d;r;own]
+  adm: (tx.sigs ? d.ben) < #tx.sigs;
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      contract: tx.in.lovelace @ si;
+      ownAddr: tx.in.addr @ si;
+      iv: Iv $ tx.validity;
+      lo: Bd $ iv.lo;
+      lt: PlutusV3.unConstrTag[lo.ext];
+      t: $[lt = 1; [ f: Fin $ lo.ext; f.t ]; 0];
+      released: d.total - contract;
+      lin: $[t < d.start; 0;
+             $[t > d.start + d.dur; d.total;
+               [ num: d.total * (t - d.start);
+                 q: num % d.dur;
+                 q - $[(num - (q * d.dur)) < 0; 1; 0] ] ]];
+      beneOut: +/ tx.out.lovelace * (tx.out.pkh = d.ben);
+      beneIn: +/ tx.in.lovelace * (tx.in.pkh = d.ben);
+      decl: r.declared;
+      cont: & (tx.out.addr ~ ownAddr);
+      contOK: $[decl = contract; 1b; $[1 = #cont; [ c1: *cont; (Vd $ (tx.out.datum @ c1)) ~ d ]; 0b]];
+      adm & (decl = (lin - released)) & (beneOut = ((decl + beneIn) - tx.fee)) & contOK ];
+    0b]};
+validator: PlutusV3.spending[Vd; Rel; vest];
+PlutusV3.export[`validator; validator];

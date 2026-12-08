@@ -1,14 +1,267 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-030-cardano-foundation-template-simple-trans.log
 unit: CU-030-cardano-foundation-template-simple-trans  corpus-row: CC-0030
-oracle: {"blob_sha": "bb52ca7682920c23e70b0c31764e24d8787c86b0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping a guard-free path: the Value-amount legs of the Deposit/Withdraw arms (SimpleTransferValidator.scala:63-98) are inexpressible on the open-world surface", "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1011 line 65, column 25: unbound name `ContinuingOutputConservesBalance`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1011 line 65, column 25: unbound name `ContinuingOutputConservesBalance`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala", "blob_sha": "bb52ca7682920c23e70b0c31764e24d8787c86b0", "sha256": "69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 1615 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2911 backend warnings [BE-UPLC-STRUCT-W]
+row acc-deposit-ada  expect=accept artifact=accept
+  why: karda: accept: owner signs (:65), amount positive (:66), one contract output (:68-71) holding balance+amount (5+1=6 ada, :73-76) with the spent datum inline (:77-78)
+  arg-sha: f28ca3fa01fa4bb17df76b9571a02816b6c51ea8d2157bfbdfc81825f26785e7
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row acc-deposit-unrelated-io  expect=accept artifact=accept
+  why: karda: accept: only own-credential inputs/outputs count (:52-53); an unrelated key input and key output beside the contract ones
+  arg-sha: cfadbe7dd17e861243a22ca3569db3b8e5be2e26b4d025081cb0ad71386cc6ba
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row acc-deposit-token-with-ada  expect=accept artifact=accept
+  why: karda: accept: ada and a native token added, per-asset value equality (:73-76)
+  arg-sha: c3869b681c0e51144d8d3c417f776bb3cc54121514341a9e0b372e9628c15e52
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row acc-deposit-token-to-token-balance  expect=accept artifact=accept
+  why: karda: accept: token added to a balance already holding it (balance + amount, :73-76)
+  arg-sha: e7ce1212de656e4d3cd86c8b5902db5af5f7f4f6766701292b9131737c6420c1
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row acc-deposit-staked-contract-output  expect=accept artifact=accept
+  why: karda: accept: contract outputs are found by payment credential only (:53); the output carries a staking credential
+  arg-sha: a4fd4c4323ef8fd84341a4ae88ea5b82856a05d7deef60c05e5487f95e8a828b
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row acc-deposit-owner-among-signers  expect=accept artifact=accept
+  why: karda: accept: isSignedBy is membership (:65)
+  arg-sha: 7834ba3ad24cd8ae24093a8093a83fef419ab29e3d2ef0647437305968c8cea3
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row acc-deposit-foreign-script-input  expect=accept artifact=accept
+  why: karda: accept: an input at another script is not an own input (:52, :57)
+  arg-sha: d1412eaa6d6074f95afebe31eca4cdd1694241a9b6ab680ddb00e4d5fb31719f
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-recipient-signs  expect=reject artifact=reject
+  why: karda: reject: Deposit must be signed by the owner (:65)
+  arg-sha: 9860b50d73dfe0830e2aa6e6683c6110385b5dcdcb89aaeb97b4534cc69648e8
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-unsigned  expect=reject artifact=reject
+  why: karda: reject: no signature (:65)
+  arg-sha: c8cf13354777698e04130079401df1e1ca9846b254ae6411dbe86436c2ed576e
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-zero-amount  expect=reject artifact=reject
+  why: karda: reject: amount.isPositive needs a non-empty value (:66)
+  arg-sha: 767b34ce3dbb99c629e6c65c32e76629c1d82475a44296aa565ea2f6014fb070
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-negative-amount  expect=reject artifact=reject
+  why: karda: reject: negative amount, isPositive fails (:66 Negative amount)
+  arg-sha: e09a31c119bc3e227a9d8131c147153917756d063450a225f7951dde54f9893e
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-zero-token-entry  expect=reject artifact=reject
+  why: karda: reject: isPositive needs every quantity above zero, the token entry is 0 (:66)
+  arg-sha: 1724ed1165956e9eef10d474678a71f9ffbd04c2c41de28681dff3c48ea33aa7
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-output-one-short  expect=reject artifact=reject
+  why: karda: reject: output 5999999 != balance+amount 6000000 (:73-76)
+  arg-sha: f59f45603252f91ce656bcef38b895fdf6c2fc2cf068f1ce5a6d9d69929334a4
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-output-one-over  expect=reject artifact=reject
+  why: karda: reject: Value === is equality, not a lower bound (:73-76)
+  arg-sha: 0b13d822d05d93df34b823ae8e3bf9de8c7285836e540b5d007b0c4b2896adba
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-token-missing-from-output  expect=reject artifact=reject
+  why: karda: reject: the deposited token is missing from the output value (:73-76)
+  arg-sha: 35a049c5b7edb0b5a74f1d9b2bf6f8ffedc50a3cd0b62af747a6a7da773d2253
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-output-extra-foreign-token  expect=reject artifact=reject
+  why: karda: reject: output keeps an extra foreign token, value differs (:73-76)
+  arg-sha: 864fd2c94192199047093797d38c15c3791334c79029c1462da8cdab922675e6
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-no-contract-output  expect=reject artifact=reject
+  why: karda: reject: Deposit needs exactly one own output (:68-71)
+  arg-sha: baf2e8b4d52dabec2b3a016e2e6306417ca05cc09608175c168750c65365184e
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-two-contract-outputs  expect=reject artifact=reject
+  why: karda: reject: at most one own output (:58-61)
+  arg-sha: f03b20304569570bc93d9d7d68e3b327033bceee40257a83d0a5086b9ec28327
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-output-datum-changed  expect=reject artifact=reject
+  why: karda: reject: output datum differs from OutputDatum(datumData) (:77-78 Output datum changed)
+  arg-sha: 407c731be2327184a0b3155bbc51f5a478da9a33c1a259c935dc971ac3c6e89e
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-deposit-output-no-datum  expect=reject artifact=reject
+  why: karda: reject: output has no datum (:77-78)
+  arg-sha: ab6e3c2365c3c888f46223d40ac217dc2e3a89d889655b0a6c3bfa35885fba45
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-deposit-output-datum-hash  expect=reject artifact=reject
+  why: karda: reject: output carries a datum hash, not an inline datum (:77-78)
+  arg-sha: 21bbb351d4d6f1d275b29030df6cab1b8bde3d1a6914addb74497c6829dbd09e
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-deposit-second-own-input  expect=reject artifact=reject
+  why: karda: reject: exactly one own input (:57 Contract should have exactly one own input)
+  arg-sha: bd7d09dcb27d446956ec49ee47fcb42f6caf8161559ca230b49c48cec9177eec
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-own-input-missing  expect=reject artifact=reject
+  why: karda: reject: findOwnInputOrFail fails when the spent out-ref is not among the inputs (:50)
+  arg-sha: fba0d2ebca6a634687e4477fc6709c46c98f6bf749a731430123ac7263566428
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)
+row rej-deposit-no-datum  expect=reject artifact=reject
+  why: karda: reject: ScriptInfo carries no datum, getOrFail('Datum not found') (:48)
+  arg-sha: d9599584f403d244cddf8328dbc7e07e2ecf0c6ac4d4f3aa13645a11670251a9
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-deposit-datum-one-field  expect=reject artifact=reject
+  why: karda: reject: Parties has two fields; a one-field datum fails .to[Parties] (:49, :12-16)
+  arg-sha: bab7854878c10db9a7d05542065ddb95f364496926e95ef3cd05f77a67249791
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row acc-withdraw-half  expect=accept artifact=accept
+  why: karda: accept: recipient signs (:80), positive amount (:81), withdraw 500 of 1000 leaves one output 500 with the datum (:85-97)
+  arg-sha: 9615afe209993ff347c0f7a20b670c0272aab65dfde6a972f8965690dfb7b9da
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row acc-withdraw-everything  expect=accept artifact=accept
+  why: karda: accept: withdraw === balance and no contract output (:82-84)
+  arg-sha: 167f639711e6e618685f9a0416a0a997ea8dda657096c961e109c96db7a2f592
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row acc-withdraw-ada-keeps-token  expect=accept artifact=accept
+  why: karda: accept: withdraw 1 ada from (5 ada, 3 tok), remainder (4 ada, 3 tok) (:92-95)
+  arg-sha: 928cd3592e684896ac5c176f0a7cb821c0b1846ab17e4e66c03b9d70b95f099d
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row acc-withdraw-token-unit  expect=accept artifact=accept
+  why: karda: accept: withdraw 1 token of 3, remainder (5 ada, 2 tok) (:92-95)
+  arg-sha: db00c5792c7820189293d27a6accda11881479ccf1dbd30ca0b5b76df0d9cd5a
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row acc-withdraw-whole-multi-asset  expect=accept artifact=accept
+  why: karda: accept: withdraw === balance over a multi-asset value, no contract output (:82-84)
+  arg-sha: 1d16aa14b2891c6f5356787da05c8dac99d0aaf4d19b98901c5250b1f86f26ca
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row acc-withdraw-recipient-among-signers  expect=accept artifact=accept
+  why: karda: accept: isSignedBy is membership (:80)
+  arg-sha: 6e77b5b94ee3c498d4972d374c407f6887f55e414bbbd96d3bf131ef8bd5064d
+  default=accept o1=accept OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-owner-signs  expect=reject artifact=reject
+  why: karda: reject: Withdraw must be signed by the recipient (:80)
+  arg-sha: c4dd38b95cb3c1360a178257cf9fcae9af90266424b08feff42bc8fe8e2b8c65
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-unsigned  expect=reject artifact=reject
+  why: karda: reject: no signature (:80)
+  arg-sha: f7ad85f652dc897583956d759ba422da0cf04f767dc7a940c2e8512453521a78
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-negative-amount  expect=reject artifact=reject
+  why: karda: reject: negative withdraw, isPositive fails (:81)
+  arg-sha: 980ec80b8aed193ffbdb41912194d7e922cc89b555ca65a3b414bfaa9dc43d77
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-zero-amount  expect=reject artifact=reject
+  why: karda: reject: empty withdraw is not positive (:81)
+  arg-sha: 533903bac4efd80b22dd1179fcd989b23e7a68b38e50bae332878b3a569f1d20
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-more-than-balance  expect=reject artifact=reject
+  why: karda: reject: 1500 > 500, balance-withdraw not positive (:85), falls to fail (:98 Withdraw exceeds balance)
+  arg-sha: fabf370aaa825eaf03327e667f254c46e1c5d7c975f4689336ed78f5a05bf625
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-token-not-held  expect=reject artifact=reject
+  why: karda: reject: withdrawing a token the balance does not hold, balance-withdraw has a negative entry (:85, :98)
+  arg-sha: 8537d6d23d98caf996290d58d9e31644776e158c639623d23130dcd8888467d8
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-all-but-output-remains  expect=reject artifact=reject
+  why: karda: reject: withdraw === balance requires contractOutputs.isEmpty (:84)
+  arg-sha: b221e1de69db95fa882203f0d09e20f2ac2ba5ccfe678454a0967df09294106f
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-partial-without-output  expect=reject artifact=reject
+  why: karda: reject: a partial withdraw needs exactly one own output (:87-90)
+  arg-sha: dd3fa2717a8c69c3a2a39ce5a42e34323c6909df219115b94fd62ab3d9a1445c
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-remainder-one-short  expect=reject artifact=reject
+  why: karda: reject: remainder 499 != 500 (:92-95 Contract balance is incorrect)
+  arg-sha: 5a3c9352def50eebca7991d6f0ec8648950fd537762554a830ade47a711bb10e
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-remainder-one-over  expect=reject artifact=reject
+  why: karda: reject: remainder 501 != 500, equality not a bound (:92-95)
+  arg-sha: 1fe13ded186e17f1a3fd9fce138c1535a1e4e2babcc86e0af522622d6f88a7eb
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-remainder-drops-token  expect=reject artifact=reject
+  why: karda: reject: remainder drops the token (:92-95 per-asset equality)
+  arg-sha: 5b7e311ec7f63a960711837c2da8091782c2fa7e903b9325f14189f96291195b
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-remainder-datum-changed  expect=reject artifact=reject
+  why: karda: reject: remainder datum differs from the spent datum (:96-97)
+  arg-sha: fc31358bb0d8e7f8a705bef9c9043e71054bd9a396ffd48772124ba4525e9ddf
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-withdraw-remainder-no-datum  expect=reject artifact=reject
+  why: karda: reject: remainder output has no datum (:96-97)
+  arg-sha: 601ebc4226d388cb5f7ae03d6b124fa99dc72d15236aa9ebe2306a053788104b
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-withdraw-two-contract-outputs  expect=reject artifact=reject
+  why: karda: reject: at most one own output (:58-61)
+  arg-sha: 548aa66e9b3a1eaaad93bdf4e576b1327e79d0ec8730576afd732469a39da95c
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-second-own-input  expect=reject artifact=reject
+  why: karda: reject: exactly one own input (:57)
+  arg-sha: 4c9ed501df2f7762a83a0ba4ffc7bfa84352da54ebd137a2f43cfe38314eccba
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)
+row rej-withdraw-no-datum  expect=reject artifact=reject
+  why: karda: reject: ScriptInfo carries no datum (:48)
+  arg-sha: c0497f0f93971d2dacadef385b127dda333add6864032e0b499ccf022223e593
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: karda: reject: redeemer.to[Action] fails on a bare integer (:63)
+  arg-sha: 21f96945d01eaa6aa353543ecce172409b7b723fdd184ce75aeb213016b90848
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)
+row rej-redeemer-third-constructor  expect=reject artifact=reject
+  why: karda: reject: Action has two cases, tag 2 is 'Invalid tag' (:19-21)
+  arg-sha: ffe801aa5967ceac2b08e40f46a95ce9fc0d88419e6ef7b6e73760c9fca15d0c
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)
+row rej-redeemer-payloadless-deposit  expect=reject artifact=reject
+  why: karda: reject: Deposit carries a Value payload; the payload-less Constr 0 [] the retired form accepted fails Action decode (:20)
+  arg-sha: 00cd521169f2457653d7178786ce39b005a39679288e50ef736b8cec859603f2
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)
+row rej-redeemer-payloadless-withdraw  expect=reject artifact=reject
+  why: karda: reject: Withdraw carries a Value payload; Constr 1 [] fails Action decode (:21)
+  arg-sha: de2edd41f7f39ca6cc672dd20e74011e86b7c0854eea0df32fd19958cb6d49b0
+  default=reject o1=reject OK
+  encode: Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)
+rows_tested=51 accepts_matched=13 rejects_matched=38
 
 RESULT: CLAIM-VERIFIED

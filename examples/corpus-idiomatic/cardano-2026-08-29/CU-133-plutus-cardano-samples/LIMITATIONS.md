@@ -44,15 +44,8 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 
 ## karda
 
-- Source's single policy leg x*x == y consumes the redeemer; the locked policy receives [tx;datum] only (PHASE8 authority line 922; KRD-15(4)/(6)) — leg inexpressible, rendered fail-closed 0b (KRD-17(b)); net acceptance relation strictly stronger (rejects every transaction).
-- The source's deadline leg (mDeadline datum field :51, deadlineReached conjunction :63-66) is commented out in the source itself; treated as non-policy and not resurrected.
-- Datum module MathBountyDatumV1 is a stand-in; mTarget uses the POSIXTime spelling for a non-time arbitrary-precision integer (attested integer field type, authority line 958; CU-063/CU-013/CU-056 module convention) — recorded stretch.
-- The combinator's required-Just datum fix (KRD-15(3)) adds a datum-presence demand the source's untyped wrapper states differently — acceptance-moot since the policy rejects every input.
-- Off-chain machinery — bounty/solution endpoints (:126-133, :151-172), params/schema (:102-123), address projections (:91-99), endpoints loop (:177-181), emulator trace (:188-204, target 4 / 10_000_000 lovelace / solution 2) — has no locked-surface representation; only the on-chain validator subset is translated.
-- No identity or time literal is fabricated (KRD-12); the validator has no build-time parameters, so no KRD-19(3) relocation applies.
-- Checks not run (out of lane scope, controller verifies): dune karda syntax route, semantic-equivalence evaluation, reviewer acceptance.
-
-Lane uncertainties for the reviewer: License: the pinned checkout contains no LICENSE file (verified by ls); Apache-2.0 is recorded verbatim from the ask's corpus-row record per the W7 license caveat — a user-ruling promotion row, disclosed here as required. Reviewer field left 'queued'; the senior review is pending and never self-accepted. Syntax route not exercised: the ask forbids running parsers/compilers, and the style guide's verification note records that the campaign-base karda route rejects the locked surface anyway — verification is accepted-pending-route (A6) with controller-owned re-verification at the wave gate. MathBountyDatumV1 is a datum-module stand-in resolved from the installed module set (fixture/campaign convention); its on-disk definition is controller-owned, not lane-authored.
+- Wave 3d-3: PlutusV3.spending[MathBountyDatum; data; step]. Datum is Constr 0 [Integer] (MathBounty.hs:49-54, unstableMakeIsData). Redeemer is a bare Integer (MathBounty.hs:76). The predicate is x*x == mTarget (MathBounty.hs:62). The commented deadline (MathBounty.hs:51,63-66) is not policy. Off-chain endpoints (MathBounty.hs:126-204) are not policy.
+- Claim: FAITHFUL (10-row battery: 4 original accepts, 6 original rejects, 10 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc). Rows: 10 tested.
 
 ## cardalog
 

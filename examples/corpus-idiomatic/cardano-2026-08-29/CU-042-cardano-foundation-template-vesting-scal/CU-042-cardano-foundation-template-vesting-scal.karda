@@ -1,15 +1,3 @@
-/ RECORDED GAP (lane 90 r31): the paths below are
-/ guard-free on the source check the honest guard spells, so
-/ the pre-gap form REJECTED beneficiary withdrawals the source ACCEPTS (VestingValidator.scala:47-121)
-/ (value-proven: r34 battery CU-042.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-042.prefail (gap proof vs the pre-gap form) and CU-042-cardano-foundation-template-vesting-scal.json
-/ (refusal, CLAIM-VERIFIED).
-
 / unit-id: CU-042-cardano-foundation-template-vesting-scal
 / corpus-row: CC-0042
 / source-repo: cardano-foundation/cardano-templates
@@ -19,102 +7,97 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-042-karda
-/ reviewer: queued
-
-/ Linear vesting (Cardano Foundation Scalus template, validator
-/ VestingValidator, spending purpose only), translated onto the locked
-/ Karda surface. The spending datum (the source's Config) carries the
-/ beneficiary payment-key hash, the schedule start and duration as
-/ POSIX millisecond times, and the initial locked lovelace amount.
-/ The source redeemer Action(amount) carries the requested withdrawal.
-/ A beneficiary-signed spend may withdraw at most the linearly vested
-/ balance (initialAmount times elapsed over duration inside the
-/ schedule window, all of it once the window closes, nothing before
-/ it opens) minus what earlier withdrawals already released; the ada
-/ flowing to the beneficiary credential must net exactly the request
-/ minus the transaction fee; spending more than one vesting UTxO per
-/ transaction is refused (double satisfaction); and a partial
-/ withdrawal must continue the vesting in exactly one output at the
-/ same address with the value minus the request and the original
-/ datum.
-
-/ Mapping: the spendingValidator combinator owns the required-Just
-/ datum decode (the source's datum.getOrFail(DatumNotFound)) and
-/ checks the spent output reference (the source's
-/ findOwnInputOrFail(txOutRef)), and it passes no redeemer, so the
-/ source's Action(requestedAmount) - the quantity every amount leg
-/ consumes - is inexpressible on this surface (KRD-15-class gap).
-/ The remaining checks need views this surface does not sanction:
-/ own-input and own-output traversal by credential (the
-/ single-vesting-input guard MultipleVestingInputs, contractAmount,
-/ contractOutputs, and the beneficiary ada accounting
-/ BeneficiaryOutputMismatch of adaInOutputs against requestedAmount
-/ plus adaInInputs minus txInfo.fee), value arithmetic (the
-/ continuing output's value pin ContinuingValueMismatch), the
-/ full-versus-partial branch on requestedAmount === contractAmount
-/ (no branching on this surface, KRD-07), and the continuing-output
-/ address and datum pins (ContinuingAddressMismatch, InvalidDatum).
-/ linearVesting itself is datum arithmetic with division - not
-/ sanctioned - and it feeds only the inexpressible amount relation;
-/ the source has no bare validity fence (the time input
-/ getValidityStartTime would read as the documented effective
-/ lower-bound view tx[`validity;`from], but its only consumer is
-/ that unsanctioned schedule arithmetic), so no strict-versus-
-/ inclusive time mapping arises for this artifact.
-/ The beneficiary signature (isSignedBy, membership over the
-/ complete signatory list) and a start-time fence are individually
-/ spellable, but enforcing them without the amount core admits
-/ source-rejected spends - e.g. a beneficiary-signed full drain one
-/ tick after startTimestamp, refused by the source with
-/ AmountExceedsAvailable - so none is enforced: the policy fails
-/ closed and never admits (KRD-17(b); the CU-017/CU-040 karda
-/ posture).
-/ Net acceptance relation against the source: strictly stronger -
-/ this artifact rejects every transaction; it accepts nothing the
-/ source accepts and nothing it rejects.
-/ The imported datum module is part of the product datum library's
-/ implementation contract, in the EscrowDatumV1 pattern: constructor
-/ tag 0 with fields beneficiary, startTimestamp, duration,
-/ initialAmount in that order; beneficiary is a 28-byte payment-key
-/ hash (the source's PubKeyHash), startTimestamp and duration are
-/ POSIX-millisecond times (the source's PosixTime), and initialAmount
-/ is an arbitrary-precision lovelace integer (the source's Lovelace).
-
-imports:`PlutusV3`VestingConfigV1;
-
-/ Pure business logic receives checked TxInfo and Config values.
-vestingLogic:{[tx;datum]
-  / Source obligations in spend order (VestingValidator.scala:47-121),
-  / all outside the sanctioned surface once the datum decode and the
-  / spent output reference are the combinator's: requestedAmount > 0
-  / (NonPositiveAmount); exactly one own input at the contract
-  / credential (MultipleVestingInputs); availableAmount =
-  / linearVesting(config, validity start) minus released, released =
-  / initialAmount - contractAmount; beneficiary signature
-  / (NoBeneficiarySignature); requestedAmount <= availableAmount
-  / (AmountExceedsAvailable); beneficiary ada accounting
-  / (BeneficiaryOutputMismatch); then either a full drain or exactly
-  / one continuing output at the pinned address keeping the value
-  / minus the request and the original datum
-  / (NotExactlyOneContractOutput, ContinuingAddressMismatch,
-  / ContinuingValueMismatch, InvalidDatum). No admissible input can
-  / be verified without the redeemer amount, so admit nothing.
-  / RECORDED GAP honest guard: the source check "requested amount within linearly available vesting (recorded gap: no redeemer-amount read)" needs a view
-  / this surface does not sanction; the operand is inexpressible,
-  / so this require refuses with located KARD-E2905 and no artifact ships.
-  require["requested amount within linearly available vesting (recorded gap: no redeemer-amount read)";
-    RequestedWithinAvailableVesting[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  VestingConfigV1.Config;
-  vestingLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ lane: w3d3c2-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ Linear vesting (Cardano Foundation Scalus template, VestingValidator.scala)
+/ on the open-world surface, on the ORIGINAL wire shape: the spending datum is
+/ Config = Constr 0 [beneficiary, startTimestamp, duration, initialAmount]
+/ (VestingValidator.scala:14-21) and the redeemer is Action(amount) =
+/ Constr 0 [amount] (VestingValidator.scala:23). The datum is required
+/ (datum.getOrFail, :47), so a spend without datum rejects (row
+/ rej-no-spent-datum).
+/ Stated (VestingValidator.scala:41-122): the requested amount is positive;
+/ the spent input is found by out ref; exactly one input at the own payment
+/ credential is spent (double satisfaction guard, :59-62; row
+/ rej-two-vesting-inputs and rej-two-vesting-inputs-other-stake-part); the
+/ validity start is the RAW finite lower bound (an unbounded start rejects, row
+/ rej-no-lower-bound); linearVesting (:124-131) is nothing before the start,
+/ everything from start + duration, and initialAmount * (t - start) / duration
+/ in between, minus what earlier withdrawals released (initialAmount minus the
+/ contract amount); the beneficiary signs; the request is at most the available
+/ amount (rows rej-exceeds-available-by-one, rej-released-reduces-available,
+/ rej-partial-one-lovelace-over-floored); ada paid to the beneficiary key
+/ credential equals request + beneficiary input ada - fee (rows
+/ rej-beneficiary-output-one-short, rej-beneficiary-output-one-over,
+/ rej-beneficiary-input-not-credited). A request equal to the contract amount
+/ needs nothing more (rows acc-full-withdraw-after-end,
+/ acc-full-withdraw-with-contract-output); otherwise exactly one output at the
+/ own credential must keep the own address, hold the remaining ada and carry
+/ the spent datum inline (rows acc-partial-half, rej-continuing-output-missing,
+/ rej-two-contract-outputs, rej-continuing-stake-part-differs,
+/ rej-continuing-value-one-short, rej-continuing-datum-different,
+/ rej-continuing-datum-hash, rej-continuing-no-datum).
+/ The continuing value is the own value minus the requested lovelace, checked per
+/ entry in both directions with nested each lambdas over the decoded Values: every
+/ (policy, token, quantity) of the own value reappears in the continuing output (the
+/ ada entry reduced by the request) and every entry of the continuing output is
+/ in the own value (rows acc-partial-preserves-token, acc-partial-preserves-two-tokens,
+/ rej-continuing-strips-token, rej-continuing-token-quantity-changed,
+/ rej-continuing-extra-token, rej-continuing-other-token-name,
+/ rej-continuing-drops-one-of-two-tokens).
+/ Library reads (the scalus library is not in the fetched file): getValidityStartTime
+/ is the raw finite lower bound regardless of closure, Value equality is taken as set equality of entries with the ada entry first, division is exact on the
+/ non-negative values the battery uses, and the ledger invariant that the spent
+/ input's payment credential is the own script is assumed.
+/ Claim: FAITHFUL (51-row battery: 16 original accepts, 35 original
+/ rejects, 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc).
+imports:`PlutusV3;
+Cfg: PlutusV3.constr[0; `ben`start`dur`init ! (`bytes;`int;`int;`int)];
+Act: PlutusV3.constr[0; `amount ! ,`int];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `t ! ,`int];
+          PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;`data)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+vest: {[tx;d;act;own]
+  cfg: Cfg $ d;
+  amt: act.amount;
+  sidx: & (tx.in.ref ~ tx.spent);
+  iv: Iv $ tx.validity;
+  lo: iv.lo.ext;
+  oidx: & tx.out.script = own;
+  $[1 = #sidx;
+    [ ii: *sidx;
+      cAmt: tx.in.lovelace @ ii;
+      $[lo.tag ~ `Finite;
+        [ t: lo.t;
+          vested: $[t < cfg.start; 0; $[t >= cfg.start + cfg.dur; cfg.init; (cfg.init * (t - cfg.start)) % cfg.dur]];
+          avail: vested - (cfg.init - cAmt);
+          adaIn: +/ tx.in.lovelace * (tx.in.pkh = cfg.ben);
+          adaOut: +/ tx.out.lovelace * (tx.out.pkh = cfg.ben);
+          (amt > 0)
+            & (1 = #& tx.in.script = own)
+            & hasSig[tx;cfg.ben]
+            & (amt <= avail)
+            & (adaOut = (amt + adaIn) - tx.fee)
+            & $[amt = cAmt;
+                1b;
+                $[1 = #oidx;
+                  [ oi: *oidx;
+                    outv: tx.out.val @ oi;
+                    inv: tx.in.val @ ii;
+                    ((tx.out.addr @ oi) ~ (tx.in.addr @ ii))
+                      & (&/ {[pe] &/ {[te] (PlutusV3.valueOf[outv; pe.k; te.k]) = $[(pe.k = 0x) & (te.k = 0x); te.v - amt; te.v]}' pe.v}' inv)
+                      & (&/ {[pe] &/ {[te] (PlutusV3.valueOf[inv; pe.k; te.k]) = $[(pe.k = 0x) & (te.k = 0x); te.v + amt; te.v]}' pe.v}' outv)
+                      & ((tx.out.lovelace @ oi) = (cAmt - amt))
+                      & ((tx.out.dkind @ oi) = 2)
+                      & ((tx.out.datum @ oi) ~ d) ];
+                  0b]] ];
+        0b] ];
+    0b]};
+validator: PlutusV3.spending[`data; Act; vest];
+PlutusV3.export[`validator; validator];

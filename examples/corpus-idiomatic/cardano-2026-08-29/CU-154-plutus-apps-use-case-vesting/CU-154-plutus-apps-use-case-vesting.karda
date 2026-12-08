@@ -7,116 +7,92 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-154-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ Two-tranche vesting (plutus-apps use case Vesting, on-chain
-/ validator validate, spending purpose), translated onto the locked
-/ Karda surface. The parameter VestingParams carries two tranches
-/ (release date plus amount) and the vesting owner. validate admits
-/ a spend of the script funds iff the value the transaction leaves
-/ locked at the script's own address covers the not-yet-released
-/ remainder (Vesting.hs:134-140) and the owner signed the
-/ transaction (Vesting.hs:145). The owner may spend any amount up
-/ to the released total and may pay the funds anywhere; the
-/ signature is the access control (source comment, Vesting.hs:141-147).
-
-/ Mapping: the raw ScriptContext decode, the required-Just datum
-/ handling, and the Boolean-to-Unit conversion are boundary work
-/ the spendingValidator combinator owns (purpose stated at the
-/ call site). The owner signature is the KRD-10 membership idiom
-/ over the checked TxInfo signatory list.
-
-/ Time mapping: availableFrom releases a tranche iff
-/ Interval.from d contains txInfoValidRange (Vesting.hs:109-116),
-/ i.e. the whole validity range lies at or after the tranche date,
-/ inclusive at the fence. Over the documented tx[`validity;`from]
-/ checked view (effective finite lower bound: closed t becomes t,
-/ open t becomes t+1, infinite bounds reject on access) that
-/ containment is verdict-equivalent to the inclusive
-/ tx[`validity;`from] >= d -- the KRD-16 opshin-contains family
-/ (CU-112 r1 ACCEPT), not the vodka strict family.
-
-/ Inexpressible leg, recorded not silenced: remainingActual is
-/ valueLockedBy txInfo (ownHash ctx) (Vesting.hs:134);
-/ remainingExpected sums remainingFrom over both tranches against
-/ the validity range (Vesting.hs:136-138); the comparison is
-/ Value.geq (Vesting.hs:140). The script's own-hash view, the
-/ output/value traversal it needs, and multi-asset Value
-/ arithmetic all have no locked-surface spelling (traversal views
-/ are pre-lock route only, KRD-15(5); no TxInfo output/value view
-/ is documented, KRD-15(6); no Value type exists), so the leg
-/ cannot be spelled.
-
-/ Posture (KRD-17): where BOTH tranche gates pass, the validity
-/ start is at or after both release dates (the two explicit gates
-/ need no tranche-order assumption), so remainingExpected reduces
-/ to zero, remainingActual is never below the empty Value, and the
-/ source's value leg is vacuous -- there the artifact's accepts
-/ coincide with the source's (owner-signed releases in the
-/ fully-vested regime). In the partially-released regime the value leg is
-/ load-bearing and unspellable, and accepting without it would
-/ authorize spending unvested funds, so the artifact fails closed:
-/ the tranche gates reject every spend there, including partial
-/ retrievals the source admits. Net acceptance relation against
-/ the source: strictly stronger -- the artifact never accepts a
-/ spend the source rejects, and rejects the source-admissible
-/ owner-signed partial retrievals before both tranches have
-/ released. The source checks the value leg before the signature;
-/ the artifact sequences the signature gate first -- the
-/ conjunction is order-insensitive, so only diagnostics move.
-
-/ Parameter relocation (KRD-19(3)): VestingParams has no locked
-/ validator-parameter form, so the parameter travels as the
-/ decoded spending datum VestingDatumV1.VestingDatum (the locked
-/ module form, resolved from the installed module set like the
-/ fixture's VestingDatumV1): constrType tag 0 with fields
-/ tranche1Date and tranche2Date (PlutusV3.POSIXTime) and owner
-/ (PlutusV3.PubKeyHash), in the source field order with each
-/ tranche flattened date first (Vesting.hs:84-97). Both used
-/ spellings are attested on the locked contract. The tranche
-/ amounts are Values and have no locked-surface type; no
-/ multi-asset Value spelling exists and a bare lovelace integer
-/ would silently narrow the source, so the record omits them and
-/ the gap is recorded -- amount selection is not configurable on
-/ this surface. Acceptance is unaffected: amounts are consulted
-/ only by the fail-closed leg above. Relocation is the disclosed
-/ instance/trust-model change: tranche and owner selection move to
-/ output-datum configuration, and the per-parameter script address
-/ of typedValidator (Vesting.hs:149-160) does not survive.
-
-/ A spend here additionally requires a decodable VestingDatum on
-/ the spent UTxO, where the source carried a () datum and a ()
-/ redeemer (Vesting.hs:79-81) -- the datum requirement is forced
-/ by the combinator boundary (KRD-15(3)); the () redeemer never
-/ reaches the policy (KRD-15(4)) and the source ignores it, so no
-/ acceptance changes thereby.
-
-/ The module also ships client code -- the vest funds and retrieve
-/ funds endpoints with their Liveness loop and
-/ InsufficientFundsError, the totalAmount and availableAt helpers,
-/ and the testnet contractAddress (Vesting.hs:101-122, 159-234).
-/ The locked surface expresses on-chain validators only, so that
-/ machinery has no representation here; the on-chain validator
-/ subset is translated faithfully.
-
-imports:`PlutusV3`VestingDatumV1;
-
-/ Pure business logic receives checked TxInfo and VestingDatum values.
-vestingLogic:{[tx;datum]
-  require["vesting owner did not sign";(datum`owner) in tx`signatories];
-  require["tranche 1 not fully released, remaining-value check not expressible, failing closed";tx[`validity;`from]>=datum`tranche1Date];
-  require["tranche 2 not fully released, remaining-value check not expressible, failing closed";tx[`validity;`from]>=datum`tranche2Date];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type. The source's () redeemer stays at the boundary.
-compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
-  vestingLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/
+/ Two-tranche vesting (plutus-apps use case Vesting, on-chain validator
+/ validate, Vesting.hs:130-147) on the open-world Karda surface (Wave 3d-3
+/ continuation 2): PlutusV3.spending[Unit; Unit; vest]. The VestingParams
+/ instance (Vesting.hs:84-97) rides as script parameters bound by a --params
+/ sidecar: the two tranche dates d1/d2, the owner key, and the two tranche
+/ amounts. validate admits the spend iff the value locked at the script's own
+/ credential covers the not-yet-released remainder of both tranches and the
+/ owner signed (Vesting.hs:134-145).
+/ Asset shape (disclosed scope): the tranche Values are spelled over three
+/ assets, lovelace plus two named native assets (polX/tokX, polY/tokY), with
+/ one integer parameter per (tranche, asset) amount (l1,x1,y1,l2,x2,y2). The
+/ surface has no Value addition and no each over map entries, so the source's
+/ generic Value sum and geq are written asset by asset; a vesting instance
+/ over a different asset set needs its own artifact. Within that shape the
+/ validator is exact.
+/ Interval reading: the validity range is read RAW (Iv/Bd/Fin codecs) and the
+/ pinned V1 Interval.hs definitions are applied. availableFrom releases a
+/ tranche iff `Interval.from d` contains the range (Vesting.hs:109-116): an
+/ empty range (isEmpty, inclusive lower bound above the inclusive upper bound)
+/ is contained in everything, otherwise the inclusive lower bound (a finite
+/ lower bound t reads t, an open one t+1) must be at least d; a negative-
+/ infinite lower bound fails and a positive-infinite one passes (rows
+/ acc-open-lower-1000-t1-released, rej-open-lower-998-t1-not-released,
+/ acc-empty-range-nothing-relocked, acc-posinf-lower-nothing-relocked,
+/ rej-unbounded-lower-nothing-relocked). remainingFrom is the whole tranche
+/ amount when it is not released and zero otherwise (Vesting.hs:126-128).
+/ Value leg (Vesting.hs:134-140): valueLockedBy sums the outputs whose script
+/ credential is the own hash (any staking part, row
+/ acc-before-both-relock-with-stake-part; outputs split over several outputs
+/ are summed, row acc-before-both-relock-split-over-two-outputs; value at
+/ another script or at the owner key does not count, rows
+/ rej-before-both-value-at-other-script, rej-before-both-value-at-owner-key)
+/ and each asset must cover its unreleased amount (geq, rows rej-*-short).
+/ The owner must be among the signatories (Vesting.hs:145; rows
+/ rej-fully-vested-unsigned, rej-fully-vested-other-signer).
+/ The datum and redeemer are both `()` (Vesting.hs:79-81), the Unit codec
+/ decoding Constr 0 [] (rows rej-datum-tag1, rej-datum-absent,
+/ rej-redeemer-tag1, rej-redeemer-int); a Minting ScriptInfo rejects through
+/ the spending combinator (row rej-mint-purpose-twin). The plutus-tx () reader
+/ may ignore extra fields where the Unit codec requires zero fields (not
+/ rowed; fail-closed). The off-chain contract (Vesting.hs:162-234) is wallet
+/ code and is not translated.
+/ Net acceptance relation: FAITHFUL. 42-row original-shaped battery over two
+/ deployment instances (the default sidecar and CU-154-alt), 18 original
+/ accepts, 24 original rejects, 42 MATCH + 0 disclosed DIFFs, default and -O1
+/ agree under the pinned pluc.
+/ Claim: FAITHFUL (42-row battery: 18 original accepts, 24 original rejects,
+/ 42 MATCH, default and -O1 agree).
+imports:`PlutusV3;
+d1: PlutusV3.param[`int];
+d2: PlutusV3.param[`int];
+owner: PlutusV3.param[`pkh];
+polX: PlutusV3.param[`bytes28];
+tokX: PlutusV3.param[`asset];
+polY: PlutusV3.param[`bytes28];
+tokY: PlutusV3.param[`asset];
+l1: PlutusV3.param[`int];
+x1: PlutusV3.param[`int];
+y1: PlutusV3.param[`int];
+l2: PlutusV3.param[`int];
+x2: PlutusV3.param[`int];
+y2: PlutusV3.param[`int];
+Unit: PlutusV3.constr[0; ()];
+Iv: PlutusV3.constr[0; `lo`hi ! (`data;`data)];
+Bd: PlutusV3.constr[0; `ext`closed ! (`data;`data)];
+Fin: PlutusV3.constr[1; `t ! ,`int];
+vest: {[tx;d;r;own]
+  iv: Iv $ tx.validity;
+  lo: Bd $ iv.lo;
+  hi: Bd $ iv.hi;
+  lt: PlutusV3.unConstrTag[lo.ext];
+  ht: PlutusV3.unConstrTag[hi.ext];
+  lowI: $[lt = 1; [ f: Fin $ lo.ext; f.t + $[PlutusV3.unConstrTag[lo.closed] = 1; 0; 1] ]; 0];
+  hiI: $[ht = 1; [ g: Fin $ hi.ext; g.t - $[PlutusV3.unConstrTag[hi.closed] = 1; 0; 1] ]; 0];
+  empty: ((lt = 2) & (~ (ht = 2))) | ((ht = 0) & (~ (lt = 0))) | ((lt = 1) & (ht = 1) & (lowI > hiI));
+  rel1: empty | (lt = 2) | ((lt = 1) & (lowI >= d1));
+  rel2: empty | (lt = 2) | ((lt = 1) & (lowI >= d2));
+  expL: $[rel1; 0; l1] + $[rel2; 0; l2];
+  expX: $[rel1; 0; x1] + $[rel2; 0; x2];
+  expY: $[rel1; 0; y1] + $[rel2; 0; y2];
+  lockL: +/ tx.out.lovelace * (tx.out.script = own);
+  lockX: +/ (tx.out.asset . (polX;tokX)) * (tx.out.script = own);
+  lockY: +/ (tx.out.asset . (polY;tokY)) * (tx.out.script = own);
+  (lockL >= expL) & (lockX >= expX) & (lockY >= expY) & ((tx.sigs ? owner) < #tx.sigs)};
+validator: PlutusV3.spending[Unit; Unit; vest];
+PlutusV3.export[`validator; validator];

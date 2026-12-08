@@ -7,69 +7,88 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: pilot-cu-019-karda
-/ reviewer: queued
-
-/ Stateful NFT factory (Cardano Foundation Aiken template, validator
-/ factory/spend), translated onto the locked Karda surface. The factory
-/ UTxO holds a FACTORY_MARKER NFT minted under the validator parameter
-/ factory_marker_policy, and its datum tracks the set of authorised
-/ product policies. CreateProduct is the source's only transition: the
-/ owner signs; the spent UTxO must carry the marker, so a look-alike
-/ UTxO at the same address cannot spoof the spend; exactly one
-/ continuing output at the factory address carries the marker together
-/ with an inline FactoryDatum whose products list contains the
-/ redeemer's product_policy_id; and exactly one unit of the redeemer's
-/ product_id is minted under product_policy_id. Marker continuity is
-/ what makes "this is an authorised product" verifiable downstream,
-/ where the product script checks for the marker as an input.
+/ lane: w3d
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ The locked Karda policy sees only the checked TxInfo and the decoded
-/ spent datum: the spendingValidator combinator passes no redeemer, so
-/ product_policy_id and product_id are unreachable; owner and
-/ factory_marker_policy are validator parameters, and the surface has
-/ no validator-parameter form and no frozen identity-literal spelling;
-/ and no sanctioned TxInfo view exposes inputs, outputs, values, the
-/ mint, or another output's inline datum. No conjunct of the source's
-/ CreateProduct guard is therefore expressible in-policy, and the
-/ policy fails closed (a 0b result rejects every spend). The obligation
-/ each factory spend owes is stated in the policy comments below and
-/ in the lane limitations.
-
-imports:`PlutusV3`FactoryDatumV1;
-
-/ Pure business logic receives checked TxInfo and FactoryDatum values.
-factoryLogic:{[tx;datum]
-  / CreateProduct -- the only authorised transition. A factory spend
-  / must satisfy all of:
-  / 1. the owner (a validator parameter) signed the transaction;
-  / 2. the spent UTxO carries the factory marker NFT under
-  /    factory_marker_policy with asset name FACTORY_MARKER;
-  / 3. exactly one output at the factory address carries the marker
-  /    (continuity: the marker is neither lost nor forked);
-  / 4. exactly one unit of the redeemer's product_id is minted under
-  /    its product_policy_id;
-  / 5. the continuing output carries an inline FactoryDatum whose
-  /    products list contains product_policy_id (the source enforces
-  /    no ordering and no de-duplication on that list).
-  / The redeemer fields behind 4 and 5, the validator parameters
-  / behind 1 and 2, and the ledger views behind 2, 3, and 5 are all
-  / unavailable on this surface, and the source itself ignores the
-  / decoded spent datum. A surrogate condition would state a rule the
-  / source does not make, so the policy states no rule and rejects.
-  0b
- };
-
-/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
-/ The source's spend handler ignores the spent datum (_datum_opt), but
-/ the locked combinator always requires a Just datum of the stated
-/ type, so a factory spend must carry a decodable FactoryDatum on the
-/ spent UTxO here -- a recorded deviation forced by the surface.
-compiledValidator:PlutusV3.spendingValidator[
-  FactoryDatumV1.FactoryDatum;
-  factoryLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Stateful NFT factory (Cardano Foundation Aiken template, validator
+/ factory/spend, factory.ak:10-15,21-63), re-expressed on the open-world
+/ Karda surface (Wave 3d): PlutusV3.spending[FactoryRedeemer; factory] with
+/ a Constr 0 record redeemer codec. The datum-unread spending form pins the
+/ spending purpose without decoding any datum, exactly like the source which
+/ ignores its Option<FactoryDatum> datum (factory.ak:23): datum-less spends
+/ and spends carrying any datum verify as the source judges them (battery
+/ row with an inline FactoryDatum on the spent input matches).
+/
+/ CreateProduct is the source's only transition: the spent input is located
+/ by output reference (factory.ak:32) as the unique input whose ref matches
+/ tx.spent; exactly one output sits at the spent address carrying the marker
+/ (outputs_at then outputs_with, factory.ak:46-49); exactly the product
+/ token is minted with quantity one (only_minted_token, factory.ak:51-52);
+/ the continuing output carries an inline FactoryDatum whose products list
+/ contains the redeemer's product_policy_id (factory.ak:54-60; the source
+/ enforces no ordering and no de-duplication on that list); and the owner
+/ signs (key_signed, factory.ak:62). The else(_) { fail } arm
+/ (factory.ak:65-67) rejects every other purpose; the spending combinator
+/ does the same.
+/ Parameters: owner and factory_marker_policy are validator parameters in
+/ the source (factory.ak:21), so each deployment has its own script hash.
+/ Here they are instance 0x literals (one artifact per instance, the same
+/ per-instance property): owner is the 28-byte 0x07 key hash and
+/ factory_marker_policy the 28-byte 0x05 policy id of the sibling adabasic
+/ battery instance; markerTok is the FACTORY_MARKER asset name
+/ (factory.ak:41). The redeemer type CreateProduct{product_policy_id;
+/ product_id} (factory.ak:17-19,30) is PlutusV3.constr[0; productPolicy,
+/ productId]: a non-Constr redeemer or a one-field record matches no codec
+/ arm and rejects, as the source's cast does. The spent value marker leg
+/ states quantity one of the marker at the spent input
+/ (factory.ak:37-42) plus the strictness beyond it (no sibling assets in
+/ the spent value, has_nft_strict factory.ak:34-42): the outer policy keys
+/ of tx.in.val at the spent input are exactly the ADA key and the marker
+/ policy, and the marker policy's token keys are exactly the marker name
+/ (PlutusV3 !m key enumeration with membership probes).
+/ The mint leg states exactly one mint triple with the redeemer's policy,
+/ name and quantity one (factory.ak:51-52).
+/
+/ Net acceptance relation: FAITHFUL. 38-row original-shaped battery, 9
+/ original accepts, 29 original rejects, 38 MATCH + 0 disclosed DIFFs, 0
+/ missed accepts, default and -O1 agree under the pinned pluc. The two
+/ former fail-open DIFFs (marker plus a foreign token, marker plus a second
+/ name under the marker policy) reject on both sides via the key enumeration.
+/ No other shape distinguishes the two decisions on the battery.
+/ Claim: FAITHFUL (38-row battery: 9 original accepts, 29 original rejects,
+/ 38 MATCH + 0 disclosed DIFFs, default and -O1 agree).
+/ Not covered by any row: a marker carried at a second address beside the
+/ spent address (the artifact counts marker outputs at the spent address
+/ only, while the source's outputs_at scopes the same way, so no row
+/ distinguishes them); lock-step lovelace conservation, which neither side
+/ states.
+imports:`PlutusV3;
+owner: 0x07070707070707070707070707070707070707070707070707070707;
+markerPol: 0x05050505050505050505050505050505050505050505050505050505;
+markerTok: 0x464143544f52595f4d41524b4552;
+FactoryRedeemer: PlutusV3.constr[0; `productPolicy`productId ! (`bytes;`bytes)];
+FactoryDatum: PlutusV3.constr[0; `products ! PlutusV3.list[`bytes]];
+factory: {[tx;r;own]
+  [ sidx: & (tx.in.ref ~ tx.spent);
+    $[1 = #sidx;
+      [ si: *sidx;
+        sa: tx.in.addr @ si;
+        oidx: & ((tx.out.addr = sa) * ((tx.out.asset . (markerPol; markerTok)) = 1));
+        $[1 = #oidx;
+          [ oi: *oidx;
+            [ nd: FactoryDatum $ tx.out.datum @ oi;
+              vv: tx.in.val @ si; ks: !vv; lk: vv @ markerPol;
+              $[lk.tag ~ `Some;
+                [ tk: !lk.v;
+                  (((tx.in.asset . (markerPol; markerTok)) @ si) = 1)
+                    & ((#ks) = 2) & ((ks ? markerPol) < #ks) & ((ks ? "") < #ks)
+                    & ((#tk) = 1) & ((tk ? markerTok) < #tk)
+                    & ((nd.products ? r.productPolicy) < #nd.products)
+                    & (((tx.mint . (r.productPolicy; r.productId))) = 1)
+                    & ((1 = #tx.mint.qty))
+                    & ((tx.sigs ? owner) < #tx.sigs) ];
+                0b] ] ];
+          0b] ];
+      0b] ]};
+validator: PlutusV3.spending[FactoryRedeemer; factory];
+PlutusV3.export[`validator; validator];

@@ -7,45 +7,137 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Nebula marketplace spend validator (spacebudz/nebula, nebula.ak) on the
-/ open-world surface. TradeDatum = Listing(ListingDetails) | Bid(BiddingDetails)
-/ (types.ak:16-25,71-74) and TradeAction = Sell | Buy | Cancel (types.ak:76-80)
-/ are declared as variant/constr codecs (Address = Constr 0 [Credential,
-/ stake], Credential = VKey | Script). The Cancel arm (nebula.ak:42-51) is
-/ stated: the owner of the Listing or Bid (details.owner.payment) must be a
-/ VKey credential among the signatories (one masked membership fold). The
-/ Sell and Buy arms (nebula.ak:23-41) need paid_fee / paid_protocol /
-/ paid_buyer / paid_seller output sums with the datum-tagged payment legs and
-/ the own-input value; they are not stated and fail closed. The parameters
-/ protocol_key and royalty_token are not read by the Cancel arm. Strict codecs
-/ reject extra redeemer constructors/fields and non-canonical datum arities
-/ the source accepts; a Script-credential owner (signed by a script input in
-/ the source) also fails closed.
-/ Claim: PARTIAL (15-row battery: 9 original accepts, 6 original
-/ rejects, 8 MATCH + 7 disclosed DIFFs, default and -O1 agree).
+/ open-world surface. The validator parameters protocol_key (Option KeyHash,
+/ nebula.ak:11) and royalty_token (RoyaltyToken, nebula.ak:12-13) ride as
+/ script parameters applied from the deployment sidecar
+/ r36-batteries/CU-048-nebula.params.json (protocol None, royalty dd*28 / roy).
+/ The datum and redeemer are read raw, mirroring Aiken's lazy decoder and
+/ last-branch `when` fallthrough (verified by running the repo's pinned
+/ plutus.json build under the pinned pluc): a redeemer Constr 3+ dispatches
+/ as Cancel (rows extra-redeemer-constr3-owner, extra-redeemer-cancel-field);
+/ a datum tag 2+ dispatches as
+/ Bid (row extra-datum-tag2); extra record fields are ignored by the
+/ positional field reads (rows extra-datum-listing-arity,
+/ extra-datum-address-arity, extra-datum-bid-arity). A non-Constr datum or
+/ redeemer rejects (rows rej-cancel-integer-datum,
+/ reject-artifact-single-field-int-redeemer); a missing ScriptInfo datum
+/ rejects (row rej-cancel-no-datum); a non-spending purpose rejects
+/ (row rej-cancel-minting-purpose-twin).
+/ Cancel (nebula.ak:48-54) reads the owner from either variant and demands
+/ tx_signed_by_address (utils.ak:43-66): a VKey credential holds iff the key
+/ is an extra signatory; a Script credential holds iff some input (the own
+/ input included) sits at that script hash (rows accept-cancel-listing-owner,
+/ accept-cancel-bid-owner, acc-cancel-script-owner-input,
+/ acc-cancel-listing-private-some, acc-cancel-listing-staked-owner,
+/ acc-cancel-listing-pointer-owner, acc-cancel-bid-script-owner-own-input,
+/ acc-cancel-listing-script-owner-key-signer-also, reject-cancel-stranger,
+/ rej-cancel-bid-no-signer, rej-cancel-listing-script-owner-wrong-input,
+/ rej-cancel-bid-script-owner-key-input,
+/ rej-cancel-listing-script-owner-in-signers,
+/ rej-cancel-bid-key-owner-script-input). The own input is found by
+/ out ref (get_own_input, nebula.ak:16, utils.ak:14-22); a missing own input
+/ rejects every arm (row rej-cancel-own-input-missing).
+/ Sell (nebula.ak:21-31) demands the Bid datum (row reject-sell-listing) and
+/ the SpecificValue request arm (validation.ak:168-186; other BidOption arms
+/ reject fail-closed, disclosed, no row); accepted_lovelace is the own input
+/ lovelace (nebula.ak:23). The fee trail (validation.ak:76-102) reads the
+/ first reference input holding one royalty token and demands its inline
+/ RoyaltyInfo carry no recipients, so the whole accepted amount remains
+/ (rows acc-sell-honest, rej-sell-no-royalty-ref, rej-sell-royalty-qty-two,
+/ rej-sell-royalty-hash-unresolved); a DatumHash royalty datum and a
+/ non-empty recipient list reject fail-closed (disclosed, no row).
+/ paid_buyer arm 1 compares the non-ADA part of the requested Value with the
+/ non-ADA part of the exactly-one tagged bidder output value
+/ (utils.ak:91-107; rows rej-sell-buyer-wrong-token, rej-sell-buyer-untagged,
+/ rej-sell-buyer-wrong-tag, rej-sell-buyer-paid-twice). The protocol leg is
+/ the None arm (validation.ak:72) in this deployment.
+/ Buy (nebula.ak:32-47) demands the Listing datum (row rej-buy-bid-datum);
+/ the fee trail runs over the datum requested_lovelace (nebula.ak:34),
+/ a Some private_listing demands the private signer (rows
+/ acc-buy-private-signer, rej-buy-private-owner-signs,
+/ acc-buy-private-script-owner-input, rej-buy-private-script-owner-no-input),
+/ and paid_seller demands at least the remaining lovelace through the tagged
+/ seller outputs (validation.ak:332-341; rows acc-buy-honest,
+/ rej-buy-seller-underpaid, rej-buy-seller-untagged, rej-buy-no-royalty-ref).
+/ Claim: FAITHFUL (46-row battery: 18 original accepts, 28 original rejects,
+/ 46 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
-Credential: PlutusV3.variant[`VKey`Script ! (
-              PlutusV3.constr[0; `h ! ,`pkh];
-              PlutusV3.constr[1; `h ! ,`bytes])];
-Address: PlutusV3.constr[0; `payment`stake ! (Credential; `data)];
-Listing: PlutusV3.constr[0; `owner`requestedLovelace`privateListing ! (Address;`int;`data)];
-Bidding: PlutusV3.constr[0; `owner`requestedOption ! (Address;`data)];
-Trade: PlutusV3.variant[`Listing`Bid ! (
-         PlutusV3.constr[0; `details ! ,Listing];
-         PlutusV3.constr[1; `details ! ,Bidding])];
-Action: PlutusV3.variant[`Sell`Buy`Cancel ! (
-          PlutusV3.constr[0; ()!()];
-          PlutusV3.constr[1; ()!()];
-          PlutusV3.constr[2; ()!()])];
-signedCred: {[tx;c] $[c.tag ~ `VKey; (tx.sigs ? c.h) < #tx.sigs; 0b]};
-nebula: {[tx;d;act;own]
-  $[act.tag ~ `Cancel;
-    $[d.tag ~ `Listing;
-      signedCred[tx; d.details.owner.payment];
-      signedCred[tx; d.details.owner.payment]];
+rpol: PlutusV3.param[`bytes];
+rname: PlutusV3.param[`bytes];
+proto: PlutusV3.param[PlutusV3.option[`pkh]];
+Pay: PlutusV3.constr[0; `ref ! ,`data];
+RI: PlutusV3.constr[0; `recipients`version`extra ! (PlutusV3.list[`data];`int;`data)];
+VM: PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
+tagOf: {[x] PlutusV3.unConstrTag[x]};
+fld: {[x;i] (PlutusV3.unConstrFields[x]) @ i};
+ownIdx: {[tx] & (tx.in.ref ~ tx.spent)};
+signedOwner: {[tx;addr]
+  cred: fld[addr;0];
+  $[(tagOf[cred]) = 0;
+    (tx.sigs ? PlutusV3.unB[fld[cred;0]]) < #tx.sigs;
+    0 < #& ({[a] pf: fld[a;0]; ((tagOf[pf]) = 1) & ((fld[pf;0]) ~ fld[cred;0])}' tx.in.addr)]};
+cancelFor: {[tx;d]
+  det: fld[d;0];
+  signedOwner[tx; fld[det;0]]};
+royalRem: {[tx;acc]
+  ri: *& ({[v] (PlutusV3.valueOf[v; rpol; rname]) = 1}' tx.ref.val);
+  $[((tx.ref.dkind @ ri) = 2);
+    [ info: RI $ tx.ref.datum @ ri;
+      $[(#& ({[e] 1b}' info.recipients)) = 0; acc; 0 - 1]];
+    0 - 1]};
+tokCount: {[m] +/ ({[e] $[(PlutusV3.len[e.k]) = 0; 0; #& ({[t] 1b}' e.v)]}' m)};
+nadaCount: {[v] tokCount[v]};
+tripleOk: {[pk;tok;qty;vv] s: +/ ({[v] PlutusV3.valueOf[v; pk; tok]}' vv); (s) = qty};
+innerProbes: {[pk;iv;vv] &/ ({[t] tripleOk[pk; t.k; t.v; vv]}' iv)};
+allProbes: {[reqM;vv] &/ ({[e] $[(PlutusV3.len[e.k]) = 0; 1b; innerProbes[e.k; e.v; vv]]}' reqM)};
+buyerOk: {[tx;payee;ownref;reqVal]
+  pi: & ((tx.out.addr ~ payee) & ((tx.out.dkind) = 2));
+  $[1 = #pi;
+    [ cd: tx.out.datum @ pi;
+      vv: tx.out.val @ pi;
+      allm: &/ ({[dd] pd: Pay $ dd; $[(pd.ref ~ ownref); 1b; 0b]}' cd);
+      reqM: VM $ reqVal;
+      $[(allm = 1b) & (((+/ ({[v] nadaCount[v]}' vv)) = tokCount[reqM]) & allProbes[reqM; vv]); 1b; 0b]];
     0b]};
-validator: PlutusV3.spending[Trade; Action; nebula];
+sellerOk: {[tx;payee;ownref;due]
+  pi: & ((tx.out.addr ~ payee) & ((tx.out.dkind) = 2));
+  cd: tx.out.datum @ pi;
+  hm: ({[dd] pd: Pay $ dd; $[(pd.ref ~ ownref); 1b; 0b]}' cd);
+  ok: & hm;
+  (0 < #ok) & ((+/ ((tx.out.lovelace @ pi) * hm)) >= due)};
+protoOk: {[tx]
+  $[proto.tag ~ `None; 1b;
+    0 < #& ({[a] pf: fld[a;0]; ((tagOf[pf]) = 0) & ((PlutusV3.unB[fld[pf;0]]) ~ proto.v)}' tx.out.addr)]};
+sell: {[tx;d;ownref;ci]
+  $[(tagOf[d]) = 1;
+    [ det: fld[d;0];
+      opt: fld[det;1];
+      $[(tagOf[opt]) = 0;
+        [ reqVal: fld[opt;0];
+          rem: royalRem[tx; PlutusV3.valueOf[tx.in.val @ ci; 0x; 0x]];
+          (0 <= rem) & protoOk[tx] & buyerOk[tx; fld[det;0]; ownref; reqVal]];
+        0b]];
+    0b]};
+buy: {[tx;d;ownref;ci]
+  $[(tagOf[d]) = 0;
+    [ det: fld[d;0];
+      req: PlutusV3.unI[fld[det;1]];
+      rem: royalRem[tx; req];
+      privOk: $[((tagOf[fld[det;2]]) = 1); 1b; signedOwner[tx; fld[fld[det;2];0]]];
+      (0 <= rem) & privOk & protoOk[tx] & sellerOk[tx; fld[det;0]; ownref; rem]];
+    0b]};
+nebula: {[tx;d;r;own]
+  oi: ownIdx[tx];
+  $[0 < #oi;
+    [ ci: oi @ 0;
+      rt: tagOf[r];
+      $[rt = 0; sell[tx;d;tx.spent;ci];
+      $[rt = 1; buy[tx;d;tx.spent;ci];
+      cancelFor[tx;d]]]];
+    0b]};
+validator: PlutusV3.spending[`data; `data; nebula];
 PlutusV3.export[`validator; validator];

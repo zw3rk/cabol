@@ -43,16 +43,14 @@ Lane uncertainties for the reviewer: One semantic seam, inherited from accepted 
 
 ## karda
 
-- Redeemer dispatch (Buy/Unlist, marketplace.py:62-67) inexpressible (KRD-15(4)); Unlist signer leg stated redeemer-blind (CU-021/CU-011) — Buy loses its anonymity, Unlist carries no payment leg.
-- check_paid dropped (:29-36, applied :63): tx.outputs traversal, output-address equality, lovelace lookup are unsanctioned views (KRD-15(5)) — net stronger here: no anonymous source-valid Buy can spend.
-- check_single_utxo_spent dropped (:39-48, applied :61): tx.inputs traversal and own-address resolution unsanctioned (KRD-15(5)) — net weaker here: owner-signed spends unlocking multiple contract UTxOs are admitted.
-- 'Wrong redeemer' else (:66-67) dropped with the redeemer view (malformed redeemer tags unchecked); 'Wrong script purpose' (:68-69) is the combinator's owned purpose assertion.
-- Datum-module field spellings: bare-integer price and address-union vendor have no attested locked constrType spelling; the module record owns both (CU-006/CU-011 convention) — recorded gap, not invented syntax.
-- Net acceptance relation against the source: neither weaker nor stronger (KRD-17), stated with weaker/stronger sentences in the artifact header.
-- Route check NOT run: the ask forbids parsers/builds/compilers; per the style guide's Verification note the route rejects the locked surface at the campaign base commit, so the artifact ships accepted-pending-route (A6) — controller verifies at the wave integration gate.
-- hebi variant makes no check_integrity calls (contrast the opshin twin CU-105), so no integrity residue arises beyond the combinator's nominal constrType decode; no validator parameter exists to relocate (KRD-19(3)).
+- Wave 3d-3e (FAITHFUL): `PlutusV3.spending[Listing; Act; market]`. Listing is Constr 0 [price, vendor as raw Data, owner] (marketplace.py:4-11). Hebi's RecordReader leaves the constructor at 0 when the class states no CONSTR_ID. Buy is Constr 0 and Unlist is Constr 1 (marketplace.py:14-26).
+- Single-UTxO guard (check_single_utxo_spent, marketplace.py:39-48, applied at :61) before both arms: the spent input is the UTxO named via `tx.spent` (resolve_spent_utxo, :59-60) and exactly one input sits at that whole address. A key input and a second script input with a different staking part are not counted. Two inputs at the own address reject.
+- Buy (check_paid, marketplace.py:29-36, applied at :62-63): one output at the vendor whole Address carries at least price lovelace on its own. Outputs are never summed. Unlist (check_owner_signed, marketplace.py:51-52, applied at :64-65): the owner key must sit among the signatories. Payment is not required on Unlist, and a signature is not required on Buy.
+- Another redeemer tag rejects (marketplace.py:66-67). Another purpose rejects (marketplace.py:58,68-69).
+- Strict Listing decode rejects a wrong datum tag, a short datum, and a redeemer with surplus fields. Hebi reads datum fields positionally and tests isinstance on the constructor id only (the pinned tree has no check_integrity call). Those shapes are outside this battery, same corner the PasCard port discloses and does not instantiate.
+- Net: 20-row battery, 7 original accepts, 13 original rejects, 20 MATCH, 0 disclosed DIFFs, at default and -O1. Claim: FAITHFUL.
+- Hebi RecordReader leaves the constructor at 0 unless the class assigns CONSTR_ID (type_inference.py RecordReader.__init__ at c598196). Listing's vendor field is Address, so the corpus checker, which derives every .py wire as OpShin (explicit CONSTR_ID, else a sha256 tag over primitive fields only), derives no shape for marketplace.py:4-11. The battery still uses that hebi constructor: Constr 0 [I, Constr, B].
 
-Lane uncertainties for the reviewer: The redeemer-blind soundness argument (source arms share no contradicting fence; policy reads only datum fields) is argued from the read source, not machine-checked — the same seam CU-105 flagged for senior review. Whether the controller's datum product carries ListingDatumV1 with spellings for the bare-integer (price) and address-union (vendor) fields is decided at module-authoring time outside this lane; the artifact resolves it 'from the installed module set like the fixture's VestingDatumV1' per the adjudicated convention. W6 header/lane-id conventions were taken from in-flight CU-231/CU-232 artifacts (w6-cu-NNN-karda); the mapping follows accepted CU-105.
 
 ## cardalog
 

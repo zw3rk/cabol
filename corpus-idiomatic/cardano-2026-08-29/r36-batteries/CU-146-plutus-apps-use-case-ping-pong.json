@@ -1,18 +1,167 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0146",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "70db6d0c78c82a21f3dce561d80e891a4d20145a",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "converted form refuses instead of shipping the guard-free path (PingPong.hs:89-93 state-machine transition)",
+    "note": "ping-pong transition table (PingPong.hs:89-94); unstableMakeIsData tags (PingPong.hs:183-185); verdicts read from the transition, not from an executed original",
     "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs",
     "repo": "IntersectMBO/plutus-apps",
-    "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f"
+    "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f",
+    "source_lines": {
+      "PingPong.hs": 186
+    }
   },
-  "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-146-plutus-apps-use-case-ping-pong"
+  "purpose": "spending",
+  "reason": "Wave 3d-3: spending[State; Input] over the source transition table; 11/11 rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "stop-from-pinged",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits (_, Stop) from Pinged with no payment (PingPong.hs:91) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "stop-from-ponged",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits (_, Stop) from Ponged (PingPong.hs:91) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "stop-from-stopped",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits (_, Stop) from Stopped (PingPong.hs:91) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 2 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 2 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 2,
+        "fields": []
+      }
+    },
+    {
+      "name": "pong-from-pinged-continued",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits (Pinged, Pong) continuing as Ponged with the spent value (PingPong.hs:92) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 []], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "ping-from-ponged-continued",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits (Ponged, Ping) continuing as Pinged with the spent value (PingPong.hs:93) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "pong-from-pinged-overfunded",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits a continuation whose value is at least the state value (PingPong.hs:92, mustPay geq) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 1 []], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "ping-from-pinged",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses (Pinged, Ping): the pair is not a transition (PingPong.hs:94) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "ping-from-ponged-underfunded",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses a continuation that pays less than the state value (PingPong.hs:93) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 []], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "ping-from-ponged-wrong-state",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses a continuation whose datum is not Pinged (PingPong.hs:93) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 []], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "pong-from-pinged-no-continuation",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses (Pinged, Pong) with no output at the script address (PingPong.hs:92) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "minting-purpose-stop",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source's spending validator refuses a minting ScriptInfo (PingPong.hs:103-104) (PingPong.hs:53-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+      "encoder": "PingPong.hs:53-55 PingPongState (Pinged | Ponged | Stopped) + PingPong.hs:62-64 Input (Ping | Pong | Stop) + PingPong.hs:183-185 unstableMakeIsData; def: data PingPongState = Pinged | Ponged | Stopped"
+    }
+  ],
+  "unit": "CU-146-plutus-apps-use-case-ping-pong",
+  "wire": {
+    "cite": "PingPong.hs:53-55",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": []
+      },
+      {
+        "tag": 1,
+        "fields": []
+      },
+      {
+        "tag": 2,
+        "fields": []
+      }
+    ]
+  }
 }

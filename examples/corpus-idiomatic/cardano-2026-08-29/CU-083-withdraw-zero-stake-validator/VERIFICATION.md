@@ -38,10 +38,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 12-row, 4 original accepts, 8 original rejects, 12 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-083-withdraw-zero-stake-validator.log). Rows: 12 tested. Example accept row single-withdrawal; example reject row index-selects-other. Verdicts follow validate_withdraw_minimal (stake-validator.ak:69-77). validate_withdraw (:27-39) and validate_withdraw_with_amount (:44-64) are not instantiated.
+- (retired form, superseded w3d3) the earlier exit 1 / KARD-E2832 refusal record is withdrawn.
 
 ## cardalog
 

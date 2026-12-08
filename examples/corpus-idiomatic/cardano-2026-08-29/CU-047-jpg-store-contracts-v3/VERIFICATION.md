@@ -28,10 +28,11 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 73, column 5-line 73, column 28: unknown function `PayoutOutputsMatchDatum`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-047-jpg-store-contracts-v3` (compile default and `-O 1`, pluc on every row)
+- exit: 0 (compile default), 0 (compile -O1)
+- mechanical state: FAITHFUL
+- battery: r36-batteries/CU-047-jpg-store-contracts-v3.json — 75-row, 22 original accepts, 53 original rejects, 75 MATCH, 0 disclosed DIFFs
+- A datum Constr 5 [I] matches the source reject and is the only off-wire datum row.
 
 ## pascard
 

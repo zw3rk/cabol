@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0021",
   "expect_compiles": true,
   "oracle": {
@@ -15,7 +15,7 @@
     }
   },
   "purpose": "spending",
-  "reason": "GUESS preimage leg (sha256 against a 32-byte instance literal, htlc.ak:29) and WITHDRAW strict-fence plus owner-signature leg (htlc.ak:33-36) dispatched on the Htlc variant tag, exact on 24/26 original-shaped rows; 2 disclosed fail-closed DIFFs: datum-less spends the source accepts (Option<Data> ignored, htlc.ak:19) are rejected because the open-world spending combinator requires a present datum.",
+  "reason": "GUESS preimage leg (sha256 against a 32-byte instance literal, htlc.ak:29) and WITHDRAW strict-fence plus owner-signature leg (htlc.ak:33-36) dispatched on the Htlc variant tag under the datum-unread spending form (no datum codec: the source ignores Option<Data>, htlc.ak:19); exact on all 26 original-shaped rows (12 original accepts, 14 original rejects, 26 MATCH + 0 disclosed DIFFs), default and -O1 agree.",
   "rows": [
     {
       "name": "guess-correct-preimage-pre-expiry-unsigned",
@@ -113,8 +113,8 @@
     {
       "name": "guess-correct-preimage-no-datum",
       "expect": "accept",
-      "artifact": "reject",
-      "why": "datum-less spend: the source ignores the datum and accepts a matching preimage (htlc.ak:19,29); the open-world spending combinator requires a present datum, so the artifact rejects -- disclosed DIFF, fail-closed",
+      "artifact": "accept",
+      "why": "datum-less spend: the source ignores its Option<Data> datum and accepts a matching preimage (htlc.ak:19,29); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000001], Constr 1 []], Constr 0 [Constr 1 [I 1700000005001], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6f70656e20736573616d65], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
       "encoder": "Htlc GUESS{answer: ByteArray}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; parameters secret/expiration/owner, htlc.ak:17; datum Option<Data> ignored, htlc.ak:19; def: pub type Htlc { GUESS { answer: ByteArray } WITHDRAW } (htlc.ak:12-15); def: validator htlc(secret: ByteArray, expiration: Int, owner: VerificationKeyHash) (htlc.ak:17)"
     },
@@ -310,8 +310,8 @@
     {
       "name": "withdraw-owner-post-expiry-no-datum",
       "expect": "accept",
-      "artifact": "reject",
-      "why": "datum-less spend: the source ignores the datum and accepts a valid WITHDRAW (htlc.ak:19,33-36); the artifact requires a present datum and rejects -- disclosed DIFF, fail-closed",
+      "artifact": "accept",
+      "why": "datum-less spend: the source ignores its Option<Data> datum and accepts a valid WITHDRAW (htlc.ak:19,33-36); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000001], Constr 1 []], Constr 0 [Constr 1 [I 1700000005001], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
       "encoder": "Htlc GUESS{answer: ByteArray}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; parameters secret/expiration/owner, htlc.ak:17; datum Option<Data> ignored, htlc.ak:19; def: pub type Htlc { GUESS { answer: ByteArray } WITHDRAW } (htlc.ak:12-15); def: validator htlc(secret: ByteArray, expiration: Int, owner: VerificationKeyHash) (htlc.ak:17)"
     },

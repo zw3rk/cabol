@@ -34,10 +34,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 118, column 124-line 118, column 146: unknown function `GuessHashMatchesDigest`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen `karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 continuation 2 battery: 14-row, 4 original accepts, 10 original rejects, 14 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-141-plutus-apps-use-case-game.log). Rows: 14 tested. Example accept row acc-guess-correct; example reject row rej-guess-wrong.
+- (retired form, superseded w3d3c2) The prior located refusal gap is retired.
 
 ## cardalog
 

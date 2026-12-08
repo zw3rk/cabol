@@ -413,7 +413,11 @@ def check_row(root, row, fetch, batteries):
                          "attribute_datum_v1.clog",
                          "delegation_datum_v1.clog",
                          # Wave 3a: CU-024 CardaLog sibling datum module.
-                         "cu024_lottery_state_v1.clog"):
+                         "cu024_lottery_state_v1.clog",
+                         # Wave 3d-3: CU-020 CardaLog sibling datum module.
+                         "product_datum_v1.clog",
+                         # Wave 3d-3 c2: CU-117 CardaLog sibling datum module.
+                         "vesting_params_v1.clog"):
                     continue
                 # The recorded deployment descriptor (<unit>.deployment.json,
                 # e.g. CU-039) is owned data, not source: byte-copies are
@@ -617,8 +621,13 @@ AK_TYPE_KIND = {
 HS_TYPE_KIND = {
     "Integer": "I", "Int": "I", "PubKeyHash": "B",
     "PaymentPubKeyHash": "B", "CurrencySymbol": "B", "TokenName": "B",
+    # Plutus.V1.Ledger.Scripts: both are newtypes of BuiltinByteString,
+    # and FromData is the bytes themselves.
+    "MintingPolicyHash": "B", "ScriptHash": "B",
     "BuiltinByteString": "B", "POSIXTime": "I", "PosixTime": "I",
     "BuiltinData": "Any", "Data": "Any",
+    # PlutusLedgerApi Value: a nested Map on the wire.
+    "Value": "Map",
 }
 SCALA_TYPE_KIND = {
     "ByteString": "B", "PubKeyHash": "B", "PosixTime": "I", "BigInt": "I",
@@ -631,8 +640,21 @@ SCALA_TYPE_KIND = {
 }
 PY_TYPE_KIND = {
     "bytes": "B", "int": "I", "POSIXTime": "I", "str": "B",
+    # opshin.ledger api_v2/v3: `PubKeyHash = bytes` (a key hash is a bytes
+    # value on the wire, not a Constr node); CU-105 Listing.owner.
+    "PubKeyHash": "B",
 }
-PEBBLE_TYPE_KIND = {"int": "I", "string": "B", "bytes": "B"}
+PEBBLE_TYPE_KIND = {"int": "I", "string": "B", "bytes": "B", "PubKeyHash": "B"}
+# Plutus V3 ledger-API types a pebble contract may cast its datum to
+# (`optionalDatum: Some{ value: x as Voter }`) without declaring a state:
+# the wire is the ledger type's own Data encoding.
+PEBBLE_LEDGER_DATUM = {
+    # Voter = CommitteeVoter Credential | DRepVoter Credential
+    #       | StakePoolVoter PubKeyHash
+    "Voter": [{"tag": 0, "fields": ["Constr"]},
+              {"tag": 1, "fields": ["Constr"]},
+              {"tag": 2, "fields": ["B"]}],
+}
 
 
 def _strip_comments(text, ext):
@@ -641,7 +663,7 @@ def _strip_comments(text, ext):
     if ext in (".hs", ".purs"):
         return re.sub(r"--.*", "", text)
     if ext == ".py":
-        return re.sub(r"#.*", "", text)
+        return re.sub(r"#.*", "", re.sub(r'""".*?"""', "", text, flags=re.S))
     if ext in (".pluto", ".imp", ".pebble"):
         return re.sub(r"--.*", "", text)
     if ext in (".scala", ".java"):
@@ -701,6 +723,74 @@ def _hs_field_kind(ty):
     if re.match(r"^[A-Z]\w*$", base):
         return "Constr"
     return None
+
+
+def _hs_prim_newtypes(text):
+    """Same-file `newtype N = N T deriving newtype (.. FromData ..)`.
+
+    The codec is T's. A field of type N is T's kind, not a Constr node,
+    when T is a primitive (HashedString over BuiltinByteString is B)."""
+    out = {}
+    for nm in re.finditer(
+            r"\bnewtype\s+(\w+)\s*=\s*\w+\s*"
+            r"(?:\{\s*\w+\s*::\s*([^}]+?)\s*\}|([A-Za-z][\w.']*))"
+            r"(?P<rest>(?:\s*deriving[^\n]*(?:\n[ \t]+[^\n]*)*)*)",
+            text):
+        if "FromData" not in (nm.group("rest") or ""):
+            continue
+        ty = (nm.group(2) or nm.group(3) or "").strip()
+        k = _hs_field_kind(ty)
+        if k in ("B", "I", "Map", "List"):
+            out[nm.group(1)] = k
+    return out
+
+
+def _hs_field_kind_in(ty, aliases):
+    base = re.sub(r"^!+", "", ty.strip()).split(".")[-1].split()[-1]
+    if base in aliases:
+        return aliases[base]
+    return _hs_field_kind(ty)
+
+
+def _hs_positional_types(body):
+    """Positional constructor arguments (`C MintingPolicyHash TokenName`).
+
+    `Maybe T` is one argument. A `deriving` clause ends the constructor."""
+    types, i, n = [], 0, len(body)
+
+    def take():
+        nonlocal i
+        while i < n and body[i].isspace():
+            i += 1
+        if i >= n:
+            return None
+        start = i
+        depth = 0
+        while i < n:
+            c = body[i]
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                if depth:
+                    depth -= 1
+            elif c.isspace() and depth == 0:
+                break
+            i += 1
+        tok = body[start:i].strip().rstrip(",")
+        if not tok or tok == "deriving" or tok.startswith("deriving"):
+            return None
+        return tok
+
+    while True:
+        tok = take()
+        if tok is None:
+            break
+        if tok in ("Maybe", "Either"):
+            nxt = take()
+            if nxt:
+                tok = tok + " " + nxt
+        types.append(tok)
+    return types
 
 
 def _generic_field_kind(ty, prim, tyargs=("List", "Maybe", "Option")):
@@ -776,14 +866,22 @@ def derive_datum_shapes(cited, ext, context=None):
     PlutusData fields: tag and arity are enforced, kinds are not)."""
     text = _strip_comments(cited, ext)
     # 1. Plutus ValidatorTypes binding: DatumType () is the unit datum.
-    if re.search(r"type\s+instance\s+DatumType\s+\w+\s*=\s*\(\s*\)", text):
+    if re.search(r"type\s+(?:instance\s+)?DatumType\s+\w+\s*=\s*\(\s*\)", text):
         return (True, [{"tag": 0, "fields": []}])
-    # 2/3. Aiken: a `pub type` declaration, else an ignored Option<Data>.
+    # 2/3. Aiken: a `pub type` declaration, else one bare `type Name {`
+    # (visibility is not the Data encoding; jpg-store ask.ak writes
+    # `type Datum {` with no `pub`), else an ignored Option<Data>.
     if ext == ".ak":
-        if len(re.findall(r"pub\s+type\s+\w+\s*\{", text)) > 1:
+        pub_ms = list(re.finditer(r"pub\s+type\s+(\w+)\s*\{", text))
+        bare_ms = []
+        for bm in re.finditer(r"type\s+(\w+)\s*\{", text):
+            if re.search(r"\bpub\s+$", text[:bm.start()]):
+                continue
+            bare_ms.append(bm)
+        if len(pub_ms) + len(bare_ms) > 1:
             return (False, "several aiken decls in cited lines; "
                     "narrow the wire cite to the datum type")
-        m = re.search(r"pub\s+type\s+(\w+)\s*\{", text)
+        m = pub_ms[0] if pub_ms else (bare_ms[0] if bare_ms else None)
         if m:
             # A wire cite may cover a sub-range of the declaration; parse
             # the fields present (a truncated cite that drops a field
@@ -844,6 +942,44 @@ def derive_datum_shapes(cited, ext, context=None):
         return (False, "no aiken type or ignored datum in cited lines")
     # 4. Haskell: a `data` declaration plus its IsData directive.
     if ext == ".hs":
+        # A declaration inside a Template Haskell quote
+        # (`PlutusTx.asData [d| data T = T {..} deriving .. |]`): the
+        # quote brackets are not part of the declaration.
+        text = text.replace("[d|", " ").replace("|]", " ")
+        # 4a. A ValidatorTypes binding to a primitive: the datum is that
+        # bare primitive (`DatumType G = PaymentPubKeyHash` is a bare
+        # byte string on the wire, no Constr wrapper).
+        tm = re.search(r"type\s+(?:instance\s+)?DatumType\s+\w+\s*=\s*"
+                       r"([A-Za-z][\w.]*)\s*$", text, re.M)
+        if tm:
+            k = _hs_field_kind(tm.group(1))
+            if k in ("B", "I"):
+                return (True, [{"tag": k, "fields": []}])
+            return (False, "DatumType %s is not a primitive wire kind"
+                    % tm.group(1))
+        # 4b. `newtype N = N T` (or `N {f :: T}`) with `deriving newtype
+        # (.. FromData ..)`: the derived codec is T's own, so the datum
+        # on the wire is a bare primitive, or a Maybe (Just = Constr 0
+        # [x], Nothing = Constr 1 []).
+        nm = re.search(r"\bnewtype\s+\w+\s*=\s*\w+\s*"
+                       r"(?:\{\s*\w+\s*::\s*([^}]+?)\s*\}|([A-Za-z][\w.]*))"
+                       r"(?P<rest>(?:\s*deriving[^\n]*(?:\n[ \t]+[^\n]*)*)*)",
+                       text)
+        if nm and re.search(r"deriving\s+newtype[^\n]*(?:\n[ \t]+[^\n]*)*",
+                            nm.group("rest") or "") \
+                and re.search(r"\bFromData\b", nm.group("rest") or ""):
+            ty = (nm.group(1) or nm.group(2)).strip()
+            mm = re.match(r"^Maybe\s+(.+)$", ty)
+            if mm:
+                pk = _hs_field_kind(mm.group(1))
+                if pk is None:
+                    return (False, "unresolvable Maybe payload %r" % mm.group(1))
+                return (True, [{"tag": 0, "fields": [pk]},
+                               {"tag": 1, "fields": []}])
+            k = _hs_field_kind(ty)
+            if k in ("B", "I"):
+                return (True, [{"tag": k, "fields": []}])
+            return (False, "newtype over %s is not a primitive wire kind" % ty)
         m = re.search(r"\bdata\s+(\w+)\s*=\s*", text)
         if m is None:
             return (False, "no haskell data decl in cited lines")
@@ -857,29 +993,45 @@ def derive_datum_shapes(cited, ext, context=None):
         rest = "\n".join(decl)
         parts = _split_top(rest, "|")
         indexed = {}
+        # The IsData directive may sit away from the declaration: read it
+        # from the whole original when the caller supplies it.
+        dtext = _strip_comments(context, ext) if context else text
         for im in re.finditer(
-                r"makeIsDataIndexed\s+''(\w+)\s*\[([^\]]*)\]", text):
+                r"makeIsDataIndexed\s+''(\w+)\s*\[([^\]]*)\]", dtext):
             for cm in re.finditer(r"\(?'?\"?(\w+)'?\"?\s*,?\s*(\d+)\)?",
                                  im.group(2)):
                 indexed[(im.group(1), cm.group(1))] = int(cm.group(2))
-        unstable = set(re.findall(r"unstableMakeIsData\s+''(\w+)", text))
+        unstable = set(re.findall(r"unstableMakeIsData\s+''(\w+)", dtext))
+        aliases = _hs_prim_newtypes(dtext)
         out = []
         for part in parts:
-            cm = re.match(r"^\s*(\w+)\s*(\{(.*)\})?\s*"
-                          r"(deriving.*)?$", part, re.S)
+            part = re.sub(r"\s*deriving\b.*", "", part, flags=re.S)
+            cm = re.match(r"^\s*(\w+)\s*(\{(.*)\})?\s*$", part, re.S)
             if not cm:
                 # Truncated wire cite: the closing brace sits past the
                 # cited range; parse the fields present.
                 cm = re.match(r"^\s*(\w+)\s*(\{(.*))?\s*$", part, re.S)
             if not cm:
-                return (False, "bad haskell constructor %r" % part)
+                # Positional constructor: `Name T1 T2`.
+                cm = re.match(r"^\s*(\w+)\b(.*)$", part, re.S)
+                if not cm:
+                    return (False, "bad haskell constructor %r" % part)
+                cname = cm.group(1)
+                fields = []
+                for ty in _hs_positional_types(cm.group(2) or ""):
+                    k = _hs_field_kind_in(ty, aliases)
+                    if k is None:
+                        return (False, "unresolvable haskell type %r" % ty)
+                    fields.append(k)
+                out.append((cname, fields))
+                continue
             cname, fields = cm.group(1), []
             if cm.group(3) is not None:
                 for f in _split_top(cm.group(3), ","):
                     fm = re.match(r"^\w+\s*::\s*(.+)$", f, re.S)
                     if not fm:
                         return (False, "bad haskell field %r" % f)
-                    k = _hs_field_kind(fm.group(1))
+                    k = _hs_field_kind_in(fm.group(1), aliases)
                     if k is None:
                         return (False, "unresolvable haskell type %r"
                                 % fm.group(1).strip())
@@ -950,6 +1102,9 @@ def derive_datum_shapes(cited, ext, context=None):
         classes = [m for m in
                    re.finditer(r"^class\s+(\w+)\s*[\(:]", text, re.M)]
         if not classes:
+            if re.search(r"\bTuple\[", text):
+                # A Tuple datum is a bare Plutus list (no constructor).
+                return (True, [{"tag": "List", "fields": []}])
             return (False, "no python datum class in cited lines")
         shapes = []
         for ci, cm in enumerate(classes):
@@ -972,10 +1127,31 @@ def derive_datum_shapes(cited, ext, context=None):
                 shapes.append({"tag": int(tagm.group(1)),
                                "fields": fields})
                 continue
+            # Hebi (OpShin/hebi c598196 hebi/type_inference.py
+            # RecordReader.__init__ sets constructor = 0, and
+            # typed_ast.py RecordType emits ConstrData of that
+            # constructor). A file that imports hebi and assigns no
+            # CONSTR_ID is tag 0, including non-primitive fields.
+            # Opshin is a different compiler: its default is the sha256
+            # tag below, and a non-primitive field without CONSTR_ID
+            # fails closed. A file that imports both fails closed.
+            full_py = _strip_comments(
+                context if context is not None else text, ".py")
+            hebi = bool(re.search(
+                r"(?m)^(?:from\s+hebi(?:\.|\s)|import\s+hebi\b)", full_py))
+            opshin = bool(re.search(
+                r"(?m)^(?:from\s+opshin(?:\.|\s)|import\s+opshin\b)",
+                full_py))
+            if hebi and opshin:
+                return (False, "file imports both hebi and opshin")
+            if hebi:
+                shapes.append({"tag": 0, "fields": fields})
+                continue
             # Default constructor: sha256 of the opshin det string over
-            # the pluthon field types, mod 2**32 (RecordReader.extract).
+            # the pluthon field types, mod 2**32 (opshin RecordReader).
             # Only primitive field types are supported here.
-            detmap = {"bytes": "bytes", "int": "int", "POSIXTime": "int",
+            detmap = {"bytes": "bytes", "PubKeyHash": "bytes",
+                      "int": "int", "POSIXTime": "int",
                       "str": "str"}
             det = []
             for fname, fty in ptypes:
@@ -994,6 +1170,10 @@ def derive_datum_shapes(cited, ext, context=None):
     if ext == ".pebble":
         m = re.search(r"state\s+(\w+)\s*\{", text)
         if m is None:
+            lm = re.search(r"\bvalue\s*:\s*\w+\s+as\s+(\w+)", text)
+            if lm and lm.group(1) in PEBBLE_LEDGER_DATUM:
+                return (True, [dict(sh, fields=list(sh["fields"]))
+                               for sh in PEBBLE_LEDGER_DATUM[lm.group(1)]])
             return (False, "no pebble state in cited lines")
         fields = []
         for fm in re.finditer(r"(\w+)\s*:\s*(\w+)\s*;",
@@ -1025,6 +1205,17 @@ def derive_datum_shapes(cited, ext, context=None):
         if "BuiltinData" in text:
             return (True, [])
         return (False, "no purs datum evidence in cited lines")
+    # 12. Helios: a struct of two or more fields is a bare List datum (only
+    # enums are Constr nodes; a single-field struct is its field); each
+    # field is derived from the cited declaration, never from the battery.
+    if ext == ".hl":
+        m = re.search(r"\bstruct\s+\w+\s*\{([^}]*)\}", text)
+        if m is None:
+            return (False, "no helios struct decl in cited lines")
+        nfields = len(re.findall(r"\w+\s*:\s*\w+", m.group(1)))
+        if nfields < 2:
+            return (False, "helios struct of fewer than two fields is not a List")
+        return (True, [{"tag": "List", "fields": []}])
     return (False, "unsupported wire extension %s" % ext)
 
 
@@ -1042,10 +1233,19 @@ def wire_decl_span(full, frag, ext):
     truncated shapes fails the equality check."""
     if ext == ".ak":
         m = re.search(r"pub\s+type\s+(\w+)\s*\{", frag)
+        bare = False
+        if not m:
+            # `type Name {` with no `pub` (jpg-store ask.ak Datum).
+            m = re.search(r"(?m)^[ \t]*type\s+(\w+)\s*\{", frag)
+            bare = True
         if not m:
             return None
-        m2 = re.search(r"pub\s+type\s+%s\s*\{" % re.escape(m.group(1)),
-                        full)
+        if bare:
+            m2 = re.search(
+                r"(?m)^[ \t]*type\s+%s\s*\{" % re.escape(m.group(1)), full)
+        else:
+            m2 = re.search(r"pub\s+type\s+%s\s*\{" % re.escape(m.group(1)),
+                           full)
         if not m2:
             return None
         end = _brace_match(full, m2.end() - 1)
@@ -1138,9 +1338,13 @@ def wire_decl_names(frag):
     """Type/constructor names declared by a wire-cited fragment."""
     names = []
     for pat in (r"pub\s+type\s+(\w+)", r"case\s+class\s+(\w+)",
-                r"record\s+(\w+)", r"\bdata\s+(\w+)",
-                r"^class\s+(\w+)", r"state\s+(\w+)",
-                r"^(\w+)\s*=\s*Union\s*\["):
+                r"record\s+(\w+)", r"\bdata\s+(\w+)", r"\bnewtype\s+(\w+)",
+                r"^class\s+(\w+)", r"state\s+(\w+)", r"\bstruct\s+(\w+)",
+                r"^(\w+)\s*=\s*Union\s*\[",
+                # Aiken `type Name {` / `type Name =` at line start.
+                # `pub type` is the pattern above; Haskell
+                # `type DatumType G =` has a word between the name and `=`.
+                r"(?m)^[ \t]*type\s+(\w+)\s*[\{\=]"):
         names.extend(m.group(1) for m in re.finditer(pat, frag, re.M))
     return names
 
@@ -1170,6 +1374,14 @@ def wire_datum_type_ok(frag, ext, datum_type):
                               r"BuiltinData", frag))
     if datum_type in wire_decl_names(frag):
         return True
+    # A pebble cast of the spent datum to a ledger type.
+    if ext == ".pebble" and re.search(
+            r"\bvalue\s*:\s*\w+\s+as\s+%s\b" % re.escape(datum_type), frag):
+        return True
+    # A Plutus ValidatorTypes binding `DatumType G = <datum_type>`.
+    if re.search(r"\bDatumType\s+\w+\s*=\s*%s\b" % re.escape(datum_type),
+                 frag):
+        return True
     return bool(re.search(r":\s*(?:Option[<\[])?%s\b" % re.escape(datum_type),
                           frag))
 
@@ -1197,6 +1409,17 @@ def wire_cite_justified(tree, spath, wfile, frag):
     if os.path.splitext(os.path.basename(wfile))[0] == \
             os.path.splitext(os.path.basename(spath))[0]:
         return True
+    # A Haskell module the pinned source imports: the cited file IS that
+    # module (`import Vesting.Types.VestingState (..)` and the cite into
+    # .../Vesting/Types/VestingState.hs), so the declaration is one the
+    # pinned source uses even when it names a mirrored type (Plutarch
+    # `PVestingDatum` over the module's `VestingDatum`).
+    if wfile.endswith(".hs"):
+        rel = os.path.relpath(wfile, tree)
+        for mod in re.findall(r"^import\s+(?:qualified\s+)?([A-Z][\w.]*)",
+                              sptext, re.M):
+            if rel.endswith(mod.replace(".", "/") + ".hs"):
+                return True
     return False
 
 
@@ -1392,6 +1615,9 @@ def encoder_datum_anchored(frag, ext, datum_type):
         return True
     if re.search(r"type\s+instance\s+DatumType\s+\w+\s*=\s*%s\b"
                  % re.escape(datum_type), frag):
+        return True
+    if ext == ".pebble" and re.search(
+            r"\bvalue\s*:\s*\w+\s+as\s+%s\b" % re.escape(datum_type), frag):
         return True
     return bool(re.search(r":\s*(?:Option[<\[])?%s\b" % re.escape(datum_type),
                           frag))
@@ -3085,7 +3311,12 @@ def pluc_reject(se):
     return BUILTIN_FAIL.search(se) is not None
 
 
-def run_cmd(args, timeout=300):
+REVERIFY_TIMEOUT = int(os.environ.get("KARDA_REVERIFY_TIMEOUT", "300"))
+
+
+def run_cmd(args, timeout=None):
+    if timeout is None:
+        timeout = REVERIFY_TIMEOUT
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -3094,7 +3325,7 @@ def run_cmd(args, timeout=300):
 
 
 def reverify(root, rows, batteries):
-    exe = os.path.join(root, EXE_REL)
+    exe = os.environ.get("KARDA_BIN") or os.path.join(root, EXE_REL)
     if not os.path.exists(exe):
         fail("-", "reverify", "missing built exe %s; build first" % EXE_REL)
         return
@@ -3140,21 +3371,35 @@ def reverify(root, rows, batteries):
             except ValueError as e:
                 fail(u, "reverify-battery", "spec is not JSON: %s" % e)
                 continue
+            # Script-parameter units: a spec-level `params` sidecar (and an
+            # optional per-row override) is applied with `--params`, so each
+            # distinct deployment instance is compiled and evaluated.
             outs = {}
             ok = True
-            for lvl, flag in (("default", []), ("o1", ["-O", "1"])):
-                out = os.path.join(outdir, u + "." + lvl + ".uplc")
-                if os.path.exists(out):
-                    os.remove(out)
-                code, so, se = run_cmd(
-                    [exe, "compile"] + flag +
-                    [os.path.join(root, spec.get("artifact", "")), "-o", out])
-                if code != 0 or not (os.path.exists(out) and os.path.getsize(out) > 0):
-                    fail(u, "reverify-battery", "%s compile failed (rc=%s)"
-                         % (lvl, code))
-                    ok = False
+            side_set = [spec.get("params")]
+            for brow in spec.get("rows", []):
+                if brow.get("params") not in side_set:
+                    side_set.append(brow.get("params"))
+            for side in side_set:
+                for lvl, flag in (("default", []), ("o1", ["-O", "1"])):
+                    tag = "" if side is None else "." + hashlib.sha256(
+                        side.encode()).hexdigest()[:8]
+                    out = os.path.join(outdir, u + tag + "." + lvl + ".uplc")
+                    if os.path.exists(out):
+                        os.remove(out)
+                    pflag = [] if side is None else [
+                        "--params", os.path.join(root, side)]
+                    code, so, se = run_cmd(
+                        [exe, "compile"] + flag + pflag +
+                        [os.path.join(root, spec.get("artifact", "")), "-o", out])
+                    if code != 0 or not (os.path.exists(out) and os.path.getsize(out) > 0):
+                        fail(u, "reverify-battery", "%s compile failed (rc=%s)"
+                             % (lvl, code))
+                        ok = False
+                        break
+                    outs[(side, lvl)] = out
+                if not ok:
                     break
-                outs[lvl] = out
             if not ok:
                 continue
             n_acc = n_rej = 0
@@ -3163,8 +3408,9 @@ def reverify(root, rows, batteries):
                 artifact = brow.get("artifact")
                 got = {}
                 bad = None
+                side = brow.get("params", spec.get("params"))
                 for lvl in ("default", "o1"):
-                    code, so, se = run_cmd([PLUC, outs[lvl], "--arg", brow.get("arg", "")])
+                    code, so, se = run_cmd([PLUC, outs[(side, lvl)], "--arg", brow.get("arg", "")])
                     if code == 0 and "con unit" in (so or ""):
                         got[lvl] = "accept"
                     elif code != 0 and pluc_reject(se):

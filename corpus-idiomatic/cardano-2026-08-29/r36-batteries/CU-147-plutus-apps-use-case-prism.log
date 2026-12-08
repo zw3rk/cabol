@@ -1,14 +1,173 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-147-plutus-apps-use-case-prism.log
 unit: CU-147-plutus-apps-use-case-prism  corpus-row: CC-0147
-oracle: {"blob_sha": "383029d279290627a97c88f7fd4772fc48c95573", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spending credential-state machine (transition :62-77); redeemer dispatch, burn check, state/continuation legs inexpressible, policy fails closed (0b); datum carries relocated holder+authority; converted form refuses instead of shipping the reject-all policy", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 144, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 144, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "383029d279290627a97c88f7fd4772fc48c95573", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-147.params.json
+compile default exit=0
+  diag: 208 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 367 backend warnings [BE-UPLC-STRUCT-W]
+row acc-revoke-signed-burn  expect=accept artifact=accept
+  why: source accepts: (Active, RevokeCredential): authority signs (:73) and the credential token is burned -1 (:74); Revoked is final so no continuation is required (:75, state-machine library mkValidator)
+  arg-sha: 39a09b5672eedab2bc6fd7cf7536570bd97c2265fa3e59b50155d9d4d5acf0b1
+  default=accept o1=accept OK
+  encode: source accepts: (Active, RevokeCredential): authority signs (:73) and the credential token is burned -1 (:74); Revoked is final so no continuation is required (:75, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-revoke-signed-by-several  expect=accept artifact=accept
+  why: source accepts: mustBeSignedBy authority is membership among the signatories (:73); an extra signer is irrelevant
+  arg-sha: 2d0d3482083a6db9826ede769473f967ef41cb29bd3e1dd4658bbf808d3a8776
+  default=accept o1=accept OK
+  encode: source accepts: mustBeSignedBy authority is membership among the signatories (:73); an extra signer is irrelevant; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-revoke-unrelated-output  expect=accept artifact=accept
+  why: source accepts: Revoke has no continuation constraint; an unrelated output is irrelevant (:71-75, state-machine library mkValidator)
+  arg-sha: a6d8ec2090e653facfcaa8b68f0582b70954b2ccb696426fd75147b2cd93cc11
+  default=accept o1=accept OK
+  encode: source accepts: Revoke has no continuation constraint; an unrelated output is irrelevant (:71-75, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-no-burn  expect=reject artifact=reject
+  why: source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (:74)
+  arg-sha: f3ae23cbe206be7f80c9ffb62f6bdf27243f21803c3c34fac70c8deddda5fd69
+  default=reject o1=reject OK
+  encode: source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-burn-2  expect=reject artifact=reject
+  why: source rejects: the minted quantity -2 is not the required -1 of the inverted token (:74)
+  arg-sha: c0fb4e944b0261cabc3355417b8e681dcbd908dfbadc2b94c3116f4e52ac0e5c
+  default=reject o1=reject OK
+  encode: source rejects: the minted quantity -2 is not the required -1 of the inverted token (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-mint-plus-1  expect=reject artifact=reject
+  why: source rejects: minting +1 instead of burning: valueOf = 1, not -1 (:74)
+  arg-sha: 38e032e0611dbd78aa7a57ffc6627734f1c9b3df0a1875f66f7c9f5d295c18c1
+  default=reject o1=reject OK
+  encode: source rejects: minting +1 instead of burning: valueOf = 1, not -1 (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-wrong-token-name  expect=reject artifact=reject
+  why: source rejects: burning another token name under the credential policy does not satisfy mustMintValue (inv ucToken) (:74)
+  arg-sha: 9b6e37024dc91480d537f1785f2b489425cde27de7674af6908afd4722ebb178
+  default=reject o1=reject OK
+  encode: source rejects: burning another token name under the credential policy does not satisfy mustMintValue (inv ucToken) (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-wrong-policy  expect=reject artifact=reject
+  why: source rejects: burning the credential name under another policy does not satisfy mustMintValue (inv ucToken) (:74)
+  arg-sha: 94d9235e351bb9a33788385b44c0dc631a61f1b1b72b53f57935a1cb1d7769cb
+  default=reject o1=reject OK
+  encode: source rejects: burning the credential name under another policy does not satisfy mustMintValue (inv ucToken) (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-holder-signs-only  expect=reject artifact=reject
+  why: source rejects: the holder is not the credential authority: mustBeSignedBy (unCredentialAuthority ...) fails (:73)
+  arg-sha: 9bb2b5cc8f14871417fb007746d33342f413fe99903557c66965253717bb1418
+  default=reject o1=reject OK
+  encode: source rejects: the holder is not the credential authority: mustBeSignedBy (unCredentialAuthority ...) fails (:73); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-unsigned  expect=reject artifact=reject
+  why: source rejects: no signature: mustBeSignedBy authority fails (:73)
+  arg-sha: 9705f1040712979ccc179ad0fb76f3d0f4216a6c59472c7e85364f31b67b3cf1
+  default=reject o1=reject OK
+  encode: source rejects: no signature: mustBeSignedBy authority fails (:73); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-revoke-from-revoked  expect=reject artifact=reject
+  why: source rejects: a Revoked state yields Nothing at (_, _) (:77): S6 (state-machine library mkValidator)
+  arg-sha: 3754a88734c13a38c5a246ce0d8852443bd54fb3ff959fec50aed4fb48adaf7f
+  default=reject o1=reject OK
+  encode: source rejects: a Revoked state yields Nothing at (_, _) (:77): S6 (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-present-holder-signed-continued  expect=accept artifact=accept
+  why: source accepts: (Active, PresentCredential): holder signs (:68) and the state Active is kept (:69): an output at the machine address carries the spent value with the Active datum inline (state-machine library mkValidator S5)
+  arg-sha: 29c36fdf7559438e414d446a757a80b600225d788420ac5ce41f4a1fa1d5db1c
+  default=accept o1=accept OK
+  encode: source accepts: (Active, PresentCredential): holder signs (:68) and the state Active is kept (:69): an output at the machine address carries the spent value with the Active datum inline (state-machine library mkValidator S5); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-present-continued-ada-surplus  expect=accept artifact=accept
+  why: source accepts: the continuing output keeps the token and carries more lovelace than the spent value (S5 value half covered), checkScriptContext txc ptx (state-machine library mkValidator)
+  arg-sha: b367b446a9f48bf6d9b74de5fd5375919c334fc3517a4d74237ece556bd7428b
+  default=accept o1=accept OK
+  encode: source accepts: the continuing output keeps the token and carries more lovelace than the spent value (S5 value half covered), checkScriptContext txc ptx (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-present-needs-no-authority  expect=accept artifact=accept
+  why: source accepts: Present checks only the holder signature (:66-69); the authority need not sign and nothing is minted
+  arg-sha: 60426557f20df37e46c364a0e8ba0c92261c83a0d395f5888fb8b8f56d86ef42
+  default=accept o1=accept OK
+  encode: source accepts: Present checks only the holder signature (:66-69); the authority need not sign and nothing is minted; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-unsigned  expect=reject artifact=reject
+  why: source rejects: mustBeSignedBy ucAddress fails: no signature (:68)
+  arg-sha: 22f54eb896f629f1356979e93fdc4eae4abe2da16cb5762ff980fd0f3ee1506f
+  default=reject o1=reject OK
+  encode: source rejects: mustBeSignedBy ucAddress fails: no signature (:68); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-authority-signs-only  expect=reject artifact=reject
+  why: source rejects: the authority is not the holder: mustBeSignedBy ucAddress fails (:68)
+  arg-sha: 3ee36ed78fa7fccab2ddbfb9f29cbe23404a7b03883b5edb70b9051d37bc34ca
+  default=reject o1=reject OK
+  encode: source rejects: the authority is not the holder: mustBeSignedBy ucAddress fails (:68); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-no-continuation  expect=reject artifact=reject
+  why: source rejects: state Active is kept, so mustPayToTheScriptWithInlineDatum Active is required (:69, state-machine library mkValidator S5); no output
+  arg-sha: 5d7a2fb2d9e93122413394d69738b81335ba2d82594241f93398b4dba923bc73
+  default=reject o1=reject OK
+  encode: source rejects: state Active is kept, so mustPayToTheScriptWithInlineDatum Active is required (:69, state-machine library mkValidator S5); no output; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-continuation-wrong-datum  expect=reject artifact=reject
+  why: source rejects: the continuing output carries the Revoked datum inline, not Active (:69, state-machine library mkValidator)
+  arg-sha: a4ce0339f30f6d8385e8a38a7b5755e942503d88979ddd658db487b409e447af
+  default=reject o1=reject OK
+  encode: source rejects: the continuing output carries the Revoked datum inline, not Active (:69, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-continuation-no-datum  expect=reject artifact=reject
+  why: source rejects: the continuing output carries no inline datum (state-machine library mkValidator requires the inline Active datum)
+  arg-sha: 5f7807b7cbee3f402fa5ad544fbc7ad0f62792a7929bd3d6d419ef2b1c305774
+  default=reject o1=reject OK
+  encode: source rejects: the continuing output carries no inline datum (state-machine library mkValidator requires the inline Active datum); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-continuation-datum-hash  expect=reject artifact=reject
+  why: source rejects: a datum hash is not an inline datum. The constraint is mustPayToTheScriptWithInlineDatum newData valueWithToken (state-machine library mkValidator)
+  arg-sha: 69f5c6fde83e816bad9b6c5ce6190343fe04c308eabd7485ea9a948284bbe33f
+  default=reject o1=reject OK
+  encode: source rejects: a datum hash is not an inline datum. The constraint is mustPayToTheScriptWithInlineDatum newData valueWithToken (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-token-drained  expect=reject artifact=reject
+  why: source rejects: the continuing output keeps lovelace but drops the credential token: the spent value is not preserved (stateValue = currentValue, :69), valueWithToken is required (state-machine library mkValidator)
+  arg-sha: b62900f8381f9b1509c52673f679a008ca84e88e23e824a7270f731476ab1411
+  default=reject o1=reject OK
+  encode: source rejects: the continuing output keeps lovelace but drops the credential token: the spent value is not preserved (stateValue = currentValue, :69), valueWithToken is required (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-ada-short  expect=reject artifact=reject
+  why: source rejects: the continuing output carries less lovelace than the spent value (:69), valueWithToken is required (state-machine library mkValidator)
+  arg-sha: 2d3292b0bbdc916776fcb43ac2b736e517101115bba6d8a33b3d4fcfbb3780a7
+  default=reject o1=reject OK
+  encode: source rejects: the continuing output carries less lovelace than the spent value (:69), valueWithToken is required (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-continuation-other-address  expect=reject artifact=reject
+  why: source rejects: value and datum placed at a different script address are not a continuation of the machine (state-machine library mkValidator)
+  arg-sha: cbb9d9deaf111db280ddc0ce06576122a44decf28ea0f624df8d99b3144489db
+  default=reject o1=reject OK
+  encode: source rejects: value and datum placed at a different script address are not a continuation of the machine (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-from-revoked  expect=reject artifact=reject
+  why: source rejects: Revoked state: transition returns Nothing (:77), S6 (state-machine library mkValidator)
+  arg-sha: f686ce82d3ac8047a91a9462476e6b6fd281f35ca5cbe1251fc43d7b3c3b31ff
+  default=reject o1=reject OK
+  encode: source rejects: Revoked state: transition returns Nothing (:77), S6 (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-unknown-redeemer  expect=reject artifact=reject
+  why: source rejects: IDAction has two constructors (:42-46); tag 2 does not decode
+  arg-sha: 583abd0aa2e800759f192cffcb1b52e2da1ac595ca68f98e7172c8962efc6574
+  default=reject o1=reject OK
+  encode: source rejects: IDAction has two constructors (:42-46); tag 2 does not decode; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-datum-not-idstate  expect=reject artifact=reject
+  why: source rejects: datum I 3 is not IDState (:36-40, 118); the typed decode fails
+  arg-sha: 0f363cb24df83e580fec7928a7c94bc95016b3bc4bf2f39bcae7ec5811f76449
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: source rejects: datum I 3 is not IDState (:36-40, 118); the typed decode fails; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-datum-absent  expect=reject artifact=reject
+  why: source rejects: the spent state is read from the datum (:64); an absent datum does not decode
+  arg-sha: 606b2afa1cb97053086373eff76be5be98d357610795bc4d1f30bda835d2b9ab
+  default=reject o1=reject OK
+  encode: source rejects: the spent state is read from the datum (:64); an absent datum does not decode; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: source rejects: a typed spending validator only (:87-94); a minting-purpose context carries no IDState datum
+  arg-sha: e95067ad431d68487964d4ac8dc3fcf811c18301e5f14c12e74afce5255e8a20
+  default=reject o1=reject OK
+  encode: source rejects: a typed spending validator only (:87-94); a minting-purpose context carries no IDState datum; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-present-split-continuation-sum  expect=accept artifact=accept
+  why: source accepts: the value half is a sum over the outputs at the machine address (checkScriptContext, state-machine library mkValidator): an ADA output with the Active datum plus a token-only output at the same address cover the spent value, and some output carries the Active datum inline
+  arg-sha: 4645d436f4473d8c5755b53ee6a425e712ec70e323e77cdd92f16f2e99450c0d
+  default=accept o1=accept OK
+  encode: source accepts: the value half is a sum over the outputs at the machine address (checkScriptContext, state-machine library mkValidator): an ADA output with the Active datum plus a token-only output at the same address cover the spent value, and some output carries the Active datum inline; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-present-halves-independent  expect=accept artifact=accept
+  why: source accepts: the value half (output at the machine address carrying the spent value) and the datum half (some output carries Active inline) are independent (state-machine library mkValidator): the datum rides on an output at another address
+  arg-sha: 8779068acb78e628bb49ca8b3c0fadfcd5f97e694ff67754508cb6fb9acf07fc
+  default=accept o1=accept OK
+  encode: source accepts: the value half (output at the machine address carrying the spent value) and the datum half (some output carries Active inline) are independent (state-machine library mkValidator): the datum rides on an output at another address; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row acc-present-continued-foreign-asset-surplus  expect=accept artifact=accept
+  why: source accepts: the continuing output carries the spent value plus a foreign asset: every spent asset is still covered (S5 value half geq, state-machine library mkValidator)
+  arg-sha: f8a2936edfce40f4ba364eccba094d8bcb5587a2dc5c89ff737b96da051e0e4a
+  default=accept o1=accept OK
+  encode: source accepts: the continuing output carries the spent value plus a foreign asset: every spent asset is still covered (S5 value half geq, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+row rej-present-foreign-asset-dropped  expect=reject artifact=reject
+  why: source rejects: the spent value holds a foreign asset (5 x extra) that no output at the machine address carries: the value half fails for that asset (state-machine library mkValidator)
+  arg-sha: fbcbf79e2b9a786a434ef09282bef3ac3f9eb24de67945eedc336bef93af7417
+  default=reject o1=reject OK
+  encode: source rejects: the spent value holds a foreign asset (5 x extra) that no output at the machine address carries: the value half fails for that asset (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)
+rows_tested=32 accepts_matched=9 rejects_matched=23
 
 RESULT: CLAIM-VERIFIED

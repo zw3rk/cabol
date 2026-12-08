@@ -1,18 +1,146 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0137",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "ae909b0d70599994b98d80930695499a381e43af",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "currency minting policy: tx`mint view unknown on the locked surface (E2827)",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28"
   },
-  "reason": "standing located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-137-plutus-apps-use-case-currency"
+  "purpose": "minting",
+  "reason": "Wave 3d-3c2: promoted, all rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "acc-mint-exact-spend",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #2222222222222222222222222222222222222222222222222222222222222222) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source accepts: minted {TKN:100, OTH:1} == expected under the two-token OneShotCurrency (Currency.hs:97-99, currencyValue Currency.hs:73-77) and the designated output is spent (Currency.hs:103-105, V2.spendsOutput)"
+    },
+    {
+      "name": "acc-mint-exact-other-fee",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 500))]))]) (Constr 0 []) (Constr 1 [])])]) (I 42) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source accepts: fee and outputs are not read by checkPolicy (Currency.hs:86-107); minted == expected and the designated output is spent; artifact MintQty reads 100 and the spend fold finds (refTx, 0)"
+    },
+    {
+      "name": "acc-mint-exact-reordered",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #2222222222222222222222222222222222222222222222222222222222222222) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #4f5448), (I 1)) ((B #544b4e), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source accepts: Value equality is order-insensitive, so minted {OTH:1, TKN:100} == expected {TKN:100, OTH:1} (Currency.hs:97-99) and the designated output is spent"
+    },
+    {
+      "name": "rej-empty-mint",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: empty mint != expected 100 TKN, C0 fails (Currency.hs:97-99); artifact MintQty reads the missing pair as 0"
+    },
+    {
+      "name": "rej-mint-wrong-qty",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 99)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: TKN is minted at 99, expected 100 (Currency.hs:97-99)"
+    },
+    {
+      "name": "rej-mint-extra-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1)) ((B #455854), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: a third token EXT is minted beyond the expected {TKN:100, OTH:1}, so minted /= expected (Currency.hs:97-99)"
+    },
+    {
+      "name": "rej-mint-missing-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #2222222222222222222222222222222222222222222222222222222222222222) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: only TKN:100 is minted, the expected value also carries OTH:1 (Currency.hs:97-99, currencyValue Currency.hs:73-77)"
+    },
+    {
+      "name": "rej-mint-foreign-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))])) ((B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a), (Map [((B #544b4e), (I 5))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: a foreign-policy entry rides along with the exact own mint, so minted /= expected (Currency.hs:97-99)"
+    },
+    {
+      "name": "rej-mint-wrong-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #4f5448), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: only OTH:100 is minted, the expected {TKN:100, OTH:1} differs (Currency.hs:97-99)"
+    },
+    {
+      "name": "rej-mint-burn",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I -100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: TKN is burnt (-100), expected +100 (Currency.hs:97-99)"
+    },
+    {
+      "name": "rej-no-designated-spend",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #2222222222222222222222222222222222222222222222222222222222222222) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: the designated output is not spent, C1 fails (Currency.hs:103-105, V2.spendsOutput); artifact spend fold finds no (refTx, 0) input"
+    },
+    {
+      "name": "rej-wrong-ref-index",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: spendsOutput needs (refHash, refIdx), index 1 != 0 (Currency.hs:103-105); artifact spend fold requires ix 0"
+    },
+    {
+      "name": "rej-wrong-ref-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #3333333333333333333333333333333333333333333333333333333333333333) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "minting",
+      "why": "source rejects: spendsOutput needs (refHash, refIdx), wrong hash (Currency.hs:103-105); artifact spend fold requires refTx"
+    },
+    {
+      "name": "rej-spending-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "datum-less spending ScriptInfo (Nothing datum, unit redeemer) against the mint-only artifact; the source body runs only under minting Currency.hs:86-107 with the checkPolicy declaration Currency.hs:86-87; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)",
+      "purpose": "spending",
+      "why": "source rejects: a spending invocation never reaches the minting policy body (Currency.hs:86-107); artifact fails the minting-combinator purpose gate"
+    }
+  ],
+  "unit": "CU-137-plutus-apps-use-case-currency",
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-137-plutus-apps-use-case-currency.params.json"
 }

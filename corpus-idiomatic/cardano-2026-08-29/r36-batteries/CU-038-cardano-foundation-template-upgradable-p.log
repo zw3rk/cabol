@@ -1,14 +1,232 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-038-cardano-foundation-template-upgradable-p.log
 unit: CU-038-cardano-foundation-template-upgradable-p  corpus-row: CC-0038
-oracle: {"blob_sha": "5552f462929e261ccb852ea4413558c3252af469", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Upgrade/Call (UpgradeableProxyValidator.scala:43-92); converted form refuses instead of shipping the guard-free path", "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 108, column 79: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 108, column 79: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "5552f462929e261ccb852ea4413558c3252af469", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "ProxyValidator.spend Call/Upgrade (UpgradeableProxyValidator.scala:43-92); ProxyDatum scala:26, ProxyRedeemer scala:28-31", "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 515 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 936 backend warnings [BE-UPLC-STRUCT-W]
+row acc-call-valid  expect=accept artifact=accept
+  why: source accepts: one proxy input, a continuation at the full own address with an inline datum, value preserved, a withdrawal from script credential L1, datum unchanged (UpgradeableProxyValidator.scala:56-84)
+  arg-sha: 8c1d281e6b1b4d6710ce433bfb7f8aaaeb5613e69c031b69c7fd7b2b98dc32c7
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-owner-also-signs  expect=accept artifact=accept
+  why: source accepts: Call never reads the signatories, so an extra owner signature is harmless (UpgradeableProxyValidator.scala:77-84)
+  arg-sha: b5ff0e0308ee944dd847d79a2df645f723893543ca3ae0d12d32e8d490e946aa
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-extra-withdrawal  expect=accept artifact=accept
+  why: source accepts: the logic credential is among several withdrawals (getOrFail finds it, UpgradeableProxyValidator.scala:80)
+  arg-sha: f17ebd76e3e01e748d64a1f0d561d4ea6893afd07acfe0abc7bd2358e7df49dc
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-nonzero-withdrawal  expect=accept artifact=accept
+  why: source accepts: getOrFail only needs the key, the withdrawn amount is free (UpgradeableProxyValidator.scala:80)
+  arg-sha: 516d9f7fe7e9d7decf9fe528e5ead4690acb483df2b8a3708286e1fc3dced3fe
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-value-with-token  expect=accept artifact=accept
+  why: source accepts: a multi-asset value carried unchanged to the continuation (UpgradeableProxyValidator.scala:71-74)
+  arg-sha: caa03a08ff841a30b6debdfd2d98bbe0ba76eb179e341826205054a4cb0e57eb
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-staked-address  expect=accept artifact=accept
+  why: source accepts: the continuation sits at the same FULL address, stake part included (UpgradeableProxyValidator.scala:62-63)
+  arg-sha: d9feebf642c0549e66ab09bbf60619955b352824b73f9f7f61f454cdbcd32a9f
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-unrelated-outputs-first  expect=accept artifact=accept
+  why: source accepts: outputs at other addresses are filtered out before the continuation is taken (UpgradeableProxyValidator.scala:62-64)
+  arg-sha: 1a0f2d8672596f0aec57bf635ba8008794742517b2a5410927f8dd6cf8d25fca
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-unrelated-key-input  expect=accept artifact=accept
+  why: source accepts: only inputs at the proxy credential are counted, a key input rides along (UpgradeableProxyValidator.scala:56-59)
+  arg-sha: 3b546a87a71ae24f4e56e6ad2b4929ae38d306d2a012f9f491603459857fc96f
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-call-second-own-output-ignored  expect=accept artifact=accept
+  why: source accepts: headOption takes the FIRST own-address output; a second output at the own address is never read (UpgradeableProxyValidator.scala:62-64)
+  arg-sha: d3dc5369ae72167cd7293516ae0064959f1c2240c39a03409abdc1902648f4eb
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-no-withdrawal  expect=reject artifact=reject
+  why: source rejects: no withdrawal from the logic credential, LogicNotInvoked (UpgradeableProxyValidator.scala:80)
+  arg-sha: af162f89c774fba121019e2ab0120e7316c654f2224ed5f5fb60fd3067bf6d96
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-withdrawal-other-script  expect=reject artifact=reject
+  why: source rejects: the withdrawal is from another script credential (UpgradeableProxyValidator.scala:79-80)
+  arg-sha: fcf1bd064c50dc4de70b42b69c391c5653fac1b0151aa075f65241ae03c0a88d
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-withdrawal-key-credential  expect=reject artifact=reject
+  why: source rejects: a key credential with the logic hash bytes is not ScriptCredential(logic) (UpgradeableProxyValidator.scala:79-80)
+  arg-sha: 1916b44540e5a427dc7521b04bb233c1f8072002f9b606737ff2c18f3a0cbc88
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-logic-changed  expect=reject artifact=reject
+  why: source rejects: continuation datum logicHash differs, LogicHashChanged (UpgradeableProxyValidator.scala:83)
+  arg-sha: 000cfde762ecaf0e5af4255d8c01df9ba169440cba774db203c17a859c1c9a2f
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-owner-changed  expect=reject artifact=reject
+  why: source rejects: continuation datum owner differs, OwnerChanged (UpgradeableProxyValidator.scala:84)
+  arg-sha: a02092cb6ce58ed38bf60ff0e283018f8eea02a917e818d2207897d59bb2d3c4
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-value-less  expect=reject artifact=reject
+  why: source rejects: continuation value below the input value, ValueMustBePreserved (UpgradeableProxyValidator.scala:71-74)
+  arg-sha: aad12985f6a2141712402623eda77e9afdf40ab7397b2c726d08cfa280cdd2dc
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-value-more  expect=reject artifact=reject
+  why: source rejects: value equality is exact, extra lovelace on the continuation is not preserved (UpgradeableProxyValidator.scala:71-74)
+  arg-sha: 8a0bf2d14de626445a89391c8f04c331fa2cadb7abb8c91742535ac9e6510246
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-token-dropped  expect=reject artifact=reject
+  why: source rejects: the continuation drops a token the input held (UpgradeableProxyValidator.scala:71-74)
+  arg-sha: a4882106086c2119720762fd80a817db57e8cd071215ac0f4dc96137fd9544d0
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-token-added  expect=reject artifact=reject
+  why: source rejects: the continuation carries a token the input did not (UpgradeableProxyValidator.scala:71-74)
+  arg-sha: 206f10f459d994e3e4bf6d4062146c232122f24c649b22bc757087a6f7b28ea0
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-no-continuation  expect=reject artifact=reject
+  why: source rejects: no output at the own address, MissingContinuation (UpgradeableProxyValidator.scala:61-65)
+  arg-sha: 8c8616eaf255469f897261922cdb9523c9dd518fd71af28ec4c3775cf213f64d
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-continuation-other-stake  expect=reject artifact=reject
+  why: source rejects: the only own-credential output has a different stake part, so the full-address filter finds none (UpgradeableProxyValidator.scala:62-65)
+  arg-sha: d39bfeba01568301dc53d2a6b0519695ae376b7de5267925cd4d7693505b227c
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-continuation-datum-hash  expect=reject artifact=reject
+  why: source rejects: the continuation datum is a hash, ContinuationMustHaveInlineDatum (UpgradeableProxyValidator.scala:67-69)
+  arg-sha: 869867ee9187e9f104ca2e4d6feaeb19e5d2e6f5db593f71e22a68c56cf89716
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-continuation-no-datum  expect=reject artifact=reject
+  why: source rejects: the continuation carries no datum (UpgradeableProxyValidator.scala:67-69)
+  arg-sha: c75a94a8d21e1eecd8fadd4f2b117c87b0a4981b7e71f8d230ae75a6881078f0
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-continuation-datum-not-proxy  expect=reject artifact=reject
+  why: source rejects: the inline continuation datum does not decode as ProxyDatum (UpgradeableProxyValidator.scala:67-69)
+  arg-sha: 8b8dab3ad1f8e052b7f677cdf4547438b7593eaf50b75d177b425ee3fe874fa5
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-first-own-output-bad  expect=reject artifact=reject
+  why: source rejects: the FIRST own-address output is the continuation and it changed the datum, a good second output does not help (UpgradeableProxyValidator.scala:62-64,83)
+  arg-sha: f782a9564244a1a796f48167f9e41956938a91fa8fd46b808675fabc11c65356
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-two-proxy-inputs  expect=reject artifact=reject
+  why: source rejects: two inputs at the proxy credential, MultipleProxyInputs (UpgradeableProxyValidator.scala:56-59)
+  arg-sha: e938f27d1f8c8f9c5b1dffe9167116dee27121088f5b254f9ca3885fd0c78028
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-call-second-input-other-stake  expect=reject artifact=reject
+  why: source rejects: inputs are counted by payment credential, a second input with another stake part still counts (UpgradeableProxyValidator.scala:56-59)
+  arg-sha: 238dedb99ff357cae5a2b32bc702a7983eddee579a11f1f3d3d3646fcdf186af
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-no-input-datum  expect=reject artifact=reject
+  why: source rejects: no spending datum, MissingDatum (UpgradeableProxyValidator.scala:49)
+  arg-sha: c8eb3f0bccd5b334af19c331b38900db83d873d78587678537267f9e0cca1dc8
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-redeemer-third-constructor  expect=reject artifact=reject
+  why: source rejects: ProxyRedeemer has two constructors, Constr 2 does not decode (UpgradeableProxyValidator.scala:28-31)
+  arg-sha: cb6b2cc2b596ce2410050d319ad771873d977833dd7e7e80f14c6ae8151472bb
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-redeemer-bare-integer  expect=reject artifact=reject
+  why: source rejects: a bare integer is not a ProxyRedeemer (UpgradeableProxyValidator.scala:28-31)
+  arg-sha: 5f8517799fd9007b38a640abfcd03232cc05f382efea0f8bb732e0cb0b338f6e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-redeemer-upgrade-without-hash  expect=reject artifact=reject
+  why: source rejects: Upgrade carries newLogicHash, Constr 1 [] does not decode (UpgradeableProxyValidator.scala:31)
+  arg-sha: 085b5e0d667610eb27f2aa2b452a12c378977c3995b03fc983f685ee04d38fc8
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-minting-purpose  expect=reject artifact=reject
+  why: source rejects: ProxyValidator defines only the spend handler (UpgradeableProxyValidator.scala:43)
+  arg-sha: 9bcf3c7c6ea132cb1e307f29eddf2a2af56301232d73775f8827f554b18d7d26
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-upgrade-valid  expect=accept artifact=accept
+  why: source accepts: owner signed, continuation datum carries the new logic hash and the same owner, value preserved, no withdrawal needed (UpgradeableProxyValidator.scala:87-92)
+  arg-sha: 9dbf66bbcbbf561ce2a2a5b5510d30369f58e46c80445a706a4173f77ca2daf6
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-upgrade-other-signers-too  expect=accept artifact=accept
+  why: source accepts: the owner is among several signatories (UpgradeableProxyValidator.scala:88)
+  arg-sha: 4c723f5bf0524e12133367aee66763a02ca42bea1cf3d8f10c73352f4816e047
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-upgrade-same-logic  expect=accept artifact=accept
+  why: source accepts: newLogicHash equal to the current logic hash is a valid no-op upgrade (UpgradeableProxyValidator.scala:91)
+  arg-sha: 5ac4d744b283264f58f9eef3d0305e661d914dda922e210780f78c6c8eee7b20
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-upgrade-with-withdrawal  expect=accept artifact=accept
+  why: source accepts: a logic withdrawal is allowed but not required on Upgrade (UpgradeableProxyValidator.scala:87-92)
+  arg-sha: 6369140b8a4ad4c2dda27ecf58be1c7cb7383a312157ab3d4b776de320bd030a
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row acc-upgrade-second-own-output-ignored  expect=accept artifact=accept
+  why: source accepts: the first own-address output is the continuation, a second one is never read (UpgradeableProxyValidator.scala:62-64)
+  arg-sha: 68e6a22354fa6d7e764d8c2614d6d4fabc1a11f7e5dd24aaa655a2649d6f3d27
+  default=accept o1=accept OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-unsigned  expect=reject artifact=reject
+  why: source rejects: Upgrade needs the owner signature, NotSignedByOwner (UpgradeableProxyValidator.scala:88)
+  arg-sha: d970b234a755c487ba9aa015a5e119903f6c1518e09e58bdef7957b0411012b0
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-wrong-signer  expect=reject artifact=reject
+  why: source rejects: a stranger signed, not the owner (UpgradeableProxyValidator.scala:88)
+  arg-sha: 4c932f294f9c0911daaefc3301067081c12a08ee260bbf1231122dd3b7a75dce
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-logic-mismatch  expect=reject artifact=reject
+  why: source rejects: continuation logic hash is not newLogicHash, LogicHashMismatch (UpgradeableProxyValidator.scala:91)
+  arg-sha: 312a61b983b046bfda6019e078975491a0b3cef46de4e614ba46646608cebcdb
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-owner-changed  expect=reject artifact=reject
+  why: source rejects: Upgrade may not rotate the owner, OwnerChanged (UpgradeableProxyValidator.scala:92)
+  arg-sha: 9f8172aaf5140fab1429aec5078c6d6983996c1998ea61153444012d5fab4827
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-value-changed  expect=reject artifact=reject
+  why: source rejects: value must be preserved on Upgrade too (UpgradeableProxyValidator.scala:71-74)
+  arg-sha: b2e403b1f753a6247eeb53432d1acd49d170d45c26d2e14faea1c656d23f8c77
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-no-continuation  expect=reject artifact=reject
+  why: source rejects: no continuation output, MissingContinuation (UpgradeableProxyValidator.scala:61-65)
+  arg-sha: e2d580e23ae9cda4525f4a5fad09ddefcf00bd56f402634cd2c02d13eb20ae8d
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-continuation-no-inline-datum  expect=reject artifact=reject
+  why: source rejects: continuation datum is not inline (UpgradeableProxyValidator.scala:67-69)
+  arg-sha: 344e8e8c102262f97fb8daeae9064d1c30912abfdfc46660dec4528de9d62c37
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+row rej-upgrade-two-proxy-inputs  expect=reject artifact=reject
+  why: source rejects: two inputs at the proxy credential (UpgradeableProxyValidator.scala:56-59)
+  arg-sha: 7d2f7ff7abd17bb916636d6ad6bcb2f4d8b0ba94fbbe477c45a706f530557958
+  default=reject o1=reject OK
+  encode: original-shaped ScriptContext; ProxyDatum Constr 0 [logicHash; owner] datum and ProxyRedeemer Call Constr 0 | Upgrade Constr 1 [newLogicHash] redeemer (UpgradeableProxyValidator.scala:26-31); def: case class ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash) derives FromData, ToData; enum ProxyRedeemer derives FromData, ToData
+rows_tested=44 accepts_matched=14 rejects_matched=30
 
 RESULT: CLAIM-VERIFIED

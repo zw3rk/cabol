@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-024-cardano-foundation-template-lottery-scal.log
 unit: CU-024-cardano-foundation-template-lottery-scal  corpus-row: CC-0024
 oracle: {"blob_sha": "cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "commit-reveal lottery over Empty/Revealed states (LotteryValidator.scala:86-294); hash proofs, continuation-output traversal and time fences are outside the locked surface, so no transaction is admittable; converted form refuses instead of shipping the gap", "path": "lottery/fullstack/scalus/LotteryValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 845 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1071 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 1382 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1758 backend warnings [BE-UPLC-STRUCT-W]
 row SRC/empty-reveal1-accept  expect=accept artifact=accept
   why: P1 reveals the preimage of playerOneSecret; the single continuation output carries PlayerOneRevealed(len, pkh), P1 signed, secrets and deadline unchanged; LotteryValidator.scala:86-128
   arg-sha: 8eb0a9453a7d5bf1ae8685acd55b43de411965164221103156b6d743455a6be8
@@ -196,10 +196,10 @@ row SRC/one-timeout-reject-wrong-preimage  expect=reject artifact=reject
   arg-sha: 8c2d8b6b08e4ffbfcb921ba3993378aa750ad30d6aaf10b08e2c513b5f512ad9
   default=reject o1=reject OK
   encode: State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)
-row DIFF/one-lose-accept  expect=accept artifact=reject
+row DIFF/one-lose-accept  expect=accept artifact=accept
   why: P2 concedes: the preimage hashes to playerTwoSecret and output 0 pays P1 the whole pot; LotteryValidator.scala:203-219
   arg-sha: 4ac50871b3ea0b63608dddd7e14533e939a24fcbdc8bbd1191938dce3cddb0e9
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)
 row SRC/one-lose-reject-wrong-winner  expect=reject artifact=reject
   why: output 0 pays a non-winner: Wrong winner; LotteryValidator.scala:210-214
@@ -266,10 +266,10 @@ row SRC/two-timeout-reject-wrong-preimage  expect=reject artifact=reject
   arg-sha: e40b956b31b35d25591d0588a93963711ada7fd01fe581b3ff89f666d785b0a2
   default=reject o1=reject OK
   encode: State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)
-row DIFF/two-lose-accept  expect=accept artifact=reject
+row DIFF/two-lose-accept  expect=accept artifact=accept
   why: P1 concedes: the preimage hashes to playerOneSecret and output 1 pays P2 the whole pot; LotteryValidator.scala:259-274
   arg-sha: 93b8df91111245c83022dd94fa133c71ab6be15b62443ad3bbaf581e621039e7
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)
 row SRC/two-lose-reject-wrong-winner  expect=reject artifact=reject
   why: output 0 pays a non-winner: Wrong winner; LotteryValidator.scala:265-270
@@ -301,10 +301,10 @@ row SRC/minting-purpose  expect=reject artifact=reject
   arg-sha: 38112eb6dd5f20a460beb9994a582e793886bfefbc1e134d1a35f7c54d579458
   default=reject o1=reject OK
   encode: State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)
-row DIFF/two-script-inputs  expect=accept artifact=reject
+row DIFF/two-script-inputs  expect=accept artifact=accept
   why: two inputs at the script: the source finds its input by reference and accepts; LotteryValidator.scala:76-76
   arg-sha: 64c7682eca16473637480ae971bffd8dd3443be9fb41e4ab0e58012bb4d979b1
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)
 rows_tested=60 accepts_matched=11 rejects_matched=49
 

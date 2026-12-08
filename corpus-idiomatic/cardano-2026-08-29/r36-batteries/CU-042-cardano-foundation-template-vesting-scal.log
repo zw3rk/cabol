@@ -1,14 +1,268 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-042-cardano-foundation-template-vesting-scal.log
 unit: CU-042-cardano-foundation-template-vesting-scal  corpus-row: CC-0042
-oracle: {"blob_sha": "da42c5cddfd9c61a9e983bba2c6367eaecb21b87", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the guard-free path", "path": "vesting/fullstack/scalus/VestingValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 114, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 114, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "da42c5cddfd9c61a9e983bba2c6367eaecb21b87", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "VestingValidator.spend (scala:41-122) and linearVesting (:124-131); verdicts re-derived from the source and an independent Python model; scalus library reads (getValidityStartTime = raw finite lower bound, Value subtraction/equality) are not in the fetched file", "path": "vesting/fullstack/scalus/VestingValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 530 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 943 backend warnings [BE-UPLC-STRUCT-W]
+row acc-full-withdraw-after-end  expect=accept artifact=accept
+  why: vesting window over: everything is available; requested == contract amount so no continuing output is needed (:99)
+  arg-sha: a783548976e85defcc684c9f9edfa9dcc4909cb5fbbbf6c2e0316145c6e5cf72
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-full-withdraw-at-end-boundary  expect=accept artifact=accept
+  why: timestamp == start + duration reads as fully vested (:128)
+  arg-sha: 3b0d9178718fcb734e6cba721b7832a7d2c77043f19995cc73003fcfcdf136b6
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-half  expect=accept artifact=accept
+  why: half vested: 50 ada available; partial withdrawal continues with the remainder and the same datum (:101-121)
+  arg-sha: f33622a6a095c0017fe2d8ccd77d9d1396c78caaf075d681fa109663684a46ea
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-less-than-available  expect=accept artifact=accept
+  why: requested 10 ada of 50 available
+  arg-sha: 1e2dd1e2221c93b6e39a53b445612db40079b0cecfce49fa189cf78766aa1f74
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-with-beneficiary-input  expect=accept artifact=accept
+  why: beneficiary inputs count: output = requested + ada in inputs - fee (:91-92)
+  arg-sha: 5580f1748614c592d77e50e9347b38863fbc1199e3fe6b5416461fc109174bcd
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-after-previous-release  expect=accept artifact=accept
+  why: contract holds 60 ada (40 released): at 75% vested 35 ada remain available; 30 requested
+  arg-sha: befd651e5c391304ed73726b9f2b11ee188a9cc6baa19e0bfe2880c593b9c60e
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-exactly-available-floored  expect=accept artifact=accept
+  why: integer division floors: 100 ada * 500001 / 1000000 = 50000100 available
+  arg-sha: 7e28e59d0cb10c8c43c78dbc3a4f1c156068d76620c99b894c178117425ecf95
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-partial-one-lovelace-over-floored  expect=reject artifact=reject
+  why: one lovelace above the floored available amount
+  arg-sha: ddad00a0cb8078771dad6bc4b6c4387e332cd7a622ecd5e4a8653f3c4092a4c8
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-tiny-early-withdrawal  expect=accept artifact=accept
+  why: one millisecond after the start only 100 lovelace is vested
+  arg-sha: cf2c8652f668a1376f0629b8d1c4568c4d0be315762ae27b7e9b92f4fa86c64c
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-split-beneficiary-outputs  expect=accept artifact=accept
+  why: beneficiary lovelace is summed over every output at the key credential
+  arg-sha: 705bf4d16efb0b384d0dded1c4cab76c7f56dca75cf0d2d76d70fcf37dc4bf62
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-extra-unrelated-io  expect=accept artifact=accept
+  why: other inputs and outputs at other credentials are ignored
+  arg-sha: 9e0e955d58d992064aba80b34159b3e7f0549739b25899077f6e4bdcd7ce65f7
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-signed-among-others  expect=accept artifact=accept
+  why: the beneficiary is one of several signatories
+  arg-sha: d16375305a47edfcdf57760c15d36069bae40061e6691b8f700178af10d7ecfd
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-full-withdraw-token-utxo  expect=accept artifact=accept
+  why: a full withdrawal of a UTxO that also holds a native token has no continuing-value check
+  arg-sha: bcd45d0db69092918742d1dda89ca7dd2dcd8f20329a86adf584f12fa87e4185
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-lower-bound-open  expect=accept artifact=accept
+  why: getValidityStartTime reads the raw finite lower bound; its closure flag is not consulted
+  arg-sha: 4e76447bcf29e7bcc111d6f0961ac1f6599aac8364d1f29ccbbbdaee39bfc14b
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-full-withdraw-with-contract-output  expect=accept artifact=accept
+  why: requested == contract amount skips every continuing-output requirement, even an unrelated output at the script credential
+  arg-sha: 61fbce60d7703d53a4d29ff8b54cbaa5caa965674c16e27c88af0b9918113f40
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-unsigned  expect=reject artifact=reject
+  why: no signature from the beneficiary (:74-77)
+  arg-sha: c0c48e5e5665dc47f585e4cb79baabe4b0fcb0a3efcf2fac37e63b88a96ed133
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-stranger-signs  expect=reject artifact=reject
+  why: only another key signed
+  arg-sha: 4a738eba3e81cc6bd975977b0bf3dd7b94213455f55aef482206efc49325f413
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-amount-zero  expect=reject artifact=reject
+  why: requested amount must be positive (:51)
+  arg-sha: 8ee85185e1f8220a58d43089370f3490a93e4fce9891569ee87498c11ca7384a
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-amount-negative  expect=reject artifact=reject
+  why: requested amount must be positive (:51)
+  arg-sha: aa39deec9f7d3e0ca396c15ad8720305003baa2161949262d2e9e2b287d9fd87
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-before-start  expect=reject artifact=reject
+  why: before the start nothing is vested (:127)
+  arg-sha: 830238e20401291b9b2c02766a7214c60a23807425776a9db9ebc9aad4b60391
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-exceeds-available-by-one  expect=reject artifact=reject
+  why: requested one lovelace above the 50 ada available (:78-81)
+  arg-sha: ce67b60f687c6dda44025b9c198b22eb5317b3bfcde8d1faefc8070127f51529
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-released-reduces-available  expect=reject artifact=reject
+  why: earlier withdrawals (initial - contract amount) reduce the available amount (:70-72)
+  arg-sha: 71d8f94ba28631022521a586973202c4109368487bdfd699eb349f8efc077105
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-no-lower-bound  expect=reject artifact=reject
+  why: an unbounded validity start fails getValidityStartTime
+  arg-sha: 2d85b5c0009f9991a876762a4504396ee51877d6848b5eb26f6683e4f11353c2
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-beneficiary-output-one-short  expect=reject artifact=reject
+  why: adaInOutputs must equal requested + adaInInputs - fee exactly (:94-97)
+  arg-sha: f28b763d11cc7c15ef0345f66311989bfa298122d550add428c4f0cb0aed9352
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-beneficiary-output-one-over  expect=reject artifact=reject
+  why: the beneficiary equality is exact, an overpayment also fails (:94-97)
+  arg-sha: b949a7bf8b318bf43bef8a959cef4e965a78cf37e4cde31d912ee7fa389abab2
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-beneficiary-output-missing  expect=reject artifact=reject
+  why: no output at the beneficiary credential: 0 != requested - fee
+  arg-sha: d736d6a9aa35865c53535e49f84e4c157b1f27c74a0c115b1947e31d73f945d1
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-beneficiary-input-not-credited  expect=reject artifact=reject
+  why: a beneficiary input raises the expected output by its ada (:88-92)
+  arg-sha: cd007570d64a3d34aac6c7d2e9db876acd44b25aa8aca94b9f0e44ba137eed14
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-two-vesting-inputs  expect=reject artifact=reject
+  why: only one vesting input may be spent per transaction (:59-62)
+  arg-sha: d27b114631d8c325ad0c1346bfa72b6ff165d4684388d2eeaddc976b59866ee6
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-two-vesting-inputs-other-stake-part  expect=reject artifact=reject
+  why: inputs are counted by payment credential, a different staking part still counts (:59-62)
+  arg-sha: 7aff8532e86443d788611dff73762c9e2be75356bcd57ac56d35188eae117b98
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-output-missing  expect=reject artifact=reject
+  why: a partial withdrawal needs exactly one contract output (:101)
+  arg-sha: 4607c1f6f5b948047394ce53e7a8628eb0d9eaecaaab59b5556ada79cc0eef1d
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-two-contract-outputs  expect=reject artifact=reject
+  why: two outputs at the script credential are not exactly one (:101)
+  arg-sha: 96f165854765d69099e56f044c8f4433ccf919e67592c91b04e5100e335c6725
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-stake-part-differs  expect=reject artifact=reject
+  why: the continuing output must keep the exact own-input address (:108)
+  arg-sha: a0cf0f2928e952410d6c3cbe7cd97ec391b6e3f97f7d6ed172d8210b576e07d2
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-value-one-short  expect=reject artifact=reject
+  why: continuing value must be own value minus the requested lovelace (:113-116)
+  arg-sha: 8ff23cf52791a26b65cf74d3f693e92b0b52f7a0105dcdd60d75e73a0f09b286
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-value-one-over  expect=reject artifact=reject
+  why: continuing value must be exactly the remainder (:113-116)
+  arg-sha: 434276d23e58b594c6edacf0d84d5f32cb22209fa8b82abc1990331fa7bfb7a9
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-datum-different  expect=reject artifact=reject
+  why: the continuing inline datum must equal the spent datum (:118-121)
+  arg-sha: 5e79b872550cd8db5c16b19bc39b2c5a35023b031a59181ef23169dd8e61743d
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-datum-hash  expect=reject artifact=reject
+  why: a datum hash is not OutputDatum(vestingDatum) (:119)
+  arg-sha: 0cd6444ae7d58f112bf636d97393972e9d69168ef635ccd895520a0228b9c4f4
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-no-datum  expect=reject artifact=reject
+  why: NoOutputDatum is not OutputDatum(vestingDatum) (:119)
+  arg-sha: a976abd3219c16d9e034113c89b298e15d4113e1cc7ec4a8b0c2394341776368
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-strips-token  expect=reject artifact=reject
+  why: the continuing value must keep native tokens: a lovelace-only remainder fails (:110-116)
+  arg-sha: 497f4bbc6f698377a349269286527a2cd5921af633fed6e16b2b61be958497bf
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-own-input-missing  expect=reject artifact=reject
+  why: findOwnInputOrFail: the spent out ref names no input (:53)
+  arg-sha: 5d4ddd16add1ee857d1824a475f44973fca4a9c43e9682c3a7f929c6fad1d3cd
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-no-spent-datum  expect=reject artifact=reject
+  why: datum.getOrFail(DatumNotFound): a spend without datum fails (:47)
+  arg-sha: a138eadaab0c087c2d1b3a231f301372ab25eed2c67bd802bc6edf864fd62b5a
+  default=reject o1=reject OK
+  encode: no spent datum (ScriptInfo Nothing): datum.getOrFail(DatumNotFound) (VestingValidator.scala:47); redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-redeemer-bare-int  expect=reject artifact=reject
+  why: the redeemer must decode as Action (:49)
+  arg-sha: d9666b4bc6c9d9c727ad58b9bc8f430a4e9cb4c983c37a2988737f95698bd768
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-redeemer-no-fields  expect=reject artifact=reject
+  why: Action(amount) needs its field (:49)
+  arg-sha: 74f5561950e154d4d764578abbe0bb76192217840f804ab99751c806aecf30fc
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-datum-bare-int  expect=reject artifact=reject
+  why: the datum must decode as Config (:48)
+  arg-sha: 272bd3db6009adc8a4e3f33275b5f9f0719ded2244945d12f149becb2e1f7887
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-full-withdraw-exceeds-available  expect=reject artifact=reject
+  why: requested == contract amount still needs requested <= available (:78-81): only 50 ada vested
+  arg-sha: 64b2cd45477cbd9df637d32122a6fb24e336f32a290f3ae39347137a08ff1588
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: Validator only implements spend; other purposes fail
+  arg-sha: 86595dcac2799e1fa09372eb32c70cdd30cbd1ec79204e48224fc6de3a27e59d
+  default=reject o1=reject OK
+  encode: no spent datum (ScriptInfo Nothing): datum.getOrFail(DatumNotFound) (VestingValidator.scala:47); redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-preserves-token  expect=accept artifact=accept
+  why: a partial withdrawal that keeps the native token: continuing value == own value - lovelace(requested) (:113-116)
+  arg-sha: 0b6c83b41aea323c4bf68438fdcdc6636a2b8743f26ba8c496d7e369bb2d99c7
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row acc-partial-preserves-two-tokens  expect=accept artifact=accept
+  why: two native tokens stay in the continuing value (:113-116)
+  arg-sha: efa3e21247ebd4dc0ecb8913a0c5d22aa81453e82b5bc4f0a2c54dea7ff74ef4
+  default=accept o1=accept OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-token-quantity-changed  expect=reject artifact=reject
+  why: the continuing value must carry the token quantity unchanged (:113-116)
+  arg-sha: 9b7386dfb2d9e8d46f9a4e624f37181445ba21bd139a1bfac155c1350104450d
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-extra-token  expect=reject artifact=reject
+  why: the continuing value may not gain a token the own value did not hold (:113-116)
+  arg-sha: a11ccfa13f6bb38cd3be7e39c1197d4e8652acef4fbb5b436c0d9973f8a9b809
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-other-token-name  expect=reject artifact=reject
+  why: a different token name is a different asset (:113-116)
+  arg-sha: ba0240c9f92af753a6affa35c2ffa82b24bee46d741fd37a9d3e500be2a85df8
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+row rej-continuing-drops-one-of-two-tokens  expect=reject artifact=reject
+  why: one of two tokens missing from the continuing value (:113-116)
+  arg-sha: c0d687627e2fa4c3d698c93e17e8620776ae45395f49565b13f6b0fb97a42b08
+  default=reject o1=reject OK
+  encode: spent datum Option[Data] = Just Config = Constr 0 [B beneficiary, I startTimestamp, I duration, I initialAmount] (VestingValidator.scala:14-21) and redeemer Action = Constr 0 [I amount] (VestingValidator.scala:23); def: case class Config( beneficiary: PubKeyHash (VestingValidator.scala:14-21); def: case class Action(amount: Lovelace) derives FromData, ToData (VestingValidator.scala:23)
+rows_tested=51 accepts_matched=16 rejects_matched=35
 
 RESULT: CLAIM-VERIFIED

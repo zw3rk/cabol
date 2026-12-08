@@ -1,14 +1,449 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-130-spectrum-finance-cardano-dex.log
 unit: CU-130-spectrum-finance-cardano-dex  corpus-row: CC-0130
-oracle: {"blob_sha": "e1aa7f50b9d544acec58b613e1d9dff04423d860", "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36", "note": "spend pool arms SELF-ID/DESTROY/SWAP/STAKE-CHANGE/DEPOSIT/REDEEM (PPool.hs); input/output/value/mint traversals inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs", "repo": "spectrum-finance/cardano-dex-contracts", "sha256": "d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 173, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 173, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "e1aa7f50b9d544acec58b613e1d9dff04423d860", "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36", "note": "poolValidatorT over the spending datum PoolConfig and PoolRedeemer; every row is an original-shaped V3 context", "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs", "repo": "spectrum-finance/cardano-dex-contracts", "sha256": "d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 564 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 984 backend warnings [BE-UPLC-STRUCT-W]
+row deposit-proportional  expect=accept artifact=accept
+  why: source accepts (PPool.hs:276-279)
+  arg-sha: 117c7ac22e6885283965d7fec730b8be9cfda0d06f0778e506c9076d625d92e9
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-lq-too-many  expect=reject artifact=reject
+  why: source rejects (PPool.hs:278)
+  arg-sha: cbe2859a0b58fecdf6b731742188c844184ba5e3cfb3194391ae97cbac7238fc
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-donation  expect=accept artifact=accept
+  why: source accepts (PPool.hs:278)
+  arg-sha: 23ffba3bd2cdbf412bbea993c0f5f7ca564f721392b7416a46237920916610db
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row redeem-on-deposit-state  expect=accept artifact=accept
+  why: source accepts (PPool.hs:276-279)
+  arg-sha: 7998df50c76c398e89a9049dd744858ba688167b7278ff07aa8da2d190872f7d
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row redeem-proportional  expect=accept artifact=accept
+  why: source accepts (PPool.hs:278)
+  arg-sha: 90e82b08cc8970c6f6611e3b02217372dea1321671e5c856aa583e5f71d9bd3c
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row redeem-too-few  expect=reject artifact=reject
+  why: source rejects (PPool.hs:278)
+  arg-sha: 3ae9045c4fbc3170b3ee008744d6a63453f21b68f591f45f4094cb39ed7d5256
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row redeem-more  expect=accept artifact=accept
+  why: source accepts (PPool.hs:278)
+  arg-sha: 6c5c9b0bebf9962436a363017595baea9e291a20dde5ff03c7056f52af9657c0
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-y-above  expect=accept artifact=accept
+  why: source accepts (PPool.hs:278)
+  arg-sha: 2e1b178c10ec4c37ee2751782bd4739dd8ee17e6d9a8f12f7d18a1c7ed3afb90
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-y-short  expect=reject artifact=reject
+  why: source rejects (PPool.hs:278)
+  arg-sha: 55c150d1cf672023bd683d08ff19a97a751c2f439d85403987bdcf2b06a7d358
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-x-short  expect=reject artifact=reject
+  why: source rejects (PPool.hs:278)
+  arg-sha: 9f2e5b4aa6bbbc90e06647f4592b340cf74358885843307bb7412c5d9ad2031d
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-negative-dx  expect=reject artifact=reject
+  why: source rejects (PPool.hs:278)
+  arg-sha: 28dc1705aa9f4dc706aa74c7dc850b9b8eec8287d1c0281ca4c83df171377bc2
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-extra-token  expect=reject artifact=reject
+  why: source rejects (PPool.hs:252-256)
+  arg-sha: 8b8f0946332c657ff827b5961d3a4d31d376f73704423a3a3d9a0923f35295f5
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-both-extra  expect=accept artifact=accept
+  why: source accepts (PPool.hs:252-256)
+  arg-sha: de1f2123acd5607aacd528a5b9ef4b36a93b8bb52244c62b0069ec6b1a5f99a3
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-other-script  expect=reject artifact=reject
+  why: source rejects (PPool.hs:258-261)
+  arg-sha: 3d6df153c1ac2d5a895ebf74c0e25e5f09d1773d37452a8558aff22d5b84b487
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-added-stake  expect=reject artifact=reject
+  why: source rejects (PPool.hs:258-261)
+  arg-sha: 08baafcc3f95317012a6ad931e7242d30349741fcc1e0df92f81c0b10b16bb8c
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-datum-differs  expect=reject artifact=reject
+  why: source rejects (PPool.hs:246)
+  arg-sha: 094f7e035eec2f1c372973b9babcbf3c8cc2e34c36c339c9ae57645cf52851fe
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-successor-hash  expect=reject artifact=reject
+  why: source rejects (PPool.hs:238-239)
+  arg-sha: 1033c05d1b6287fab26cbf888ba9df9a8f393654558428b42eda25ee381b8cba
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-spent-hash  expect=reject artifact=reject
+  why: source rejects (PPool.hs:238-239)
+  arg-sha: e9b7d4446616ca6f1a4c30a18994a884302abbf325ca08273c22781830b37e4f
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-spent-no-datum  expect=reject artifact=reject
+  why: source rejects (PPool.hs:238-239)
+  arg-sha: 9cd44839c9e5cbd738c4d78abc37fcedf9733a6ca1dc9a066cdc518e37f4d7a7
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-no-nft  expect=reject artifact=reject
+  why: source rejects (PPool.hs:165-175)
+  arg-sha: 262f9af5d843186a7a929b07c9c60200c564e499ae960f0d9a82d18d94b93e14
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-nft-qty-2  expect=reject artifact=reject
+  why: source rejects (PPool.hs:173)
+  arg-sha: f703471cdf234e5d90150ce2c73cb604fcbeda04dfc561ffd9ac3342460f12a1
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-nft-2-then-1  expect=accept artifact=accept
+  why: source accepts (PPool.hs:170-173)
+  arg-sha: 3898f9c65fdb12be6c51b184468113b73cf2ba59e1219a27d534a8b556b25da1
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-first-exact-1-bad  expect=reject artifact=reject
+  why: source rejects (PPool.hs:170-173)
+  arg-sha: e4c609e0599b5a6b37266ff0092754b48ba536c10a434445cadf920a1b60b1c5
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-successor-after-unrelated  expect=accept artifact=accept
+  why: source accepts (PPool.hs:165-175)
+  arg-sha: bd14a67e918063e118c5e0071885ee8469bbbeb9e2092833aa420dd96838a7ca
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-si-datum-differs-output-matches  expect=accept artifact=accept
+  why: source accepts (PPool.hs:235-246)
+  arg-sha: ba6566bb820a7a4a8dbcad46dfc785c2ac6de4f45d017145aba8592421c4fc45
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-token-x  expect=accept artifact=accept
+  why: source accepts (PPool.hs:141-162)
+  arg-sha: d263750a4723ab7e37193618d9a179695d7b6b16e4d9b9d1d96016a4e05e6d65
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-token-x-short  expect=reject artifact=reject
+  why: source rejects (PPool.hs:153; PPool.hs:278)
+  arg-sha: ec1d92401e9be9a973fffe6f13760bdf1ee47ff221e9e87bd9f136003b5678ad
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-x-in  expect=accept artifact=accept
+  why: source accepts (PPool.hs:269-272)
+  arg-sha: 8db6c2bf9ecb7c3b2e154ec9bf42a6576b4e0c8904846941b88084bb42cde7bf
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-x-in-over  expect=reject artifact=reject
+  why: source rejects (PPool.hs:272)
+  arg-sha: 1e93d938f476968ead5cbf68024149258ee9bb7698e3c40bb4c4cbf39c7fd077
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-y-in  expect=accept artifact=accept
+  why: source accepts (PPool.hs:273)
+  arg-sha: e4ea9fa302a195d7dde3542437009e66ec12eb594b71d58985680405bd5561b9
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-y-in-over  expect=reject artifact=reject
+  why: source rejects (PPool.hs:273)
+  arg-sha: 78c2fa2234462465903bb4631fe2638569e887b97cfdec70a550f13cf6e71b0d
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-zero-zero  expect=accept artifact=accept
+  why: source accepts (PPool.hs:271-273)
+  arg-sha: 0a94d91796c1660e3cd1ed2e174a1bf8440b6593ca2f5b03313011930c07a471
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-zero-dx-positive-dy  expect=accept artifact=accept
+  why: source accepts (PPool.hs:273)
+  arg-sha: f7700a0fa96b3ae76dc3dd07f85fd5fd0004d49f5814b656e1872d2a3217c055
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-zero-dx-negative-dy  expect=reject artifact=reject
+  why: source rejects (PPool.hs:273)
+  arg-sha: 98bc25095fb0124fa2d82595d92c0b03389f917d071ff02df0063f84d918630c
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-both-grow  expect=accept artifact=accept
+  why: source accepts (PPool.hs:272)
+  arg-sha: eda1091c82f01ae0a5cc269d90486408a9e1bc0343e42cecb6248dbbc1a5180a
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-lq-up  expect=reject artifact=reject
+  why: source rejects (PPool.hs:274)
+  arg-sha: 4c9c3abe8af1d9fb20cbb099f5abfc2c71c11753e792d5067652bb6ca1804b8e
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-lq-down  expect=reject artifact=reject
+  why: source rejects (PPool.hs:274)
+  arg-sha: b5a86785860b777c4f4fcb52a75a6bc91b5b82a4f25fae9f4e8e0ff6a071e1f8
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-bound-above  expect=reject artifact=reject
+  why: source rejects (PPool.hs:247)
+  arg-sha: 7f8b46ee730617cc24f12289de4ad007cf8bafd8293059c57086ffea84e74526
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-bound-exact  expect=accept artifact=accept
+  why: source accepts (PPool.hs:247)
+  arg-sha: 316a660b159daef83f3d029d5d4ca1d1dee013b80570e8c7ffee17f385cc3dbf
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-extra-token  expect=reject artifact=reject
+  why: source rejects (PPool.hs:252-256)
+  arg-sha: 26bd1d51a9cc556f21ea1f37517186e9100b3272becf47d02e86660dfa13a68f
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-other-script  expect=reject artifact=reject
+  why: source rejects (PPool.hs:258-261)
+  arg-sha: a39bf77c2c3a92d6929daedde00d4ccc0d4cbc090412874436f5f49ff58c15ad
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-datum-differs  expect=reject artifact=reject
+  why: source rejects (PPool.hs:246)
+  arg-sha: 013f2f5706dfe63b10d9082d011b2e38a5773ab60da52a5242ccad91b0394f92
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-fee-zero-dy-zero  expect=accept artifact=accept
+  why: source accepts (PPool.hs:267-272)
+  arg-sha: 3d8485ad0b5303f47e5d92b9b08a7bfb03826ba6674a7b2c82572c54de4a0326
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-fee-zero-dy-neg  expect=reject artifact=reject
+  why: source rejects (PPool.hs:272)
+  arg-sha: 87da72234d7524c395be6210a273db9830720ef225d97a37ca39e8e8e680ca8e
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-state-under-redeem  expect=reject artifact=reject
+  why: source rejects (PPool.hs:278)
+  arg-sha: a98b26e2673c5d04a95b103a24045debd872852b23b66f70443253aaef4df5d0
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row deposit-state-under-swap  expect=reject artifact=reject
+  why: source rejects (PPool.hs:274)
+  arg-sha: b80e29d933d54a7e94c9dad541cbde694c1381fc42fc33b73812aece14fb0bb1
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row swap-no-inline  expect=reject artifact=reject
+  why: source rejects (PPool.hs:238-239)
+  arg-sha: 80a12e707fca953391e76a23ba9ef6637a70ceaa0ecd830046931c152ec1320a
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-lq-1000  expect=accept artifact=accept
+  why: source accepts (PPool.hs:215)
+  arg-sha: a2282ac1f500a53f3721593a96763409373045d819c49447f6f16cb110f5bea8
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-lq-1001  expect=reject artifact=reject
+  why: source rejects (PPool.hs:215)
+  arg-sha: 3aed4986bb38f8067a53d4a200484117a8abeaf44476a2b85cf25ad1df317e68
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-lq-0  expect=accept artifact=accept
+  why: source accepts (PPool.hs:215)
+  arg-sha: a0cfb281dba65ef2ded54c455dae35c048e065fcc6fcb2794c40a7f2ab7cd3e6
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-lq-negative  expect=accept artifact=accept
+  why: source accepts (PPool.hs:155-156; PPool.hs:215)
+  arg-sha: b1466bad3d91d7d404622157a74b0cf856a536da60a1348b00eba74d927370b9
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-default-lq  expect=reject artifact=reject
+  why: source rejects (PPool.hs:215)
+  arg-sha: 23e9fd92fbc89467de9ef64fbbd7991ce7296d6bd78a02669e0c62d5c3a7f1c0
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-ignores-successor  expect=accept artifact=accept
+  why: source accepts (PPool.hs:215)
+  arg-sha: ba0e6c67b35c3d2410096bcbdb09cffb08cc1f04ca1fb29266024dbc0fbfd2e2
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-no-output-datum  expect=accept artifact=accept
+  why: source accepts (PPool.hs:213-215)
+  arg-sha: 837bd871d31a92616d4ee74fcb23f7d44173896422eb44335b43e877ace28f94
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-bound-bytes  expect=accept artifact=accept
+  why: source accepts (PPool.hs:215; PPool.hs:241)
+  arg-sha: 7dff4ba625e512e7f4f41597278619c779c15b89fde46a83232697e51888d99d
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row destroy-empty-admins  expect=accept artifact=accept
+  why: source accepts (PPool.hs:215; PPool.hs:180)
+  arg-sha: a3a955351246d7cd25998c1c400e8d90bf8062f26156e13ff3196f58cec109fb
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-mint-one  expect=accept artifact=accept
+  why: source accepts (PPool.hs:177-184; PPool.hs:275)
+  arg-sha: 820e5ab426d6392b862ac3a3f870ba0a864735f381402e98b1ad8f0174812e15
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-mint-two  expect=reject artifact=reject
+  why: source rejects (PPool.hs:184)
+  arg-sha: 225cfc8dbb6a0199f44b9afc6359c74cd1c3086b3695d4f0b7e25456bc986ecd
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-mint-none  expect=reject artifact=reject
+  why: source rejects (PPool.hs:184)
+  arg-sha: 72d73e0ba2b308215d7453bb5ba93c6a66c77ac834253efaf7b0d49f0d10cee8
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-wrong-name  expect=reject artifact=reject
+  why: source rejects (PPool.hs:183)
+  arg-sha: 98460891adab4b6f74e403112ebd6da00a09a4b0ac81f0abc693834d79626f18
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-second-admin  expect=reject artifact=reject
+  why: source rejects (PPool.hs:182)
+  arg-sha: 8920135cb1ff8765083485063b8f21722377c29bab22ebf27211dd3e8b64b9e5
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-empty-admins  expect=reject artifact=reject
+  why: source rejects (PPool.hs:182)
+  arg-sha: a7e74588ba0ac8df51921547d3bb224098ebeeb00790e4f6cea85e261400a68a
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-action-5  expect=accept artifact=accept
+  why: source accepts (PPool.hs:87; PPool.hs:275)
+  arg-sha: eb2cef3d68e6d760467fd8b0996089a6fb5b611999ae7a1c894f472e804f8a49
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-action-neg1  expect=accept artifact=accept
+  why: source accepts (PPool.hs:87; PPool.hs:275)
+  arg-sha: fc2cc5e11488f97bb379387b140285c5c4c15d950e806527e288c42c2f9e3e31
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-action-5-no-mint  expect=reject artifact=reject
+  why: source rejects (PPool.hs:184)
+  arg-sha: 0eef4cdc97f56a686832024abee79069d36cb77a1ac1b8eb9672851d396d99e8
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-new-stake-part  expect=accept artifact=accept
+  why: source accepts (PPool.hs:275)
+  arg-sha: b560f139a04e94dbedb17e2f784231c33ed476501f4584db3aa6ae2c3249fc48
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-datum-differs  expect=accept artifact=accept
+  why: source accepts (PPool.hs:275)
+  arg-sha: 4cc6a6de093a3cc84b1964d67b9833264243c305f60bbfc68d1e51664af960f0
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-reserves-drained  expect=accept artifact=accept
+  why: source accepts (PPool.hs:275)
+  arg-sha: 9bbc7696fc7e0f0faa4c455166927d07becb96e86765807d1fa94b5518f95d6a
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-extra-token  expect=accept artifact=accept
+  why: source accepts (PPool.hs:275)
+  arg-sha: d101abfa970ec2ba82849536117052f0a9e40908c1ff6723bc536c4257319e61
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-mint-among-others  expect=accept artifact=accept
+  why: source accepts (PPool.hs:184)
+  arg-sha: e00376700515e21371fd6f732a6a7ba92545e72930e6ff3eb4c0a2bfce0fff26
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-no-nft  expect=reject artifact=reject
+  why: source rejects (PPool.hs:165-175; PPool.hs:221)
+  arg-sha: 37baea4f21f61b426df39bf2c05d40b6f7abeb47349b7c6c61e71a9359cfa481
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-successor-hash  expect=reject artifact=reject
+  why: source rejects (PPool.hs:238-239)
+  arg-sha: 843f4a61ede6fe48c031f2de9e6c1215237131f5b97e6daf26e20931a9cd21d3
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row stake-spent-hash  expect=reject artifact=reject
+  why: source rejects (PPool.hs:238-239)
+  arg-sha: 8ac4c4d24f5c8944a821b2f29f9cb74febdd4e3a892c82552c2c7a3a25ba1134
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-selfix-1  expect=accept artifact=accept
+  why: source accepts (PPool.hs:198-207)
+  arg-sha: 50ded8d4c3c5a7f9fc97a3e5cbdaf7a407ad3b76d152f1359df39ddad0324818
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-selfix-0-wallet  expect=reject artifact=reject
+  why: source rejects (PPool.hs:205-207)
+  arg-sha: 8c7a9f1a58ac58fa62e8c17929104959aeeed6fae1c5e850e54928bde1508152
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-selfix-oob  expect=reject artifact=reject
+  why: source rejects (PPool.hs:198)
+  arg-sha: d11add5176a7831b101ce2370641b957399bd9902dbe38380798a1d729083a2b
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-selfix-negative  expect=reject artifact=reject
+  why: source rejects (PPool.hs:198)
+  arg-sha: 194150696017f8e36e93a51b9dc9693b47c8d08ec7f8cd64904ddf3ec740749d
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-two-pools-spent  expect=accept artifact=accept
+  why: source accepts (PPool.hs:198-207)
+  arg-sha: b2b874c6330f60f6d3fd1fbb6a4efa8eb1e6bc83dc2a6e2490b3c229e36f3d4d
+  default=accept o1=accept OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-two-pools-other  expect=reject artifact=reject
+  why: source rejects (PPool.hs:205-207)
+  arg-sha: ad408f4b8d78fcf4111377b689c66008522f7f8ead32536cbacd927f68b57236
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-absent-ref  expect=reject artifact=reject
+  why: source rejects (PPool.hs:203-207)
+  arg-sha: 878a1dc3655243d8d4938a893b328f4e82280e588f3dec6b8b079f8a9e5a4c23
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-wrong-index  expect=reject artifact=reject
+  why: source rejects (PPool.hs:205-207)
+  arg-sha: 9575b40240bb69dcb5cda64453220f72ba1130e4b1c888ae34e9700a9ec02c4d
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row identity-destroy-wrong-selfix  expect=reject artifact=reject
+  why: source rejects (PPool.hs:205-207; PPool.hs:213)
+  arg-sha: a5fee6e488b391e6ffc973e48cf7d2ca0434897adbffaf8232e8bf2a153f540c
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row purpose-minting  expect=reject artifact=reject
+  why: source rejects (PPool.hs:201)
+  arg-sha: ab764ae0e49a0a6734ce848f03066ff3044faeeec0fb5acf8c671ab29a637010
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row redeemer-action-bytes  expect=reject artifact=reject
+  why: source rejects (PPool.hs:62-66)
+  arg-sha: 4380718da46efc4c2900405d8b07185b6f66652ac124818a1ba5dbc043277177
+  default=reject o1=reject OK
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row redeemer-bare-int  expect=reject artifact=reject
+  why: source rejects (PPool.hs:188-191)
+  arg-sha: b330d9c97e09411ba8fc1c85bf1fc3cb675958bf973b6ad789f1c9cb5feb83c9
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row datum-bare-bytes  expect=reject artifact=reject
+  why: source rejects (PPool.hs:144-148)
+  arg-sha: 2659e68f3900883c28e651d8d96fb7c62042e0e694a79f1fc0d1947ecd621e72
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#00))_failed:_expected_Constr,_got_non-tagged_data
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+row datum-pooly-int  expect=reject artifact=reject
+  why: source rejects (PPool.hs:146-148)
+  arg-sha: 0724eba7058224f657d562fc3166f81d0768c2b403b4de2065f3a8a68c203ad9
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: PoolConfig Constr 0 [poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy, lqBound] (PPool.hs:34-48); PoolRedeemer Constr 0 [action, selfIx] (PPool.hs:91-100); def: newtype PoolConfig (s :: S) = PoolConfig (Term s (PDataRecord '[ "poolNft" ':= PAssetClass, "poolX" ':= PAssetClass, "poolY" ':= PAssetClass, "poolLq" ':= PAssetClass, "feeNum" ':= PInteger, "stakeAdminPolicy" ':= PBuiltinList (PAsData PCurrencySymbol), "lqBound" ':= PInteger ])) deriving stock (GHC.Generic) (PPool.hs:34-48)
+rows_tested=87 accepts_matched=35 rejects_matched=52
 
 RESULT: CLAIM-VERIFIED

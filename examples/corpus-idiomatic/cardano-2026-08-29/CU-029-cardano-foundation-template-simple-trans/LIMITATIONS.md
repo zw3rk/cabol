@@ -32,16 +32,13 @@ Lane uncertainties for the reviewer: 1) Datum slot: every attested artifact patt
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[`data; `data; isReceiver]` with the receiver payment-key hash as the 28-byte instance literal `receiver` (the source's validator parameter, simple-transfer.ak:8) and the source's own decision, key_signed over extra_signatories (simple-transfer.ak:11), as one masked membership fold `(tx.sigs ? receiver) < #tx.sigs`. The v0.1.0 `spendingValidator` / `SimpleTransferDatumV1` route no longer exists; this artifact replaces it and no datum module is imported.
+- Wave 3d-2 (open-world re-expression): `PlutusV3.spending[`data; isReceiver]` with the receiver payment-key hash as the 28-byte instance literal `receiver` (the source's validator parameter, simple-transfer.ak:8) and the source's own decision, key_signed over extra_signatories (simple-transfer.ak:11), as one masked membership fold `(tx.sigs ? receiver) < #tx.sigs`. The datum-unread spending form states no datum codec, exactly like the source which ignores its `Option<Data>` datum (simple-transfer.ak:10): datum-less spends and every datum shape verify as the source judges them. The v0.1.0 `spendingValidator` / `SimpleTransferDatumV1` route no longer exists; this artifact replaces it and no datum module is imported.
 - Parameter position: the receiver travels as an instance 0x literal, not as a datum field. One artifact per receiver, the same per-instance script-address property the source gets from its validator parameter; the earlier datum-relocation of the receiver (and its trust-model change) is gone.
-- Datum and redeemer: the source ignores both (`_datum_opt: Option<Data>`, `_redeemer: Data`, simple-transfer.ak:10), so both codecs are `data and every datum shape and every redeemer shape is admitted exactly as the source admits it (battery rows with Constr 0 [B], I 42, Constr 0 [B, I], Constr 1 [B], List [I, I] datums and I 0, Constr 7 [B], Map [] redeemers).
+- Datum and redeemer: the source ignores both (`_datum_opt: Option<Data>`, `_redeemer: Data`, simple-transfer.ak:10), so no datum codec is stated while the redeemer codec stays `data: every datum shape and every redeemer shape is admitted exactly as the source admits it (battery rows with Constr 0 [B], I 42, Constr 0 [B, I], Constr 1 [B], List [I, I] datums and I 0, Constr 7 [B], Map [] redeemers, plus the two datum-less rows).
 - key_signed (sidan-lab/vodka 0.1.23, aiken.toml pin) is not vendored in the pinned tree; its plain list-membership semantics are taken from the call site.
 - Non-spend purposes: the source has only a spend handler, so Aiken's implicit else fails; the spending combinator rejects minting and rewarding ScriptInfo (battery rows minting-purpose-receiver-signs and rewarding-purpose-receiver-signs).
-- Net acceptance relation: PARTIAL. 19-row original-shaped battery, 12 original accepts, 7 original rejects, 17 MATCH, 2 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree under the pinned pluc.
-
-Disclosed DIFFs (both fail-closed, datum presence): a datum-less spend signed by the receiver, and a datum-less spend with the receiver among several signers. The source ignores its Option<Data> datum and accepts both (simple-transfer.ak:10-11); the open-world spending combinator always decodes the spent datum (CIR "missing datum") so the artifact rejects them.
-
-Matching off-wire datum shapes: the datum Constr 0 [B], I 42, Constr 0 [B, I], Constr 1 [B] and List [I, I] with the receiver signing all match (accept on both sides, datum ignored); the datum Constr 0 [B] with a stranger signer, no signer, a key one byte off the receiver or three signers lacking the receiver matches (reject on both sides, signature gate).
+- Net acceptance relation: FAITHFUL. 19-row original-shaped battery, 12 original accepts, 7 original rejects, 19 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree under the pinned pluc.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 

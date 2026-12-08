@@ -1,18 +1,253 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0104",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "7dd2b790fea3f36b439083aa04f6c66f4cddbd76",
     "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
-    "note": "minting policy over the pool-NFT backing check (lp_minting_policy.py:20-31); tx[`mint;`names] view unsanctioned; standing refusal",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "examples/smart_contracts/lp_minting_policy.py",
     "repo": "OpShin/opshin",
     "sha256": "5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d"
   },
-  "reason": "standing refusal; no artifact ships",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-104-opshin-example-lp-minting-policy"
+  "reason": "w3d3c2: PlutusV3.minting[data; lp] with the pool NFT policy as a PlutusV3.param[bytes28] sidecar parameter; the per-name pool NFT scan is an each over the decoded own-policy mint map with no name bound; 29/29 rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "acc-single-name-backed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one minted name whose pool NFT is held at quantity one by a spent input (lp_minting_policy.py:30-31, has_nft lp_minting_policy.py:5-8)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: one minted name whose pool NFT is held at quantity one by a spent input (lp_minting_policy.py:30-31, has_nft lp_minting_policy.py:5-8); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-two-names-one-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: both minted names are backed by one input holding both pool NFTs at quantity one (lp_minting_policy.py:30-31)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1)) ((B #4c502d42), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 5)) ((B #4c502d42), (I 7))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: both minted names are backed by one input holding both pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-two-names-two-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: name A is backed by the first input; name B is skipped there (quantity two, present but not one) and backed by the second input (lp_minting_policy.py:14-17)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1)) ((B #4c502d42), (I 2))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d42), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 5)) ((B #4c502d42), (I 7))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: name A is backed by the first input; name B is skipped there (quantity two, present but not one) and backed by the second input (lp_minting_policy.py:14-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-qty-two-then-backed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the first input holds the pool NFT at quantity two, so has_nft is False and the scan continues to the second input holding quantity one (lp_minting_policy.py:14-17)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 2))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: the first input holds the pool NFT at quantity two, so has_nft is False and the scan continues to the second input holding quantity one (lp_minting_policy.py:14-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-burn-name-backed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the minted quantity is never read, only the names, so a burn of a backed name passes (lp_minting_policy.py:29-31)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I -3))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: the minted quantity is never read, only the names, so a burn of a backed name passes (lp_minting_policy.py:29-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-foreign-mint-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: only tx.mint[own_symbol].keys() is iterated, a foreign-policy entry is not (lp_minting_policy.py:29)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #6f74686572), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: only tx.mint[own_symbol].keys() is iterated, a foreign-policy entry is not (lp_minting_policy.py:29); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-later-input-not-probed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the scan returns True at the first backing input, so a later ada-only input is never probed (lp_minting_policy.py:15-16)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source accepts: the scan returns True at the first backing input, so a later ada-only input is never probed (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-no-nft-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the only input lacks the pool NFT policy, so the nested value lookup raises (lp_minting_policy.py:8)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: the only input lacks the pool NFT policy, so the nested value lookup raises (lp_minting_policy.py:8); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-nft-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the input holds the pool NFT policy but under another token name than the minted one, so the name lookup raises (lp_minting_policy.py:8)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d42), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: the input holds the pool NFT policy but under another token name than the minted one, so the name lookup raises (lp_minting_policy.py:8); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-nft-qty-two-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the only backing candidate holds quantity two, has_nft is False for every input and spends_pool_nft returns False (lp_minting_policy.py:5-17)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: the only backing candidate holds quantity two, has_nft is False for every input and spends_pool_nft returns False (lp_minting_policy.py:5-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-second-name-unbacked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: name A is backed but name B is minted with no matching pool NFT entry, so the per-name assert fails on B (lp_minting_policy.py:30-31)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 5)) ((B #4c502d42), (I 7))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: name A is backed but name B is minted with no matching pool NFT entry, so the per-name assert fails on B (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-ada-input-before-nft",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the first input lacks the pool NFT policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:14-16)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: the first input lacks the pool NFT policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:14-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-empty-mint",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tx.mint[own_symbol] has no own_symbol key (lp_minting_policy.py:29)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: tx.mint[own_symbol] has no own_symbol key (lp_minting_policy.py:29); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-only-foreign-mint",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tx.mint[own_symbol] has no own_symbol key, only a foreign policy (lp_minting_policy.py:29)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #4c502d41), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: tx.mint[own_symbol] has no own_symbol key, only a foreign policy (lp_minting_policy.py:29); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-no-inputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: with no inputs spends_pool_nft returns False for the minted name (lp_minting_policy.py:11-17)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: with no inputs spends_pool_nft returns False for the minted name (lp_minting_policy.py:11-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-spending-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a non-Minting purpose trips assert False (lp_minting_policy.py:27)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e), (Map [((B #4c502d41), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #4c502d41), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a non-Minting purpose trips assert False (lp_minting_policy.py:27); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-three-names-one-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: three minted names are each backed by one input holding all three pool NFTs at quantity one (lp_minting_policy.py:30-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1), (B #4c502d42, I 1), (B #4c502d43, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 5), (B #4c502d42, I 6), (B #4c502d43, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: three minted names are each backed by one input holding all three pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-three-names-three-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: each of three minted names is backed by its own input, the earlier inputs lack the entry at quantity one only by holding another name at quantity one (lp_minting_policy.py:14-17), checked name by name (lp_minting_policy.py:30-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1), (B #4c502d42, I 2), (B #4c502d43, I 2)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 2), (B #4c502d42, I 1), (B #4c502d43, I 2)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 2], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 2), (B #4c502d42, I 2), (B #4c502d43, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1), (B #4c502d42, I 1), (B #4c502d43, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: each of three minted names is backed by its own input, the earlier inputs lack the entry at quantity one only by holding another name at quantity one (lp_minting_policy.py:14-17), checked name by name (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-three-names-third-unbacked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the third minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1), (B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1), (B #4c502d42, I 1), (B #4c502d43, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source rejects: the third minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-hit-before-error",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the first input holds the NFT at quantity one, the scan returns True before the second input (which lacks the entry) is probed (lp_minting_policy.py:15-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: the first input holds the NFT at quantity one, the scan returns True before the second input (which lacks the entry) is probed (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-error-before-hit",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the first input lacks the minted name under the pool policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:8, 14-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source rejects: the first input lacks the minted name under the pool policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:8, 14-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-skip-two-then-hit-then-error",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: two inputs hold the name at quantity two (skipped), the third holds it at one and ends the scan before the fourth input (which lacks it) is probed (lp_minting_policy.py:14-17)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 2)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 3)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 2], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 3], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: two inputs hold the name at quantity two (skipped), the third holds it at one and ends the scan before the fourth input (which lacks it) is probed (lp_minting_policy.py:14-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-two-hits-one-error-after",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the first input is a hit, so the later hit and the later error input are never probed (lp_minting_policy.py:15-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 2], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: the first input is a hit, so the later hit and the later error input are never probed (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-error-then-two-hits",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the first input lacks the minted name and raises before either later hit (lp_minting_policy.py:8, 14-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 2], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source rejects: the first input lacks the minted name and raises before either later hit (lp_minting_policy.py:8, 14-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-foreign-then-own-multi-name",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a foreign-policy mint entry is never iterated, both own names are backed by one input (lp_minting_policy.py:29-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1), (B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1), (B #4c502d42, I 1)]), (B #51515151515151515151515151515151515151515151515151515151, Map [(B #6f74686572, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: a foreign-policy mint entry is never iterated, both own names are backed by one input (lp_minting_policy.py:29-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-multi-hit-multi-error",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the first input is a hit (quantity one); the later inputs hold two more hits and two errors, but the scan returned True at the first hit (lp_minting_policy.py:15-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 1], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 2], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 3], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d42, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: the first input is a hit (quantity one); the later inputs hold two more hits and two errors, but the scan returned True at the first hit (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-four-names-one-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: four minted names are each backed by one input holding all four pool NFTs at quantity one (lp_minting_policy.py:30-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d41, I 1), (B #4c502d42, I 1), (B #4c502d43, I 1), (B #4c502d44, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d41, I 1), (B #4c502d42, I 1), (B #4c502d43, I 1), (B #4c502d44, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: four minted names are each backed by one input holding all four pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "acc-six-names-one-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: six minted names are each backed by one input holding all six pool NFTs at quantity one (lp_minting_policy.py:30-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d30, I 1), (B #4c502d31, I 1), (B #4c502d32, I 1), (B #4c502d33, I 1), (B #4c502d34, I 1), (B #4c502d35, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d30, I 1), (B #4c502d31, I 1), (B #4c502d32, I 1), (B #4c502d33, I 1), (B #4c502d34, I 1), (B #4c502d35, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source accepts: six minted names are each backed by one input holding all six pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    },
+    {
+      "name": "rej-six-names-last-unbacked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the sixth minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 0 [B #48484848484848484848484848484848484848484848484848484848], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #4c502d30, I 1), (B #4c502d31, I 1), (B #4c502d32, I 1), (B #4c502d33, I 1), (B #4c502d34, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 1, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4c502d30, I 1), (B #4c502d31, I 1), (B #4c502d32, I 1), (B #4c502d33, I 1), (B #4c502d34, I 1), (B #4c502d35, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5454545454545454545454545454545454545454545454545454545454545454, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+      "encoder": "source rejects: the sixth minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)"
+    }
+  ],
+  "unit": "CU-104-opshin-example-lp-minting-policy",
+  "purpose": "minting",
+  "wire": null,
+  "expect_compiles": true,
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-104-opshin-example-lp-minting-policy.params.json"
 }

@@ -12,8 +12,11 @@
 /
 / Hash-timelock contract (Cardano Foundation Aiken template, validator
 / htlc/spend, htlc.ak:17-43), re-expressed on the open-world Karda surface
-/ (Wave 3a): PlutusV3.spending[`data; Htlc; htlc] with a tagged-sum redeemer
-/ codec and one K conditional over its tag. The source locks funds against a
+/ (Wave 3d-2): PlutusV3.spending[Htlc; htlc] with a tagged-sum redeemer
+/ codec and one K conditional over its tag. The datum-unread spending form
+/ pins the spending purpose without decoding any datum, exactly like the
+/ source which ignores its Option<Data> datum (htlc.ak:19). The source locks
+/ funds against a
 / sha2_256 preimage and an expiry. GUESS lets anyone who reveals a valid
 / preimage take the funds with no signature or address constraint
 / (htlc.ak:26-29); WITHDRAW lets the owner reclaim once the transaction is
@@ -28,26 +31,25 @@
 / are instance 0x/integer literals (one artifact per instance, the same
 / per-instance property): secret is the 32-byte digest sha2_256("open
 / sesame"), expiration a POSIX millisecond integer, owner a 28-byte key hash.
-/ The datum is Option<Data> and ignored (htlc.ak:19), so its codec is `data.
+/ The datum is Option<Data> and ignored (htlc.ak:19), so no datum codec is
+/ stated: datum-less spends and datums of any shape verify exactly as the
+/ source judges them (battery rows with Constr 0 [I, B], I 42 and
+/ Constr 1 [I, B] datums, plus the two datum-less rows).
 / The redeemer type Htlc{GUESS{answer}; WITHDRAW} is PlutusV3.variant over
 / Constr 0 [answer: bytes] and Constr 1 []: a non-Constr redeemer, tag 2, or
 / a malformed GUESS matches no arm and rejects, as the source's cast does.
 / GUESS states PlutusV3.sha256[answer] ~ secret; WITHDRAW states
 / tx.valid.from > expiration and the owner signature membership fold.
 /
-/ Net acceptance relation: PARTIAL. 26-row original-shaped battery, 12
-/ original accepts, 14 original rejects, 24 MATCH, 2 disclosed DIFFs, 0
-/ wrong-accepts at default and -O1. The two disclosed DIFFs are datum-less
+/ Net acceptance relation: FAITHFUL. 26-row original-shaped battery, 12
+/ original accepts, 14 original rejects, 26 MATCH + 0 disclosed DIFFs, 0
+/ wrong-accepts, default and -O1 agree under the pinned pluc. Datum-less
 / spends (GUESS with a matching preimage, WITHDRAW after expiry with the
-/ owner signing): the source ignores its Option<Data> datum and accepts them
-/ (htlc.ak:19), while the open-world spending combinator always requires a
-/ present datum and the artifact rejects them (fail-closed).
-/
-/ Matching off-wire datum shapes (the source ignores the datum, so no datum
-/ shape is on the wire): the datums Constr 0 [I, B], I 42 and Constr 1 [I, B]
-/ with a GUESS or WITHDRAW decision match (accept on both sides when the
-/ preimage or the fence and owner signature hold, reject on both sides
-/ otherwise).
+/ owner signing) verify on both sides: the source ignores its Option<Data>
+/ datum and accepts them (htlc.ak:19,29,33-36), and the datum-unread
+/ spending form never demands a datum.
+/ Claim: FAITHFUL (26-row battery: 12 original accepts, 14 original
+/ rejects, 26 MATCH + 0 disclosed DIFFs, default and -O1 agree).
 / Not covered by any row: extra-field redeemers (Constr 1 [I]) -- the cast
 / behaviour of the unvendored Aiken runtime is not derivable from htlc.ak --
 / and non-ledger open finite validity bounds, which the open-world fence
@@ -61,9 +63,9 @@ Htlc: PlutusV3.variant[`Guess`Withdraw ! (
         PlutusV3.constr[0; `answer ! `bytes];
         PlutusV3.constr[1; ()!()])];
 hasOwner: {[tx] (tx.sigs ? owner) < #tx.sigs};
-htlc: {[tx;d;r;own]
+htlc: {[tx;r;own]
   $[r.tag ~ `Guess;
     PlutusV3.sha256[r.answer] ~ secret;
     (tx.valid.from > expiration) & hasOwner[tx]]};
-validator: PlutusV3.spending[`data; Htlc; htlc];
+validator: PlutusV3.spending[Htlc; htlc];
 PlutusV3.export[`validator; validator];

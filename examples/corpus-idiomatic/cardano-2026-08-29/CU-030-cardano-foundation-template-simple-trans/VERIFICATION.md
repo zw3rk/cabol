@@ -28,10 +28,12 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), built exe _build/default/src/karda/karda_main.exe (Wave 3a, run this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E1011 unbound name `ContinuingOutputConservesBalance` (located at the honest guard in the artifact; the amount legs over the redeemer Value are inexpressible on the open-world surface); no artifact is written
+- Wave 3d-3 (FAITHFUL, 2026-12-09): command `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3d3 karda executable; exit 0 (check), 0 (compile default), 0 (compile -O1); mechanical state: compiles.
+- Wave 3d-3 battery: 51-row, 13 original accepts, 38 original rejects, 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-030-cardano-foundation-template-simple-trans.log). Every verdict was re-derived from SimpleTransferValidator.scala:48-98.
+- (retired form, superseded w3d3) command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), built exe _build/default/src/karda/karda_main.exe (Wave 3a, run this session)
+- (retired form, superseded w3d3) exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- (retired form, superseded w3d3) mechanical state: refused-located-gap
+- (retired form, superseded w3d3) diagnostic: KARD-E1011 unbound name `ContinuingOutputConservesBalance` (located at the honest guard in the artifact; the amount legs over the redeemer Value are inexpressible on the open-world surface); no artifact is written
 
 ## pascard
 

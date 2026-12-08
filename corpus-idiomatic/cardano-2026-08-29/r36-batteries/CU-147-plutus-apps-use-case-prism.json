@@ -1,18 +1,411 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0147",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "383029d279290627a97c88f7fd4772fc48c95573",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "spending credential-state machine (transition :62-77); redeemer dispatch, burn check, state/continuation legs inexpressible, policy fails closed (0b); datum carries relocated holder+authority; converted form refuses instead of shipping the reject-all policy",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-147-plutus-apps-use-case-prism"
+  "reason": "Wave 3d-3 continuation 2: spending[Unit; data; prism] with holder/authority/credSym/credName as script parameters; the Present continuation read as the library's two halves (per-asset masked sum over the outputs at the spent address, some output with the Active datum); 32 of 32 original-shaped rows match (9 original accepts, 23 original rejects), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "acc-revoke-signed-burn",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: (Active, RevokeCredential): authority signs (:73) and the credential token is burned -1 (:74); Revoked is final so no continuation is required (:75, state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: (Active, RevokeCredential): authority signs (:73) and the credential token is burned -1 (:74); Revoked is final so no continuation is required (:75, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-revoke-signed-by-several",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: mustBeSignedBy authority is membership among the signatories (:73); an extra signer is irrelevant",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: mustBeSignedBy authority is membership among the signatories (:73); an extra signer is irrelevant; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-revoke-unrelated-output",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: Revoke has no continuation constraint; an unrelated output is irrelevant (:71-75, state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: Revoke has no continuation constraint; an unrelated output is irrelevant (:71-75, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-no-burn",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (:74)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-burn-2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the minted quantity -2 is not the required -1 of the inverted token (:74)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the minted quantity -2 is not the required -1 of the inverted token (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-mint-plus-1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: minting +1 instead of burning: valueOf = 1, not -1 (:74)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: minting +1 instead of burning: valueOf = 1, not -1 (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-wrong-token-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: burning another token name under the credential policy does not satisfy mustMintValue (inv ucToken) (:74)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6f74686572, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: burning another token name under the credential policy does not satisfy mustMintValue (inv ucToken) (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-wrong-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: burning the credential name under another policy does not satisfy mustMintValue (inv ucToken) (:74)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: burning the credential name under another policy does not satisfy mustMintValue (inv ucToken) (:74); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-holder-signs-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the holder is not the credential authority: mustBeSignedBy (unCredentialAuthority ...) fails (:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the holder is not the credential authority: mustBeSignedBy (unCredentialAuthority ...) fails (:73); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no signature: mustBeSignedBy authority fails (:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: no signature: mustBeSignedBy authority fails (:73); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-revoke-from-revoked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a Revoked state yields Nothing at (_, _) (:77): S6 (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "source rejects: a Revoked state yields Nothing at (_, _) (:77): S6 (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-present-holder-signed-continued",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: (Active, PresentCredential): holder signs (:68) and the state Active is kept (:69): an output at the machine address carries the spent value with the Active datum inline (state-machine library mkValidator S5)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: (Active, PresentCredential): holder signs (:68) and the state Active is kept (:69): an output at the machine address carries the spent value with the Active datum inline (state-machine library mkValidator S5); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-present-continued-ada-surplus",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the continuing output keeps the token and carries more lovelace than the spent value (S5 value half covered), checkScriptContext txc ptx (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 12000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: the continuing output keeps the token and carries more lovelace than the spent value (S5 value half covered), checkScriptContext txc ptx (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-present-needs-no-authority",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: Present checks only the holder signature (:66-69); the authority need not sign and nothing is minted",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: Present checks only the holder signature (:66-69); the authority need not sign and nothing is minted; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: mustBeSignedBy ucAddress fails: no signature (:68)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: mustBeSignedBy ucAddress fails: no signature (:68); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-authority-signs-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the authority is not the holder: mustBeSignedBy ucAddress fails (:68)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the authority is not the holder: mustBeSignedBy ucAddress fails (:68); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-no-continuation",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: state Active is kept, so mustPayToTheScriptWithInlineDatum Active is required (:69, state-machine library mkValidator S5); no output",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: state Active is kept, so mustPayToTheScriptWithInlineDatum Active is required (:69, state-machine library mkValidator S5); no output; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-continuation-wrong-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing output carries the Revoked datum inline, not Active (:69, state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the continuing output carries the Revoked datum inline, not Active (:69, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-continuation-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing output carries no inline datum (state-machine library mkValidator requires the inline Active datum)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the continuing output carries no inline datum (state-machine library mkValidator requires the inline Active datum); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-continuation-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a datum hash is not an inline datum. The constraint is mustPayToTheScriptWithInlineDatum newData valueWithToken (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 1 [B #abababababababababababababababababababababababababababababababab], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: a datum hash is not an inline datum. The constraint is mustPayToTheScriptWithInlineDatum newData valueWithToken (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-token-drained",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing output keeps lovelace but drops the credential token: the spent value is not preserved (stateValue = currentValue, :69), valueWithToken is required (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the continuing output keeps lovelace but drops the credential token: the spent value is not preserved (stateValue = currentValue, :69), valueWithToken is required (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-ada-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing output carries less lovelace than the spent value (:69), valueWithToken is required (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 9999999)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the continuing output carries less lovelace than the spent value (:69), valueWithToken is required (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-continuation-other-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: value and datum placed at a different script address are not a continuation of the machine (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: value and datum placed at a different script address are not a continuation of the machine (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-from-revoked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Revoked state: transition returns Nothing (:77), S6 (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "source rejects: Revoked state: transition returns Nothing (:77), S6 (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-unknown-redeemer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: IDAction has two constructors (:42-46); tag 2 does not decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: IDAction has two constructors (:42-46); tag 2 does not decode; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-not-idstate",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: datum I 3 is not IDState (:36-40, 118); the typed decode fails",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [I 3]]]))",
+      "encoder": "source rejects: datum I 3 is not IDState (:36-40, 118); the typed decode fails; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr"
+    },
+    {
+      "name": "rej-datum-absent",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spent state is read from the datum (:64); an absent datum does not decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))",
+      "encoder": "source rejects: the spent state is read from the datum (:64); an absent datum does not decode; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)"
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a typed spending validator only (:87-94); a minting-purpose context carries no IDState datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]))",
+      "encoder": "source rejects: a typed spending validator only (:87-94); a minting-purpose context carries no IDState datum; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "purpose": "minting"
+    },
+    {
+      "name": "acc-present-split-continuation-sum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the value half is a sum over the outputs at the machine address (checkScriptContext, state-machine library mkValidator): an ADA output with the Active datum plus a token-only output at the same address cover the spent value, and some output carries the Active datum inline",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: the value half is a sum over the outputs at the machine address (checkScriptContext, state-machine library mkValidator): an ADA output with the Active datum plus a token-only output at the same address cover the spent value, and some output carries the Active datum inline; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-present-halves-independent",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the value half (output at the machine address carrying the spent value) and the datum half (some output carries Active inline) are independent (state-machine library mkValidator): the datum rides on an output at another address",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: the value half (output at the machine address carrying the spent value) and the datum half (some output carries Active inline) are independent (state-machine library mkValidator): the datum rides on an output at another address; def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-present-continued-foreign-asset-surplus",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the continuing output carries the spent value plus a foreign asset: every spent asset is still covered (S5 value half geq, state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #6578747261, I 5)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: the continuing output carries the spent value plus a foreign asset: every spent asset is still covered (S5 value half geq, state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-present-foreign-asset-dropped",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spent value holds a foreign asset (5 x extra) that no output at the machine address carries: the value half fails for that asset (state-machine library mkValidator)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #6578747261, I 5)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #637265646e616d65, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the spent value holds a foreign asset (5 x extra) that no output at the machine address carries: the value half fails for that asset (state-machine library mkValidator); def: data IDState = Active | Revoked, data IDAction = PresentCredential | RevokeCredential, PlutusTx.unstableMakeIsData ''IDState/''IDAction (StateMachine.hs:36-46,118-119), typedValidator spending validator (StateMachine.hs:87-94)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    }
+  ],
+  "unit": "CU-147-plutus-apps-use-case-prism",
+  "purpose": "spending",
+  "wire": {
+    "cite": "StateMachine.hs:36-119",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": []
+      },
+      {
+        "tag": 1,
+        "fields": []
+      }
+    ]
+  },
+  "expect_compiles": true,
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-147.params.json"
 }

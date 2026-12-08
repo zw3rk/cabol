@@ -1,18 +1,344 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0234",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23",
     "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac",
-    "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-234-hebi-example-contracts.prefail.karda",
+    "note": "Buy/Unlist on the hebi marketplace wire (marketplace.py:55-69, helpers :29-52). Listing constructor defaults to 0 (no CONSTR_ID on the class). Verdicts are the source oracle on V3 ScriptContexts.",
     "path": "examples/smart_contracts/marketplace.py",
     "repo": "OpShin/hebi",
     "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"
   },
-  "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-234-hebi-example-contracts"
+  "purpose": "spending",
+  "reason": "w3d3e: spending[Listing; Act] with the whole-address single-UTxO guard, the Buy vendor-output scan and the Unlist owner signature; original-shaped rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "acc-buy-exact-price",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one own input (marketplace.py:59-61), an output at vendor with lovelace 2000000 >= price 2000000 (:29-36,:62-63); Buy needs no signature",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-overpay",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lovelace 3000000 >= price (marketplace.py:33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-split-outputs-one-enough",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: any() over outputs finds the single output of 2500000 >= price (marketplace.py:31-35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-key-input-too",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the plain key input is not at the own address, count == 1 (marketplace.py:41-48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]], Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-buy-script-input-other-staking-part",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a second input at the same payment credential but another staking part is a different Address, so resolved.address == addr counts only the own input (marketplace.py:41-48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]], Constr 0 [Constr 0 [B #7373737373737373737373737373737373737373737373737373737373737373, I 2], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]]]], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-underpay",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: 1999999 < price 2000000 (marketplace.py:33-36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 1999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-split-outputs-none-enough",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: check_paid needs ONE output >= price; two outputs of 1000000 each do not add up (marketplace.py:31-35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-wrong-vendor",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the large payment goes to another address, none to the vendor address (marketplace.py:33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-vendor-different-staking-part",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: txo.address == addr compares the whole Address; the payment credential matches but a staking credential is present (marketplace.py:33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 0 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]]]], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-no-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: assert any over the empty txouts list is False (marketplace.py:31-36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-owner-signs-but-no-payment",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Buy checks payment, not a signature (marketplace.py:62-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-buy-two-own-address-inputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: two inputs resolve to the own address, count == 2 != 1 (marketplace.py:41-48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]], Constr 0 [Constr 0 [B #7373737373737373737373737373737373737373737373737373737373737373, I 2], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-unlist-owner-signed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one own input, the datum owner is in signatories (marketplace.py:51-52,:64-65); no payment needed",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-unlist-owner-signed-key-input-too",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a key input is not at the own address (marketplace.py:41-48)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]], Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-unlist-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: owner not in signatories (marketplace.py:52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-unlist-wrong-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a signature by a key other than datum.owner (marketplace.py:52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-unlist-paid-vendor-not-signed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: paying the vendor does not satisfy Unlist, which only checks the owner signature (marketplace.py:64-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-unlist-two-own-address-inputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: check_single_utxo_spent runs before the dispatch, so an owner-signed unlist with two own-address inputs fails (marketplace.py:41-48,:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]], Constr 0 [Constr 0 [B #7373737373737373737373737373737373737373737373737373737373737373, I 2], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeemer-tag2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Constr 2 is neither Buy nor Unlist, assert False 'Wrong redeemer' (marketplace.py:66-67)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-minting-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: not a Spending purpose, assert False 'Wrong script purpose' (marketplace.py:58,68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)"
+    }
+  ],
+  "unit": "CU-234-hebi-example-contracts",
+  "wire": {
+    "cite": "marketplace.py:4-11",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "I",
+          "Constr",
+          "B"
+        ]
+      }
+    ]
+  }
 }

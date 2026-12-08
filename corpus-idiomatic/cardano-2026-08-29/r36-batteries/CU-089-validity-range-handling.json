@@ -1,18 +1,339 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0089",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "74c1314ae8e440327be81a68a5c51a025dda5ba7",
     "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
-    "note": "standing refusal: locked module form applies no purpose combinator (KRD-03): file carries no locked entry, no overlay change",
+    "note": "w3d3c2 PARTIAL: the source is a total classifier (normalize_time_range, :25-60, with resolve_lower :62-68 and resolve_upper :70-76) that returns NormalizedTimeRange values and defines no accept/reject relation; the harness relation (the redeemer claim equals normalize_time_range of the transaction validity interval) is an addition of the artifact. Row verdicts apply that relation to the source classification derived by hand from :40-59 and the resolve helpers; the artifact was not run to derive them (SOURCE.md sha256 verified)",
     "path": "lib/aiken-design-patterns/validity-range-normalization.ak",
     "repo": "Anastasia-Labs/aiken-design-patterns",
     "sha256": "6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9"
   },
-  "reason": "karda check/compile refuse with the located diagnostic and ship no artifact",
-  "refusal_re": "KARD-E1060.*the module declares no validat",
-  "rows": [],
-  "unit": "CU-089-validity-range-handling"
+  "reason": "Wave 3d-3 open-world route: PlutusV3.spending[Norm; classify] over the raw validity interval; the redeemer claims the normalization of tx.validity (every arm of normalize_time_range); the source is a library with no accept/reject relation, so FAITHFUL means every row matches the harness verdict on the source classification.",
+  "rows": [
+    {
+      "name": "acc-always",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source classifies (NegInf, PosInf) as Always (ak:41); claim Always matches",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-always-claimed-invalid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source returns Always for (NegInf, PosInf) (ak:41); claim InvalidRange differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-always-claimed-fromneginf",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source returns Always (ak:41), not FromNegInf (ak:42-43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-fromneginf-inclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(NegInf, Finite 100 inclusive): FromNegInf{upper: resolve_upper 100 True = 100} (ak:42-43, ak:70-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 100], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-fromneginf-inclusive-off-by-minus-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "inclusive upper stays 100 (ak:71-72); claim 99 differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 99], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-fromneginf-inclusive-off-by-plus-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "inclusive upper stays 100 (ak:71-72); claim 101 differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 101], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-fromneginf-exclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(NegInf, Finite 100 exclusive): upper = 100 - 1 = 99 (ak:42-43, ak:74)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 99], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-fromneginf-exclusive-unadjusted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "exclusive upper is decremented (ak:74); claim 100 differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 100], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-fromneginf-claimed-closedrange",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source returns FromNegInf (ak:42-43), not ClosedRange",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 100], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-toposinf-inclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(Finite 50 inclusive, PosInf): ToPosInf{lower: resolve_lower 50 True = 50} (ak:56-57, ak:62-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 50], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-toposinf-exclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(Finite 50 exclusive, PosInf): lower = 50 + 1 = 51 (ak:56-57, ak:66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 51], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-toposinf-exclusive-unadjusted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "exclusive lower is incremented (ak:66); claim 50 differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 50], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-toposinf-claimed-fromneginf",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source returns ToPosInf (ak:56-57), not FromNegInf",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 50], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-closed-both-inclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(Finite 10 incl, Finite 20 incl): lower 10, upper 20, 10 < 20 so ClosedRange{10,20} (ak:44-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-closed-wrong-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "upper resolves to 20 (ak:46, ak:71); claim ClosedRange{10,21} differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 21], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-closed-wrong-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower resolves to 10 (ak:45, ak:63); claim ClosedRange{11,20} differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-closed-lower-exclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lower exclusive 10 -> 11 (ak:66), upper inclusive 20: ClosedRange{11,20}",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-closed-upper-exclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lower inclusive 10, upper exclusive 20 -> 19 (ak:74): ClosedRange{10,19}",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 19], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-closed-both-exclusive",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lower exclusive 10 -> 11, upper exclusive 20 -> 19: ClosedRange{11,19}",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 20], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 19], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-closed-both-exclusive-unadjusted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "both exclusive bounds are adjusted (ak:66, ak:74); claim ClosedRange{10,20} differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 20], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-closed-minimal-width",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "inclusive 10..11: lower 10 < upper 11 so ClosedRange{10,11} (ak:50-54)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 11], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 11], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-closed-negative-times",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "inclusive -5..5: ClosedRange{-5,5} (ak:44-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I -5], Constr 1 []], Constr 0 [Constr 1 [I 5], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -5, I 5], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-equal-bounds-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "inclusive 20..20: lower 20 >= upper 20 so InvalidRange (ak:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 20], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-equal-bounds-claimed-closed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower >= upper yields InvalidRange (ak:50-51), not ClosedRange{20,20}",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 20], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 20, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-reversed-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "inclusive 20..10: lower 20 >= upper 10 so InvalidRange (ak:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 20], Constr 1 []], Constr 0 [Constr 1 [I 10], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-both-exclusive-collapse-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "exclusive 10..12: lower 11, upper 11, 11 >= 11 so InvalidRange (ak:66, ak:74, ak:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 12], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-both-exclusive-width-one",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "exclusive 10..13: lower 11, upper 12, 11 < 12 so ClosedRange{11,12}",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 13], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 12], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-both-exclusive-adjacent-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "exclusive 10..11: lower 11, upper 10 so InvalidRange (ak:50-51)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 11], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-invalid-claimed-closed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "exclusive 10..12 normalizes to InvalidRange (ak:50-51); claim ClosedRange{11,11} differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 12], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 11], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-valid-claimed-invalid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "inclusive 10..20 normalizes to ClosedRange (ak:53); claim InvalidRange differs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-neginf-neginf-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(NegInf, NegInf) hits the wildcard arm: InvalidRange (ak:58)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-neginf-neginf-claimed-always",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "(NegInf, NegInf) is InvalidRange (ak:58), not Always (ak:41)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-posinf-posinf-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(PosInf, PosInf) hits the wildcard arm: InvalidRange (ak:58)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-posinf-finite-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(PosInf, Finite 5) hits the wildcard arm: InvalidRange (ak:58)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 1 [I 5], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-posinf-neginf-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(PosInf, NegInf) hits the wildcard arm: InvalidRange (ak:58)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "acc-finite-neginf-invalid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "(Finite 5, NegInf) hits the wildcard arm: InvalidRange (ak:58)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-finite-neginf-claimed-toposinf",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "(Finite 5, NegInf) is InvalidRange (ak:58), not ToPosInf (ak:56-57)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 5], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-redeemer-unknown-constructor",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "harness: Constr 5 is not one of the five NormalizedTimeRange constructors (ak:16-22)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-redeemer-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "harness: an integer redeemer is not a NormalizedTimeRange value (ak:16-22)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 3, Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    },
+    {
+      "name": "rej-redeemer-wrong-arity",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "harness: ClosedRange carries two fields (ak:17); a one-field Constr 0 is malformed",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "NormalizedTimeRange redeemer ClosedRange{lower,upper} = Constr 0 [I, I], FromNegInf{upper} = Constr 1 [I], ToPosInf{lower} = Constr 2 [I], Always = Constr 3 [], InvalidRange = Constr 4 [], validity-range-normalization.ak:16-22; the validity interval is the ValidityRange Interval of the transaction, validity-range-normalization.ak:25-40; def: pub type NormalizedTimeRange { ClosedRange { lower: Int, upper: Int } FromNegInf { upper: Int } ToPosInf { lower: Int } Always InvalidRange } (validity-range-normalization.ak:16-22)"
+    }
+  ],
+  "unit": "CU-089-validity-range-handling",
+  "purpose": "spending"
 }

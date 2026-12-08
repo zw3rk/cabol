@@ -7,117 +7,74 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-205-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the single admin-signature guard below admits admin-signed spends the source rejects under BOTH arms: an admin-signed spend paying neither the merchant/donor split nor the refund is artifact-ACCEPTED while the source Spend REJECTS it (no exact merchant/donor payments, donation.hl:64-65) and Refund REJECTS it (no exact refund payment, donation.hl:73) (value-proven: r34 battery CU-205.prefail, CLAIM-NOT-VERIFIED, default and -O1).
-/ The guard cannot be restored on the locked surface (the exact-payment legs (donation.hl:64-65,73) need output and value traversal), so the unit refuses instead of shipping: the honest guard below spells the source
-/ check with an inexpressible operand, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-205-donation.prefail (gap proof vs the pre-gap form) and CU-205-donation.json
-/ (refusal, CLAIM-VERIFIED).
-
-
-/ Donation split (helios examples; the source module is named "vesting",
-/ donation.hl:1, though the contract is a merchant donation split),
-/ translated onto the locked Karda surface. The spending datum carries
-/ the order amount, the order id, and an ADA/USD price echo
-/ (donation.hl:3-7); the redeemer enum is Spend | Refund
-/ (donation.hl:9-12). Four compile-time identities pin the merchant,
-/ donor, refund, and admin payment-key hashes (donation.hl:15-28),
-/ with SPLIT = 90 the merchant's percent share (donation.hl:31) and
-/ minAda = 1000000 the donation floor (donation.hl:34). getDonationAmt
-/ computes the donation as (orderAmount * (100 - SPLIT)) / 100, floored
-/ at minAda (donation.hl:39-47). Spend (donation.hl:54-66) requires the
-/ admin's signature (trace "DN1: ") and that the first output sent to
-/ the merchant, and the first sent to the donor, carry exactly
-/ lovelace(orderAmount - donationAmt) and lovelace(donationAmt)
-/ ("DN2: ", "DN3: "); Refund (donation.hl:67-74) requires the admin's
-/ signature ("DN4: ") and that the first output sent to the refund key
-/ carry exactly lovelace(orderAmount) ("DN5: ").
-
-/ Mapping: the spendingValidator combinator owns the purpose (stated
-/ at the call site), the raw ABI, and the required-Just datum decode.
-/ No redeemer reaches the policy (KRD-15(4)), so the Spend/Refund
-/ dispatch is inexpressible; both arms share exactly one conjunct --
-/ the admin signature (donation.hl:63,72) -- and that shared conjunct
-/ is the policy's single guard, stated redeemer-blind (the CU-061
-/ shared-conjunct disposition). Its require message carries the Spend
-/ arm's "DN1: " label, and the Refund arm's "DN4: " aliases the same
-/ condition here, a surface with no trace facility. The three
-/ output-value legs -- the exact merchant, donor, and refund payments
-/ via tx.outputs_sent_to(...).head.value equality (donation.hl:64-65,
-/ 73) -- are output and value traversals outside the locked contract
-/ (KRD-15(5)); they are dropped and recorded, not approximated, and
-/ no surrogate payment condition is fabricated.
 /
-/ Parameter relocation (KRD-19(3)): the four identity constants have
-/ no locked-surface spelling (identity literals are an open decision,
-/ KRD-15(1)), so they travel as constrType fields of the decoded
-/ spending datum beside the source datum fields -- the standard
-/ instance/trust-model change: the merchant, donor, refund, and admin
-/ authorities are chosen per lock-up in the output datum, and the
-/ source's four compiled key hashes do not survive (the CU-094/CU-148
-/ relocation record). SPLIT and minAda relocate likewise (the CU-094
-/ parameter posture). The split arithmetic of getDonationAmt has no
-/ render: multiplication, subtraction, and division are not on the
-/ locked sanction list, and its result feeds only the dropped payment
-/ legs; it is kept as this comment, not as code. The source's version
-/ constant (donation.hl:37) is dead documentation metadata with no
-/ consumer on any route; it is recorded here, not relocated.
-/
-/ Net acceptance relation (KRD-17): neither weaker nor stronger.
-/ Weaker: an admin-signed spend paying neither the merchant/donor
-/ split nor the refund is admitted here and source-rejected (the
-/ dropped legs), and the signing authority is the datum-nominated
-/ admin rather than the compiled one. Stronger: the required-Just
-/ decode demands the relocated nine-field datum, so a spend carrying
-/ only the source's three-field datum shape rejects at the boundary;
-/ every non-Spending purpose rejects at the combinator's script-info
-/ boundary, where the source defines only a spend handler.
-/
-/ DonationDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1) declares
-/ DonationDatum as constrType tag 0 with the validator parameters
-/ first in their source order -- merchant, donor, refund, and admin
-/ of type PubKeyHash, then split (the source's SPLIT) and minAda of
-/ arbitrary-precision integer types -- then the source datum fields
-/ orderAmount of an arbitrary-precision integer type and orderId and
-/ adaUsdPrce (the source's field spelling, donation.hl:6) of
-/ byte-array types. Only PubKeyHash and POSIXTime field spellings are
-/ attested on the locked contract: the module record owns the
-/ bare-integer and byte-array spellings, and the gaps are recorded in
-/ the lane limitations (the adjudicated CU-011/CU-019/CU-144 module
-/ convention). No in-policy leg reads merchant, donor, refund, split,
-/ minAda, orderAmount, orderId, or adaUsdPrce: their only consumers
-/ are the dropped payment legs and the unrendered split arithmetic,
-/ and they are declared for datum-shape fidelity (the CU-011/CU-094
-/ posture).
-
-imports:`PlutusV3`DonationDatumV1;
-
-/ Pure business logic receives checked TxInfo and DonationDatum
-/ values. The single guard states the conjunct shared by the Spend
-/ and Refund arms; no redeemer dispatch exists on this surface.
-donationLogic:{[tx;datum]
-  / Shared conjunct (trace "DN1: " in Spend, donation.hl:63; trace
-  / "DN4: " in Refund, donation.hl:72): the datum-nominated admin
-  / signs. The payment legs ("DN2: ", "DN3: ", "DN5: ") have no
-  / locked-surface form (recorded gaps); no surrogate stands in.
-  require["DN1: ";(datum`admin) in tx`signatories];
-  require["exact merchant/donor/refund split payments made (recorded gap: no output/value traversal)";
-    ExactSplitPaymentsMade[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  DonationDatumV1.DonationDatum;
-  donationLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Helios donation split-payment validator (lley154/helios-examples,
+/ donation.hl) on the open-world Karda surface (Wave 3d-3 continuation 2):
+/ PlutusV3.spending[Datum; Act; donation]. The Helios struct Datum is a bare
+/ three-item list [orderAmount, orderId, adaUsdPrce] (donation.hl:3-7) of which
+/ only the head, the Integer orderAmount, is read (donation.hl:55; row
+/ acc-spend-datum-unread-fields); the Datum codec is a list of raw Data and
+/ the head is read with `d @ 0` and unI (rows rej-spend-datum-amount-not-integer,
+/ rej-spend-datum-empty-list). The enum Redeemer is Spend = Constr 0 and
+/ Refund = Constr 1 (donation.hl:9-12; row rej-redeemer-integer). The four key
+/ hashes are the source's own constants (merchant, donor, refund, admin,
+/ donation.hl:14-27).
+/ Spend (donation.hl:54-66): donationAmt is 10 percent of orderAmount by
+/ integer division but at least minAda = 1000000 (getDonationAmt,
+/ donation.hl:39-47; rows acc-spend-small-order-min-donation,
+/ acc-spend-order-rounds-down, rej-spend-minimum-donation-not-applied);
+/ merchantAmt is the remainder. DN1: the admin key signs. DN2 and DN3: the
+/ output sent to the merchant key holds exactly Value::lovelace(merchantAmt)
+/ and the output sent to the donor key exactly Value::lovelace(donationAmt);
+/ Value equality is exact (rows rej-spend-*-short-by-one, rej-spend-*-over-by-one,
+/ rej-spend-*-output-carries-token) and an output at a script credential with
+/ the key's hash does not count (row rej-spend-merchant-hash-at-script-credential).
+/ Refund (donation.hl:67-74): DN4 the admin key signs, DN5 the output sent to
+/ the refund key holds exactly lovelace(orderAmount) (rows acc-refund-*,
+/ rej-refund-*; Refund never reads the merchant or donor outputs).
+/ Lovelace-only equality is stated on canonical ledger values: one policy
+/ entry, the lovelace quantity equal to the amount (an empty value for 0); a
+/ value with zero-quantity entries is ledger-unreachable and not rowed.
+/ Head semantics: the source compares the HEAD of outputs_sent_to(key), the
+/ first output paying the key, and ignores later outputs to the same key; this
+/ artifact reads it as `tx.out.val @ *& (tx.out.pkh = key)`, the element at the
+/ least index of the mask (an empty match fails like head of an empty list):
+/ rows acc-spend-second-merchant-output-ignored,
+/ acc-spend-second-donor-output-ignored, acc-refund-second-refund-output-ignored
+/ accept, and rej-spend-merchant-head-wrong-second-right,
+/ rej-spend-donor-head-wrong-second-right, rej-refund-head-wrong-second-right
+/ reject, as the source does.
+/ The trace labels DN1 to DN5 have no surface form and are cosmetic. The
+/ Helios exhaustive switch has no else arm, so its last arm may act as the
+/ fallback for an out-of-range redeemer tag where this artifact decodes the
+/ redeemer strictly and rejects (no row asserts that wire shape).
+/ Net acceptance relation: FAITHFUL. 48-row original-shaped battery, 19 original
+/ accepts, 29 original rejects, 48 MATCH + 0 disclosed DIFFs, default and -O1
+/ agree under the pinned pluc.
+/ Claim: FAITHFUL (48-row battery: 19 original accepts, 29 original rejects,
+/ 48 MATCH, default and -O1 agree).
+imports:`PlutusV3;
+merchant: 0x3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c;
+donor: 0xb2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f;
+refund: 0xa0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9;
+admin: 0xb9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682;
+minAda: 1000000;
+Datum: PlutusV3.list[`data];
+Act: PlutusV3.variant[`Spend`Refund ! (
+       PlutusV3.constr[0; ()];
+       PlutusV3.constr[1; ()])];
+lovOnly: {[v;n] $[n = 0; 0 = #!v; (1 = #!v) & (PlutusV3.valueOf[v;0x;0x] = n)]};
+donation: {[tx;d;r;own]
+  amt: PlutusV3.unI[d @ 0];
+  adm: (tx.sigs ? admin) < #tx.sigs;
+  $[r.tag ~ `Spend;
+    [ raw: (amt * 10) % 100;
+      don: $[raw < minAda; minAda; raw];
+      mer: amt - don;
+      adm & lovOnly[tx.out.val @ *& (tx.out.pkh = merchant); mer]
+          & lovOnly[tx.out.val @ *& (tx.out.pkh = donor); don] ];
+    adm & lovOnly[tx.out.val @ *& (tx.out.pkh = refund); amt] ]};
+validator: PlutusV3.spending[Datum; Act; donation];
+PlutusV3.export[`validator; validator];

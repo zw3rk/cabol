@@ -1,14 +1,513 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-061-aiken-upgradable-multisig.log
 unit: CU-061-aiken-upgradable-multisig  corpus-row: CC-0061
-oracle: {"blob_sha": "6467bf608d8b0b38338738390a2ce1797df86bc3", "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458", "note": "spend SIGN/UPDATE/REMOVE state machine (multisig.ak:11-41); arms share only the signed_within_threshold conjunct (utils.ak:76-81), token/continuation-output/spending-limit legs dropped (validation.ak:87-100); spending half strictly weaker (karda LIMITATIONS); converted form refuses instead of shipping the continuity-free threshold path", "path": "validators/multisig.ak", "repo": "Anastasia-Labs/aiken-upgradable-multisig", "sha256": "45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 125, column 25: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 125, column 25: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "6467bf608d8b0b38338738390a2ce1797df86bc3", "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458", "note": "multisig mint/spend (multisig.ak:11-40); validate_init/sign/update/remove/end (validation.ak:14-223); validate_multisig_datum sweep (utils.ak:23-54)", "path": "validators/multisig.ak", "repo": "Anastasia-Labs/aiken-upgradable-multisig", "sha256": "45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667", "source_lines": {"multisig.ak": 41, "types.ak": 24, "utils.ak": 98, "validation.ak": 223}}
+claim: PARTIAL
+compile default exit=0
+  diag: 2556 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 4500 backend warnings [BE-UPLC-STRUCT-W]
+row init-basic  expect=accept artifact=accept
+  why: source admits: output at Script(own) holds the input-named token, inline datum valid and signed, mint is that one token at 1 (validation.ak:14-50)
+  arg-sha: db142230e35c78f67c18b8fe7567bb95c62e056f0d273615cb7ab6e9fc0ea659
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-other-policy-ignored  expect=accept artifact=accept
+  why: source admits: only tokens(mint, own_policy) is inspected, other policies pass (validation.ak:36)
+  arg-sha: 87202ecb133f5283aba9dcae0f4fba390101d70e7fe536ce64638e7c9416a867
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-staked-output  expect=accept artifact=accept
+  why: source admits: address_correct compares the payment credential only, a stake part is ignored (validation.ak:32)
+  arg-sha: ef19c9055e20b84c6bbd461f2d92e95eaea07a6c2d12e4209e251b500fe5fd97
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-extra-signers  expect=accept artifact=accept
+  why: source admits: datum signers are a sorted subsequence of the extra signatories, extra signers pass (utils.ak:27-54)
+  arg-sha: e9e6954f3e6d4e7d47fd264f3d2168d4c74bc9476ae2627428a6770e118b70f1
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-duplicate-signer  expect=accept artifact=accept
+  why: source admits: the sweep keeps the remaining list at the matched head, so a repeated datum signer matches the same signatory (utils.ak:38-49)
+  arg-sha: 93327e280a4af58dc4e40a35f102b53eee209263adcb4da93ad78108c0e9c07a
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-fund-ada  expect=accept artifact=accept
+  why: source admits: fund_policy_id/fund_asset_name are plain ByteArrays, the empty pair names lovelace (types.ak:7-13)
+  arg-sha: 1ed6d535c7db49c86698e42ef821f9cc4e337699559855ab5419a567ae69c6a6
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-threshold-equals-signers  expect=accept artifact=accept
+  why: source admits: signers_nr >= threshold with equality (utils.ak:53)
+  arg-sha: 06a8629a4190e4f4a9fec951ebaab61cf8aef767ad064c39a3b166f49e9eda34
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-wrong-name  expect=reject artifact=reject
+  why: source refuses: the minted token name is not blake2b_256(serialise(input ref)) (validation.ak:34-37)
+  arg-sha: 7d3b476ac68f85c630085d01c06cfc50163bc731145e7ea983ea4318939e483d
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-no-token-in-output  expect=reject artifact=reject
+  why: source refuses: the output value does not hold the input-named token (validation.ak:38-39)
+  arg-sha: f0de8ab80cf622451c6a528e5bf226ca8018eefba8ab02ae558fb87a94ab1010
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-output-token-two  expect=reject artifact=reject
+  why: source refuses: quantity_of(output, own, name) is 2, not 1 (validation.ak:38-39)
+  arg-sha: 8cebbd7878ba3eaefaeaa458e0f3620631c72088820cc3754aa3c774c65c6f41
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-mint-qty-two  expect=reject artifact=reject
+  why: source refuses: expect [Pair(tkn, 1)] fails for quantity 2 (validation.ak:36)
+  arg-sha: 33463a2c5309ac1b076c9b4447c4a4997cad35ded7473355fdce7f0e5d678215
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-mint-two-tokens  expect=reject artifact=reject
+  why: source refuses: tokens(mint, own) has two entries, expect [Pair(tkn, 1)] fails (validation.ak:36)
+  arg-sha: 108e678b49b04df1c908fb0f80693af5f983bf6dadc2b96279542aa98eee5b14
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-no-mint  expect=reject artifact=reject
+  why: source refuses: tokens(mint, own) is empty, expect [Pair(tkn, 1)] fails (validation.ak:36)
+  arg-sha: 57f84812eee2b1a4c3d803d38e8eddf32ee68c6603ba11f73361468e978e41ec
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-hash-output-datum  expect=reject artifact=reject
+  why: source refuses: the output datum is a hash, not InlineDatum (validation.ak:25-30)
+  arg-sha: 651aa44c9f32e7301d0ec31e157cbc8be76d8ef17e49d0e95c15270e1f657188
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-no-output-datum  expect=reject artifact=reject
+  why: source refuses: the output has no datum, InlineDatum pattern fails (validation.ak:25-30)
+  arg-sha: 82a5a27987cb88dd43e48860f324d755c3028aab527fd920e40f4d5d293a1c65
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-malformed-datum  expect=reject artifact=reject
+  why: source refuses: expect multisig_datum: MultisigDatum fails on a four-field datum (validation.ak:41)
+  arg-sha: 53d0f4d3c57b99980a0d0914b85bae2af692fa45fa6b2fa5514cad8fbd139143
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-threshold-zero  expect=reject artifact=reject
+  why: source refuses: datum.threshold > 0 is required (utils.ak:53)
+  arg-sha: fafbfcc36fbff875dbf774ccdc11e07428f4751302b90c7a4f72fefbea941bdd
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-threshold-above-signers  expect=reject artifact=reject
+  why: source refuses: signers_nr >= threshold fails for 2 signers and threshold 3 (utils.ak:53)
+  arg-sha: c82e19753b743b5782841e90a22ed3ad3fb8a4089d05b3c45bf3eca5355a4f69
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-unsigned  expect=reject artifact=reject
+  why: source refuses: signer K2 is not among the extra signatories, the sweep runs out of signatories (utils.ak:38-49)
+  arg-sha: a5d3130c925c59543793918de649f1029e2b59323e38f606f916ba4ee316ab49
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-no-signers-signed  expect=reject artifact=reject
+  why: source refuses: no datum signer appears among the extra signatories (utils.ak:38-49)
+  arg-sha: d54a9d0f45e42e3e0dace4ed07a071ce7ab50c698b227868b901d8fe91c8fa93
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-pubkey-output  expect=reject artifact=reject
+  why: source refuses: the continuation is at a key credential, not Script(own_policy) (validation.ak:32)
+  arg-sha: 40150d8da5a7e7a20a1c551a59fb8ce70fef274bb7367380737886c583fc2219
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-other-script-output  expect=reject artifact=reject
+  why: source refuses: the continuation is at another script, not Script(own_policy) (validation.ak:32)
+  arg-sha: c5371bb58f2a10c3076f8a1edc70fe8a5ed511fd0e580e98954e8b1c69df56a4
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-input-oor  expect=reject artifact=reject
+  why: source refuses: input_index 3 is out of range, expect Some(Input) fails (validation.ak:22-23)
+  arg-sha: 89bffd0f8b730b445f0e727c9a85cca482ff1ca2b84c9293526a69f9ba2c7b00
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-output-oor  expect=reject artifact=reject
+  why: source refuses: output_index 3 is out of range, expect Some(Output) fails (validation.ak:25-30)
+  arg-sha: f6232768800112eb88da350f0e906bd16a8424bcfa14703b9ce732ed1b5b0598
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-bytewise-decreasing  expect=reject artifact=accept
+  why: source refuses: signer list [K2,K1] is bytewise decreasing, the sweep cannot match K1 after K2 (utils.ak:38-49); artifact accepts (disclosed DIFF)
+  arg-sha: cb7dff0d7d78ca48231acb128d131dcf058ea9ad2f27e424ec63f76731e9857b
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row init-positional-disorder  expect=reject artifact=accept
+  why: source refuses: datum [K1,K2] against unsorted signatories [K2,K1] fails the positional sweep (utils.ak:38-49); artifact accepts (disclosed DIFF)
+  arg-sha: 21d5fa750d9598fe0bb40144e42e1b225d62b263525a75586fab6ec6eab52854
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-basic  expect=accept artifact=accept
+  why: source admits: the one own-policy entry is exactly -1 (validation.ak:52-57)
+  arg-sha: a10b06ce995d6b68e57153685b1f30ccca6b830d26d55aef5523e4525600f0c2
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-empty  expect=accept artifact=accept
+  why: source admits: no own-policy entry, list.all over an empty list is True (validation.ak:53-56)
+  arg-sha: ca1a17823c3b3ca1acca40662152a4df1f0e41bfffae3fe6e29a204537917bc7
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-other-policy  expect=accept artifact=accept
+  why: source admits: other policies are not inspected (validation.ak:54)
+  arg-sha: 2adbbe671ce6f86329ca11527d21f103e1513f33b85a5c49d4cfa11a7144feb1
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-two-burns  expect=accept artifact=accept
+  why: source admits: every own-policy entry is -1, two entries both qualify (validation.ak:53-56)
+  arg-sha: e922afc0d94ea4adfa3de25803e248866aafc215718108d566500d0b8f61bab7
+  default=accept o1=accept OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-mint-positive  expect=reject artifact=reject
+  why: source refuses: an own-policy entry at +1 is a mint, not -1 (validation.ak:55)
+  arg-sha: 873b14cd8d8e3a9e643a769451ba37dcd6408d924d045b3332abca1b0715fcb4
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-mix  expect=reject artifact=reject
+  why: source refuses: one burn beside a +1 entry fails list.all (validation.ak:53-56)
+  arg-sha: 37b4a7df93ceb050bb569de28d20f3f3827a9da3fdcdd3005a052d150adbd0b4
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-zero  expect=reject artifact=reject
+  why: source refuses: a zero entry is not -1 (validation.ak:55)
+  arg-sha: e143a1e7f893c4db454430ddafe3180a9d749dc13b95e0f8cba803cf204d1b56
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row end-minus-two  expect=reject artifact=reject
+  why: source refuses: -2 is not exactly -1 (validation.ak:55)
+  arg-sha: 345f27600930c3eb755ef74f487004ea0d9aa2e1675ae2685b035ef2b32712c6
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row mint-redeemer-unknown-tag  expect=reject artifact=reject
+  why: source refuses: MintMultisig has constructors 0 and 1 only, tag 2 matches no arm (multisig.ak:12-18)
+  arg-sha: 9b94aeb41405f007cdfe2e0105a6ce2b1e7e0c6086d61834aff1f23ab1c6b379
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row mint-redeemer-bare-int  expect=reject artifact=reject
+  why: source refuses: a bare integer is not a MintMultisig constructor (multisig.ak:12-18)
+  arg-sha: f4f85bc42d244379ce8df1bbca32ff825240280e34ff4ec3501bf9e11b6c0a4e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row sign-basic  expect=accept artifact=accept
+  why: source admits: spent ref at Script(own), signers signed, datum equal, one own token at 1 continues under an arbitrary name, outflow within limit (validation.ak:59-116)
+  arg-sha: c552714e5e94039b2cac7e388a90ed9e847c28446e42c0b771eaf7219e1f709f
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-staked-continuation  expect=accept artifact=accept
+  why: source admits: only the payment credential of the continuation is compared (validation.ak:87)
+  arg-sha: 8ed95800ae75dbfcd2126f747d08e9837ab0b0ede066ddcd2403577b02422d40
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-funds-at-limit  expect=accept artifact=accept
+  why: source admits: in_funds - out_funds equals spending_limit, <= holds (validation.ak:100)
+  arg-sha: 93a50a605913d078d99acd296169b9ee3442a0aa07e4107380fa999704907d76
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-funds-added  expect=accept artifact=accept
+  why: source admits: outflow is negative, <= spending_limit holds (validation.ak:100)
+  arg-sha: 2933ea10b421e38dd050bb0cb640e2a8ba957dfdebfb65ac4b2077b8060e7d77
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-ada-fund  expect=accept artifact=accept
+  why: source admits: the empty fund pair names lovelace, 10M - 8M <= 5M (validation.ak:96-100)
+  arg-sha: 9fc33c0a0bfea937676b8946b190752d530e1dea3e08d3b0d7e48badbcb1ac1c
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-extra-signers  expect=accept artifact=accept
+  why: source admits: signatories beyond the datum signers are ignored (utils.ak:56-74)
+  arg-sha: fd8784555d6477472b376e584f81cb46cc594d88bbd3f12509069dd2d483a419
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-threshold-one  expect=accept artifact=accept
+  why: source admits: threshold 1 needs one datum signer among the signatories (utils.ak:61-69)
+  arg-sha: 9f998395653ab08cd1c3175b1b86c1b39f61c3fa8b43b9dccc7876f9f7e020ad
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-threshold-zero-one-signer  expect=accept artifact=accept
+  why: source admits: threshold 0 still returns True once one datum signer signed (utils.ak:65-69)
+  arg-sha: 2941a6bfda268901751e5e2fbd084af89b9e529b9aea063da934340e1df93f3b
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-threshold-zero-no-signer  expect=reject artifact=reject
+  why: source refuses: threshold 0 with no datum signer among the signatories ends in the empty-list False (utils.ak:61-72)
+  arg-sha: c68c7e19be9381020492a8bdf849b2e940aecf89be8de2882488bd51b881b3b1
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-input-hashed-datum  expect=accept artifact=accept
+  why: source admits: the datum comes from the spend handler (script info datum), the input may carry a datum hash (multisig.ak:21-30, validation.ak:89)
+  arg-sha: be0bc2b5d1b018a8eee57a0db484ac5feb79b5e9481a920f379253f201a1ea22
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-under-signed  expect=reject artifact=reject
+  why: source refuses: only one of two required signers signed (utils.ak:56-81)
+  arg-sha: d21c7901fa83ffe36a9d9f6f351515341d8fb264a5e55b052426b56fdd50c6c1
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-no-signers  expect=reject artifact=reject
+  why: source refuses: no signatories, has_enough_signers returns False (utils.ak:61-62)
+  arg-sha: bb608593225e1d754be0a1ac001249d76a34dab31860d5612ed715c6a59f6681
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-wrong-ref  expect=reject artifact=reject
+  why: source refuses: inputs[input_index] is a different reference than the spent one (singular_utxo_indexer.spend, called at validation.ak:66-115)
+  arg-sha: 27d69da5bbdb57eb71f6294125532d744a4177d4e6789afaba4708426ce5a356
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-pubkey-input  expect=reject artifact=reject
+  why: source refuses: the input at the index is at a key credential, the Script(own_policy) pattern fails (validation.ak:68-78)
+  arg-sha: da6693194a2462e9f9c7724aa8a62350578d3983f067272c2f33486f642be849
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-datum-mismatch  expect=reject artifact=reject
+  why: source refuses: the continuation datum differs from the spent datum (validation.ak:88-89)
+  arg-sha: 0f62a28245c11deca4b42f8ca31934017f4d6f268f4741dca0f1dc7b429a13a6
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-token-diverge  expect=reject artifact=reject
+  why: source refuses: the continuation token name is not held by the spent input at 1 (validation.ak:91-95)
+  arg-sha: d4912fe5093b68431401f0d2e8eaa213c9fdb99d0f8326777cebf00f92c508fb
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-continuation-two-tokens  expect=reject artifact=reject
+  why: source refuses: tokens(out_value, own) has two entries, expect [Pair(name, 1)] fails (validation.ak:91-92)
+  arg-sha: 835c0257b9a94b250c295587105a088179bcd508d37f05da96110368756843d1
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-continuation-qty-two  expect=reject artifact=reject
+  why: source refuses: the continuation token quantity is 2, expect [Pair(name, 1)] fails (validation.ak:92)
+  arg-sha: 21c8d6e3827f20e222e2acfd4929c1ac4dba88ea49ceccf8821d78c0377d274a
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-continuation-no-token  expect=reject artifact=reject
+  why: source refuses: the continuation holds no own-policy token (validation.ak:91-92)
+  arg-sha: 403131e6c90cc8c009ef6656671c97bc1eac78963eee3dfcf2280c25efc8d2b2
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-funds-over-limit  expect=reject artifact=reject
+  why: source refuses: outflow 6M exceeds spending_limit 5M (validation.ak:96-100)
+  arg-sha: 9de5cf773045e6d9512dceb1e393fb704a3eae00ba5bd059ef92741f902a062a
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-out-other-script  expect=reject artifact=reject
+  why: source refuses: the continuation credential differs from the input credential (validation.ak:87)
+  arg-sha: 37db1b238ed49c82e9b74da9b194ddb363d380d2c7f2a63ae61397353910ae59
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-out-pubkey  expect=reject artifact=reject
+  why: source refuses: the continuation is at a key credential (validation.ak:87)
+  arg-sha: c9d05b94f0e9fe869c01a8c537aa8397a65c92450014e84112f94a50746e7319
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-out-datum-hash  expect=reject artifact=reject
+  why: source refuses: the continuation datum is a hash, InlineDatum pattern fails (validation.ak:79-84)
+  arg-sha: 8276c0335cc7f23bf8edb6a02176653252a2c7dbf6c18f6a6f6e65b8cb2f7e94
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-out-no-datum  expect=reject artifact=reject
+  why: source refuses: the continuation has no datum, InlineDatum pattern fails (validation.ak:79-84)
+  arg-sha: 2b90be894af116297ff0682e0b79dc89fe3e413cba90f2cc9fc225ec9dacce68
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-out-datum-malformed  expect=reject artifact=reject
+  why: source refuses: expect output_datum: MultisigDatum fails on a bare integer datum (validation.ak:88)
+  arg-sha: 20e9ce2dee9e52caa74bcacb8eb07350c6721ee2c890ed63b454c3eab0ab7a69
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-output-oor  expect=reject artifact=reject
+  why: source refuses: output_index 5 is out of range (singular_utxo_indexer.spend, called at validation.ak:66-115)
+  arg-sha: f61be192fd2d0e87f12e7699950f15fe71301d2942e48593aff24027a7bddfee
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-input-oor  expect=reject artifact=reject
+  why: source refuses: input_index 5 is out of range (singular_utxo_indexer.spend, called at validation.ak:66-115)
+  arg-sha: cc4dd968d42aef67eddb3f8391263ebc13c0c89d33c812b7efe70d8aa9d1962b
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row sign-no-datum  expect=reject artifact=reject
+  why: source refuses: the spend handler requires Some(datum) (multisig.ak:27)
+  arg-sha: 159eefcdb5933cec3061a121f27d6b8e4e887797446b24af04203ea246fb442b
+  default=reject o1=reject OK
+  encode: multisig.ak:28-35 when redeemer is Sign Update Remove + types.ak:20-24 MultisigRedeemer Sign Update Remove; def: pub type MultisigRedeemer { Sign { input_index: Int, output_index: Int } Update { input_index: Int, output_index: Int } Remove { input_index: Int } }
+row sign-redeemer-unknown-tag  expect=reject artifact=reject
+  why: source refuses: MultisigRedeemer has constructors 0 to 2, tag 3 matches no arm (multisig.ak:28-35)
+  arg-sha: 34807a5bbb45deb2e93cdb358438a7ff7f825cc926683835285fdf926416503e
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-basic  expect=accept artifact=accept
+  why: source admits: value tail unchanged, ada not lower, new datum keeps the fund pair and every new signer signed (validation.ak:118-179)
+  arg-sha: 3dac91ea945de26b03c4e874885be2b1676556073f216e1a8bda9df3f938fe4d
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-ada-up  expect=accept artifact=accept
+  why: source admits: the first value entry (ada) is non-decreasing (validation.ak:168-170)
+  arg-sha: bc7d1f62bdd1bc69f7d4839ebb689b8a7f237f0d239f882f91f7ac0d5d5f3bc9
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-extra-policy  expect=accept artifact=accept
+  why: source admits: unrelated policy entries in the value tail are byte-identical (validation.ak:162-166)
+  arg-sha: 86995c18bbd834c1c0b3b0992bd2cb2429be4d7ec725056b46a8664c56f457a3
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-limit-and-threshold-change  expect=accept artifact=accept
+  why: source admits: the update may change threshold and spending_limit, only the fund pair is pinned (validation.ak:149-154)
+  arg-sha: 214d766c2b776cf2b3f90b2a6abe7e12ed961a1d698164dc1f0ef2883ef74af9
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-ada-down  expect=reject artifact=reject
+  why: source refuses: the first value entry decreased (validation.ak:168-170)
+  arg-sha: 6b8e6ee39088cca3f5d54c1a09c46173011f24e099e3b8235bb8582322eb5bda
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-fund-changed  expect=reject artifact=reject
+  why: source refuses: the fund asset is in the value tail and the tail must be identical (validation.ak:162-166)
+  arg-sha: c82cd97a48d43ce9a1421c58a54b41e892b0b85ffb3fde02a00f47c7550f5941
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-rest-changed  expect=reject artifact=reject
+  why: source refuses: a non-first entry differs, out_tl != in_tl (validation.ak:166)
+  arg-sha: 2628018b9862cfc543753217874c4bb2a19fa1fa5271e80fb80721df1c829308
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-fundpolicy-changed  expect=reject artifact=reject
+  why: source refuses: the new datum changes fund_policy_id (validation.ak:151)
+  arg-sha: 5f6f32398849353ccf5edbf6abccc66f7b41cd575c642e37dac7504eab629d0e
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-fundname-changed  expect=reject artifact=reject
+  why: source refuses: the new datum changes fund_asset_name (validation.ak:151)
+  arg-sha: 34d86c727a2fe875fbb9b10b50b7d4c274a47058ef81a70603bf119075093ac2
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-unsigned  expect=reject artifact=reject
+  why: source refuses: new signer K4 is not among the signatories (validation.ak:151-154, utils.ak:38-49)
+  arg-sha: ae2ce0fee32008a6835fbe68b0500bbfa1e0ba52e82a0b243bbdb8f38cb6c44a
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-threshold-zero  expect=reject artifact=reject
+  why: source refuses: the new datum threshold must be positive (utils.ak:53)
+  arg-sha: ad80751fc123334814d745e9018224ab978316b1c9e0da666d31e2dc427f77dc
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-threshold-above  expect=reject artifact=reject
+  why: source refuses: the new datum has fewer signers than its threshold (utils.ak:53)
+  arg-sha: 80b3e31f1868f54f36f12e89846ccb0943b5b9c9da306e7cdd0540f9bd51bfec
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-token-diverge  expect=reject artifact=reject
+  why: source refuses: the continuation token name is not held by the spent input (validation.ak:156-160)
+  arg-sha: 37c4c265281c333fda9a6558e3aedd85805cb712aba44797e3aaa7a2580edffd
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-continuation-no-token  expect=reject artifact=reject
+  why: source refuses: the continuation holds no own-policy token (validation.ak:156-157)
+  arg-sha: 6654ab391edcfd662ac0b9bfb0779b634c60e826ac8b4a4493467872efb57e95
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-out-other-script  expect=reject artifact=reject
+  why: source refuses: the continuation credential differs from the input credential (validation.ak:147)
+  arg-sha: c69cbb9ec24a6ba2ba9daad4174812207f730f3644f6fac159fd7b0c09666586
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-out-datum-hash  expect=reject artifact=reject
+  why: source refuses: the continuation datum is a hash (validation.ak:139-144)
+  arg-sha: 81013e5dcf28cc0c35e9c04dce72981b2735ad147cf5e32912fefa1509201b3e
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-under-signed  expect=reject artifact=reject
+  why: source refuses: the old datum needs two signers, only K1 signed (utils.ak:56-81)
+  arg-sha: 8887aa60e4ae8a8715b2fdd074666cee52661ed550e1a7a20df1b1b0e71e765a
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-wrong-ref  expect=reject artifact=reject
+  why: source refuses: inputs[input_index] is a different reference than the spent one (singular_utxo_indexer.spend, called at validation.ak:126-185)
+  arg-sha: 416ec0bd73aee5f9d605570a5f93919b990fc4f84f7e9906044fafbaf94bda9f
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-bytewise  expect=reject artifact=accept
+  why: source refuses: new signer list [K3,K1] is bytewise decreasing (utils.ak:38-49); artifact accepts (disclosed DIFF)
+  arg-sha: 2abe96138604aed20c5c583c71d473e3b5a2d3c1396ee8e647ea44f57130d691
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row update-new-datum-disorder  expect=reject artifact=accept
+  why: source refuses: new datum [K1,K2] against unsorted signatories [K2,K1,K3] fails the positional sweep (utils.ak:38-49); artifact accepts (disclosed DIFF)
+  arg-sha: 3a8d9945056e6c9c16d1c704a00ada3e387a6391bd7172a415f1a3a2314c1779
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-basic  expect=accept artifact=accept
+  why: source admits: spent input holds one own-policy token at 1, the mint burns one own-policy token at -1, threshold signed (validation.ak:189-223)
+  arg-sha: edb643e75f19d789fd0ed68ac84dbfb5af1b8f7058a76da3d09828828ddf982d
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-burn-other-name  expect=accept artifact=accept
+  why: source admits: the burned token name is not tied to the input token name (validation.ak:213-215)
+  arg-sha: 2a8ce2096eb365b999f817df57e4d826ce234dfbf0296292539f0a81eddbad35
+  default=accept o1=accept OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-no-sig  expect=reject artifact=reject
+  why: source refuses: no datum signer signed (validation.ak:207)
+  arg-sha: a8e0e79f759813f6715fb23da5572ae6f181c2893215cc65dfc3b47fc1b5beb3
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-two-tokens  expect=reject artifact=reject
+  why: source refuses: the spent input holds two own-policy tokens, expect [Pair(_, in_amount)] fails (validation.ak:209-210)
+  arg-sha: c3872ac36b6f9b495acbf28ebadcb606171de9a9dfab9b450618c46a6bf245a9
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-wrong-qty  expect=reject artifact=reject
+  why: source refuses: the spent input holds the token at 2 (validation.ak:211)
+  arg-sha: a76606837ae89b02535c552187799acd17204cf609ba44bd5161e6564b6741b1
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-input-no-token  expect=reject artifact=reject
+  why: source refuses: the spent input holds no own-policy token (validation.ak:209-210)
+  arg-sha: 5f85f1e074711eea8712dbc0c43f8822a105a23472f9828ec96082e3aedf4fbb
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-mint-missing  expect=reject artifact=reject
+  why: source refuses: no own-policy mint entry, expect [Pair(_, mint_amount)] fails (validation.ak:213-214)
+  arg-sha: b53b93c9868cb69d36e998fbbee292cc0c1ee7027ed9f3cd75dfcc37e94a37bd
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-mint-positive  expect=reject artifact=reject
+  why: source refuses: the own-policy mint entry is +1, not -1 (validation.ak:215)
+  arg-sha: 0d24d44d38b77ff03c708353c0eeadebb81811fa6b4aa5768e09459c0fb169d7
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-mint-two  expect=reject artifact=reject
+  why: source refuses: two own-policy mint entries, expect [Pair(_, mint_amount)] fails (validation.ak:213-214)
+  arg-sha: 60ea3c23f8d6aef5f4787a4c5b9f41c0f077bdbb7182eea8146c19cf50945d69
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-wrong-ref  expect=reject artifact=reject
+  why: source refuses: inputs[input_index] is a different reference than the spent one, reference_correct is False (validation.ak:206)
+  arg-sha: 33d95a37597fcd0974f99beb6079635ea10d36328aa6a7b641333b9f255d3968
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-input-oor  expect=reject artifact=reject
+  why: source refuses: input_index 4 is out of range, list.at returns None (validation.ak:197-204)
+  arg-sha: e845cb3fdab24e8dc99b06782eb63f0fb10f43e3aa113abc4760490a1e5da067
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row remove-pubkey-input  expect=reject artifact=reject
+  why: source refuses: the input at the index is at a key credential, Script(own_policy) pattern fails (validation.ak:197-204)
+  arg-sha: 518f36bcfc9e613dea02f7bd4f58e984098fd664ea850e0e27ee1e221074f758
+  default=reject o1=reject OK
+  encode: multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }
+row purpose-rewarding  expect=reject artifact=reject
+  why: source refuses: only mint and spend handlers exist, else(_) is fail (multisig.ak:38-40)
+  arg-sha: 6fcf7ac7d04416438c9204b349efdb60dca8ab9055ba656bd4cabdc14e511ce3
+  default=reject o1=reject OK
+  encode: multisig.ak:11-40 validator multisig mint spend else + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row purpose-certifying  expect=reject artifact=reject
+  why: source refuses: only mint and spend handlers exist, else(_) is fail (multisig.ak:38-40)
+  arg-sha: 41c4eb0702617836a4f28aac4a6ffe0ed7f89248c94dadf434faed9ee7656942
+  default=reject o1=reject OK
+  encode: multisig.ak:11-40 validator multisig mint spend else + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+row purpose-minting-with-spend-redeemer  expect=reject artifact=reject
+  why: source refuses: the mint handler decodes MintMultisig, a Remove constructor (tag 2) matches no arm (multisig.ak:12-18)
+  arg-sha: ae8c6ef3b4775a5fc0ad9c48a114fbc360e86694408eb7a9fcc953f90f7e2e23
+  default=reject o1=reject OK
+  encode: multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }
+rows_tested=100 accepts_matched=26 rejects_matched=74
 
 RESULT: CLAIM-VERIFIED

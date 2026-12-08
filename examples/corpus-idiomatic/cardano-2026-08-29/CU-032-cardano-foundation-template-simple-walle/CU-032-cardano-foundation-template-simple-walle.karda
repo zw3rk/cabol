@@ -7,26 +7,43 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ Simple wallet (cardano-foundation/cardano-templates, SimpleWalletTransactions.scala)
-/ on the open-world surface. The source is NOT a Plutus script: the wallet is a
-/ plain owner address whose only authorization is the owner's signature on every
-/ spend (SimpleWalletTransactions.scala:7-14; no datum, no redeemer, no purpose
-/ is read). The unit states that policy as PlutusV3.validator[...] (purpose-
-/ agnostic: the datum, redeemer and purpose are never decoded) with the owner
-/ key as an instance literal (0xaa...) and one masked membership fold
-/ (tx.sigs ? owner) < #tx.sigs. Two disclosed DIFFs: a non-spending (minting)
-/ purpose with the owner signature is accepted although the source defines no
-/ minting path (wrong-accept, owner-signature still required), and source-built
-/ spends are witness-signed with empty required-signers (.sign), so the
-/ signatory list never carries the owner and the artifact rejects them
-/ (fail-closed).
-/ Claim: PARTIAL (8-row battery: 5 original accepts, 3 original
-/ rejects, 6 MATCH + 2 disclosed DIFFs, default and -O1 agree).
+/ Simple wallet (cardano-foundation/cardano-templates,
+/ SimpleWalletTransactions.scala) on the open-world Karda surface. The plain
+/ pubkey wallet (SimpleWalletTransactions.scala:7-14) defines no Plutus script:
+/ the owner's vkey witness authorizes every spend and a Plutus script never sees
+/ vkey witnesses (TxInfo carries only the required signers), so that leg has no
+/ expressible policy. The source's one on-chain spending policy is the
+/ MultiSigWallet native script Timelock.MOf(required, owners.map(Signature))
+/ (SimpleWalletTransactions.scala:49-59: "spending is just signature checking").
+/ This artifact renders exactly that policy over script parameters: the
+/ threshold `required` and three enrolled owner key hashes o1 o2 o3, valued per
+/ deployment from the sidecar r36-batteries/CU-032*.params.json (an owners set
+/ of three is the fixed instance of the IndexedSeq). The datum is never read
+/ (datum-unread spending form, row acc-datum-present), the redeemer is any
+/ shape, and any other purpose rejects (row rej-minting-purpose-twin).
+/ Claim: FAITHFUL (10-row battery: 5 original accepts, 5 original rejects, 10
+/ MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc): at
+/ least `required` enrolled owners among the signatories accepts (rows
+/ acc-two-enrolled-sign, acc-three-enrolled-sign, acc-owners-two-three-sign,
+/ acc-owners-one-three-sign), fewer rejects (rows rej-one-enrolled-signs,
+/ rej-nobody-signs, rej-non-owner-signs, rej-owner-plus-non-owner).
+/ Disclosed plumbing difference (outside the battery, fail-closed): the native
+/ script reads vkey witnesses, the artifact reads the transaction required
+/ signers; the battery varies only the required signers. The owner/threshold
+/ values in the sidecar are placeholders, not source values (the source holds
+/ none).
 imports:`PlutusV3;
-owner: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
-wallet: {[tx] (tx.sigs ? owner) < #tx.sigs};
-validator: PlutusV3.validator[wallet];
+required: PlutusV3.param[`int];
+o1: PlutusV3.param[`pkh];
+o2: PlutusV3.param[`pkh];
+o3: PlutusV3.param[`pkh];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+/ Timelock.MOf(required, owners.map(Timelock.Signature(_))), SimpleWalletTransactions.scala:55:
+/ the number of enrolled owners that signed is at least `required`.
+wallet: {[tx;r;own]
+  required <= ($[hasSig[tx;o1]; 1; 0] + $[hasSig[tx;o2]; 1; 0] + $[hasSig[tx;o3]; 1; 0]) };
+validator: PlutusV3.spending[`data; wallet];
 PlutusV3.export[`validator; validator];

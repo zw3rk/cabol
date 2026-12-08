@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-007-cardano-foundation-template-bet-aiken.log
 unit: CU-007-cardano-foundation-template-bet-aiken  corpus-row: CC-0007
 oracle: {"blob_sha": "a2dbba4433bf84b7525823ddd56c3420b6c6b646", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "bet/onchain/aiken/validators/bet.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 274 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 324 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 451 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 535 backend warnings [BE-UPLC-STRUCT-W]
 row settle-winner-player1  expect=accept artifact=accept
   why: oracle signs strictly after expiration, joined bet, winner player1 paid to its key address with NoDatum; bet.ak:125-144
   arg-sha: f0ad39731f79dfb2b10ba299206b5b6b8fb234967707e6d1bdc9ef8cf35d37b2
@@ -71,10 +71,10 @@ row settle-payout-inline-datum  expect=reject artifact=reject
   arg-sha: 073ff1fb3632970bde1ec8ddfe760888df763d2c04291b6561e0643a76d01f65
   default=reject o1=reject OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
-row settle-payout-datum-hash  expect=reject artifact=accept
+row settle-payout-datum-hash  expect=reject artifact=reject
   why: payout carries a datum hash: datum == NoDatum fails; bet.ak:138
   arg-sha: 6f6769fc45e2868120da822ea2ea4d75edea96f191c7b36dbbb7048218c9ad14
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
 row settle-payout-wrong-key  expect=reject artifact=reject
   why: payout goes to a key other than the winner; bet.ak:139
@@ -193,10 +193,10 @@ row join-token-foreign-policy  expect=reject artifact=reject
   arg-sha: e113ad2b63ec812e7964c3717be16442948f86ccd20203734321fddab1f0183f
   default=reject o1=reject OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
-row join-token-other-name  expect=accept artifact=reject
+row join-token-other-name  expect=accept artifact=accept
   why: any token name under the own policy counts as the bet token (policies(input_value)); bet.ak:82-86
   arg-sha: 667330653d4e20950e609ddec08db6b536c9ce3e7dd0d766f6481b7ea8a52c45
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
 row join-two-continuing-outputs  expect=reject artifact=reject
   why: two outputs at the script address: list.length(continuing_outputs) == 1 fails; bet.ak:94
@@ -228,15 +228,15 @@ row join-input-with-stake  expect=reject artifact=reject
   arg-sha: ca93bd384d3d583d22789f03a62e52cfff1381119a0003da413a392b9a7d90a5
   default=reject o1=reject OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
-row join-extra-stake-script-output  expect=accept artifact=reject
+row join-extra-stake-script-output  expect=accept artifact=accept
   why: a second own-script output with a stake credential is not in the exact-address filter, so the continuing output is unique; bet.ak:90-94
   arg-sha: a53d884bf26126a5f41c57ebffca39daf9cdbbbfc4a44458273bc3a0f40a1e9d
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
-row join-second-own-input  expect=accept artifact=reject
+row join-second-own-input  expect=accept artifact=accept
   why: only the spent input counts: a second input at the script address is ignored; bet.ak:70-72,82-86,115
   arg-sha: 7e4d718633f599a6e34b0d3f136a710ce6a6dbb259e9c02f6679b9f0037ac659
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
 row join-no-datum  expect=reject artifact=reject
   why: datum-less spend: expect Some(current_datum) = input_datum fails; bet.ak:98
@@ -249,10 +249,10 @@ row join-datum-bare-bytes  expect=reject artifact=reject
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
   encode: this row uses datum B (empty); BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
-row mint-create-valid  expect=accept artifact=reject
+row mint-create-valid  expect=accept artifact=accept
   why: CREATE: one script output with inline BetDatum, player1 signs, player2 empty, oracle differs from player1, valid_before expiration; bet.ak:38-61
   arg-sha: 805e2f81aa78675d2bea7a47926f37f9ff11df25dbc384f5c91925b06cdfd492
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
 row mint-create-unsigned  expect=reject artifact=reject
   why: CREATE without the player1 signature; bet.ak:55
@@ -274,6 +274,26 @@ row mint-create-late-upper  expect=reject artifact=reject
   arg-sha: a89ccdea12fd1a3e603e516a9ce43a76d502451b871701f2816c1ae714cc724a
   default=reject o1=reject OK
   encode: this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
-rows_tested=53 accepts_matched=10 rejects_matched=43
+row mint-create-extra-staked-script-output  expect=accept artifact=accept
+  why: an extra own-script output with a stake credential is not in the exact-address filter outputs_to_script, so the single bet output is unique; bet.ak:38-49
+  arg-sha: 523669ce6d4836803602cedf6640ffd2de37a72bd1580727bbdbe057d9e3084c
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
+row mint-create-two-script-outputs  expect=reject artifact=reject
+  why: two outputs at the exact script address: list.length(outputs_to_script) == 1 fails; bet.ak:46
+  arg-sha: 0633c401d4501ccfc433b75c0cb74b1f607fa59f45f70413ea4e80da44b8efea
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
+row mint-create-only-staked-script-output  expect=reject artifact=reject
+  why: the only own-script output carries a stake credential, so outputs_to_script is empty: length == 1 fails; bet.ak:46
+  arg-sha: 24be4c4a8d4a288c47b37004631772a59eb8802aca539bb70e2e3a952fa61865
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
+row mint-create-datum-hash  expect=reject artifact=reject
+  why: the bet output carries a datum hash: expect InlineDatum fails; bet.ak:52
+  arg-sha: 24bbf5572d31905bd17c59f9b229450d783e7cbefca8af5790d32ab89328d7db
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)
+rows_tested=57 accepts_matched=11 rejects_matched=46
 
 RESULT: CLAIM-VERIFIED

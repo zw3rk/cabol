@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
 unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-0041
 oracle: {"blob_sha": "d2c8e30a07e5b288b14c44e246505eddba8154f9", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending validator vesting/spend; 3-field VestingDatum datum; vodka valid_after pin", "path": "vesting/onchain/aiken/validators/vesting.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef", "source_lines": {"vesting.ak": 139}}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 36 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 49 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 60 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 85 backend warnings [BE-UPLC-STRUCT-W]
 row accept-beneficiary-after-lock  expect=accept artifact=accept
   why: beneficiary signs, closed lower T+1 > T: or{clawback, and{signed,time}} second arm; vesting.ak:36 (closed b -> b > t); vesting.ak:34-36
   arg-sha: 851b8c9f9868d8a9cb6c566d247f5ae36c26b7602e39a91c6e6196bd986c124e
@@ -56,20 +56,20 @@ row reject-two-field-datum  expect=reject artifact=reject
   arg-sha: 2596b1fa71dda8c1e3e9f2bef3a21c3dbe587e6d501706b153d74b7c4c39806c
   default=reject o1=reject OK
   encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
-row extra-datum-tag1-owner-signs  expect=accept artifact=reject
+row extra-datum-tag1-owner-signs  expect=accept artifact=accept
   why: owner arm reads only field 1 (owner B O): tag-1 datum accepted on the owner arm, executed (vesting.ak:33); artifact 3-field tag-0 decode rejects (allowed datum-shape strictness, 2026-11-13 rule, listed here)
   arg-sha: 27688ad2b8ed5598e42b4868f2be40e590f4806b88115ae9cf042fb0b462cecb
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: datum Constr 1 [I T, B O, B A] (tag-1, non-original shape), vesting.ak:13-20; this row uses Constr 1 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
-row extra-datum-4fields-owner-signs  expect=accept artifact=reject
+row extra-datum-4fields-owner-signs  expect=accept artifact=accept
   why: owner arm reads only field 1: trailing 4th field never read, executed (vesting.ak:29,33); artifact 3-field decode rejects (allowed datum-shape strictness, listed here)
   arg-sha: cf90db34f18462ab42b8724c3533ce26ff6d593be51e066438fde84b0131eea5
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: datum Constr 0 [I T, B O, B A, B X] (4-field, non-original shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, B A, B X]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
-row extra-datum-2fields-owner-signs  expect=accept artifact=reject
+row extra-datum-2fields-owner-signs  expect=accept artifact=accept
   why: owner arm reads field 1 = B O on the 2-field datum, executed (vesting.ak:33); artifact 3-field decode rejects (allowed datum-shape strictness, listed here)
   arg-sha: 33f517c5b79d872c71b164e4915a420036ca8309ffd3598c60bd4e41dcf6a67d
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: datum Constr 0 [I T, B O] (2-field, non-original shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
 row extra-int-owner-ben-signs  expect=reject artifact=reject
   why: owner: ByteArray (vesting.ak:18) — unBData of I fails on both arms, executed; artifact decode rejects

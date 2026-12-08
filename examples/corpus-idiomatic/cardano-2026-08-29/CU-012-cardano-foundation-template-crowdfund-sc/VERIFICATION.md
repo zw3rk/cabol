@@ -32,7 +32,8 @@
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
 - mechanical state: compiled-clean
 - diagnostic: clean (the open-world mint-endpoint route replaces the v0.1.0 spend-settlement gap)
-- battery: 34-row original-shaped battery via the pinned pluc, 10 original accepts, 24 original rejects, 30 MATCH + 4 disclosed DIFFs (create-valid-ix-30 and the three valid spend rows), 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-012-cardano-foundation-template-crowdfund-sc.log)
+- Wave 3d-2: the campaign id is `blake2b256` over `PlutusV3.serialise` of each input's out-ref Data -- exact at every index, so first-input index 30 matches. The spending endpoint stays unstated (no integer indexing into ledger vectors, no closure fold over redeemer index lists).
+- battery: 34-row original-shaped battery via the pinned pluc, 10 original accepts, 24 original rejects, 31 MATCH + 3 disclosed DIFFs (the three valid spend rows: donate, withdraw, reclaim), 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-012-cardano-foundation-template-crowdfund-sc.log)
 
 ## pascard
 

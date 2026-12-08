@@ -34,9 +34,10 @@
 
 ## karda
 
+- Wave 3d-3 (PARTIAL, 2026-12-09): `karda check` exit 0; `karda compile` exit 0 at default and -O1; 77-row original-shaped battery, 28 original accepts, 49 original rejects, 74 MATCH + 3 disclosed DIFFs (extra-field rows, fail-closed), default and -O1 agree under the pinned pluc (r36-batteries/CU-127-muesliswap-order-book-contracts.log); FullMatch and CancelOrder both stated.
+
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 21-row, 7 original accepts, 14 original rejects, 15 MATCH + 6 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-127-muesliswap-order-book-contracts.log).
 
 ## cardalog
 

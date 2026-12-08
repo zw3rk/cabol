@@ -28,10 +28,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2826 line 88, column 39-line 88, column 49: unknown datum key `initiator`: the declared datum type SwapDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the refrozen Wave 3d-3 continuation 2 compiler
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 46-row, 14 original accepts, 32 original rejects, 46 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-097-mesh-swap.log). Rows: 46 tested. Example accept row acc-swap-paid-in-two-outputs; example reject row rej-swap-receive-names-descending.
 
 ## pascard
 

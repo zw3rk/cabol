@@ -7,7 +7,7 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Cardano Foundation price bet (Scalus, PricebetValidator.scala) on the
@@ -21,25 +21,25 @@
 / STRICTLY (FAM-2); the battery probes only the malformed shapes whose source
 / verdict is certain (bare Int datum, no datum, unknown redeemer tag, Win
 / without its index, bare Int redeemer).
-/ Join (scala:60-99): no player yet; exactly one own-script input; exactly one
-/ output at the input's full address; its lovelace exactly twice the input's;
-/ an inline new datum with a player, signed by that player, same owner and
-/ deadline and an exchange rate equal by cross-multiplication.
+/ Join (scala:60-99): no player yet; the spent input is the input at the
+/ ScriptInfo out-ref (tx.spent, exactly the source's findOwnInputOrFail);
+/ exactly one output at the input's full address; its lovelace exactly twice
+/ the input's; an inline new datum with a player, signed by that player, same
+/ owner and deadline and an exchange rate equal by cross-multiplication.
 / Win (scala:101-145): a player is set and signs; the validity range does not
 / lie entirely after the deadline (~(tx.valid.from > deadline)); the oracle is
-/ the reference input at the oracle script hash that holds the beacon token
-/ exactly once (the unique such input), and the redeemer index names its
-/ position (a prefix sum of ones at the unique index); its inline datum is an
-/ OracleState whose timestamp the validity range starts strictly after
-/ (tx.valid.from >) and whose rate beats the bet rate by cross-multiplication.
+/ the reference input the redeemer index names (positional index
+/ tx.ref.datum @ ri, scala:111; out of range or negative fails): it is at the
+/ oracle script credential, holds the beacon exactly once (valueOf = 1), carries
+/ an inline OracleState whose timestamp the validity range starts strictly
+/ after (tx.valid.from >) and whose rate beats the bet rate by
+/ cross-multiplication.
 / Timeout (scala:147-152): the owner signs and the validity range starts
 / strictly after the deadline.
-/ Fail-closed corners: the source finds its own input by out-ref, the artifact
-/ requires exactly one own-script input on Join; the source names the oracle by
-/ the redeemer index only, the artifact requires exactly one reference input
-/ that carries both the oracle script credential and the beacon.
-/ Claim: PARTIAL (64-row battery: 18 original accepts, 46 original
-/ rejects, 62 MATCH + 2 disclosed DIFFs, default and -O1 agree).
+/ Claim: FAITHFUL (64-row battery: 18 original accepts, 46 original rejects,
+/ 64 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc);
+/ the two-beacon-oracle row win-valid-two-beacon-oracles is decided by the
+/ index like the source.
 imports:`PlutusV3;
 oracleHash: 0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a;
 beacon: 0x4f5241434c45;
@@ -54,12 +54,17 @@ Action: PlutusV3.variant[`Join`Win`Timeout ! (
           PlutusV3.constr[1; `oracleOut ! ,`int];
           PlutusV3.constr[2; ()!()])];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+/ The spent input is the input whose out-ref is the ScriptInfo's spent
+/ out-ref (tx.spent, PricebetValidator.scala:56): sidx is always unique on
+/ ledger-valid transactions because out-refs are unique, exactly the source's
+/ findOwnInputOrFail. A second input at the same script does not disturb the
+/ Join doubling (row join-two-own-inputs).
 bet: {[tx;d;act;own]
-  iidx: & tx.in.script = own;
+  sidx: & (tx.in.ref ~ tx.spent);
   $[act.tag ~ `Join;
     $[d.player.tag ~ `None;
-      $[1 = #iidx;
-        [ ii: *iidx;
+      $[1 = #sidx;
+        [ ii: *sidx;
           oidx: & tx.out.addr = tx.in.addr @ ii;
           $[1 = #oidx;
             [ oi: *oidx;
@@ -76,16 +81,14 @@ bet: {[tx;d;act;own]
       0b];
     $[act.tag ~ `Win;
       $[d.player.tag ~ `Some;
-        [ ridx: & (tx.ref.script = oracleHash) * ((tx.ref.asset . (oracleHash;beacon)) = 1);
-          $[1 = #ridx;
-            [ ri: *ridx;
-              od: Oracle $ tx.ref.datum @ ri;
-              hasSig[tx;d.player.pkh]
-                & ~(tx.valid.from > d.deadline)
-                & (((+\ 1 + 0 * tx.ref.lovelace) @ ri) = act.oracleOut + 1)
-                & (tx.valid.from > od.timestamp)
-                & ((od.rate.num * d.rate.den) > (d.rate.num * od.rate.den)) ];
-            0b] ];
+        [ ri: act.oracleOut;
+          od: Oracle $ tx.ref.datum @ ri;
+          hasSig[tx;d.player.pkh]
+            & ~(tx.valid.from > d.deadline)
+            & ((tx.ref.script @ ri) = oracleHash)
+            & ((PlutusV3.valueOf[tx.ref.val @ ri; oracleHash; beacon]) = 1)
+            & (tx.valid.from > od.timestamp)
+            & ((od.rate.num * d.rate.den) > (d.rate.num * od.rate.den)) ];
         0b];
       hasSig[tx;d.owner] & (tx.valid.from > d.deadline)]]};
 validator: PlutusV3.spending[Bet; Action; bet];

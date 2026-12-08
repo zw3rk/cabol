@@ -10,22 +10,23 @@
 / lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[`unit; `unit; pk] with
+/ ROUTE (Wave 3d-3, open-world surface): PlutusV3.spending[`data; `data; pk] with
 / the 0xaa deployment key as an instance literal (one artifact per key, the same
 / per-instance property the source gets from typedValidator pk). The decision is
 / the source's own: txSignedBy over the deployment key (PubKey.hs:39) -- one
-/ masked membership fold over tx.sigs. The open-world surface decodes the `unit
-/ datum and redeemer STRICTLY (Constr 0 with no fields, FAM-2 family decoding
-/ rule); non-spending purposes fail the spending ScriptInfo decode.
+/ masked membership fold over tx.sigs. Datum and redeemer are `data decoded
+/ and gated on PlutusV3.unConstrTag = 0 (Constr 0 with any fields), matching
+/ the source's index-only () decoder (TH.hs:88-101); non-spending purposes fail
+/ the spending ScriptInfo decode.
 / The source module's wallet-side client code (pubKeyContract,
 / awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain
 / representation.
-/ Claim: PARTIAL (20-row battery: 8 original accepts, 12 original rejects,
-/ 15 MATCH + 5 disclosed DIFFs, default and -O1 agree). The 5 DIFFs are
-/ fail-closed: the source's index-only () decode accepts extra-field Constr 0
-/ datums/redeemers (TH.hs:88-101) while the strict `unit decode rejects them.
+/ Claim: FAITHFUL (20-row battery: 8 original accepts, 12 original rejects,
+/ 20 MATCH + 0 disclosed DIFFs, default and -O1 agree). Extra-field datum
+/ classes Constr 0 [I], Constr 0 [I, I] and Constr 0 [List] match the source
+/ verdicts.
 imports:`PlutusV3;
 owner: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
-pk: {[tx;d;r;own] (tx.sigs ? owner) < #tx.sigs};
-validator: PlutusV3.spending[`unit; `unit; pk];
+pk: {[tx;d;r;own] ((PlutusV3.unConstrTag[d]) = 0) & ((PlutusV3.unConstrTag[r]) = 0) & ((tx.sigs ? owner) < #tx.sigs)};
+validator: PlutusV3.spending[`data; `data; pk];
 PlutusV3.export[`validator; validator];

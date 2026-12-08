@@ -28,8 +28,10 @@
 
 ## karda
 
-- command: `karda compile <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 1 at default and -O1 with a located KARD-E1010 refusal and no artifact; the unit is a RECORDED GAP.
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`, one compile per deployment sidecar), executed via the frozen w3d3c2 karda exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 15-row, 6 original accepts, 9 original rejects, 15 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-144-plutus-apps-use-case-multisig.log). Rows: 15 tested. Example accept row dup-acc-s1-only-counts-two-positions; example reject row rej-nonunit-redeemer.
+- Deployment sidecars: r36-batteries/CU-144.params.json (2-of-[A,B,C]), CU-144-dup.params.json ([A,A,B], min 2), CU-144-m0.params.json (min 0).
 
 ## pascard
 

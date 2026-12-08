@@ -28,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 106, column 5-line 106, column 29: unknown function `VestingClaimFeeAndOracle`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen w3d3c2 karda exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 continuation 2 battery: 44-row, 19 original accepts, 25 original rejects, 44 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-117-vesting-permissioned-oracle.log). Rows: 44 tested. Example accept row claim-honest; example reject row claim-nofee.
 
 ## pascard
 

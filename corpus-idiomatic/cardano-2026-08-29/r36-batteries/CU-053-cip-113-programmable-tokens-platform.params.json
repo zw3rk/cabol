@@ -1,0 +1,12 @@
+{
+ "params": [
+  {
+   "name": "utxoRef",
+   "data": "d8799f5820aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00ff"
+  },
+  {
+   "name": "managerPkh",
+   "data": "581c22222222222222222222222222222222222222222222222222222222"
+  }
+ ]
+}

@@ -28,10 +28,12 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 123, column 5-line 123, column 30: unknown function `UpdateRotatesProxyPointer`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3d-3 (FAITHFUL, 2026-12-09): `karda check` exit 0; `karda compile --params` exit 0 at default and -O1. Battery r36-batteries/CU-037 (params sidecar r36-batteries/CU-037-cardano-foundation-template-upgradable-p.params.json): 102 rows, 33 original accepts, 69 original rejects, all 102 MATCH with 0 disclosed DIFFs at default and -O1 under the pinned pluc, covering INIT, MINT, UPDATE and SPEND (each accept path and each guard leg flipped alone), the state-token name derivation, first-match output and reference-input scans, withdrawal credential kinds, malformed datums and redeemers, and the non-spending/non-minting purposes (r36-batteries/CU-037-cardano-foundation-template-upgradable-p.log).
+
+- (retired form, superseded w3d3) command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- (retired form, superseded w3d3) exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- (retired form, superseded w3d3) mechanical state: refused-located-gap
+- (retired form, superseded w3d3) diagnostic: KARD-E2905 line 123, column 5-line 123, column 30: unknown function `UpdateRotatesProxyPointer`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
 
 ## pascard
 

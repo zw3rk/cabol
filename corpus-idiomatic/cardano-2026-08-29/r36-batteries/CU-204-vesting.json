@@ -1,18 +1,249 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0204",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "fbae6f3e668fc72f1b62abfeae17e0177a7e192c",
     "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
-    "note": "converted form refuses instead of shipping the guard-free path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "vesting/contracts/vesting.hl",
     "repo": "lley154/helios-examples",
     "sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992"
   },
-  "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-204-vesting"
+  "reason": "Wave 3d-3 open-world re-expression: PlutusV3.spending[`data; `data; vesting] reading the Helios list-encoded struct datum Datum{creator, beneficiary, deadline} (vesting.hl:3-7) as a Data list (PlutusV3.unList) re-wrapped as a Constr 0 field list and decoded by the record codec (bytes, bytes, int), t",
+  "rows": [
+    {
+      "name": "acc-cancel-before-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: now < datum.deadline and the creator signed (vesting.hl:21-24)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source accepts: now < datum.deadline and the creator signed (vesting.hl:21-24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-cancel-extra-signer",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: is_signed_by only needs the creator among the signatories (vesting.hl:24)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source accepts: is_signed_by only needs the creator among the signatories (vesting.hl:24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-cancel-last-tick-before",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: now == deadline - 1 is still before the deadline (vesting.hl:21)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999999)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source accepts: now == deadline - 1 is still before the deadline (vesting.hl:21); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-claim-after-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: now > datum.deadline and the beneficiary signed (vesting.hl:28-31)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source accepts: now > datum.deadline and the beneficiary signed (vesting.hl:28-31); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-claim-far-after",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: any now past the deadline passes the Claim time check (vesting.hl:28)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800010000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source accepts: any now past the deadline passes the Claim time check (vesting.hl:28); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: now == deadline fails now < datum.deadline (vesting.hl:21)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: now == deadline fails now < datum.deadline (vesting.hl:21); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-after-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: now past the deadline fails now < datum.deadline (vesting.hl:21)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000005)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: now past the deadline fails now < datum.deadline (vesting.hl:21); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no signature, tx.is_signed_by(datum.creator) is False (vesting.hl:24)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: no signature, tx.is_signed_by(datum.creator) is False (vesting.hl:24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-beneficiary-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Cancel needs the creator, the beneficiary key does not satisfy tx.is_signed_by(datum.creator) (vesting.hl:24)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: Cancel needs the creator, the beneficiary key does not satisfy tx.is_signed_by(datum.creator) (vesting.hl:24); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-claim-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: now == deadline fails now > datum.deadline (vesting.hl:28)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: now == deadline fails now > datum.deadline (vesting.hl:28); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-claim-before-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: now before the deadline fails now > datum.deadline (vesting.hl:28)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: now before the deadline fails now > datum.deadline (vesting.hl:28); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-claim-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no signature, tx.is_signed_by(datum.beneficiary) is False (vesting.hl:31)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: no signature, tx.is_signed_by(datum.beneficiary) is False (vesting.hl:31); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-claim-creator-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Claim needs the beneficiary, the creator key does not satisfy tx.is_signed_by(datum.beneficiary) (vesting.hl:31)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: Claim needs the beneficiary, the creator key does not satisfy tx.is_signed_by(datum.beneficiary) (vesting.hl:31); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-unbounded-lower-cancel",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-unbounded-lower-claim",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))",
+      "encoder": "source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-cancel-short-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a two-field datum list has no deadline field to read (source lines 6 and 21 of vesting.hl)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242)])])])]))",
+      "encoder": "source rejects: a two-field datum list has no deadline field to read (source lines 6 and 21 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-deadline-not-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a byte-string deadline field fails the Time decode (source line 6 of vesting.hl)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (B #6c617465)])])])]))",
+      "encoder": "source rejects: a byte-string deadline field fails the Time decode (source line 6 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a spend without a datum leaves main no datum argument (source line 14 of vesting.hl)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a spend without a datum leaves main no datum argument (source line 14 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)"
+    },
+    {
+      "name": "rej-minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 14 of vesting.hl)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "encoder": "source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 14 of vesting.hl); def: struct Datum { creator: PubKeyHash beneficiary: PubKeyHash deadline: Time } and enum Redeemer { Cancel Claim } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (vesting.hl:3-14)",
+      "purpose": "minting"
+    }
+  ],
+  "unit": "CU-204-vesting",
+  "purpose": "spending",
+  "wire": {
+    "cite": "vesting.hl:3-7",
+    "shapes": [
+      {
+        "tag": "List",
+        "fields": []
+      }
+    ]
+  },
+  "expect_compiles": true
 }

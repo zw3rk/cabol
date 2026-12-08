@@ -1,14 +1,88 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-144-plutus-apps-use-case-multisig.log
 unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
-oracle: {"blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "Wave 3a live refusal: counting configured signatories held in a datum list needs a fold over a datum list, which the open-world surface refuses (ledger column vectors only); MultiSig.hs:62-65.", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1010 line 24, column 28: `f' xs` needs a unary lambda and a ledger vector
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1010 line 24, column 28: `f' xs` needs a unary lambda and a ledger vector
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-144.params.json
+compile default exit=0
+  diag: 39 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 70 backend warnings [BE-UPLC-STRUCT-W]
+row acc-2of3-s1s2  expect=accept artifact=accept
+  why: source: present=2 >= minNum 2 (MultiSig.hs:64-65); artifact membership sum reads 2
+  arg-sha: 8355893fba759ce39aa0bcaa8b42bba28a41ee071e7f05487eb7d7f0912f8aaa
+  default=accept o1=accept OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row acc-2of3-s2s3-plus-foreign  expect=accept artifact=accept
+  why: source: present=2 (foreign signer ignored by the txSignedBy filter, MultiSig.hs:64); artifact sum reads 2
+  arg-sha: 48ff56f0b47f13cbe40b5cc4ef171c01dcb0660151bdb461fef1b7dbefd5a56f
+  default=accept o1=accept OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row acc-3of3  expect=accept artifact=accept
+  why: source: present=3 >= 2 (MultiSig.hs:65); artifact membership sum reads 3
+  arg-sha: 3dfbb6e44647c5ab793b9c098bda869f649c6376fc884b12eebf925d3566c80f
+  default=accept o1=accept OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-1of3  expect=reject artifact=reject
+  why: source: present=1 < 2, traceIfFalse fires (MultiSig.hs:65); artifact sum reads 1
+  arg-sha: 6b50a5ff3e49d40e390b0518b1b2cafb540f0a7e65fe3c68140f74658368a515
+  default=reject o1=reject OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-1of3-duplicated-signatory-entry  expect=reject artifact=reject
+  why: source: txSignedBy membership: A twice in signatories still counts the s1 position once (MultiSig.hs:64); artifact sum reads 1
+  arg-sha: 6839044f6d9351efb400ca978fc43d24c903fd2a8caee49dd960cb339f3fb770
+  default=reject o1=reject OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-foreign-only  expect=reject artifact=reject
+  why: source: present=0, no configured signatory signs (MultiSig.hs:64-65); artifact sum reads 0
+  arg-sha: 3db1d827745c8b75d24b33513b02fb585ad44a032de2c99a1ade5ac71e7611e8
+  default=reject o1=reject OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-unsigned  expect=reject artifact=reject
+  why: source: present=0 < 2 (MultiSig.hs:65); artifact sum reads 0
+  arg-sha: 67b6b0518dd34ff575b3864abf92a16b0e5cc22954d24e86ea7e7d5dcd9663da
+  default=reject o1=reject OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-nonunit-datum  expect=reject artifact=reject
+  why: source: () datum decode fails on Constr 0 [I 1] (MultiSig.hs:69, typed wrapper MultiSig.hs:71-76); artifact Unit datum codec rejects it
+  arg-sha: 5c8e26f6b83c000cfc25b3b3a5e6141e5d7d5f52eaaceea5edfcfd2c27ea2e81
+  default=reject o1=reject OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: source: spending typed validator only (MultiSig.hs:71-76), a minting invocation never reaches validate; artifact spending combinator refuses the minting ScriptInfo
+  arg-sha: 189ddbd72ba6dd3affc32b126f28b68eb18fe49056b6178fd8e749e4232c541b
+  default=reject o1=reject OK
+  encode: minting ScriptInfo (unit redeemer) against the spending-only artifact; the source body is a spending typed validator only, MultiSig.hs:71-76; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row rej-nonunit-redeemer  expect=reject artifact=reject
+  why: source: V2 () redeemer decode rejects I 5 (MultiSig.hs:68); artifact Unit redeemer codec rejects it
+  arg-sha: 8a468cc908204bb9b7088d972134d81332c1a3c1db25aef09cd60e969b220ce3
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row dup-acc-s1-only-counts-two-positions  expect=accept artifact=accept
+  why: source accepts under the duplicated-signatories instance [A,A,B]: A signing counts both A positions, present=2 >= 2 (MultiSig.hs:64-65); artifact per-position sum reads 2
+  arg-sha: 6b50a5ff3e49d40e390b0518b1b2cafb540f0a7e65fe3c68140f74658368a515
+  default=accept o1=accept OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row dup-rej-B-only  expect=reject artifact=reject
+  why: source: present=1 < 2 under [A,A,B] (MultiSig.hs:64-65); artifact sum reads 1
+  arg-sha: 66827bf85be9c102060ce1e303077a337500e69ef3070866fb8adf3902ee2e57
+  default=reject o1=reject OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row dup-acc-A-and-B  expect=accept artifact=accept
+  why: source: present=3 under [A,A,B] (MultiSig.hs:64); artifact per-position sum reads 3 >= 2
+  arg-sha: 8355893fba759ce39aa0bcaa8b42bba28a41ee071e7f05487eb7d7f0912f8aaa
+  default=accept o1=accept OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row m0-acc-unsigned  expect=accept artifact=accept
+  why: source accepts under the zero-threshold instance (present 0 >= 0, MultiSig.hs:65); artifact with minNum 0 accepts
+  arg-sha: 67b6b0518dd34ff575b3864abf92a16b0e5cc22954d24e86ea7e7d5dcd9663da
+  default=accept o1=accept OK
+  encode: MultiSig validate counts the configured signatories whose key hash signs the transaction, MultiSig.hs:62-65; unit datum and unit redeemer ascription MultiSig.hs:67-69; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+row m0-rej-mint-twin  expect=reject artifact=reject
+  why: source: spending typed validator only (MultiSig.hs:71-76); artifact spending combinator refuses the minting ScriptInfo
+  arg-sha: 198b6d3337e94c6918510a98ed978f7a792d2abe10f2a94c8ec2714b70735aba
+  default=reject o1=reject OK
+  encode: minting ScriptInfo (unit redeemer) against the spending-only artifact; the source body is a spending typed validator only, MultiSig.hs:71-76; def: Scripts ValidatorTypes MultiSig typed validator with DatumType () unit datum (MultiSig.hs:67-69)
+rows_tested=15 accepts_matched=6 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED

@@ -1,18 +1,781 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-030-cardano-foundation-template-simple-trans",
   "corpus_row": "CC-0030",
-  "expect_compiles": false,
+  "claim": "FAITHFUL",
+  "reason": "51/51 MATCH default and -O1 (13 acc/38 rej, 0 disclosed DIFFs); every source leg rendered (owner/recipient signature, positive amount, single own input, at most one own output, Deposit balance+amount, Withdraw whole/partial/over, inline output datum unchanged)",
+  "purpose": "spending",
+  "expect_compiles": true,
+  "wire": {
+    "cite": "SimpleTransferValidator.scala:12-16",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    ]
+  },
   "oracle": {
-    "blob_sha": "bb52ca7682920c23e70b0c31764e24d8787c86b0",
-    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "converted form refuses instead of shipping a guard-free path: the Value-amount legs of the Deposit/Withdraw arms (SimpleTransferValidator.scala:63-98) are inexpressible on the open-world surface",
-    "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala",
     "repo": "cardano-foundation/cardano-templates",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala",
+    "blob_sha": "bb52ca7682920c23e70b0c31764e24d8787c86b0",
     "sha256": "69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc"
   },
-  "reason": "open-world re-expression refuses at the honest guard ContinuingOutputConservesBalance with a located KARD-E1011; the redeemer Value amount has no fold, lookup or arithmetic and no whole-Value column exists; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1011.*unbound name",
-  "rows": [],
-  "unit": "CU-030-cardano-foundation-template-simple-trans"
+  "rows": [
+    {
+      "name": "acc-deposit-ada",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: owner signs (:65), amount positive (:66), one contract output (:68-71) holding balance+amount (5+1=6 ada, :73-76) with the spent datum inline (:77-78)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-deposit-unrelated-io",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], Constr 0 [Constr 0 [B #3131313131313131313131313131313131313131313131313131313131313131, I 2], Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: only own-credential inputs/outputs count (:52-53); an unrelated key input and key output beside the contract ones",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-deposit-token-with-ada",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 1)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 1)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: ada and a native token added, per-asset value equality (:73-76)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-deposit-token-to-token-balance",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 4)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 1)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: token added to a balance already holding it (balance + amount, :73-76)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-deposit-staked-contract-output",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: contract outputs are found by payment credential only (:53); the output carries a staking credential",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-deposit-owner-among-signers",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: isSignedBy is membership (:65)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-deposit-foreign-script-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], Constr 0 [Constr 0 [B #3131313131313131313131313131313131313131313131313131313131313131, I 6], Constr 0 [Constr 0 [Constr 1 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: an input at another script is not an own input (:52, :57)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-recipient-signs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Deposit must be signed by the owner (:65)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-unsigned",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: no signature (:65)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-zero-amount",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map []], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: amount.isPositive needs a non-empty value (:66)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-negative-amount",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I -1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: negative amount, isPositive fails (:66 Negative amount)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-zero-token-entry",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 0)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: isPositive needs every quantity above zero, the token entry is 0 (:66)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-output-one-short",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5999999)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: output 5999999 != balance+amount 6000000 (:73-76)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-output-one-over",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000001)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Value === is equality, not a lower bound (:73-76)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-token-missing-from-output",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 1)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: the deposited token is missing from the output value (:73-76)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-output-extra-foreign-token",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #06060606060606060606060606060606060606060606060606060606, Map [(B #7a7a7a, I 1)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: output keeps an extra foreign token, value differs (:73-76)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-no-contract-output",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Deposit needs exactly one own output (:68-71)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-two-contract-outputs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: at most one own output (:58-61)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-output-datum-changed",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: output datum differs from OutputDatum(datumData) (:77-78 Output datum changed)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-output-no-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: output has no datum (:77-78)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-output-datum-hash",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: output carries a datum hash, not an inline datum (:77-78)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-second-own-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], Constr 0 [Constr 0 [B #3131313131313131313131313131313131313131313131313131313131313131, I 5], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: exactly one own input (:57 Contract should have exactly one own input)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-own-input-missing",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3131313131313131313131313131313131313131313131313131313131313131, I 2], Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: findOwnInputOrFail fails when the spent out-ref is not among the inputs (:50)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Deposit arm owner-signs, positive amount, one output balance+amount (SimpleTransferValidator.scala:65-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-deposit-no-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 1 []]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: ScriptInfo carries no datum, getOrFail('Datum not found') (:48)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)"
+    },
+    {
+      "name": "rej-deposit-datum-one-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Parties has two fields; a one-field datum fails .to[Parties] (:49, :12-16)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field; SimpleTransferValidator.scala:12-16"
+    },
+    {
+      "name": "acc-withdraw-half",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: recipient signs (:80), positive amount (:81), withdraw 500 of 1000 leaves one output 500 with the datum (:85-97)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-withdraw-everything",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: withdraw === balance and no contract output (:82-84)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-withdraw-ada-keeps-token",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: withdraw 1 ada from (5 ada, 3 tok), remainder (4 ada, 3 tok) (:92-95)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-withdraw-token-unit",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 2)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 1)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: withdraw 1 token of 3, remainder (5 ada, 2 tok) (:92-95)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-withdraw-whole-multi-asset",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: withdraw === balance over a multi-asset value, no contract output (:82-84)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "acc-withdraw-recipient-among-signers",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "karda: accept: isSignedBy is membership (:80)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-owner-signs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Withdraw must be signed by the recipient (:80)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-unsigned",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: no signature (:80)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-negative-amount",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 2000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I -1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: negative withdraw, isPositive fails (:81)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-zero-amount",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map []], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: empty withdraw is not positive (:81)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-more-than-balance",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 1500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: 1500 > 500, balance-withdraw not positive (:85), falls to fail (:98 Withdraw exceeds balance)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-token-not-held",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 1)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: withdrawing a token the balance does not hold, balance-withdraw has a negative entry (:85, :98)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-all-but-output-remains",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: withdraw === balance requires contractOutputs.isEmpty (:84)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-partial-without-output",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: a partial withdraw needs exactly one own output (:87-90)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-remainder-one-short",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 499)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: remainder 499 != 500 (:92-95 Contract balance is incorrect)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-remainder-one-over",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 501)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: remainder 501 != 500, equality not a bound (:92-95)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-remainder-drops-token",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #05050505050505050505050505050505050505050505050505050505, Map [(B #746f6b, I 3)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 1000000)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: remainder drops the token (:92-95 per-asset equality)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-remainder-datum-changed",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: remainder datum differs from the spent datum (:96-97)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-remainder-no-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: remainder output has no datum (:96-97)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-two-contract-outputs",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: at most one own output (:58-61)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-second-own-input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], Constr 0 [Constr 0 [B #3131313131313131313131313131313131313131313131313131313131313131, I 5], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: exactly one own input (:57)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); Withdraw arm recipient-signs, whole-or-part payout (SimpleTransferValidator.scala:80-98)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-withdraw-no-datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Map [(B #, Map [(B #, I 500)])]], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 1 []]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: ScriptInfo carries no datum (:48)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); datum decode Parties (SimpleTransferValidator.scala:48-49)"
+    },
+    {
+      "name": "rej-redeemer-integer",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: redeemer.to[Action] fails on a bare integer (:63)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeemer-third-constructor",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Action has two cases, tag 2 is 'Invalid tag' (:19-21)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeemer-payloadless-deposit",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Deposit carries a Value payload; the payload-less Constr 0 [] the retired form accepted fails Action decode (:20)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeemer-payloadless-withdraw",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #30303030303030303030303030303030303030303030303030303030], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 2 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "karda: reject: Withdraw carries a Value payload; Constr 1 [] fails Action decode (:21)",
+      "encoder": "Parties{owner, recipient} = Constr 0 [B,B], SimpleTransferValidator.scala:12-16; Action Deposit = Constr 0 [Value] / Withdraw = Constr 1 [Value], SimpleTransferValidator.scala:19-21; spend dispatch SimpleTransferValidator.scala:63-98; def: case class Parties(owner: PubKeyHash, recipient: PubKeyHash) derives ToData, FromData, enum Action Deposit/Withdraw derives ToData, FromData (SimpleTransferValidator.scala:12-21); redeemer decode Action (SimpleTransferValidator.scala:63)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B"
+        ]
+      }
+    }
+  ],
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.karda"
 }

@@ -1,14 +1,253 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-205-donation.log
 unit: CU-205-donation  corpus-row: CC-0205
-oracle: {"blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "converted form refuses instead of shipping the payment-free admin-signature path (dropped exact-payment legs, donation.hl:63-73)", "path": "donation/contracts/donation.hl", "repo": "lley154/helios-examples", "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 109, column 32: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 109, column 32: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from donation.hl main (49-80) and the Helios outputs_sent_to/head/Value == semantics", "path": "donation/contracts/donation.hl", "repo": "lley154/helios-examples", "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 253 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 429 backend warnings [BE-UPLC-STRUCT-W]
+row acc-spend-10-ada-order  expect=accept artifact=accept
+  why: source accepts: accept: order 10000000: donation 1000000 (10%, not below minAda), merchant 9000000; admin signed; both head outputs exactly their lovelace (DN1-DN3, donation.hl:63-65)
+  arg-sha: e68a0a10a08628afddefa86efee1973f0164b76c88cbb7ebd635b326e1d1683e
+  default=accept o1=accept OK
+  encode: source accepts: accept: order 10000000: donation 1000000 (10%, not below minAda), merchant 9000000; admin signed; both head outputs exactly their lovelace (DN1-DN3, donation.hl:63-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-50-ada-order  expect=accept artifact=accept
+  why: source accepts: accept: order 50000000: donation 5000000, merchant 45000000 (donation.hl:39-47,57-59)
+  arg-sha: aba3a6ba8e0725aa7dcf753ba942463ba91463cfad6243daf6833f43b72d9514
+  default=accept o1=accept OK
+  encode: source accepts: accept: order 50000000: donation 5000000, merchant 45000000 (donation.hl:39-47,57-59); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-small-order-min-donation  expect=accept artifact=accept
+  why: source accepts: accept: order 5000000: 10% is 500000 < minAda so the donation is 1000000 and the merchant 4000000 (donation.hl:40-46)
+  arg-sha: 38f7642f0de0b1bb1ab6c7a8a8f0438223d860cf8c4c2db20c486b8ea54ef12f
+  default=accept o1=accept OK
+  encode: source accepts: accept: order 5000000: 10% is 500000 < minAda so the donation is 1000000 and the merchant 4000000 (donation.hl:40-46); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-order-exactly-at-min  expect=accept artifact=accept
+  why: source accepts: accept: order 9999999: 10% = 999999 (integer division) < minAda so donation 1000000, merchant 8999999 (donation.hl:40-46)
+  arg-sha: e9b4695879265c6aa27a5146c72ab59717f733f88b1793023a83764877ffa897
+  default=accept o1=accept OK
+  encode: source accepts: accept: order 9999999: 10% = 999999 (integer division) < minAda so donation 1000000, merchant 8999999 (donation.hl:40-46); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-order-just-above-min  expect=accept artifact=accept
+  why: source accepts: accept: order 10000010: 10% = 1000001 >= minAda so donation 1000001, merchant 9000009 (donation.hl:40-46)
+  arg-sha: 124a16284cccc474cd6578ce04449721ca1cfc417b38c5a8cd4e34150e5f1cee
+  default=accept o1=accept OK
+  encode: source accepts: accept: order 10000010: 10% = 1000001 >= minAda so donation 1000001, merchant 9000009 (donation.hl:40-46); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-order-rounds-down  expect=accept artifact=accept
+  why: source accepts: accept: order 12345678: 10% = 1234567 (integer division), merchant 11111111 (donation.hl:40)
+  arg-sha: c1b3322cf2d35d156f9f787bcf4987a03e4d11848bf1b495d8f96e102ed10aeb
+  default=accept o1=accept OK
+  encode: source accepts: accept: order 12345678: 10% = 1234567 (integer division), merchant 11111111 (donation.hl:40); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-output-order-swapped  expect=accept artifact=accept
+  why: source accepts: accept: outputs_sent_to filters by key, not by output position (donation.hl:60-61)
+  arg-sha: 2749fd8051b329a7c7187f1f1a78f7c5f524a79ef53c517dfb6bb21dd8fc31ac
+  default=accept o1=accept OK
+  encode: source accepts: accept: outputs_sent_to filters by key, not by output position (donation.hl:60-61); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-extra-change-output  expect=accept artifact=accept
+  why: source accepts: accept: other outputs are not inspected (donation.hl:60-65)
+  arg-sha: 1ab98a51073978562d04ffdb771c2fcc8d2eced34fe0354c7deed09a59c707ac
+  default=accept o1=accept OK
+  encode: source accepts: accept: other outputs are not inspected (donation.hl:60-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-extra-signers  expect=accept artifact=accept
+  why: source accepts: accept: is_signed_by only asks for the admin key among the signatories (donation.hl:63)
+  arg-sha: 57a8acb660806796155ce3d53c04cdc720bc547738dd15c4eb143ea0d1ef1fdc
+  default=accept o1=accept OK
+  encode: source accepts: accept: is_signed_by only asks for the admin key among the signatories (donation.hl:63); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-staking-parts-ignored  expect=accept artifact=accept
+  why: source accepts: accept: outputs_sent_to tests the pubkey credential only, a staking part is ignored (donation.hl:60-61)
+  arg-sha: 506228b4ae8db2f3fe7ba8b656e58d006688046ff45f2707cd709ae042a29aff
+  default=accept o1=accept OK
+  encode: source accepts: accept: outputs_sent_to tests the pubkey credential only, a staking part is ignored (donation.hl:60-61); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-second-merchant-output-ignored  expect=accept artifact=accept
+  why: source accepts: accept: only the HEAD merchant output is compared, a later one may carry anything (donation.hl:64)
+  arg-sha: 4a7bdebde1f0af064e26e6cc87840c7af05a051b86f8a5bd1232a6c46d25f3a7
+  default=accept o1=accept OK
+  encode: source accepts: accept: only the HEAD merchant output is compared, a later one may carry anything (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-datum-unread-fields  expect=accept artifact=accept
+  why: source accepts: accept: orderId and adaUsdPrce are never read, only orderAmount (donation.hl:5-6,55)
+  arg-sha: 4783b3ef6f62c7308179f994a49b08320a0eb6e7321265ff991b4ceb1f5a527c
+  default=accept o1=accept OK
+  encode: source accepts: accept: orderId and adaUsdPrce are never read, only orderAmount (donation.hl:5-6,55); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-no-admin-signature  expect=reject artifact=reject
+  why: source rejects: reject: DN1 is_signed_by(adminPkh) fails with no signatories (donation.hl:63)
+  arg-sha: 02740ba4ab20eabbff11bd84ffb07d5cbbbcf0a2cbc4e4be6f80d1fa33f55de2
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN1 is_signed_by(adminPkh) fails with no signatories (donation.hl:63); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-signs-not-admin  expect=reject artifact=reject
+  why: source rejects: reject: DN1 requires the admin key, the merchant's signature does not count (donation.hl:63)
+  arg-sha: a63eaa5c630e88d6ba36bae63e0c9f6557a6dc19b3614de09559ccd92a68cc18
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN1 requires the admin key, the merchant's signature does not count (donation.hl:63); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-short-by-one  expect=reject artifact=reject
+  why: source rejects: reject: DN2 head value 8999999 != 9000000 (donation.hl:64)
+  arg-sha: 5cdfb64be5caa20fbf500975db9f2f1851f8af6ff38a9ab0f610e42cb47464c4
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN2 head value 8999999 != 9000000 (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-over-by-one  expect=reject artifact=reject
+  why: source rejects: reject: DN2 Value == is exact, 9000001 != 9000000 (donation.hl:64)
+  arg-sha: d39f379a3a4b9f98e6a0ee3766cf24c61ccdcae18deee5b7b9cc3c715c1bba8e
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN2 Value == is exact, 9000001 != 9000000 (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-donor-short-by-one  expect=reject artifact=reject
+  why: source rejects: reject: DN3 head value 999999 != 1000000 (donation.hl:65)
+  arg-sha: ecdd2f71814a0cd3995154416fb79823aef70cef7a1afda37aab65165f4433a9
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN3 head value 999999 != 1000000 (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-donor-over-by-one  expect=reject artifact=reject
+  why: source rejects: reject: DN3 Value == is exact, 1000001 != 1000000 (donation.hl:65)
+  arg-sha: 138db3f670ba2713ed96f8ed666f967bc78fe8d2a0cb42948fec0e38f8363122
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN3 Value == is exact, 1000001 != 1000000 (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-output-carries-token  expect=reject artifact=reject
+  why: source rejects: reject: DN2 equality with Value::lovelace(9000000) fails when the output also holds a token (donation.hl:64)
+  arg-sha: 9e00aa83a65a9cd3b17e095dda0c45c9e8b85de7b1de6e0279c9deafd99f5573
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN2 equality with Value::lovelace(9000000) fails when the output also holds a token (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-donor-output-carries-token  expect=reject artifact=reject
+  why: source rejects: reject: DN3 equality with Value::lovelace(1000000) fails with an extra token (donation.hl:65)
+  arg-sha: 4e47b37e637301e60b5f56c3f765690d6b80fc75d04350813842ecdbc5716a87
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN3 equality with Value::lovelace(1000000) fails with an extra token (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-no-merchant-output  expect=reject artifact=reject
+  why: source rejects: reject: head of the empty merchant list fails (donation.hl:64)
+  arg-sha: 9a76bfeb4db6484a8e30944c91f1f68a32f87ad4a8bff0e98b235d44a2d1c319
+  default=reject o1=reject OK
+  encode: source rejects: reject: head of the empty merchant list fails (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-no-donor-output  expect=reject artifact=reject
+  why: source rejects: reject: head of the empty donor list fails (donation.hl:65)
+  arg-sha: 07674a7b75bb9cbebc2ac1615137381fef4e10947d37090711b554aad9b68308
+  default=reject o1=reject OK
+  encode: source rejects: reject: head of the empty donor list fails (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-no-outputs  expect=reject artifact=reject
+  why: source rejects: reject: both heads are missing (donation.hl:64-65)
+  arg-sha: 250231d3c83229b7c5d63077afd115218a5ff5db8b38e2792552ec8599f8b744
+  default=reject o1=reject OK
+  encode: source rejects: reject: both heads are missing (donation.hl:64-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-head-wrong-second-right  expect=reject artifact=reject
+  why: source rejects: reject: head is the FIRST merchant output; a correct later one does not help (donation.hl:64)
+  arg-sha: 042ff9c0e9868bddc25a7c3786db7e76e34101e0030b219b3e5d324d2e01d7d6
+  default=reject o1=reject OK
+  encode: source rejects: reject: head is the FIRST merchant output; a correct later one does not help (donation.hl:64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-donor-head-wrong-second-right  expect=reject artifact=reject
+  why: source rejects: reject: head is the FIRST donor output (donation.hl:65)
+  arg-sha: ba4ecbc1445c66f56988e31d935880eb15ad42d85235f7279736619ef54005eb
+  default=reject o1=reject OK
+  encode: source rejects: reject: head is the FIRST donor output (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-hash-at-script-credential  expect=reject artifact=reject
+  why: source rejects: reject: an output whose SCRIPT credential has the merchant hash is not sent to the pubkey (donation.hl:60)
+  arg-sha: 1d0e08de9bf695a343846664b4dd0c92fa800170bc8398dc2aa3b819082c3511
+  default=reject o1=reject OK
+  encode: source rejects: reject: an output whose SCRIPT credential has the merchant hash is not sent to the pubkey (donation.hl:60); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-minimum-donation-not-applied  expect=reject artifact=reject
+  why: source rejects: reject: order 5000000 needs donation 1000000 (minAda floor), the raw 10% = 500000 is wrong for DN3 (donation.hl:40-46,65)
+  arg-sha: bd70c36848feba6f5a745e083a02d3ca046f08209b5a0da3e9023011a5ce7c42
+  default=reject o1=reject OK
+  encode: source rejects: reject: order 5000000 needs donation 1000000 (minAda floor), the raw 10% = 500000 is wrong for DN3 (donation.hl:40-46,65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-order-below-min-donation-merchant-negative  expect=reject artifact=reject
+  why: source rejects: reject: order 500000: donation 1000000 > order, merchant -500000; no output equals a negative lovelace value (donation.hl:40-46,59,64)
+  arg-sha: 7c14e585890cf707e4d3d3f2f42003b10caa84529ac2ac6bf79b5109ada82457
+  default=reject o1=reject OK
+  encode: source rejects: reject: order 500000: donation 1000000 > order, merchant -500000; no output equals a negative lovelace value (donation.hl:40-46,59,64); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-merchant-gets-donation-split-inverted  expect=reject artifact=reject
+  why: source rejects: reject: merchant 1000000 and donor 9000000 swaps the 90/10 split (donation.hl:57-59,64-65)
+  arg-sha: 57df3d11978031a88951e1f99b77b285f7af44e8404b8d71c1d1ccbf443b10b4
+  default=reject o1=reject OK
+  encode: source rejects: reject: merchant 1000000 and donor 9000000 swaps the 90/10 split (donation.hl:57-59,64-65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-datum-amount-not-integer  expect=reject artifact=reject
+  why: source rejects: reject: orderAmount is read as an Int (donation.hl:55)
+  arg-sha: c1558f041c9a4fc0eea8fc2075c189496c19f242fb517a6a1b0deea86e45b7af
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#74656e))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: source rejects: reject: orderAmount is read as an Int (donation.hl:55); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-spend-datum-empty-list  expect=reject artifact=reject
+  why: source rejects: reject: orderAmount is the head of the datum list and the list is empty (donation.hl:55)
+  arg-sha: c3181d7cb4f407fde304ab04fabb4b10ebcc2e5edd2640bffbfbaa89a41f5d33
+  default=reject o1=reject OK
+  encode: source rejects: reject: orderAmount is the head of the datum list and the list is empty (donation.hl:55); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-refund-honest  expect=accept artifact=accept
+  why: source accepts: accept: admin signed and the refund key's head output holds exactly lovelace(orderAmount) (DN4, DN5, donation.hl:68-73)
+  arg-sha: b32637bde5fa4629516502778611db4f4d2b1740ff39bdd55cb72aab3d8681b8
+  default=accept o1=accept OK
+  encode: source accepts: accept: admin signed and the refund key's head output holds exactly lovelace(orderAmount) (DN4, DN5, donation.hl:68-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-refund-other-amount  expect=accept artifact=accept
+  why: source accepts: accept: refund of a 3 ada order (donation.hl:69-73)
+  arg-sha: 66a1f9143a1040357cb42411f52917889100251fd75f9e2896ef662dea7d49dc
+  default=accept o1=accept OK
+  encode: source accepts: accept: refund of a 3 ada order (donation.hl:69-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-refund-extra-outputs  expect=accept artifact=accept
+  why: source accepts: accept: other outputs are not inspected (donation.hl:68-73)
+  arg-sha: 9409c1f640a395ede1159937059412fe9053d3352c6abc4501d03730feff9538
+  default=accept o1=accept OK
+  encode: source accepts: accept: other outputs are not inspected (donation.hl:68-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-refund-no-merchant-or-donor  expect=accept artifact=accept
+  why: source accepts: accept: Refund does not touch merchant or donor (donation.hl:68-73)
+  arg-sha: e796f2c1586e5c57e77583107dafef67a448b7bdb32140fb35a132b3c8154a60
+  default=accept o1=accept OK
+  encode: source accepts: accept: Refund does not touch merchant or donor (donation.hl:68-73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-refund-staking-part-ignored  expect=accept artifact=accept
+  why: source accepts: accept: outputs_sent_to ignores the staking part (donation.hl:70)
+  arg-sha: 0ad03c9a22c848da56dfed53479d5ce94b9b1d80f6275b462957ee35b96d41d6
+  default=accept o1=accept OK
+  encode: source accepts: accept: outputs_sent_to ignores the staking part (donation.hl:70); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-no-admin-signature  expect=reject artifact=reject
+  why: source rejects: reject: DN4 is_signed_by(adminPkh) fails (donation.hl:72)
+  arg-sha: 4125c7921406b255da181b4f06865c01eb1636fdbf38867333cc8e066038ef7a
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN4 is_signed_by(adminPkh) fails (donation.hl:72); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-refund-key-signs-not-admin  expect=reject artifact=reject
+  why: source rejects: reject: DN4 requires the admin key (donation.hl:72)
+  arg-sha: aa7d68240fc7b7d5b4bd463653da15898a94515185ca913c37c71b78d3ab6137
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN4 requires the admin key (donation.hl:72); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-short-by-one  expect=reject artifact=reject
+  why: source rejects: reject: DN5 9999999 != 10000000 (donation.hl:73)
+  arg-sha: 71ed9b08ffbec8c2e8140d19b090f56f3fd5d519bae88895fe243893dd966042
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN5 9999999 != 10000000 (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-over-by-one  expect=reject artifact=reject
+  why: source rejects: reject: DN5 Value == is exact, 10000001 != 10000000 (donation.hl:73)
+  arg-sha: b4a7b1cd2000aec2442a149659ce7ee4c7c603440f4cb01c0fc9c4cc091886a3
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN5 Value == is exact, 10000001 != 10000000 (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-output-carries-token  expect=reject artifact=reject
+  why: source rejects: reject: DN5 equality with Value::lovelace fails with an extra token (donation.hl:73)
+  arg-sha: acc36ef4ad58315fec8ad797f26bc4d6d0aec895daf2dccc9a4007c28436f067
+  default=reject o1=reject OK
+  encode: source rejects: reject: DN5 equality with Value::lovelace fails with an extra token (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-no-refund-output  expect=reject artifact=reject
+  why: source rejects: reject: head of the empty refund list fails (donation.hl:70,73)
+  arg-sha: e6973c340d1b0acc27d5092af91443f6653c8f8c54c5818758e5b82572c4e606
+  default=reject o1=reject OK
+  encode: source rejects: reject: head of the empty refund list fails (donation.hl:70,73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-head-wrong-second-right  expect=reject artifact=reject
+  why: source rejects: reject: head is the FIRST refund output (donation.hl:73)
+  arg-sha: f529a91eebf612238ab20d551b3ab0dbfc6e93da3ec0674fce0c5d08860732ad
+  default=reject o1=reject OK
+  encode: source rejects: reject: head is the FIRST refund output (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-hash-at-script-credential  expect=reject artifact=reject
+  why: source rejects: reject: a script credential with the refund hash is not sent to the pubkey (donation.hl:70)
+  arg-sha: e41556f4161e9ae1742009fe51b604ac30ebbd6e6fe75b9cb17b1ed6c72cf7f4
+  default=reject o1=reject OK
+  encode: source rejects: reject: a script credential with the refund hash is not sent to the pubkey (donation.hl:70); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-refund-pays-merchant-instead  expect=reject artifact=reject
+  why: source rejects: reject: the full order paid to the merchant satisfies neither DN5 nor sent_to(refundPkh) (donation.hl:70,73)
+  arg-sha: e6973c340d1b0acc27d5092af91443f6653c8f8c54c5818758e5b82572c4e606
+  default=reject o1=reject OK
+  encode: source rejects: reject: the full order paid to the merchant satisfies neither DN5 nor sent_to(refundPkh) (donation.hl:70,73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: source rejects: reject: a non-constr redeemer cannot be switched on (donation.hl:53)
+  arg-sha: 50623ecd72aa9d827aa5ec2647bb8147ad0fbb6a932e080842ff78e9e160adaf
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: source rejects: reject: a non-constr redeemer cannot be switched on (donation.hl:53); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-spend-second-donor-output-ignored  expect=accept artifact=accept
+  why: source accepts: accept: only the HEAD donor output is compared, a later one may carry anything (donation.hl:65)
+  arg-sha: 7fecc03c98a21238f575a2f12b5b376aa5b3cbe5346e93bd111da7bf5f198fa6
+  default=accept o1=accept OK
+  encode: source accepts: accept: only the HEAD donor output is compared, a later one may carry anything (donation.hl:65); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+row acc-refund-second-refund-output-ignored  expect=accept artifact=accept
+  why: source accepts: accept: only the HEAD refund output is compared, a later one may carry anything (donation.hl:73)
+  arg-sha: 475a969c0a9e5602fbe0f30e2cace022ba82289ec6a4e4b3f5b4760d6345e41b
+  default=accept o1=accept OK
+  encode: source accepts: accept: only the HEAD refund output is compared, a later one may carry anything (donation.hl:73); def: struct Datum { orderAmount: Int orderId: ByteArray adaUsdPrce: ByteArray } and enum Redeemer { Spend Refund } with func main(datum: Datum, redeemer: Redeemer, context: ScriptContext) (donation.hl:3-12,49)
+rows_tested=48 accepts_matched=19 rejects_matched=29
 
 RESULT: CLAIM-VERIFIED

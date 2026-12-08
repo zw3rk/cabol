@@ -28,9 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- command: `karda check <artifact>` (frozen exe karda_main.exe)
 - exit: 0
-- Wave 3a battery: 24-row, 12 original accepts, 12 original rejects, 15 MATCH + 9 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-212-pebble-two-party-escrow.log).
+- Wave 3d-3 battery: 51-row, 24 original accepts, 27 original rejects, 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-212-pebble-two-party-escrow.log); params sidecar r36-batteries/CU-212-pebble-two-party-escrow.params.json.
 
 ## pascard
 

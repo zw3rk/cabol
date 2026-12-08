@@ -7,52 +7,125 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ OpShin micropayment channel (micropayments.py) on the open-world surface:
-/ PlutusV3.spending[`data; Action; channel]. Like the source, the artifact
-/ ignores the ScriptInfo datum and decodes the PaymentChannel record from the
-/ spent output's inline datum (Channel $ tx.in.datum @ ii; Constr 0
-/ [balance_alice, pubkeyhash_alice, balance_bob, pubkeyhash_bob, nonce],
-/ micropayments.py:14-22). The redeemer is Micropayments = Constr 0 [payments]
-/ or TearDown = Constr 1 [] (micropayments.py:49-65). The datum and redeemer
-/ decode STRICTLY, which agrees with the source's check_integrity (constructor
-/ id, declared fields, no additional field; opshin std/integrity.py:8-18).
-/ TearDown (micropayments.py:85-107): Alice or Bob is a signatory; the outputs
-/ whose payment credential hash equals Alice's key (a key credential or a
-/ script credential, as credential_hash counts both) sum to at least
-/ balance_alice; the same for Bob, except that equal datum keys credit every
-/ payment to Alice (the source's elif) so Bob's balance must then be 0.
-/ Micropayments (micropayments.py:108-175) is NOT stated and fails closed
-/ (rejects): it folds a redeemer list of signed payments with running state
-/ (nonce, balances), rebuilds the datum from the fold and compares it, checks
-/ Ed25519 signatures over str(amount) + str(nonce), and compares every token of
-/ the input value with the continuation. The surface decodes a list field but
-/ offers no fold over it, no decimal-string rendering and no enumeration of a
-/ value's tokens.
-/ Every arm requires exactly one own-script input (the own out-ref is not
-/ exposed); a datum carried by hash (resolve_datum_unsafe through the datums
-/ map) and a ScriptInfo without a datum fail closed.
-/ Claim: PARTIAL (48-row battery: 19 original accepts, 29 original
-/ rejects, 40 MATCH + 8 disclosed DIFFs, default and -O1 agree).
+/ OpShin micropayment channel (micropayments.py:68-176) on the open-world
+/ surface: PlutusV3.spending[Action; channel]. The ScriptInfo datum is never read
+/ (as in the source): the spent input is found by its out ref (tx.spent) and its
+/ datum is resolved as resolve_datum_unsafe does (py:77), inline (tx.in.datum) or
+/ by hash through the transaction datums map (tx.datums @ tx.in.dhb; rows
+/ teardown-datum-by-hash, mp-datum-by-hash-empty-list), then decoded strictly as
+/ PaymentChannel = Constr 0 [balance_alice, pkh_alice, balance_bob, pkh_bob,
+/ nonce] (py:14-22; rows datum-extra-field, datum-tag-1, datum-fewer-fields,
+/ datum-bare-int, teardown-input-no-datum). The redeemer is Micropayments =
+/ Constr 0 [payments] or TearDown = Constr 1 [] (py:49-65), decoded strictly
+/ (rows redeemer-tag-2, redeemer-bare-int, redeemer-teardown-extra-field); other
+/ purposes reject (row minting-purpose).
+/ TearDown (py:85-107): Alice or Bob signs; the outputs whose payment credential
+/ hash (key or script credential) equals a party's key sum to at least that
+/ party's balance; equal datum keys credit every payment to Alice (rows
+/ teardown-alice-signs ... teardown-same-key-bob-balance, teardown-*-underpaid).
+/ Micropayments (py:108-175) over the whole payment list, with no bound on its
+/ length: an each over the raw list checks every payment (a positive amount, a
+/ nonce above the datum nonce, an Ed25519 signature by the paying party's datum
+/ key over str(amount) + str(nonce), rendered in decimal by an unrolled 20-digit
+/ division chain; amounts or nonces of 21 or more digits reject; rows
+/ mp-alice-pays, mp-bob-pays, mp-multidigit-amount-and-nonce, mp-bad-signature,
+/ mp-alice-payment-signed-by-bob, mp-signature-for-other-amount,
+/ mp-second-payment-bad-signature, mp-zero-amount, mp-negative-amount). The
+/ running nonce is strictly increasing iff the payments sit in nonce order with
+/ distinct nonces: each payment's rank among the nonces (an each-count) must equal
+/ its list position (rows mp-nonce-not-increasing-in-list, mp-replayed-nonce,
+/ mp-multidigit-replayed-nonce, mp-three-payments-unsorted-nonces,
+/ mp-duplicate-payment, mp-four-payments-nonce-gap-ok). The balances are
+/ squashed by one signed sum over the payments (rows mp-two-payments,
+/ mp-three-payments, mp-five-payments), then the first output at the spent
+/ input's whole address (col @ *& mask) must hold at least the input's value
+/ (valueGeq; rows mp-value-grows, mp-value-decreased) and carry an inline datum
+/ equal to PaymentChannel with the squashed balances, the same keys and the last
+/ nonce (rows mp-empty-list, mp-datum-balance-mismatch,
+/ mp-datum-nonce-not-updated, mp-no-continuation, mp-continuation-hash-datum,
+/ mp-continuation-stake-differs, mp-two-outputs-at-channel-address-first-valid,
+/ mp-two-outputs-at-channel-address-first-invalid).
+/ Claim: FAITHFUL (see the battery .log for the row tallies).
 imports:`PlutusV3;
 Channel: PlutusV3.constr[0; `balAlice`pkhAlice`balBob`pkhBob`nonce ! (`int;`bytes;`int;`bytes;`int)];
+Pay: PlutusV3.variant[`Alice`Bob ! (
+        PlutusV3.constr[0; `amount`nonce`sig ! (`int;`int;`bytes)];
+        PlutusV3.constr[1; `amount`nonce`sig ! (`int;`int;`bytes)])];
 Action: PlutusV3.variant[`Micropayments`TearDown ! (
           PlutusV3.constr[0; `payments ! ,`data];
           PlutusV3.constr[1; ()!()])];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
 paid: {[tx;k] (+/ tx.out.lovelace * tx.out.pkh = k) + (+/ tx.out.lovelace * tx.out.script = k)};
-channel: {[tx;u;act;own]
-  iidx: & tx.in.script = own;
+/ str(n) for 0 <= n < 10^20: the zero-padded 20-digit text built by unrolled division,
+/ cut to its length 1 + the number of powers 10^k (k = 1..19) that n reaches.
+digs: {[n]
+  b0: 48 + (10 ! n);
+  b1: 48 + (10 ! (n % 10));
+  b2: 48 + (10 ! (n % 100));
+  b3: 48 + (10 ! (n % 1000));
+  b4: 48 + (10 ! (n % 10000));
+  b5: 48 + (10 ! (n % 100000));
+  b6: 48 + (10 ! (n % 1000000));
+  b7: 48 + (10 ! (n % 10000000));
+  b8: 48 + (10 ! (n % 100000000));
+  b9: 48 + (10 ! (n % 1000000000));
+  b10: 48 + (10 ! (n % 10000000000));
+  b11: 48 + (10 ! (n % 100000000000));
+  b12: 48 + (10 ! (n % 1000000000000));
+  b13: 48 + (10 ! (n % 10000000000000));
+  b14: 48 + (10 ! (n % 100000000000000));
+  b15: 48 + (10 ! (n % 1000000000000000));
+  b16: 48 + (10 ! (n % 10000000000000000));
+  b17: 48 + (10 ! (n % 100000000000000000));
+  b18: 48 + (10 ! (n % 1000000000000000000));
+  b19: 48 + (10 ! (n % 10000000000000000000));
+  s: PlutusV3.cons[b19; PlutusV3.cons[b18; PlutusV3.cons[b17; PlutusV3.cons[b16; PlutusV3.cons[b15; PlutusV3.cons[b14; PlutusV3.cons[b13; PlutusV3.cons[b12; PlutusV3.cons[b11; PlutusV3.cons[b10; PlutusV3.cons[b9; PlutusV3.cons[b8; PlutusV3.cons[b7; PlutusV3.cons[b6; PlutusV3.cons[b5; PlutusV3.cons[b4; PlutusV3.cons[b3; PlutusV3.cons[b2; PlutusV3.cons[b1; PlutusV3.cons[b0; 0x]]]]]]]]]]]]]]]]]]]];
+  l: 1 + $[n >= 10; 1; 0] + $[n >= 100; 1; 0] + $[n >= 1000; 1; 0] + $[n >= 10000; 1; 0] + $[n >= 100000; 1; 0] + $[n >= 1000000; 1; 0] + $[n >= 10000000; 1; 0] + $[n >= 100000000; 1; 0] + $[n >= 1000000000; 1; 0] + $[n >= 10000000000; 1; 0] + $[n >= 100000000000; 1; 0] + $[n >= 1000000000000; 1; 0] + $[n >= 10000000000000; 1; 0] + $[n >= 100000000000000; 1; 0] + $[n >= 1000000000000000; 1; 0] + $[n >= 10000000000000000; 1; 0] + $[n >= 100000000000000000; 1; 0] + $[n >= 1000000000000000000; 1; 0] + $[n >= 10000000000000000000; 1; 0];
+  PlutusV3.slice[20 - l; l; s]};
+dec: {[n] $[n < 0; PlutusV3.cons[45; digs[0 - n]]; digs[n]]};
+renders: {[n] (n < 100000000000000000000) & (n > (0 - 100000000000000000000))};
+amtOf: {[p] $[p.tag ~ `Alice; p.amount; p.amount]};
+nonOf: {[p] $[p.tag ~ `Alice; p.nonce; p.nonce]};
+sigOf: {[p] $[p.tag ~ `Alice; p.sig; p.sig]};
+dirOf: {[p] $[p.tag ~ `Alice; 1; 0 - 1]};
+keyOf: {[p;a;b] $[p.tag ~ `Alice; a; b]};
+okPay: {[p;prev;a;b]
+  (nonOf[p] > prev) & (amtOf[p] > 0) & renders[amtOf[p]] & renders[nonOf[p]]
+    & PlutusV3.verifyEd25519[keyOf[p;a;b]; dec[amtOf[p]] , dec[nonOf[p]]; sigOf[p]]};
+cont: {[tx;si;d;bA;bB;last]
+  oa: tx.in.addr @ si;
+  nd: Channel $ tx.out.datum @ *& (tx.out.addr ~ oa);
+  PlutusV3.valueGeq[tx.out.val @ *& (tx.out.addr ~ oa); tx.in.val @ si]
+    & (nd.balAlice = bA) & (nd.pkhAlice = d.pkhAlice) & (nd.balBob = bB) & (nd.pkhBob = d.pkhBob) & (nd.nonce = last)};
+mp: {[tx;si;d;pl]
+  rs: PlutusV3.unList[pl];
+  n: #rs;
+  oks: &/ {[e] okPay[Pay $ e; d.nonce; d.pkhAlice; d.pkhBob]}' rs;
+  sorted: &/ {[e] [ k: #& {[f] (nonOf[Pay $ f]) < (nonOf[Pay $ e])}' rs; (rs @ k) ~ e ]}' rs;
+  distinct: &/ {[e] (#& {[f] (nonOf[Pay $ f]) = (nonOf[Pay $ e])}' rs) = 1}' rs;
+  delta: +/ {[e] (dirOf[Pay $ e]) * (amtOf[Pay $ e])}' rs;
+  last: $[n = 0; d.nonce; nonOf[Pay $ rs @ (n - 1)]];
+  oks & sorted & distinct & cont[tx;si;d; d.balAlice - delta; d.balBob + delta; last]};
+run: {[tx;act;si;d]
   $[act.tag ~ `TearDown;
-    $[1 = #iidx;
-      [ ii: *iidx;
-        d: Channel $ tx.in.datum @ ii;
-        (hasSig[tx;d.pkhAlice] | hasSig[tx;d.pkhBob])
-          & (paid[tx;d.pkhAlice] >= d.balAlice)
-          & ($[d.pkhAlice ~ d.pkhBob; 0; paid[tx;d.pkhBob]] >= d.balBob) ];
-      0b];
+    (hasSig[tx;d.pkhAlice] | hasSig[tx;d.pkhBob])
+      & (paid[tx;d.pkhAlice] >= d.balAlice)
+      & ($[d.pkhAlice ~ d.pkhBob; 0; paid[tx;d.pkhBob]] >= d.balBob);
+    mp[tx;si;d;act.payments]]};
+channel: {[tx;act;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      k: tx.in.dkind @ si;
+      $[k = 2;
+        run[tx;act;si; Channel $ tx.in.datum @ si];
+        $[k = 1;
+          [ lk: tx.datums @ (tx.in.dhb @ si);
+            $[lk.tag ~ `Some; run[tx;act;si; Channel $ lk.v]; 0b] ];
+          0b]] ];
     0b]};
-validator: PlutusV3.spending[`data; Action; channel];
+validator: PlutusV3.spending[Action; channel];
 PlutusV3.export[`validator; validator];

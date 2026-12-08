@@ -1,18 +1,589 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-139-plutus-apps-use-case-simple-escrow",
   "corpus_row": "CC-0139",
-  "expect_compiles": false,
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.karda",
   "oracle": {
     "blob_sha": "02c22d4f0cf667220842010938b5fa2d29277bf1",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "Refund pair spelled exactly; the Redeem arm (notLapsed upper-bound fence plus paid multi-asset geq, SimpleEscrow.hs:112-118) is inexpressible, so the redeemer-blind policy admits a source-rejected Redeem spend; converted form refuses instead of shipping the gap",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts read from the pinned SimpleEscrow.hs and the plutus Interval order, not from an executed original",
     "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756"
   },
-  "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-139-plutus-apps-use-case-simple-escrow"
+  "purpose": "spending",
+  "claim": "FAITHFUL",
+  "reason": "Wave 3d-3c2: promoted, all rows match at default and -O1.",
+  "expect_compiles": true,
+  "wire": {
+    "cite": "SimpleEscrow.hs:48-58",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "acc-redeem-paid-before-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Redeem: range [0,900) so deadline 1000 `after` it (:114, upper 900 open -> 899 < 1000) and payee receives 5 ADA + 3 tok >= expecting (:116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-needs-no-signature",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Redeem checks only notLapsed and paid (:112-118); no txSignedBy on this arm, no signatories present",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-overpaid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "valuePaidTo >= expecting: surplus ADA/tokens still satisfy geq (:116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 7)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-split-across-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "valuePaidTo sums every output at the payee key (:116): 2+3 ADA and 1+2 tok equals expecting",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-payee-with-stake-credential",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "pubKeyOutputsAt matches the PubKeyCredential regardless of the staking part (:116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-empty-expecting",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "geq against an empty Value holds for any payment, even none (:116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-zero-token-expectation",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "expecting entry quantity 0: 0 >= 0 holds although the token is not paid (:116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 0)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-upper-open-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "upper bound 1000 open: inclusiveUpperBound takes pred (:114, plutus Interval order), after is upperBound h > t, so inclusive 999 and deadline 1000 > 999 (plutus Interval order)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-upper-open-past-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "upper bound 1001 open: inclusive 1000, 1000 > 1000 false so escrow-deadline-lapsed (:114,117)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1001], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-upper-closed-one-before",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "upper bound 999 closed: deadline 1000 > 999 (:114, plutus Interval order)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-upper-closed-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "upper bound 1000 closed: 1000 > 1000 false (:114,117)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-unbounded-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "upper bound +inf: Finite 1000 > PosInf false (:114; deriveOrd Extended order, plutus Interval order)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-redeem-neginf-upper",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "upper bound -inf: Finite 1000 > NegInf true (:114; deriveOrd Extended, plutus Interval order)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-underpaid-ada",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "payee gets 4999999 < 5000000 ADA: geq false (escrow-not-paid, :116,118)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4999999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-underpaid-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "payee gets 2 < 3 tok: geq false (:116,118)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-token-under-other-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "3 tok paid under a different policy, expecting policy 0: geq false (:116,118)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #88888888888888888888888888888888888888888888888888888888, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-paid-to-other-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "payment goes to another key, valuePaidTo payee is zero (:116,118)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-paid-to-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output at a ScriptCredential carrying the payee hash is not a PubKeyCredential output (:116,118)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeem-no-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no outputs: valuePaidTo = 0 < expecting (:116,118)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-refund-closed-lower-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "payee signed (:121); lower 1000 closed: inclusiveLowerBound keeps v (:123, plutus Interval order), before is lowerBound h < f, so (1000-1) < 1000 (plutus Interval order)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-refund-after-deadline-bounded",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "payee signed; lower 1500 closed, upper 1600 open: 999 < 1500 (:121,123)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-refund-ignores-payment",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Refund checks only signature and lapse (:119-126); no payment or output required",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-refund-extra-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "txSignedBy payee is membership in the signatories (:121); a second signer is irrelevant",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555, B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-refund-closed-lower-one-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower 999 closed: 999 < 999 false, refund-too-early (:123,126)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-refund-open-lower-one-early",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lower 999 open: inclusiveLowerBound takes succ (:123, plutus Interval order), so the inclusive lower is 1000 and 999 < 1000",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-refund-open-lower-two-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower 998 open: inclusiveLowerBound takes succ (:123, plutus Interval order), so the inclusive lower is 999 and 999 < 999 is false",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-refund-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lower -inf: Finite 999 < NegInf false (:123,126; deriveOrd Extended)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "acc-refund-posinf-lower",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lower +inf: Finite 999 < PosInf true (:123; deriveOrd Extended, plutus Interval order)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-refund-wrong-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "payee did not sign: txSignedBy false (escrow-not-signed, :121,125)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-refund-no-signers",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "empty signatories: txSignedBy false (:121)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeemer-constr2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Action has only Redeem=0 and Refund=1 (:67-68); tag 2 fails the derived decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, Map [(B #, Map [(B #, I 10000000)])], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], I 1000]]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Map",
+          "Map",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "rej-datum-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "validate takes the typed EscrowParams datum (:94-96, :105-106); a spend with no datum cannot decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams"
+    },
+    {
+      "name": "rej-datum-not-escrowparams",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "datum I 5 is not Constr 0 [4 fields]; the derived EscrowParams decode fails (:48-58,186)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [I 5]]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr"
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "escrowInstance is a spending validator (:101-106): a minting purpose carries no EscrowParams datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #746f6b, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "SimpleEscrow.hs:48-58 EscrowParams (payee, paying, expecting, deadline) + SimpleEscrow.hs:67-68 Action (Redeem | Refund) + SimpleEscrow.hs:184-186 unstableMakeIsData; def: data EscrowParams"
+    }
+  ]
 }

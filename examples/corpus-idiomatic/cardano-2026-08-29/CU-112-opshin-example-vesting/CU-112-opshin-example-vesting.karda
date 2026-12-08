@@ -7,24 +7,43 @@
 / license: MIT
 / purpose: spending
 / base-commit: 68f46c5423621eff4dce67e15aab2fcb68cb4faa
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / OpShin vesting example (OpShin/opshin, vesting.py) on the open-world surface:
-/ PlutusV3.spending[Vesting; `data; vesting] with the source's VestingParams
-/ record (beneficiary: bytes, deadline: POSIXTime, vesting.py:5-8) as the datum
-/ at its default OpShin constructor id 1441327542 (the canonical wire shape).
-/ The decision is vesting.py:36-37: the beneficiary is among the signatories
-/ (one masked membership fold) and the validity range lies at or after the
-/ deadline (tx.valid.from >= d.deadline). The datum is decoded STRICTLY (the
-/ declared Constr 1441327542 with exactly two fields, FAM-2 family decoding
-/ rule); the source's positional cast reads any tag and ignores extra fields
-/ (type_impls.py:596-611), so those datums are fail-closed DIFFs. The
-/ ledger-unreachable open-lower-bound ticks are disclosed DIFF rows too.
-/ Claim: PARTIAL (50-row battery: 29 original accepts, 21 original
-/ rejects, 27 MATCH + 23 disclosed DIFFs, default and -O1 agree).
+/ PlutusV3.spending[`data; `data; vesting]. The datum is read the way the
+/ source's positional dataclass cast reads it (vesting.py:5-8,35;
+/ type_impls.py:596-611): raw Data, field 0 as bytes (the beneficiary) and
+/ field 1 as an integer (the POSIXTime deadline), with no tag check and no
+/ arity check (unConstrFields over the raw datum, then @ 0 / @ 1). A datum
+/ that is not a Constr, has fewer than two fields, or has the wrong field
+/ kinds fails the cast and rejects, as in the source. The redeemer is never
+/ read (vesting.py:31).
+/ Decision (vesting.py:36-37): the beneficiary is among the signatories
+/ (tx.sigs ? ben) and the validity range lies at or after the deadline.
+/ The latter is the source's whole-range containment
+/ contains(make_from(deadline), validity_range) (vesting.py:15-20,28;
+/ interval.py:46-83) read from the raw interval (tx.validity): the
+/ always-true +infinity upper side drops out, a NegInf lower bound rejects, a
+/ PosInf lower bound is accepted, and a Finite lower bound t is accepted if and only if
+/ t >= deadline for a closed AND for an open bound (the source compares the
+/ raw limit and breaks ties toward containment), so an open bound at
+/ deadline-1 rejects as in the source. The deadline field is decoded whatever
+/ the lower bound is (make_from decodes it first, vesting.py:28).
+/ The datum is the ScriptInfo's own datum, inline or by hash plus the tx
+/ datums map (the ledger fixes the resolved-output datum to the ScriptInfo
+/ one); an own TxOutRef absent from the inputs is not battery-witnessed.
+/ Claim: FAITHFUL (50-row battery: 29 original accepts, 21 original rejects,
+/ 50 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
-Vesting: PlutusV3.constr[1441327542; `beneficiary`deadline ! (`pkh;`int)];
-vesting: {[tx;d;r;own] ((tx.sigs ? d.beneficiary) < #tx.sigs) & tx.valid.from >= d.deadline};
-validator: PlutusV3.spending[Vesting; `data; vesting];
+vesting: {[tx;d;r;own]
+  fs:  PlutusV3.unConstrFields[d];
+  ben: PlutusV3.unB[fs @ 0];
+  dl:  PlutusV3.unI[fs @ 1];
+  lo:  PlutusV3.unConstrFields[(PlutusV3.unConstrFields[tx.validity]) @ 0];
+  ext: lo @ 0;
+  tg:  PlutusV3.unConstrTag[ext];
+  ((tx.sigs ? ben) < #tx.sigs) & (dl = dl)
+    & $[tg = 2; 1b; $[tg = 1; (PlutusV3.unI[(PlutusV3.unConstrFields[ext]) @ 0]) >= dl; 0b]]};
+validator: PlutusV3.spending[`data; `data; vesting];
 PlutusV3.export[`validator; validator];

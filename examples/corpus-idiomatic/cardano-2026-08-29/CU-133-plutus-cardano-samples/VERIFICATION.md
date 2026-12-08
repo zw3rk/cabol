@@ -36,10 +36,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 106, column 5-line 106, column 28: unknown function `SolutionSquaresToTarget`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 10-row, 4 original accepts, 6 original rejects, 10 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-133-plutus-cardano-samples.log). Rows: 10 tested. Example accept row square-five; example reject row wrong-five.
+- (retired form, superseded w3d3) The prior located refusal was KARD-E2905 on `SolutionSquaresToTarget`; that guard is gone.
 
 ## cardalog
 

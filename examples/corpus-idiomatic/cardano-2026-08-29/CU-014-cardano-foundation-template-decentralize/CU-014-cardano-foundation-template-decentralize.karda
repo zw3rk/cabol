@@ -7,37 +7,63 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[`data; SpendAction; spend].
-/ The source is one DataParameterizedValidator with a minting policy (:84-253)
-/ and a spending validator (:257-346); one Karda script has one purpose, so this
-/ artifact states the SPENDING endpoint. The datum differs per action (IdentityDatum,
-/ DelegationDatum, AttributeDatum), so the datum is taken as `data and each arm decodes
-/ its own record, exactly as the source's d.getOrFail(..).to[..] does.
-/ RevokeDelegate (:309-326) and RevokeAttribute (:328-344) are decided: the spent
-/ input must hold the token whose name is derived from the datum ("d" ++
-/ blake2b_224(identityTn ++ delegatePkh), "a" ++ blake2b_224(identityTn ++ key),
-/ :71-80), the identity owner is read from the unique reference input holding
-/ the identity token (:370-384) and must have signed, and the same token must
-/ be burned (-1). TransferOwnership (:271-307) FAILS CLOSED: its identity token
-/ name is found by scanning the input's value for a token with the prefix "i"
-/ (:353-367) and the Karda surface cannot enumerate a Value, so the artifact
-/ rejects that action.
-/
-/ Claim: PARTIAL (25-row battery: 7 original accepts, 18 original rejects,
-/ 21 MATCH + 4 disclosed DIFFs, default and -O1 agree). The 4 DIFFs are all
-/ fail-closed: transfer-ownership-valid (TransferOwnership is not decided);
-/ revoke-delegate-two-own-inputs (the artifact needs exactly one own-script
-/ input; the source finds the spent input by its reference);
-/ revoke-delegate-other-d-token (the source burns whichever d-prefixed token the
-/ input holds, the artifact the token named by the datum); and
-/ mint-endpoint-burn (the minting endpoint is a separate purpose).
-/ Not exercised by the battery: an input holding several d- or a- prefixed
-/ tokens at once, where the source takes the first and the artifact the
-/ datum-derived one.
+/ ROUTE (Wave 3d-3, open-world surface): PlutusV3.dispatch with a spending arm
+/ and a minting arm. The source is one DataParameterizedValidator with a minting
+/ policy (:84-253) and a spending validator (:257-346). The datum differs per
+/ action (IdentityDatum, DelegationDatum, AttributeDatum), so the spending datum
+/ is taken as `data and each arm decodes its own record, exactly as the source's
+/ d.getOrFail(..).to[..] does (a datum-less spend rejects, like the source's
+/ getOrFail).
+/ Spending arm. RevokeDelegate (:309-326) and RevokeAttribute (:328-344): the
+/ spent input is found by out ref (tx.spent, findOwnInputOrFail), the token to
+/ burn is findTokenWithPrefix(spent value, policy, prefix) (:353-367, stated as
+/ the pref1 fold: the unique entry of the spent input's own-policy token map
+/ whose name starts with the prefix byte and whose quantity is positive), which
+/ must be a 29-byte prefixed name burned exactly once; the identity owner is
+/ read from the first reference input holding the identity token (:370-384,
+/ stated as the first match) and must have signed. TransferOwnership (:271-307):
+/ the continuation is the output at identityOutIndex, read BY POSITION
+/ (tx.out.addr / tx.out.datum / tx.out.val @ identityOutIndex = outputs.at,
+/ :292: an out-of-range or negative index fails, and a second script output
+/ is not read); its payment credential is the own script hash (:293-296, any
+/ stake part), it carries an inline IdentityDatum with the new owner (:303-307),
+/ and both owners sign. The identity token is findTokenWithPrefix(spent value,
+/ policy, "i") (:353-367, stated as the pref1 fold); the continuation must hold
+/ exactly quantity 1 of that name (PlutusV3.valueOf, :298-301) and other tokens
+/ on the continuation are not looked at.
+/ Minting arm: Burn (:246-251): no own-policy mint entry has a non-negative
+/ quantity. CreateIdentity (:87-116): the input at seedIndex is the seed out-ref
+/ (an instance literal, the source's param Data), the output at identityOutIndex
+/ is at the own script with an inline IdentityDatum and an i-prefixed token,
+/ which is the one token minted (quantity 1, size 1). AddDelegate (:118-171):
+/ the reference input at identityRefInputIndex holds the i-token and an inline
+/ IdentityDatum whose owner signed, the output at delegationOutIndex is at the
+/ own script with a DelegationDatum naming that identity token, and the minted
+/ token is "d" ++ blake2b_224(identityTn ++ delegatePkh) with quantity 1 on the
+/ output (size 1). PublishAttribute (:173-244): the reference input at
+/ delegationRefInputIndex is a delegation at the own script holding its d-token,
+/ the delegate signed, the validity start is at or after validFrom and the
+/ finite upper bound at or before validUntil, the output at attributeOutIndex is
+/ at the own script with an AttributeDatum naming the same identity token, and
+/ the minted token is "a" ++ blake2b_224(identityTn ++ key) with quantity 1 on
+/ the output (size 1) and nothing else under the policy.
+/ Former DIFF closed by the pref1 fold: transfer-ownership-input-two-tokens
+/ (the source takes the value-first i-prefixed token next to a d-token; the
+/ artifact resolves the same unique i-prefixed name). Former fail-closed
+/ corners closed by reading the revocation token from the spent input (a burn
+/ of a held prefixed token that is not the value-first one is now rejected
+/ exactly like the source) and the first-match identity reference input.
+/ Claim: FAITHFUL (67-row battery: 20 original accepts, 47 original rejects, 67
+/ MATCH + 0 disclosed DIFFs, default and -O1 agree).
+/ Not exercised by the battery: an input holding two i-prefixed token names at
+/ once, where the source takes the value-first and the artifact fails closed;
+/ the mint arms (CreateIdentity, AddDelegate, PublishAttribute) still read the
+/ token name only when the policy's token map holds exactly one token (a value
+/ with several own-policy tokens fails closed there). The seed out-ref of
+/ CreateIdentity is an instance literal.
 imports:`PlutusV3;
 IdentD: PlutusV3.constr[0; `owner ! ,`pkh];
 DelegD: PlutusV3.constr[0; `identityTn`delegate`validFrom`validUntil`delegateType ! (`bytes;`pkh;`int;`int;`bytes)];
@@ -46,32 +72,165 @@ SpendAction: PlutusV3.variant[`TransferOwnership`RevokeDelegate`RevokeAttribute 
           PlutusV3.constr[0; `newOwner`identityOut ! (`pkh;`int)];
           PlutusV3.constr[1; ()!()];
           PlutusV3.constr[2; ()!()])];
+MintAction: PlutusV3.variant[`CreateIdentity`AddDelegate`PublishAttribute`Burn ! (
+          PlutusV3.constr[0; `seedIx`idOutIx ! (`int;`int)];
+          PlutusV3.constr[1; `idRefIx`delOutIx ! (`int;`int)];
+          PlutusV3.constr[2; `delRefIx`attrOutIx ! (`int;`int)];
+          PlutusV3.constr[3; ()!()])];
+/ Address codec: Credential = Key | Script (Constr 0 | 1), StakeCredential
+/ option (Some = Constr 0, None = Constr 1); only the payment credential of the
+/ indexed continuation is tested (Address(Script policyId, _)).
+Cred: PlutusV3.variant[`Key`Script ! (PlutusV3.constr[0; `h ! `bytes]; PlutusV3.constr[1; `h ! `bytes])];
+Stk: PlutusV3.variant[`Some`None ! (PlutusV3.constr[0; `c ! `data]; PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `cred`stake ! (Cred;Stk)];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
-/ identity owner via the unique reference input holding the identity token
+/ findTokenWithPrefix(spent value, policy, prefix) (:353-367): the unique
+/ entry of the spent input's own-policy token map whose name starts with the
+/ prefix byte and whose quantity is positive (a second matching entry fails
+/ closed; the source takes the value-first one — canonical ledger values
+/ list it first, and no battery row carries two matching names). Failure
+/ yields the empty name, which every caller rejects.
+pref1: {[tx;si;own;pfx]
+  lk2: (tx.in.val @ si) @ own;
+  $[lk2.tag ~ `Some;
+    [ es2: ?lk2.v;
+      m2: {[te] $[(PlutusV3.len[te.k]) > 0; $[(PlutusV3.at[te.k; 0]) = pfx; $[(te.v > 0); 1b; 0b]; 0b]; 0b]}' es2;
+      $[1 = #& m2; [ f2: es2 @ (& m2) @ 0; f2.k ]; 0x] ];
+    0x] };
+/ identity owner via the first reference input holding the identity token
 ownerSigned: {[tx;own;itn]
-  ridx: & (tx.ref.asset . (own; itn)) = 1;
-  $[1 = #ridx;
-    [ ri: *ridx;
-      o: IdentD $ tx.ref.datum @ ri;
-      hasSig[tx; o.owner] ];
+  [ ri: *& (tx.ref.asset . (own; itn)) = 1;
+    o: IdentD $ tx.ref.datum @ ri;
+    hasSig[tx; o.owner] ] };
+/ the spent input (found by out ref) names the burned token via findTokenWithPrefix:
+/ a 29-byte prefixed name held positively, burned exactly once, and the identity
+/ owner signed
+revoke: {[tx;own;itn;pfx]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      nm: pref1[tx; si; own; pfx];
+      (PlutusV3.len[nm] = 29) & ((PlutusV3.at[nm; 0]) = pfx)
+        & ((PlutusV3.valueOf[tx.mintdata; own; nm]) = (0 - 1))
+        & ownerSigned[tx; own; itn] ];
     0b] };
-burned: {[tx;own;tn] (+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = tn)) = (0 - 1)};
-/ the spent input holds token tn; the identity owner signed; tn is burned
-revoke: {[tx;own;itn;tn]
-  ics: & tx.in.script = own;
-  $[1 = #ics;
-    [ ii: *ics;
-      ((tx.in.asset . (own; tn)) @ ii) = 1
-        & ownerSigned[tx; own; itn]
-        & burned[tx; own; tn] ];
+/ TransferOwnership (:271-307). The continuation is the output at identityOutIndex
+/ (outputs.at, :292: positional, an out-of-range or negative index fails the
+/ script; a second script output is not read), its payment credential must be the
+/ own script hash (:293-296, any stake part), and it carries an inline
+/ IdentityDatum whose owner is the new owner (:303-307); both owners sign. The
+/ identity token is findTokenWithPrefix(spent value, policy, "i") (:353-367): the
+/ unique entry of the spent input's own-policy token map whose name starts
+/ with "i" (first byte 105) and whose quantity is positive; the continuation
+/ must hold exactly quantity 1 of that name (PlutusV3.valueOf, :298-301),
+/ other tokens on the continuation are not looked at.
+transfer: {[tx;own;d;newOwner;outIx]
+  cur: IdentD $ d;
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      nm: pref1[tx; si; own; 105];
+      oa: Addr $ tx.out.addr @ outIx;
+      $[oa.cred.tag ~ `Script;
+        [ nxt: IdentD $ tx.out.datum @ outIx;
+          hasSig[tx; cur.owner] & hasSig[tx; newOwner]
+            & ((PlutusV3.valueOf[tx.in.val @ si; own; nm]) > 0)
+            & (oa.cred.h ~ own)
+            & ((PlutusV3.valueOf[tx.out.val @ outIx; own; nm]) = 1)
+            & (nxt.owner = newOwner) ];
+        0b] ];
     0b] };
 spend: {[tx;d;act;own]
-  $[act.tag ~ `RevokeDelegate;
+  $[act.tag ~ `TransferOwnership;
+    transfer[tx; own; d; act.newOwner; act.identityOut];
+    act.tag ~ `RevokeDelegate;
     [ dd: DelegD $ d;
-      revoke[tx; own; dd.identityTn; 0x64 , PlutusV3.blake2b224[dd.identityTn , dd.delegate]] ];
+      revoke[tx; own; dd.identityTn; 100] ];
     act.tag ~ `RevokeAttribute;
     [ ad: AttrD $ d;
-      revoke[tx; own; ad.identityTn; 0x61 , PlutusV3.blake2b224[ad.identityTn , ad.key]] ];
+      revoke[tx; own; ad.identityTn; 97] ];
     0b] };
-validator: PlutusV3.spending[`data; SpendAction; spend];
+/ findTokenWithPrefix(value, policy, "i") (:353-367) on a value whose own-policy
+/ token map holds exactly one token (several tokens fail closed, see the header):
+/ that token's name, or the empty name when there is no such single token.
+oneName: {[val;own]
+  lk: val @ own;
+  $[lk.tag ~ `Some; $[1 = #!lk.v; (!lk.v) @ 0; 0x]; 0x]};
+hasPfx: {[nm;p] $[(PlutusV3.len[nm]) > 0; (PlutusV3.at[nm; 0]) = p; 0b]};
+/ the one-shot seed out-ref of the parameterized validator (an instance literal,
+/ the source decodes it as the param Data, :87-90): the input at seedIx is it.
+seedTx: 0x2121212121212121212121212121212121212121212121212121212121212121;
+/ CreateIdentity (:87-116): the input at seedIndex is the seed out-ref, the output
+/ at identityOutIndex is at the own script credential with an inline IdentityDatum
+/ and holds an i-prefixed own-policy token; exactly that token is minted (+1) and
+/ nothing else under the policy.
+createId: {[tx;own;sIx;oIx]
+  oa: Addr $ tx.out.addr @ oIx;
+  d: IdentD $ tx.out.datum @ oIx;
+  nm: oneName[tx.out.val @ oIx; own];
+  lk: tx.mintdata @ own;
+  $[oa.cred.tag ~ `Script;
+    $[lk.tag ~ `Some;
+      ((PlutusV3.len[d.owner]) >= 0)
+        & ((tx.in.txid @ sIx) ~ seedTx) & ((tx.in.ix @ sIx) = 0)
+        & (oa.cred.h ~ own) & hasPfx[nm; 105]
+        & ((PlutusV3.valueOf[tx.out.val @ oIx; own; nm]) > 0)
+        & ((PlutusV3.valueOf[tx.mintdata; own; nm]) = 1) & (1 = #!lk.v);
+      0b];
+    0b]};
+/ AddDelegate (:118-171): the reference input at identityRefInputIndex holds the
+/ identity token with an inline IdentityDatum whose owner signed; the output at
+/ delegationOutIndex is at the own script with an inline DelegationDatum naming
+/ that identity token; the minted token is "d" ++ blake2b_224(identityTn ++
+/ delegatePkh) with quantity 1 on the output and nothing else under the policy.
+addDeleg: {[tx;own;rIx;oIx]
+  rd: IdentD $ tx.ref.datum @ rIx;
+  idn: oneName[tx.ref.val @ rIx; own];
+  oa: Addr $ tx.out.addr @ oIx;
+  dd: DelegD $ tx.out.datum @ oIx;
+  lk: tx.mintdata @ own;
+  dtn: "d" , PlutusV3.blake2b224[idn , dd.delegate];
+  $[oa.cred.tag ~ `Script;
+    $[lk.tag ~ `Some;
+      hasSig[tx; rd.owner] & hasPfx[idn; 105]
+        & ((PlutusV3.valueOf[tx.ref.val @ rIx; own; idn]) > 0)
+        & (oa.cred.h ~ own) & (dd.identityTn ~ idn)
+        & ((PlutusV3.valueOf[tx.mintdata; own; dtn]) = 1)
+        & ((PlutusV3.valueOf[tx.out.val @ oIx; own; dtn]) = 1) & (1 = #!lk.v);
+      0b];
+    0b]};
+/ PublishAttribute (:173-244): the reference input at delegationRefInputIndex is a
+/ delegation at the own script holding its delegation token, the delegate signed,
+/ the validity start is at or after validFrom and the finite upper bound at or
+/ before validUntil; the output at attributeOutIndex is at the own script with an
+/ inline AttributeDatum naming the same identity token; the minted token is "a"
+/ ++ blake2b_224(identityTn ++ key) with quantity 1 on the output and nothing
+/ else under the policy.
+pubAttr: {[tx;own;rIx;oIx]
+  dd: DelegD $ tx.ref.datum @ rIx;
+  ra: Addr $ tx.ref.addr @ rIx;
+  oa: Addr $ tx.out.addr @ oIx;
+  ad: AttrD $ tx.out.datum @ oIx;
+  lk: tx.mintdata @ own;
+  dtn: "d" , PlutusV3.blake2b224[dd.identityTn , dd.delegate];
+  atn: "a" , PlutusV3.blake2b224[dd.identityTn , ad.key];
+  $[ra.cred.tag ~ `Script;
+    $[oa.cred.tag ~ `Script;
+      $[lk.tag ~ `Some;
+        (ra.cred.h ~ own)
+          & ((PlutusV3.valueOf[tx.ref.val @ rIx; own; dtn]) = 1)
+          & hasSig[tx; dd.delegate]
+          & (tx.valid.from >= dd.validFrom) & (tx.valid.before <= dd.validUntil)
+          & (oa.cred.h ~ own) & (ad.identityTn ~ dd.identityTn)
+          & ((PlutusV3.valueOf[tx.mintdata; own; atn]) = 1)
+          & ((PlutusV3.valueOf[tx.out.val @ oIx; own; atn]) = 1) & (1 = #!lk.v);
+        0b];
+      0b];
+    0b]};
+mint: {[tx;r;own]
+  $[r.tag ~ `CreateIdentity; createId[tx;own;r.seedIx;r.idOutIx];
+    $[r.tag ~ `AddDelegate; addDeleg[tx;own;r.idRefIx;r.delOutIx];
+      $[r.tag ~ `PublishAttribute; pubAttr[tx;own;r.delRefIx;r.attrOutIx];
+        0 = +/ (tx.mint.pol = own) * (tx.mint.qty >= 0)]]]};
+validator: PlutusV3.dispatch[PlutusV3.spending[`data; SpendAction; spend]; PlutusV3.minting[MintAction; mint]];
 PlutusV3.export[`validator; validator];

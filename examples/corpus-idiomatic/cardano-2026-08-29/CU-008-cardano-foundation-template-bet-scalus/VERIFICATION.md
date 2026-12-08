@@ -27,9 +27,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
-- exit: 0
-- Wave 3a battery: 75-row, 22 original accepts, 53 original rejects, 67 MATCH + 8 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-008-cardano-foundation-template-bet-scalus.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen `karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 c2 battery: 90-row, 27 original accepts, 63 original rejects, 90 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-008-cardano-foundation-template-bet-scalus.log). Example accept row settle-two-qualifying-outputs; example reject row settle-idx-names-underpaid-of-two.
 
 ## pascard
 

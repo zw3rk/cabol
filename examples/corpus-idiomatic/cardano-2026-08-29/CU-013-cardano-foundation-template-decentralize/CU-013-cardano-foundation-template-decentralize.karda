@@ -7,43 +7,45 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[`data; Action; logic].
-/ The source handler ignores datum_opt and re-reads the spent input's own
+/ ROUTE (Wave 3d-3, open-world surface): PlutusV3.spending[Action; logic].
+/ The source handler takes datum_opt and re-reads the spent input's own
 / inline IdentityDatum (identity.ak:50-55), so the artifact does the same:
-/ it finds the spent cell as the unique input at the own script hash, decodes
-/ that input's inline datum with the user codec, finds the unique output at
-/ the same address (identity.ak:59-62: exactly one continuing output), decodes
-/ its inline datum (identity.ak:67-68) and decides the redeemer.
+/ the datum-unread spending form pins the spending purpose without decoding
+/ any datum, exactly like the source which takes Option<IdentityDatum>; the
+/ spent input's inline datum is decoded explicitly with the user codec, and a
+/ spend whose ScriptInfo carries no datum is decided from the spent input's
+/ inline datum exactly as the source decides it (the datumless-scriptinfo row).
+/ The spent cell is found by out ref (tx.spent, identity.ak:50).
+/ A spent input without an inline datum rejects, as the source's
+/ expect InlineDatum does (identity.ak:54).
+/ The unique output at the same address is the continuing cell
+/ (identity.ak:59-62: exactly one continuing output); its inline datum is
+/ decoded (identity.ak:67-68) and the redeemer decided.
+/ input_value == output_value (identity.ak:80,95,107) is the whole raw Value
+/ of the spent input against the whole raw Value of the continuing output
+/ (tx.in.val @ si ~ tx.out.val @ oi), so a changed native asset rejects.
 / TransferOwner (identity.ak:75-82) is decided in full: owner signed, new
-/ datum owner = new_owner, delegates deep-equal, lovelace equal.
-/ AddDelegate and RemoveDelegate (identity.ak:83-107) FAIL CLOSED: their
-/ conjuncts need membership/length over the datum's delegates list
-/ (has_delegate, list.length) and the Karda surface has no iteration or
-/ count over a decoded datum list. The artifact rejects those two actions.
-/
-/ Claim: PARTIAL (29-row battery: 8 original accepts, 21 original rejects,
-/ 24 MATCH + 5 disclosed DIFFs, default and -O1 agree).
-/ Disclosed DIFFs: (1) add-delegate-valid and remove-delegate-valid: the
-/ original accepts, the artifact rejects (fail-closed arms). (2) The
-/ datumless-scriptinfo row: the original ignores datum_opt and accepts, the
-/ artifact rejects a spend whose ScriptInfo carries no datum (fail-closed).
-/ (3) The two-script-inputs row: the original locates the spent input by its
-/ output reference and accepts, the artifact needs a unique own-script input
-/ and rejects (fail-closed). (4) The transfer-extra-asset-in-output row is a
-/ WRONG-ACCEPT: the surface has no whole-value column, so input_value ==
-/ output_value (identity.ak:80) is stated on lovelace only and the artifact
-/ accepts an output that differs from the input in native assets while the
-/ original rejects it.
-/
+/ datum owner = new_owner, delegates deep-equal, whole value equal.
+/ AddDelegate (identity.ak:83-96) is decided in full: owner signed, the new
+/ datum owner is unchanged, the delegate key is absent from the old delegates
+/ and present in the new delegates (the each-folds over the decoded delegate
+/ lists closing over the redeemer key), the new list is exactly one longer,
+/ the delegate differs from the owner, the finite validity upper bound is
+/ strictly below the redeemer expiry (valid_before, identity.ak:94), and the
+/ whole value is equal.
+/ RemoveDelegate (identity.ak:97-107) is decided in full: owner signed, the
+/ new datum owner is unchanged, the delegate key is present in the old
+/ delegates and absent from the new delegates, the old list is exactly one
+/ longer, and the whole value is equal.
+/ Claim: FAITHFUL (29-row battery: 8 original accepts, 21 original rejects,
+/ 29 MATCH + 0 disclosed DIFFs, default and -O1 agree).
 / Off-wire datum rows (verdicts match on both sides, all reject): tag-1
 / `Constr 1 [B, List]` is rejected by the original (expect IdentityDatum tag
 / test) and by the artifact; fewer-field `Constr 0 [B]` is rejected by both;
 / the bare `I 7` datum is rejected by both.
-/
 / Source test-vector coverage: the source's two tests (identity.ak:117-205)
 / are the transfer-owner-rotates row shape and the add-delegate shape.
 imports:`PlutusV3;
@@ -54,21 +56,35 @@ Action: PlutusV3.variant[`TransferOwner`AddDelegate`RemoveDelegate ! (
           PlutusV3.constr[1; `delegate`expires ! (`pkh;`int)];
           PlutusV3.constr[2; `delegate ! ,`pkh])];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
-identity: {[tx;d;act;own]
-  ics: & tx.in.script = own;
-  $[1 = #ics;
-    [ ii: *ics;
-      cur: Identity $ tx.in.datum @ ii;
-      ocs: & tx.out.addr ~ tx.in.addr @ ii;
-      $[1 = #ocs;
-        [ oi: *ocs;
-          nxt: Identity $ tx.out.datum @ oi;
-          hasSig[tx; cur.owner]
-            & ((tx.out.lovelace @ oi) = (tx.in.lovelace @ ii))
-            & $[act.tag ~ `TransferOwner;
-                (nxt.owner = act.newOwner) & (nxt.delegates ~ cur.delegates);
-                0b] ];
+identity: {[tx;act;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      $[tx.in.hasdatum @ si;
+        [ cur: Identity $ tx.in.datum @ si;
+          ocs: & tx.out.addr ~ tx.in.addr @ si;
+          $[1 = #ocs;
+            [ oi: *ocs;
+              nxt: Identity $ tx.out.datum @ oi;
+              hasSig[tx; cur.owner]
+                & ((tx.out.val @ oi) ~ (tx.in.val @ si))
+                & $[act.tag ~ `TransferOwner;
+                    (nxt.owner = act.newOwner) & (nxt.delegates ~ cur.delegates);
+                    $[act.tag ~ `AddDelegate;
+                      (nxt.owner = cur.owner)
+                        & (&/ {[e] $[(e.key = act.delegate); 0b; 1b]}' cur.delegates)
+                        & (|/ {[e] (e.key = act.delegate)}' nxt.delegates)
+                        & ((#nxt.delegates) = (#cur.delegates) + 1)
+                        & ($[(act.delegate = cur.owner); 0b; 1b])
+                        & (tx.valid.before < act.expires);
+                      $[act.tag ~ `RemoveDelegate;
+                        (nxt.owner = cur.owner)
+                          & (|/ {[e] (e.key = act.delegate)}' cur.delegates)
+                          & (&/ {[e] $[(e.key = act.delegate); 0b; 1b]}' nxt.delegates)
+                          & ((#cur.delegates) = (#nxt.delegates) + 1);
+                        0b]]] ];
+            0b] ];
         0b] ];
     0b] };
-validator: PlutusV3.spending[`data; Action; identity];
+validator: PlutusV3.spending[Action; identity];
 PlutusV3.export[`validator; validator];

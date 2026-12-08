@@ -1,14 +1,122 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-095-mesh-nft-minting-machine.log
 unit: CU-095-mesh-nft-minting-machine  corpus-row: CC-0095
-oracle: {"blob_sha": "3db5250e6d74b1b4a65c62abc37f30d594b62799", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "minting NFT policy: token-name mint view unspellable (E2801); no locked minting combinator use", "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak", "repo": "MeshJS/mesh", "sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 138, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 138, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "3db5250e6d74b1b4a65c62abc37f30d594b62799", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "minting plutus_nft (plutus_nft.ak:18-41); RMint oracle-input name singleton; RBurn only-burn", "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak", "repo": "MeshJS/mesh", "sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021", "source_lines": {"plutus_nft.ak": 160, "oracle.ak": 282}}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-095-mesh-nft-minting-machine.params.json
+compile default exit=0
+  diag: 126 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 235 backend warnings [BE-UPLC-STRUCT-W]
+row rmint-count-zero  expect=accept artifact=accept
+  why: source admits: count 0 names collection (0) with the oracle input inline (plutus_nft.ak:21-32)
+  arg-sha: 6073e00da6e4a43bc5ee14a42c0a2fc5fd1b2cca82f708d5731429fea1ccd1a3
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-count-nine  expect=accept artifact=accept
+  why: source admits: count 9 names collection (9) (plutus_nft.ak:26-31)
+  arg-sha: ec155eccdfe786a613685e02846c54011f5d97b1ef0fd160aeed89478f1c6ca1
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-count-twelve  expect=accept artifact=accept
+  why: source admits: count 12 names collection (12), two digits (plutus_nft.ak:26-31)
+  arg-sha: 64a55c2449ebbd1647dbf0765e279218e072b2b4a0488edbbb7b84e11e246d34
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-extra-plain-input  expect=accept artifact=accept
+  why: source admits: other inputs without the oracle policy are ignored (plutus_nft.ak:23)
+  arg-sha: 3bd9bdace82efcb12d3d27df34d474dc3ab421285d7dc23e3ec4757d4928488d
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-ignored-price  expect=accept artifact=accept
+  why: source admits: lovelace_price is decoded but never read (plutus_nft.ak:25)
+  arg-sha: f6de18185cb4bed8ab9ad4bfe3c73ae2254697568778ebbf7c014ff2e94fadf2
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rburn-single  expect=accept artifact=accept
+  why: source admits: one own-policy burn and nothing else (plutus_nft.ak:34)
+  arg-sha: f4a7b18bc966d86ab14ce2c02d53f78ad7be64b7a2cfb910c66332d7f8370142
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row rburn-other-policy  expect=accept artifact=accept
+  why: source admits: burns under other policies are unconstrained (plutus_nft.ak:34)
+  arg-sha: 46b602a03214059eb31d199a6b0ae7a0968dafd1d10ae38869b51e926bbbd23a
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row rburn-empty  expect=accept artifact=accept
+  why: source admits: no own-policy entry is vacuously only-burn (plutus_nft.ak:34)
+  arg-sha: ccd21975ad0539ba37119fe07b41db931e8902b616bc20ef6553532ba3fb4ad5
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row rburn-no-own-policy  expect=accept artifact=accept
+  why: source admits: mint under other policies only is only-burn (plutus_nft.ak:34)
+  arg-sha: 61168fa09d6396c2332f50046837d4314a22b88170ccfbfb736774c3f0f11e56
+  default=accept o1=accept OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row rmint-wrong-name  expect=reject artifact=reject
+  why: source refuses: count 0 does not name collection (1) (plutus_nft.ak:26-31)
+  arg-sha: 1a228d94f7a688ae74735deb94a922e52b327094b3abf3335b1c6bb70106a0c8
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-extra-other-policy  expect=reject artifact=reject
+  why: source refuses: the whole mint is not the singleton when another policy mints (plutus_nft.ak:31)
+  arg-sha: ff9d4120dbfa9931a780dc044b9e24e51133fc268deacbfb670498edc08024d2
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-qty-two  expect=reject artifact=reject
+  why: source refuses: quantity is 2, not 1 (plutus_nft.ak:31)
+  arg-sha: e60878cb3fa899941a3457a9db7c67e8005d99c96a057615cef0ce64d3016815
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-no-oracle  expect=reject artifact=reject
+  why: source refuses: no input holds the oracle policy (plutus_nft.ak:23)
+  arg-sha: 052341189ed8205f6f64d8221a65b3999983723075014569bf39157083fe00f9
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-two-oracle  expect=reject artifact=reject
+  why: source refuses: two inputs hold the oracle policy, not exactly one (plutus_nft.ak:23)
+  arg-sha: a209ba5d2fcd94bada0d09c7cfaf6d9e3a895e3e3b8e91d092ec5654ab685523
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-hash-datum  expect=reject artifact=reject
+  why: source refuses: the oracle datum is a hash, not inline (plutus_nft.ak:24)
+  arg-sha: e5a497ee7263d15aaa85ccc90059a4b1c208c50ec201676903e3a9526b4510fe
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-wrong-datum-tag  expect=reject artifact=reject
+  why: source refuses: the inline datum is not an OracleDatum (plutus_nft.ak:25)
+  arg-sha: 7fcebd7a92d00aeeb24246dc51adda99251bd3c9ab9531a3be0fe24f47d2f0cc
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-count-mismatch  expect=reject artifact=reject
+  why: source refuses: count 5 does not name collection (0) (plutus_nft.ak:26-31)
+  arg-sha: 76d218130d83ff675c8e5c2b1bed1d184aaa830a10cdc4008bb22e5ced170367
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rmint-bad-redeemer  expect=reject artifact=reject
+  why: source refuses: redeemer tag 2 is neither RMint nor RBurn (plutus_nft.ak:20-35)
+  arg-sha: ab179b5969a511b46bb1dc6e908a148051a47027820e3eb95e699449755e8370
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+row rburn-mint-one  expect=reject artifact=reject
+  why: source refuses: a +1 own-policy entry is a mint, not a burn (plutus_nft.ak:34)
+  arg-sha: bde870e0d0cf973cfa776e655116aacb8043f6bb66e89e239ac6afa17330ef42
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row rburn-mix  expect=reject artifact=reject
+  why: source refuses: a +1 own-policy entry beside a burn is not only-burn (plutus_nft.ak:34)
+  arg-sha: 50c3e579c0cd1e6ecd2d308789d5e430de7f9a7d03a5e63e9b1a79653fd1b23e
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row rburn-zero  expect=reject artifact=reject
+  why: source refuses: a zero own-policy entry is not a burn (plutus_nft.ak:34)
+  arg-sha: d4669ed40f94f590669eeb63a2b3601d11a10b93803fac4e51515aa2e14c9a15
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:34 RBurn no own-policy entry zero or positive; def: pub type MintPolarity { RMint RBurn }
+row purpose-spending  expect=reject artifact=reject
+  why: source refuses: the mint entry admits no spending purpose (plutus_nft.ak:38-40)
+  arg-sha: 92b7b51650e764a5e355c038e00c66a633f6cbf24f67cf4f078a0e17e003128b
+  default=reject o1=reject OK
+  encode: plutus_nft.ak:13-16 MintPolarity RMint RBurn + plutus_nft.ak:21-32 RMint oracle input whole-mint singleton + oracle.ak:21-25 OracleDatum count lovelace_price fee_address; def: pub type MintPolarity { RMint RBurn }
+rows_tested=22 accepts_matched=9 rejects_matched=13
 
 RESULT: CLAIM-VERIFIED

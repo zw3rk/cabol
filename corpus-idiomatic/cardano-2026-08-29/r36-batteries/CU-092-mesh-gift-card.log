@@ -1,14 +1,157 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-092-mesh-gift-card.log
 unit: CU-092-mesh-gift-card  corpus-row: CC-0092
 oracle: {"blob_sha": "4089af17ce2a06450cbfe40ad0fe66e7c88f51dd", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "converted form refuses instead of shipping the guard-free path", "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak", "repo": "MeshJS/mesh", "sha256": "59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 139, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 139, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-092-mesh-gift-card.params.json
+compile default exit=0
+  diag: 161 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 312 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-honest  expect=accept artifact=accept
+  why: source accepts: one pair under own policy, amount 1, name = token_name, utxo_ref spent (oneshot.ak:33-41; test success_mint :74-81)
+  arg-sha: fe51227b121bd3e1d5c83046c59404e124c5bb7be5c6ee31bd59a8571fd6899e
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-mint-extra-inputs  expect=accept artifact=accept
+  why: source accepts: list.find only needs the utxo_ref among inputs; other inputs are ignored (oneshot.ak:39-40)
+  arg-sha: fda1dd5cea4de1fa695d99f404958a4d04c3c75463e6cd886019908e3fe14fc0
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-mint-with-foreign-policy-entry  expect=accept artifact=accept
+  why: source accepts: assets.tokens(policy_id) keeps only the own policy, a foreign entry is ignored (oneshot.ak:33-36)
+  arg-sha: 48210f7ed78b70cfc8d48640db61a017450cce1cc5342b92b0a92349105d21fe
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-amount-two  expect=reject artifact=reject
+  why: source rejects: amount == 1 fails for 2 (oneshot.ak:41; test fail_mint_with_more_than_1_mint :83-90)
+  arg-sha: b41b9034530f1b456bc9c581c870c82f1da0da3d491dc09e17ad6c04b9743c35
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-amount-minus-one  expect=reject artifact=reject
+  why: source rejects: Mint demands amount == 1, a -1 entry fails (oneshot.ak:41)
+  arg-sha: d0d2b88dcbe16d4ab94c0a2a9e3c12b85d4cd06cc5d94c7309cbcdfc4eedd5d6
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-wrong-name  expect=reject artifact=reject
+  why: source rejects: asset_name == token_name fails (oneshot.ak:41; test fail_mint_without_param_name_minted :92-99)
+  arg-sha: 693fe006747187fd5802c4e64b6f1b2094226997fc7c8f62d07032b9c6f7ead4
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-two-names  expect=reject artifact=reject
+  why: source rejects: expect [Pair(asset_name, amount)] fails on two names under the policy (oneshot.ak:33-36)
+  arg-sha: 69e4990367db5f9ddbf3a0fe6c13e27dbccea2a04c4c0c21f0f64d2b4a58ff46
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-nothing-under-own-policy  expect=reject artifact=reject
+  why: source rejects: tokens(policy_id) is empty so the one-pair expect fails (oneshot.ak:33-36)
+  arg-sha: b94dbc002be695bb33f087277ea67f6ec5298b337d133c63fa611cdda77c509c
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-utxo-ref-not-spent  expect=reject artifact=reject
+  why: source rejects: expect Some(_input) = list.find(inputs, output_reference == utxo_ref) fails (oneshot.ak:39-40)
+  arg-sha: 501f16938db3f4fde581755fbabd33558bcf9661e33c899aa33774788f2f000c
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-mint-utxo-ref-wrong-index  expect=reject artifact=reject
+  why: source rejects: same tx id but index 1 is not utxo_ref index 0 (oneshot.ak:39-40)
+  arg-sha: 85f72169d5d3cb206e76a015ca34abe546b056bc67b9be7de0934bfa03a5b9fe
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-burn-honest  expect=accept artifact=accept
+  why: source accepts: one pair under the own policy, amount -1; Pair(asset_name, amount) (oneshot.ak:33-36); amount == -1 && asset_name == token_name (oneshot.ak:43)
+  arg-sha: 6273de2e70be8033f5b2cc54a5c79a8bc4d66e036f314263c2bf3daca179735a
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-burn-no-ref-input-needed  expect=accept artifact=accept
+  why: source accepts: the Burn arm has no utxo_ref requirement; Burn -> amount == -1 && asset_name == token_name (oneshot.ak:43)
+  arg-sha: 414dad57a6ee65c161cb311cc0d97c39b8ea1949f2bfc172a7cb7de5609b8987
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-burn-with-foreign-policy-entry  expect=accept artifact=accept
+  why: source accepts: foreign policy entries are ignored; assets.tokens(policy_id) (oneshot.ak:35)
+  arg-sha: 080104ddd2bd717fb253ca387ff46673b82dab7005ccb957023880fc362e1a6a
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-burn-plus-one  expect=reject artifact=reject
+  why: source rejects: Burn demands -1; amount == -1 (oneshot.ak:43)
+  arg-sha: f3c2f4994c33413b7d342ee531f8433112ddfd0e51eb6c79830a322b0fa98435
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-burn-minus-two  expect=reject artifact=reject
+  why: source rejects: amount -2 is not -1; amount == -1 (oneshot.ak:43)
+  arg-sha: 5102a7165d7d2cb2226c2fa8f9b58102abd037f6527a17719652504dfdb33c9e
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-burn-wrong-name  expect=reject artifact=reject
+  why: source rejects: the name is wrong; asset_name == token_name (oneshot.ak:43)
+  arg-sha: b6f6bb9724ed14ec604c7054550a86d87e9942fbdf3fb487c50a0830a03a5c82
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-burn-two-names  expect=reject artifact=reject
+  why: source rejects: expect [Pair(asset_name, amount)] fails on two names (oneshot.ak:33-36)
+  arg-sha: 491b68951f52eb92e9a45a821f29fbcb7617aee02d3fa7edec13dce6cbb37c6b
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-redeem-honest  expect=accept artifact=accept
+  why: source accepts: one pair under policy_id, amount -1, name = token_name (oneshot.ak:13-17; test success_redeem :121-134)
+  arg-sha: c79e179eb05150abc171e97c0e936910a8c37fd3c64134ff210001966c8ab620
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-redeem-no-datum  expect=accept artifact=accept
+  why: source accepts: the datum is Option<Data> and ignored (oneshot.ak:11); no datum is fine
+  arg-sha: c79e179eb05150abc171e97c0e936910a8c37fd3c64134ff210001966c8ab620
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-redeem-odd-redeemer-no-datum  expect=accept artifact=accept
+  why: source accepts: the redeemer is ignored, any Data (oneshot.ak:11); the datum Option<Data> is absent here and ignored either way
+  arg-sha: f94e914d3298d29633dec6c962b01a5ad13688ffd02f068e33e3da34fc5b904c
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row acc-redeem-with-foreign-policy-entry  expect=accept artifact=accept
+  why: source accepts: tokens(policy_id) ignores other policies (oneshot.ak:13-16)
+  arg-sha: e56fa0c588022f7c0ee3f4682bdba7c83d85459aaf88eae5f6900daceb0b180a
+  default=accept o1=accept OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-wrong-name  expect=reject artifact=reject
+  why: source rejects: asset_name == token_name fails (oneshot.ak:17; test fail_redeem_without_correct_name :136-149)
+  arg-sha: 4ffa1b95eb7069240e538089835cf233540679e65a19a3f16197c10419b1fd96
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-minus-two  expect=reject artifact=reject
+  why: source rejects: amount == -1 fails for -2 (oneshot.ak:17; test fail_redeem_without_correct_mint_info :151-164)
+  arg-sha: a903f4d77b5380b01ab702b4e4229db51062672f79acb33d78946f9fad365049
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-plus-one  expect=reject artifact=reject
+  why: source rejects: amount == -1 fails for +1 (oneshot.ak:17)
+  arg-sha: 641e0eabc4143d85d047a9298cf2224fd18387736c5fe154de10b70336226142
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-two-names  expect=reject artifact=reject
+  why: source rejects: expect [Pair(asset_name, amount)] fails on two names (oneshot.ak:13-16)
+  arg-sha: e52374e0bf6418adbb73babe70cbdf0d7220167b0bf7a6c80a24a2705ffb757e
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-no-mint  expect=reject artifact=reject
+  why: source rejects: no pair under policy_id, the expect fails (oneshot.ak:13-16)
+  arg-sha: bce79ad68e9e4b35327205fa40e4d652183937df29da4ada06d1af7ede27065b
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-mint-under-other-policy  expect=reject artifact=reject
+  why: source rejects: the burn sits under another policy so tokens(policy_id) is empty (oneshot.ak:13-16)
+  arg-sha: b279e186f93a86654492d3d0500c9c66ba8e9b03b4e22e1019f702bbed9bd120
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-redeem-own-minting-policy-entry-only  expect=reject artifact=reject
+  why: source rejects: redeem reads policy_id (the c1 policy), not any other entry (oneshot.ak:10,13-16)
+  arg-sha: 36b39a4d8f98d809d87c3b4156e5482acd9cca2ed8f9312c79fc4d53d6ab1821
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+row rej-rewarding-purpose-twin  expect=reject artifact=reject
+  why: source rejects: both validators fall to else(_) { fail } for other purposes (oneshot.ak:20-22,47-49)
+  arg-sha: 23d83ff4cadd1c432e46df0dc631fdb0cdffbf3edaa983fa1823c02faffcb24b
+  default=reject o1=reject OK
+  encode: Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)
+rows_tested=29 accepts_matched=10 rejects_matched=19
 
 RESULT: CLAIM-VERIFIED

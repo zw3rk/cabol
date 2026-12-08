@@ -32,10 +32,12 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- Wave 3d (open-world re-expression): `PlutusV3.minting[Unit; nft]` with the exact-one-mint leg (index.tsx:188), the anchor-output leg (index.tsx:189-191) and the three signature legs (index.tsx:192-194).
+- Net acceptance relation: the decision is the template's own, leg by leg. 9-row constructed original-shaped battery, 1 original accept, 8 original rejects, 9 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3d battery: 9-row, 1 original accept, 8 original rejects, 9 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-203-nft-multisig.log).
 
 ## cardalog
 

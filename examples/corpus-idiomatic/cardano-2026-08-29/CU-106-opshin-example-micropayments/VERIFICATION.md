@@ -28,9 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
-- exit: 0
-- Wave 3a battery: 48-row, 19 original accepts, 29 original rejects, 40 MATCH + 8 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-106-opshin-example-micropayments.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the refrozen Wave 3d-3 continuation 2 compiler
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 59-row, 25 original accepts, 34 original rejects, 59 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-106-opshin-example-micropayments.log). Rows: 59 tested.
 
 ## pascard
 

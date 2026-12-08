@@ -7,63 +7,128 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ RECORDED GAP (Wave 3a): the Scalus SimpleTransferValidator
-/ (SimpleTransferValidator.scala:42-99) is re-expressed on the open-world
-/ Karda surface as far as the surface reaches, and the one inexpressible
-/ operand is an honest guard that refuses with a located diagnostic, so no
-/ artifact ships. Fail-open is never an option: every stated leg below is a
-/ real source check, and the missing check is not replaced by a surrogate.
-/
-/ What the open-world surface states (the expressible part): the datum
-/ Parties (owner, recipient) as PlutusV3.constr[0; `owner`recipient !
-/ (`pkh;`pkh)] (scala:12-16); the redeemer Action as PlutusV3.variant over
-/ Deposit(amount: Value) = Constr 0 [Value] and Withdraw(amount: Value) =
-/ Constr 1 [Value] (scala:19-21), Value as PlutusV3.map[`bytes;
-/ PlutusV3.map[`bytes;`int]]; the double-satisfaction guards (exactly one
-/ own input, at most one own output, found by script credential,
-/ scala:50-61) as `1 = +/ tx.in.script = own` and `1 >= +/ tx.out.script =
-/ own`; and the two signer gates (Deposit signed by owner, Withdraw signed
-/ by recipient, scala:65,80) as membership folds over tx.sigs.
-/
-/ What the surface cannot state, and why the unit refuses: the amount legs
-/ are Value algebra over the REDEEMER's amount (scala:66,81): positivity,
-/ the Deposit equality continuingOutput.value = balance + amount
-/ (scala:73-76), the Withdraw whole-balance / partial / exceeds three-way
-/ split (scala:82-98), and the unchanged output datum (scala:77-78,96-97).
-/ A decoded PlutusV3.map field has no fold, lookup or arithmetic (the live
-/ compiler refuses `+/ r.amount` with KARD-E1024 "needs a ledger vector, got
-/ a scalar" and `r.amount @ k` with KARD-E1026 "cannot index a scalar"), and
-/ the ledger columns expose only lovelace (tx.in.lovelace, tx.out.lovelace)
-/ and one asset quantity per (policy; token) -- there is no whole-Value
-/ column to compare or add. Without reading the redeemer amount, any
-/ accepting form would wrong-accept a spend whose redeemer amount differs
-/ from the real balance change, so the guard ContinuingOutputConservesBalance
-/ below names the missing operand and is unbound: `karda check` and `karda
-/ compile` (default and -O 1) refuse with the located KARD-E1011 unbound-name
-/ diagnostic at that call and write no artifact.
-/
-/ The earlier v0.1.0 gap form (spendingValidator, PartiesDatumV1, refused
-/ with KARD-E2905) used retired verbs; its pre-gap battery stays as the
-/ r34 gap proof (r34-batteries CU-030 prefail rows, CLAIM-NOT-VERIFIED).
-/ Net: no acceptance relation against the source is claimed; the artifact
-/ accepts nothing and rejects nothing because it does not compile.
+/ SimpleTransfer escrow (owner-deposit / recipient-withdraw) on the open-world
+/ surface. The datum is the Parties record Constr 0 [owner, recipient]
+/ (SimpleTransferValidator.scala:12-16), required and read raw.
+/ (SimpleTransferValidator.scala:48-49); the redeemer is the Action variant
+/ Deposit(amount: Value) = Constr 0 [Map] / Withdraw(amount: Value)
+/ = Constr 1 [Map] (SimpleTransferValidator.scala:19-21), read raw with an
+/ explicit tag dispatch (a third constructor or a bare integer rejects, rows
+/ rej-redeemer-third-constructor, rej-redeemer-integer,
+/ rej-redeemer-payloadless-deposit, rej-redeemer-payloadless-withdraw).
+/ The own input is the input named by the spent out-ref
+/ (SimpleTransferValidator.scala:50); its payment credential names the
+/ contract (SimpleTransferValidator.scala:51) and its value is the balance
+/ (SimpleTransferValidator.scala:54). Double satisfaction is closed as in the
+/ source: exactly one input and at most one output at that credential
+/ (SimpleTransferValidator.scala:52-61; outputs are found by payment
+/ credential only, so a staking part is ignored, row
+/ acc-deposit-staked-contract-output).
+/ Deposit (SimpleTransferValidator.scala:65-78): the owner signs (row
+/ rej-deposit-recipient-signs, row rej-deposit-unsigned), the amount is
+/ positive (a non-empty map whose every quantity is above zero, rows
+/ rej-deposit-zero-amount, rej-deposit-negative-amount,
+/ rej-deposit-zero-token-entry), and exactly one contract output holds
+/ balance + amount with the spent datum inline (rows acc-deposit-ada,
+/ acc-deposit-unrelated-io, acc-deposit-token-with-ada,
+/ acc-deposit-token-to-token-balance, acc-deposit-owner-among-signers,
+/ acc-deposit-foreign-script-input, rej-deposit-output-one-short,
+/ rej-deposit-output-one-over, rej-deposit-token-missing-from-output,
+/ rej-deposit-output-extra-foreign-token, rej-deposit-no-contract-output,
+/ rej-deposit-two-contract-outputs, rej-deposit-output-datum-changed,
+/ rej-deposit-output-no-datum, rej-deposit-output-datum-hash,
+/ rej-deposit-second-own-input, rej-deposit-own-input-missing).
+/ Withdraw (SimpleTransferValidator.scala:80-98): the recipient signs (rows
+/ rej-withdraw-owner-signs, rej-withdraw-unsigned), the amount is positive
+/ (rows rej-withdraw-negative-amount, rej-withdraw-zero-amount); withdraw =
+/ balance leaves no contract output (rows acc-withdraw-everything,
+/ acc-withdraw-whole-multi-asset, rej-withdraw-all-but-output-remains); a
+/ strict part (balance - withdraw positive) leaves one output holding
+/ balance - withdraw with the spent datum inline (rows acc-withdraw-half,
+/ acc-withdraw-ada-keeps-token, acc-withdraw-token-unit,
+/ acc-withdraw-recipient-among-signers, rej-withdraw-more-than-balance,
+/ rej-withdraw-token-not-held, rej-withdraw-partial-without-output,
+/ rej-withdraw-remainder-one-short, rej-withdraw-remainder-one-over,
+/ rej-withdraw-remainder-drops-token, rej-withdraw-remainder-datum-changed,
+/ rej-withdraw-remainder-no-datum, rej-withdraw-two-contract-outputs);
+/ anything else rejects (Withdraw exceeds balance). A missing ScriptInfo
+/ datum rejects (rows rej-deposit-no-datum, rej-withdraw-no-datum); a
+/ one-field datum rejects (row rej-deposit-datum-one-field). Purposes other
+/ than spending reject (the source object implements only spend,
+/ SimpleTransferValidator.scala:42).
+/ Claim: FAITHFUL (51-row battery: 13 original accepts, 38 original rejects,
+/ 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc;
+/ no source leg dropped or weakened).
 imports:`PlutusV3;
-Parties: PlutusV3.constr[0; `owner`recipient ! (`pkh;`pkh)];
-Value:   PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
-Action:  PlutusV3.variant[`Deposit`Withdraw ! (
-           PlutusV3.constr[0; `amount ! ,Value];
-           PlutusV3.constr[1; `amount ! ,Value])];
-hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
-simpleTransfer: {[tx;d;r;own]
-  / Double-satisfaction guards (SimpleTransferValidator.scala:56-61): exactly
-  / one own input and at most one own output, found by script credential.
-  guards: (1 = +/ tx.in.script = own) & (1 >= +/ tx.out.script = own);
-  guards & $[r.tag ~ `Deposit;
-    hasSig[tx;d.owner] & ContinuingOutputConservesBalance[tx;d;r];
-    hasSig[tx;d.recipient] & ContinuingOutputConservesBalance[tx;d;r]]
- };
-validator: PlutusV3.spending[Parties; Action; simpleTransfer];
+VM: PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
+tagOf: {[x] PlutusV3.unConstrTag[x]};
+fld: {[x;i] (PlutusV3.unConstrFields[x]) @ i};
+tokCount: {[m] +/ ({[e] #& ({[t] 1b}' e.v)}' m)};
+posOf: {[m] (0 < tokCount[m]) & &/ ({[e] &/ ({[t] (t.v) > 0}' e.v)}' m)};
+depTriple: {[ov;bv;av;pk;tok] (PlutusV3.valueOf[ov; pk; tok]) = ((PlutusV3.valueOf[bv; pk; tok]) + (PlutusV3.valueOf[av; pk; tok]))};
+depInner: {[ov;bv;av;pk;iv] &/ ({[t] depTriple[ov;bv;av;pk;t.k]}' iv)};
+depSide: {[ov;bv;av;m] &/ ({[e] depInner[ov;bv;av;e.k;e.v]}' m)};
+depOk: {[outv;balv;amtv] depSide[outv;balv;amtv;balv] & depSide[outv;balv;amtv;amtv] & depSide[outv;balv;amtv;outv]};
+wdPosTriple: {[bv;wv;pk;tok] ((PlutusV3.valueOf[bv; pk; tok]) - (PlutusV3.valueOf[wv; pk; tok])) > 0};
+wdPosInner: {[bv;wv;pk;iv] &/ ({[t] wdPosTriple[bv;wv;pk;t.k]}' iv)};
+wdPosSide: {[bv;wv;m] &/ ({[e] wdPosInner[bv;wv;e.k;e.v]}' m)};
+wdPos: {[balv;wamt] wdPosSide[balv;wamt;balv] & wdPosSide[balv;wamt;wamt]};
+wdEqTriple: {[bv;wv;pk;tok] (PlutusV3.valueOf[bv; pk; tok]) = (PlutusV3.valueOf[wv; pk; tok])};
+wdEqInner: {[bv;wv;pk;iv] &/ ({[t] wdEqTriple[bv;wv;pk;t.k]}' iv)};
+wdEqSide: {[bv;wv;m] &/ ({[e] wdEqInner[bv;wv;e.k;e.v]}' m)};
+wdWhole: {[balv;wamt] (tokCount[balv] = tokCount[wamt]) & wdEqSide[balv;wamt;balv] & wdEqSide[balv;wamt;wamt]};
+wdValTriple: {[ov;bv;wv;pk;tok] (PlutusV3.valueOf[ov; pk; tok]) = ((PlutusV3.valueOf[bv; pk; tok]) - (PlutusV3.valueOf[wv; pk; tok]))};
+wdValInner: {[ov;bv;wv;pk;iv] &/ ({[t] wdValTriple[ov;bv;wv;pk;t.k]}' iv)};
+wdValSide: {[ov;bv;wv;m] &/ ({[e] wdValInner[ov;bv;wv;e.k;e.v]}' m)};
+wdVal: {[outv;balv;wamt] wdValSide[outv;balv;wamt;balv] & wdValSide[outv;balv;wamt;wamt] & wdValSide[outv;balv;wamt;outv]};
+depDo: {[tx;d;balv;amt;om;owner]
+  $[(tx.sigs ? owner) < #tx.sigs;
+    [ $[posOf[amt];
+        [ oidx: & om;
+          oi2: *& om;
+          (1 = #oidx) & $[(tx.out.dkind @ oi2) = 2;
+            [ outv: tx.out.val @ oi2;
+              $[(tx.out.datum @ oi2) ~ d;
+                depOk[outv; balv; amt];
+                0b]];
+            0b]];
+        0b]];
+    0b]};
+wdDo: {[tx;d;balv;wamt;om;recipient]
+  $[(tx.sigs ? recipient) < #tx.sigs;
+    [ $[posOf[wamt];
+        [ oidx: & om;
+          $[(wdWhole[balv; wamt]) & (0 = #oidx);
+            1b;
+            [ oi2: *& om;
+              (1 = #oidx) & wdPos[balv; wamt] & $[(tx.out.dkind @ oi2) = 2;
+                [ outv: tx.out.val @ oi2;
+                  $[(tx.out.datum @ oi2) ~ d;
+                    wdVal[outv; balv; wamt];
+                    0b]];
+                0b]]]];
+        0b]];
+    0b]};
+transfer: {[tx;d;r;own]
+  ci: *& (tx.in.ref ~ tx.spent);
+  owner: PlutusV3.unB[fld[d;0]];
+  recipient: PlutusV3.unB[fld[d;1]];
+  ownA: tx.in.addr @ ci;
+  oc: fld[ownA;0];
+  ot: tagOf[oc];
+  oh: PlutusV3.unB[fld[oc;0]];
+  inCnt: #& ({[a] pf: fld[a;0]; ((tagOf[pf]) = ot) & ((PlutusV3.unB[fld[pf;0]]) ~ oh)}' tx.in.addr);
+  om: ({[a] pf: fld[a;0]; ((tagOf[pf]) = ot) & ((PlutusV3.unB[fld[pf;0]]) ~ oh)}' tx.out.addr);
+  $[1 = inCnt;
+    [ balv: tx.in.val @ ci;
+      rt: tagOf[r];
+      amt: VM $ fld[r;0];
+      $[rt = 0; depDo[tx; d; balv; amt; om; owner];
+      $[rt = 1; wdDo[tx; d; balv; amt; om; recipient];
+      0b]]];
+    0b]};
+validator: PlutusV3.spending[`data; `data; transfer];
 PlutusV3.export[`validator; validator];

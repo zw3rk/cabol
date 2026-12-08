@@ -1,14 +1,375 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-053-cip-113-programmable-tokens-platform.log
 unit: CU-053-cip-113-programmable-tokens-platform  corpus-row: CC-0053
-oracle: {"blob_sha": "001e468b387860ad7c776ce3b7ab87ccf039d65d", "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89", "note": "standing check refusal; no artifact ships", "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak", "repo": "cardano-foundation/cip113-programmable-tokens-platform", "sha256": "77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 118, column 26: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 118, column 26: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "001e468b387860ad7c776ce3b7ab87ccf039d65d", "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89", "note": "blacklist_mint mint handler (blacklist_mint.ak:21-146) with lib/linked_list.ak, lib/types.ak, lib/utils.ak at the pinned commit; rows from the PasCard w3d3 battery, every verdict re-derived and agreeing with an independent Python transcription; stdlib assets read from aiken-lang/stdlib v3.0.0", "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak", "repo": "cardano-foundation/cip113-programmable-tokens-platform", "sha256": "77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-053-cip-113-programmable-tokens-platform.params.json
+compile default exit=0
+  diag: 1523 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2617 backend warnings [BE-UPLC-STRUCT-W]
+row acc-init-origin-node  expect=accept artifact=accept
+  why: accept: the one-shot input is spent, one node output holds the empty origin node (key "", next 30 bytes of 0xff) with one origin token, one origin token is minted, no node input; the manager signature is not required on Init; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 5c0728f58bc938a75ab4480a46672c88c29ec8374d70c5f46913a1cfe4f23ec7
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-init-signed-by-manager  expect=accept artifact=accept
+  why: accept: a manager signature on Init is allowed and not needed; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: adce0a1c662fdb87137dcdddb5f012d1b92b27cbcda0861ef7d94ef6ae464a45
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-init-also-mints-other-token  expect=accept artifact=accept
+  why: accept: has_nft only tests quantity_of(mint, policy, "") == 1: an extra node token minted in the same transaction does not fail Init, whatever the comment says; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 1f542ce8cadcf169d6b46cb997d2e67596efd1d05dc2cc71c6af220c4b486aab
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-init-node-address-free  expect=accept artifact=accept
+  why: accept: with no node input there is no address to match: the origin node may sit at any address; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 19dfee881e26223c1495165d57481f5acabc3814800fc92b2ca4566a87bf57b1
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-init-extra-non-node-outputs  expect=accept artifact=accept
+  why: accept: outputs without the node policy are ignored; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 977186356cdb02ecd89ce5d303806266b2296ae965ee9f0ffe3f5979fe81211a
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-utxo-not-spent  expect=reject artifact=reject
+  why: reject: expect list.any(self.inputs, output_reference == utxo_ref) fails when the one-shot input is not spent; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 7ecc896fc052d961ec6cc3c42a388ca95947e25dd610096deb39b78eb7b2655f
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-no-origin-mint  expect=reject artifact=reject
+  why: reject: no origin token is minted: has_nft(mint, policy_id, "") is False; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 9407ef9e13cd28380d2ccde4ffeb4d9e874e9548c82bfb49f5b1d737a2d373e6
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-mint-two-origin-tokens  expect=reject artifact=reject
+  why: reject: two origin tokens minted: quantity_of == 1 fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 35c65702758bad172d2ab8b7b7ee8347f51e8d5c24c5951a9f5b339d6f3cf1f6
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-no-node-output  expect=reject artifact=reject
+  why: reject: no node output: expect [node_output] = node_outputs fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: c157312e1724ca23fdcc2821661a11b5d8ea199357ff9720547a328d8fc7e60d
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-two-node-outputs  expect=reject artifact=reject
+  why: reject: two node outputs: expect [node_output] fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 6ce7014aa6e6b3cc94a856e5aff58e2ab300e76ed6c406788ae0a400b233824f
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-with-node-input  expect=reject artifact=reject
+  why: reject: a node input is spent: list.is_empty(node_inputs) fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: e646d7e8a51725b71f8963a1b301570333894e53620ea711864d2b6d6a9928de
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-key-not-empty  expect=reject artifact=reject
+  why: reject: the node output holds key X, not the empty origin key: node.key == #"" fails (validate_blacklist_init); BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 41e356147995c5a9d5609ad98965536fdd8ea7458760ca773312d3474fa69291
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-next-not-sentinel  expect=reject artifact=reject
+  why: reject: the origin next is 28 bytes of 0xff, not the 30-byte sentinel: node.next == #"ff..ff" fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 4c01d6f1c82538498ed5629708a5eee14d5b2143901610efe778409fd524a5c6
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-key-not-less-than-next  expect=reject artifact=reject
+  why: reject: the origin node has next "" too: bytearray_lt(node.key, node.next) fails in validate_blacklist_node_output; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 9a51ce54442adb23fbcf24886e7fcbade74d87622b4f1860819b7ba7e5aa5071
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-no-inline-datum  expect=reject artifact=reject
+  why: reject: the node output has no inline datum: expect_inline_datum fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: c7d3f8f379ab420730461204b77cceb946a016e3a8980cc62a5a80dbf37cfd08
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-datum-hash  expect=reject artifact=reject
+  why: reject: the node output carries a datum hash, not an inline datum: expect InlineDatum(d) fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 6e1a8c34a86648a2f67646bd02a1a38f697bbba657fd235d58b8f5608d66ab17
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-datum-malformed  expect=reject artifact=reject
+  why: reject: the inline datum is the integer 5: expect node: BlacklistNode = datum fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: d7377bc565019456a91928b35b09c950319c1fb45370ef95165c6770ed4a7a2e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-extra-token  expect=reject artifact=reject
+  why: reject: the node output also carries an unrelated token: three unique tokens, count_unique_tokens(value) == 2 fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 8238a6d89e4ac9b2d4aba4fff0bb64e1265e306ab628815cee949b4171cfcd77
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-token-quantity-two  expect=reject artifact=reject
+  why: reject: the node token has quantity 2: expect qty == 1 fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: 6018d08a0d9ee518a117221a5c3520d0bef7ffb9187f1a82d4266e8539c88795
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-init-output-token-name-mismatch  expect=reject artifact=reject
+  why: reject: the origin node holds a token named X: tn == node.key || tn == origin_node_tn fails; BlacklistInit utxo_ref validate_blacklist_init (blacklist_mint.ak:27-35)
+  arg-sha: ebd2962cb63e5b04c91479e8d6254b73a984ba741a00d29f80a65207326d9406
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-first-key  expect=accept artifact=accept
+  why: accept: the manager signs, the only node input is the origin covering node (key "", next 0xff*30), key X (28 bytes) is minted once and "" < X < 0xff*30, the two node outputs are the updated covering node ("" -> X) and the inserted node (X -> 0xff*30); BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 460a0f91485c8a87dd989030e6dbd3bb5760ee69f4d1e93af1606c6742bcdaba
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-between-nodes  expect=accept artifact=accept
+  why: accept: inserting Y between X and the sentinel: covering node X -> 0xff*30 becomes X -> Y and the new node Y -> 0xff*30; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: c903ab1eb589cf7fa451737a0afeec13db4aec5aac10b323aae27631f8659a79
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-covering-next-28-byte  expect=accept artifact=accept
+  why: accept: covering node X -> Z (28-byte next): X < Y < Z; the updated node X -> Y and inserted node Y -> Z; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 38db691a4538200e66b3187fe99bed23300be345936b7930e0a412225ac3b546
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-outputs-reordered  expect=accept artifact=accept
+  why: accept: the inserted node comes first in the outputs: list.any over both output nodes does not depend on order; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 14952edff2ddb7ed69a0cdba322993094fbd776181c2baece484d9319305b558
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-extra-non-node-io  expect=accept artifact=accept
+  why: accept: non-node inputs and outputs are ignored by collect_node_ios; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: c778888599c19efe5d3d81dd971ee7858c7b4252dc5d5c9043804c3f658489dc
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-manager-among-signers  expect=accept artifact=accept
+  why: accept: the manager is one of several signatories: list.any finds it; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 9f7582503238e012888330c026d7d4bd63968b389e39a4cb1b168fbc71692466
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-insert-key-prefix-of-next  expect=accept artifact=accept
+  why: accept: the covering next is the key X followed by a zero byte: bytearray_lt(key, next) holds for a proper prefix; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: ebad8bfb7b2e7f0b74362931cbf502826cd5172bfce28c0d89a61dc0ea009b00
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-unsigned  expect=reject artifact=reject
+  why: reject: the manager does not sign: manager_signed is False; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: cdc020e3ffc929b613e5deb102e107429d24c4817ad91b4729310b11c0a6b9fb
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-no-signatories  expect=reject artifact=reject
+  why: reject: no signatories at all; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 8add2dc34014402d3ad93b5fcff38889a66cb0090054432b4973bd573ab16e8b
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-key-27-bytes  expect=reject artifact=reject
+  why: reject: the key has 27 bytes: length_of_bytearray(key) == 28 fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: a1c9b4ff4122b6078b3031f5026145a681ff86081681e88d34f1df19842d7687
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-key-29-bytes  expect=reject artifact=reject
+  why: reject: the key has 29 bytes: length_of_bytearray(key) == 28 fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: ef5b3cbf219ee3aadab79b0ef6e2683795711e104a7e36a543c68a3c07925829
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-no-mint  expect=reject artifact=reject
+  why: reject: the key token is not minted: has_nft(mint, policy_id, key) is False; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: ade7260952c9af47c6850f3533c4e67f711083c904cdbc837c0069199fb8b409
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-mint-two  expect=reject artifact=reject
+  why: reject: two key tokens minted: quantity_of == 1 fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 96d4dfed7ada044684aa994b85c0143e94c5b416c63925fd45d9c0c20e4e0f4c
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-mint-other-name  expect=reject artifact=reject
+  why: reject: a token with another name than key is minted: has_nft(.., key) is False; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 3a620d6870fa488cf435f9a6b2ee9cf2d8245e6393fa29ac455983350a5e362b
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-no-node-input  expect=reject artifact=reject
+  why: reject: no node input: expect [covering_input] = node_inputs fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 795514bb58cf2087d9c69a9c959f177234b5f209d93d4d75ea2d9e61c9953ed8
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-two-node-inputs  expect=reject artifact=reject
+  why: reject: two node inputs: expect [covering_input] fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: d85284e26819dca364de47776725db804fdaf1941d97183712e4ad0b70742124
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-covering-no-inline-datum  expect=reject artifact=reject
+  why: reject: the covering input has no inline datum: expect_inline_datum fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 12308a4da60007cafdea4d8004fdb69a8395d6736a484a3c856b790e54469731
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-covering-datum-malformed  expect=reject artifact=reject
+  why: reject: the covering datum is the integer 5: expect covering_node: BlacklistNode fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: cc81ef0040670894d514fe161fb61936e62c432dec61f7d4ab341bd1b5bde2e6
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-key-not-above-covering  expect=reject artifact=reject
+  why: reject: the key X equals the covering key: bytearray_lt(covering_node.key, key) fails (the output nodes would also fail validate_blacklist_node_output); BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 26ca46b109ac27e2c5d5d3c9c56e788d65de10efbdb68d5865214550ab51ef08
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-key-below-covering  expect=reject artifact=reject
+  why: reject: the key X is below the covering key Y: bytearray_lt(covering_node.key, key) fails (the output nodes would also fail validate_blacklist_node_output); BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 8f7bbe9b954b6b702162446d276481240a092836c91b6ff7c190e7a84715789b
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-key-not-below-next  expect=reject artifact=reject
+  why: reject: the key Z equals the covering next: bytearray_lt(key, covering_node.next) fails (the output nodes would also fail validate_blacklist_node_output); BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 1379365fc8415bd7023cf8a0a57d338e49d0bede0e0a7af13bf3a793e3662553
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-one-node-output  expect=reject artifact=reject
+  why: reject: a single node output: length(output_nodes) == 2 fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: edde9a834ffb6bf894c4bf9d3be77761300a9378f7859990c64dee8b984a4d62
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-three-node-outputs  expect=reject artifact=reject
+  why: reject: three node outputs: length(output_nodes) == 2 fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: d38474284c02cd1cbc6eb64d80b8e910cebb2a582f2950c64d03c8c4423ec606
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-updated-node-wrong-next  expect=reject artifact=reject
+  why: reject: the updated covering node points to Y, not the inserted key X: is_updated_blacklist_node fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 252b320d724860d1b666b198bdf69cce4ecdd2aef95473df726ee18def5c2d61
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-updated-node-missing  expect=reject artifact=reject
+  why: reject: no output carries the covering key: is_updated_blacklist_node fails for both output nodes; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 72f032951a98243ce6f6e6cbe54ea27cc0be7f2e98de2f074ce38689b64bcbae
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-inserted-node-wrong-next  expect=reject artifact=reject
+  why: reject: the inserted node points to Z, not the covering next: is_inserted_blacklist_node fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: ffffb4995f72251005f0aff0569a0a6029fc29225a088b96263bd492a931eefe
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-output-other-address  expect=reject artifact=reject
+  why: reject: a node output at a different address than the covering input: collect_node_ios expect fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 8eee269e44c96f9941dadda30c051b961679041480bb98d3c0549b188d1ba896
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-output-token-name-mismatch  expect=reject artifact=reject
+  why: reject: the inserted node holds a token not named like its key: tn == node.key fails in validate_blacklist_node_output; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 6f9de67ccb191a789b16146fd4bff673b5720289f5a04b5687aaa2b60acf8259
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-output-key-not-less-than-next  expect=reject artifact=reject
+  why: reject: an output node with key == next: bytearray_lt(node.key, node.next) fails in validate_blacklist_node_output; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 2c414f2251ac10c59d431a8b6bb6910578e83eaf96c84d5ec85d6d89652ec2d4
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-insert-output-extra-token  expect=reject artifact=reject
+  why: reject: an output node carries an unrelated token: count_unique_tokens(value) == 2 fails; BlacklistInsert manager_signed covering_node (blacklist_mint.ak:37-88)
+  arg-sha: 0659bb98cd6e9656483e30e2626d6387b1d1c0400491f8b9ff67766692bdb681
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-remove-second-node  expect=accept artifact=accept
+  why: accept: inputs [covering "" -> X, node X -> 0xff*30], key X: node_b.key == key, so the output must be "" -> 0xff*30 and node_a.next == X; one X token burned, manager signs; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 99418fadf70bea77135668efd1d4d16c3a357d43087da063be7d382ab5781e59
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-remove-first-node  expect=accept artifact=accept
+  why: accept: the removed node comes first among the inputs [X -> 0xff*30, "" -> X]: node_a.key == key, the output must be "" -> 0xff*30 and node_b.next == X; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 109dc6e20514d4905ca5e5400f876b059f1a36519fa47ad74da8e87af2c79d30
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-remove-middle-node  expect=accept artifact=accept
+  why: accept: removing Y from X -> Y -> 0xff*30: covering X -> Y, node Y -> 0xff*30, merged output X -> 0xff*30; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 78d2d29ad3c06d50f796958ea9d9470ac4fa3596d49d5cc4cec34cb00e9ce00d
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row acc-remove-extra-non-node-io  expect=accept artifact=accept
+  why: accept: non-node inputs and outputs are ignored; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: ba17a1f14ae600a6d0a6b08312d03a1e5080e3546a8d13a404d4dbe97821893a
+  default=accept o1=accept OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-unsigned  expect=reject artifact=reject
+  why: reject: the manager does not sign: manager_signed is False; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: e503c8a4bfb7d81b8e67598331806bb61ab116048a17ad837561f0d9c5d53cac
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-no-burn  expect=reject artifact=reject
+  why: reject: no node token is burned: quantity_of(mint, policy, key) == -1 fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 60f4283a0d85b33d84b013f3d929602bf7e6992855cf6265ef55de2dad82145e
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-burn-two  expect=reject artifact=reject
+  why: reject: two tokens burned: quantity_of == -1 fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 781ef35e637185b5dd8725132bfaf3daa21ecca8176c8be8ada3dbc46b72990e
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-mint-instead-of-burn  expect=reject artifact=reject
+  why: reject: the key token is minted +1: quantity_of == -1 fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 18400c4bfe8fdcf12e6a111210c8276c2bbfabc8beae6749fdc600e3c7c79add
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-key-matches-no-input  expect=reject artifact=reject
+  why: reject: neither input has the key Z: the else branch fails "Neither input matches the key to remove"; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: e9f11f2ced012561d33b787067ae422f1d853f729c7713e012653a11b2304c11
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-one-node-input  expect=reject artifact=reject
+  why: reject: a single node input: expect [node_a, node_b] = input_datums fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: b0abc00fae4a1514b08408f4ebee767b9278c2412758aac81bec9f715b3293c8
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-three-node-inputs  expect=reject artifact=reject
+  why: reject: three node inputs: expect [node_a, node_b] fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 98f5ceca665032e37c7f0698d8e48fcea910d69fbb9ca5204e055a5da4478af0
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-no-node-output  expect=reject artifact=reject
+  why: reject: no node output: expect [output_node_out] = node_outputs fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 42afdc1ab2bc334da84a371c49d30c1f42070e3016309a99c50867a91b4c5d46
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-two-node-outputs  expect=reject artifact=reject
+  why: reject: two node outputs: expect [output_node_out] fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 272d4e5e2863b45117d8c35b649b77ce4cb16e88ae8a9a3dd408e329a71bbe90
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-merge-wrong-next  expect=reject artifact=reject
+  why: reject: the merged output keeps next Z, not the removed node next 0xff*30: output_node.next == node_a.next fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: ffe9a3e77ce12f25f65e3ddd781c034f5ce0ac732dc6be86c1b74a467fd7c9e8
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-merge-wrong-key  expect=reject artifact=reject
+  why: reject: the merged output has key Y, not the covering key "": output_node.key == node_b.key fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 782694beb485cbe9ea97b4343f1d92b27163f9bb7a675a045a3da5feffa36004
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-covering-does-not-point-to-key  expect=reject artifact=reject
+  why: reject: the covering node points to Y, not the removed key X: node_b.next == key fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 6c19242110f5405b29152270293de3763e6474e05a82db007c324db387f4c81e
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-inputs-at-different-address-than-output  expect=reject artifact=reject
+  why: reject: the merged output sits at another address than the first node input: collect_node_ios expect fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: 67fe2093f6f9e04378b1e7fc51490ee64c31f96a5c4e342f4a81ddf6ee66e9e0
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-remove-input-datum-malformed  expect=reject artifact=reject
+  why: reject: a node input datum is the integer 5: expect node: BlacklistNode = datum fails; BlacklistRemove node_a node_b just_single_burn (blacklist_mint.ak:90-139)
+  arg-sha: fd4610d9084ee863645f0b5da2d87a8187885ad235cdfef19e38ef578e32694e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-redeemer-unknown-constructor  expect=reject artifact=reject
+  why: reject: the redeemer has constructor tag 3: not Init, Insert or Remove
+  arg-sha: 84af4c45b01357f08279feab3eb4d68b3bf00c2a6d3b8fc01dc063d5d527ed3c
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-redeemer-insert-without-key  expect=reject artifact=reject
+  why: reject: BlacklistInsert without its key field: key cannot be read
+  arg-sha: ceb8feca23a2d5100dc3c4a1985c45dcb6b4104144b48db31e0e1abc0f975ecb
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-purpose-spending  expect=reject artifact=reject
+  why: reject: a Spending purpose runs else(_) { fail }; else fail (blacklist_mint.ak:143-145)
+  arg-sha: 89ef90e280bf6cebbf58bbe5966533cf89b3a04d083781b0ccf496d63a9d6de6
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+row rej-purpose-rewarding  expect=reject artifact=reject
+  why: reject: a Rewarding purpose runs else(_) { fail }; else fail (blacklist_mint.ak:143-145)
+  arg-sha: 09f57b7c02ad631b6ef8f4385ae1d93235063274ecc66fce9707727544ecc0bc
+  default=reject o1=reject OK
+  encode: redeemer BlacklistRedeemer = BlacklistInit Constr 0 [] | BlacklistInsert Constr 1 [B key] | BlacklistRemove Constr 2 [B key] (types.ak:99-106, blacklist_mint.ak:22); node datum BlacklistNode = Constr 0 [B key, B next] inline on node inputs and outputs (types.ak:36-41); def: pub type BlacklistNode { key: ByteArray (types.ak:36-41); def: pub type BlacklistRedeemer { BlacklistInit BlacklistInsert { key: ByteArray } (types.ak:99-106)
+rows_tested=72 accepts_matched=16 rejects_matched=56
 
 RESULT: CLAIM-VERIFIED

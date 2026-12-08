@@ -36,10 +36,12 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 220, column 5-line 220, column 32: unknown function `PasswordPreimageMatchesHash`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3d (open-world re-expression): `PlutusV3.minting[`data; nft]` with the anchor out-ref fold over `tx.in.txid`/`tx.in.ix` (ExampleContracts.hs:27-29) and the exact-quantity mint leg (ExampleContracts.hs:30-31), dispatched for the instance (anchorTx 32-byte 0x41 literal, anchorIx 0; tokName 0x544b4e).
+- Net acceptance relation: the decision is the source's own, leg by leg. 10-row original-shaped battery, 2 original accepts, 8 original rejects, 10 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3d battery: 10-row, 2 original accepts, 8 original rejects, 10 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-134-plutus-scaffold.log).
 
 ## cardalog
 

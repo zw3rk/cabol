@@ -7,36 +7,64 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Anonymous-data commit-reveal (Cardano Foundation templates,
-/ anonymous-data.ak) on the open-world surface: the artifact is the COMMIT
-/ (mint) handler, PlutusV3.minting[`asset; commit] (anonymous-data.ak:17-37).
-/ The source is one dual-purpose validator and a Karda artifact carries one
-/ purpose, so the REVEAL (spend) handler (ak:43-60) is not rendered and every
-/ spending context rejects (disclosed fail-closed DIFF rows).
-/ The mint redeemer is the bare ByteArray id, decoded as an asset name
-/ (0..32 bytes, FAM-2 strict; a longer id could never name a minted token).
-/ COMMIT (ak:20-36): exactly one token of name id is minted under the own
-/ policy (`+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = id)` equals
-/ 1; cocktail token_minted is read as quantity_of(mint, policy, name) == 1, the
-/ cocktail source is not in the originals cache); an output holds quantity 1 of
-/ (own, id) and carries an inline datum (`tx.out.hasdatum`, inline only). The
-/ marker output must be unique (`1 = #qidx`): the source takes the first match
-/ with list.find, so two marker outputs whose first one has a datum fail
-/ closed.
-/ REVEAL not rendered (ak:43-60): it reads the single non-ADA token of the
-/ spent value (value_tokens) and needs its asset name, and the surface only
-/ looks up a (policy; token) pair that is known in the source text; it also
-/ needs a hash over a signatory-and-nonce concatenation compared with that
-/ unknown name.
-/ Claim: PARTIAL (31-row battery: 11 original accepts, 20 original
-/ rejects, 27 MATCH + 4 disclosed DIFFs, default and -O1 agree).
+/ anonymous-data.ak) on the open-world surface: PlutusV3.dispatch with the
+/ COMMIT (mint) arm and the REVEAL (spend) arm over the original wire ABI,
+/ like the source dual-purpose validator (ak:13-64). Any other purpose fails
+/ closed at the dispatch tag, like the source else arm (ak:62-64), pinned by
+/ rows rej-rewarding-purpose and rej-certifying-purpose.
+/ COMMIT (ak:17-37): the mint redeemer is the bare id ByteArray, decoded as an
+/ asset name (0..32 bytes; a longer id could never name a minted token).
+/ Exactly one token of name id is minted under the own policy
+/ (`+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = id)` equals 1,
+/ token_minted, ak:20), pinned by rows mint-valid, mint-valid-no-signatures,
+/ mint-quantity-2, mint-nothing-minted and mint-burn. An output holds quantity
+/ 1 of (own, id) and carries an inline datum (`tx.out.dkind = 2`, InlineDatum,
+/ ak:30), pinned by rows mint-valid, mint-marker-no-datum and
+/ mint-marker-datum-hash. The marker output is the FIRST match (`midx @ 0`,
+/ like list.find, ak:24-27), pinned by rows mint-marker-first-has-datum and
+/ mint-marker-first-lacks-datum.
+/ REVEAL (ak:43-60): the datum is unread, so the datum never decides a row,
+/ pinned by rows reveal-valid and reveal-redeemer-bare-int. The spent input
+/ is the UTxO named by the ScriptInfo out-ref (find_input, ak:51), pinned by
+/ rows reveal-valid and reveal-valid-any-policy. The own value holds exactly
+/ one non-ADA token entry of quantity one (the expect single entry over
+/ value_tokens, ak:53-54, ADA excluded), pinned by rows reveal-valid,
+/ reveal-valid-second-signer, reveal-ada-only, reveal-token-quantity-2,
+/ reveal-two-tokens and reveal-no-signers. Ownership is
+/ the existential signer check blake2b_256(pkh || nonce) = committed id over
+/ tx.sigs (list.any, ak:56-59), pinned by rows reveal-valid,
+/ reveal-valid-second-signer, reveal-no-matching-signer, reveal-no-signers
+/ and reveal-wrong-nonce.
+/ Claim: FAITHFUL (33-row battery: 11 original accepts, 22 original rejects,
+/ 33 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
+/ Dual-purpose validator (anonymous-data.ak:13-64): the COMMIT (mint) arm and
+/ the REVEAL (spend) arm over the original wire ABI; any other purpose fails
+/ closed at the dispatch tag, like the source `else(_) { fail }` (ak:62-64).
+/ The mint redeemer is the bare id ByteArray, decoded as an asset name
+/ (0..32 bytes, FAM-2 strict; a longer id could never name a minted token).
 commit: {[tx;id;own]
-  qidx: & (tx.out.asset . (own;id)) = 1;
-  ((+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = id)) = 1)
-    & $[1 = #qidx; tx.out.hasdatum @ *qidx; 0b]};
-validator: PlutusV3.minting[`asset; commit];
+  mqty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = id);
+  midx: & (tx.out.asset . (own;id)) = 1;
+  (mqty = 1) & $[0 < #midx; [oi: midx @ 0; (tx.out.dkind @ oi) = 2]; 0b]};
+/ REVEAL (ak:43-60): the datum is unread, so any datum (present, missing or
+/ junk) verifies. The spent input is the UTxO named by the ScriptInfo out-ref
+/ (find_input, ak:51). Its value holds exactly one non-ADA token entry of
+/ quantity one (the expect single entry over value_tokens, ak:53-54; ADA is
+/ the empty-policy key). Ownership is the existential signer check
+/ Blake2b_256(pkh || nonce) = committed id over tx.sigs (list.any, ak:56-59).
+reveal: {[tx;nonce;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      inv: tx.in.val @ si;
+      total: +/ {[pe] $[pe.k = 0x; 0; #!pe.v]}' inv;
+      hit: +/ {[s] +/ {[pe] +/ {[te] $[(pe.k = 0x) | ~ (te.v = 1) | ~ (te.k = PlutusV3.blake2b_256[(s , nonce)]); 0; 1]}' pe.v}' inv}' tx.sigs;
+      (total = 1) & (0 < hit) ];
+    0b]};
+validator: PlutusV3.dispatch[PlutusV3.spending[`bytes; reveal]; PlutusV3.minting[`asset; commit]];
 PlutusV3.export[`validator; validator];

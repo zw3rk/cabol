@@ -28,12 +28,12 @@
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[Config; Action; htlc]`: the Timeout arm (inclusive lower fence plus committer signature, HtlcValidator.scala:57-60) and the Reveal arm (exclusive-upper fence, receiver signature and sha3_256 preimage, HtlcValidator.scala:62-66) dispatched on the Action variant tag.
-- Net acceptance relation: the decision is the source's own, arm by arm. 34-row original-shaped battery, 14 original accepts, 20 original rejects, 31 MATCH, 3 disclosed DIFFs (timeout 0 with no lower bound, and read 27-byte committer/receiver keys; all fail-closed), 0 wrong-accepts at default and -O1. Claim: PARTIAL.
+- Wave 3d-3 (open-world re-expression): `PlutusV3.spending[Config; Action; htlc]` with the Config committer/receiver fields typed `bytes (the source holds them as an unconstrained ByteString, HtlcValidator.scala:14-17)`: the Timeout arm (inclusive lower fence plus the infinite-lower timeout-0 disjunct and committer signature, HtlcValidator.scala:57-60) and the Reveal arm (exclusive-upper fence, receiver signature and sha3_256 preimage, HtlcValidator.scala:62-66) dispatched on the Action variant tag.
+- Net acceptance relation: the decision is the source's own, arm by arm. 34-row original-shaped battery, 14 original accepts, 20 original rejects, 34 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 34-row, 14 original accepts, 20 original rejects, 31 MATCH, 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-022-cardano-foundation-template-htlc-scalus.log).
+- Wave 3d-3 battery: 34-row, 14 original accepts, 20 original rejects, 34 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-022-cardano-foundation-template-htlc-scalus.log).
 
 ## pascard
 

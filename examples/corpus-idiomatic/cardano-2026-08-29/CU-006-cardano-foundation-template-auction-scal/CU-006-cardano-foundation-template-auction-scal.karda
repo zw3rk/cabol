@@ -7,54 +7,79 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[`data; Act; logic] over
-/ the source's Datum (Constr 0 [seller, Option bidder, highestBid,
-/ auctionEndTime, itemId], Auction.scala:34-41) and Action (Start | Bid | End =
-/ Constr 0 | 1 | 2, Auction.scala:57-93). Like the source (Auction.scala:109,
-/ 122-129,147-155) the logic ignores the ScriptInfo datum and reads the auction
-/ datum from the resolved inline datum of the spent input. The redeemer's
-/ indices are honoured: the output/input the source reads with .at(idx) must be
-/ the one the artifact finds by predicate (a position fold over the unique
-/ match, compared with the redeemer index).
-/   Bid  (Auction.scala:163-255) entirely before the end, bidder signed and not
-/        the seller, strictly higher bid, the indexed output is the continuing
-/        output at the STAKE-LESS script address with the reflected datum, the
-/        NFT quantity is exactly 1, lovelace >= amount, and the previous bidder
-/        is refunded exactly highestBid at its stake-less key address.
-/   End, no bidder (Auction.scala:342-365) after the end, one auction NFT spent
-/        at the stake-less script address, seller signed, the indexed seller
-/        output (stake-less key address) holds the NFT.
-/   End, with a bidder (Auction.scala:286-340) FAILS CLOSED: the source requires
-/        the seller output's inline datum to equal the script hash as bare
-/        Data (Auction.scala:334-340), and the surface has no way to compare an
-/        output datum with a bare bytes value, so the leg is not stated.
-/   Start in a spend rejects (Auction.scala:159-160).
-/ Claim: PARTIAL (76-row battery: 18 original accepts, 58 original rejects,
-/ 63 MATCH + 13 disclosed DIFFs, default and -O1 agree under the pinned pluc).
-/ The 13 DIFFs: 11 are fail-closed (the artifact rejects, the source accepts):
-/ the three winner settlements (seller output datum tag leg), the ScriptInfo
-/ datum absent on a Bid and on a no-bid End (the spending prelude binds the
-/ datum), a second output at the script address, a second own-script input on a
-/ Bid, a second matching refund output, a dust UTxO at the own script on an End
-/ (the unique-match forms reject where the source reads one indexed element),
-/ and the mint purpose (a valid Start and a burn; this spending artifact does
-/ not host the mint, so the purpose-specific ScriptInfo decode rejects them).
-/ The other 2 DIFFs are WRONG-ACCEPTS: the no-bid End accepts a seller output,
-/ or a spent input, that holds a second token of the auction policy, which the
-/ source rejects (tokens(scriptHash) summed, Auction.scala:276-284,356-361); the
-/ surface pins one token name (the datum's itemId), so the sum of every token
-/ name under the policy is not stated. No such value is reachable on the ledger
-/ (the one-shot Start mints exactly one token name, Auction.scala:393-414), but
-/ the artifact does not enforce it. The one-shot parameter is not an artifact
-/ parameter: the source's spend only decodes it (Auction.scala:114).
-/ isEntirelyBefore/isEntirelyAfter are read as strict range fences (upper bound
-/ below, lower bound above auctionEndTime); every row keeps its bound clear of
-/ the endpoint, so endpoint behaviour is not established. The strict decode
-/ refuses an itemId over 32 bytes (`asset) that the source holds as any
-/ ByteString; no row covers it.
+/ ROUTE (Wave 3d-3 c2, open-world surface): PlutusV3.dispatch with the datum-unread
+/ spending arm (Act; spend) and the minting arm (Act; mint) over the source's
+/ Datum (Constr 0 [seller, Option bidder, highestBid, auctionEndTime, itemId],
+/ Auction.scala:34-41) and Action (Start | Bid | End = Constr 0 | 1 | 2,
+/ Auction.scala:57-93). The spend validator ignores the ScriptInfo datum (@unused
+/ datum, scala:109) and reads the auction datum from the resolved input at
+/ inputIdx, as the artifact does (rows bid-datum-absent-from-script-info,
+/ end-nobid-datum-absent-from-script-info). Every redeemer index is read by
+/ POSITION, as the source's `.at(idx)`: tx.in.ref @ inputIdx must be the spent
+/ out-ref (tx.spent, scala:119-120,147-148), tx.out.addr / tx.out.datum /
+/ tx.out.val / tx.out.lovelace @ outputIdx, refundIdx, sellerIdx, winnerIdx; an
+/ out-of-range or negative index fails the script as `at` does, and a second
+/ output at the script address or a second equal refund output is not read
+/ (rows bid-two-script-outputs, bid-two-matching-refund-outputs).
+/   Bid  (Auction.scala:163-255) input at a script credential with inline datum,
+/        entirely before the end, bidder signed and not the seller, strictly
+/        higher bid, the indexed output is the continuing output at the
+/        STAKE-LESS script address with the reflected datum, NFT quantity exactly
+/        1 (PlutusV3.valueOf), lovelace >= amount, and a previous bidder is
+/        refunded exactly highestBid at its stake-less key address at refundIdx.
+/   End, no bidder (Auction.scala:342-365) after the end, the seller signed, the
+/        indexed seller output (stake-less key address) holds exactly one token
+/        of the policy (the sum of its own-policy token map, no bundling) and it
+/        is the itemId NFT.
+/   End, with a bidder (Auction.scala:286-340) winner not the seller, the indexed
+/        winner output at the winner's stake-less key address holds exactly one
+/        own-policy token and it is the itemId NFT, the indexed seller output at
+/        the seller's key address pays >= highestBid and carries the inline datum
+/        equal to the script hash as bare Data (`(tx.out.datum @ si) ~
+/        PlutusV3.bData[sh]`, scala:334-340); no signature needed.
+/   Both End legs: totalAuctionNftsSpent === 1 (scala:275-284) sums every own-
+/        policy token over ALL inputs at the exact stake-less script address
+/        (an each-lambda over tx.in.val masked by tx.in.addr ~ sa), so a
+/        token-less dust input there contributes 0, pinned by row
+/        end-nobid-extra-script-input-without-nft, while a second auction NFT
+/        (tot = 2) and bundling still reject, pinned by rows
+/        end-nobid-two-auction-nfts-spent, end-win-two-auction-nfts-spent,
+/        end-nobid-input-bundles-tokens, end-nobid-seller-output-bundles-tokens
+/        and end-win-winner-output-bundles-tokens.
+/   Start (Auction.scala:383-455) is the dispatch mint arm over the Start
+/        redeemer: the one-shot input is spent, the seller signs, the mint holds
+/        exactly one token type under the policy and it is the itemId token with
+/        quantity 1 (`#!lk.v = 1`, PlutusV3.valueOf[tx.mintdata; own; item]),
+/        the range is entirely before the end, the bid is positive, and the single
+/        output at the exact script address (an each-lambda over tx.out.addr tests
+/        that the stake Maybe is Nothing, ANDed with tx.out.script = own, so an
+/        extra staked script output is not counted, row
+/        start-mint-extra-staked-script-output) carries the NFT with the initial
+/        datum. A non-Start redeemer is the source's burn
+/        (Auction.scala:379-381,457-466): no own-policy mint entry has a
+/        non-negative quantity (exact forall, rows burn-mint-two-names-negative,
+/        burn-mint-mixed-signs). Start in a spend rejects (Auction.scala:159-160).
+/
+/ Claim: FAITHFUL (100-row battery: 21 original accepts, 79 original rejects,
+/ 100 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The source sums every token of the policy over those inputs (scala:276-284)
+/ and a token-less dust
+/ input contributes 0; an each-lambda over tx.in.val masked by the script
+/ address now renders that fold exactly (tot = 1). Former DIFFs closed by the
+/ positional index, the Value algebra and the each-lambda input fold: the
+/ datum-absent rows, the second script output and second refund output rows,
+/ the three winner settlements (the seller output datum equals the script hash
+/ as bare Data), the three no-bundling wrong-accepts, and the
+/ extra-script-input dust row (end-nobid-extra-script-input-without-nft).
+/ The one-shot out-ref is an instance literal: the source's spend only decodes it
+/ (Auction.scala:114). isEntirelyBefore/isEntirelyAfter are read as strict range
+/ fences (upper bound below, lower bound above auctionEndTime); every row keeps
+/ its bound clear of the endpoint, so endpoint behaviour is not established. The
+/ strict decode refuses an itemId over 32 bytes (`asset) that the source holds as
+/ any ByteString; no row covers it.
 imports:`PlutusV3;
 / Address codec: Credential = Key | Script (Constr 0 | 1), StakeCredential
 / option (Some = Constr 0, None = Constr 1). Option bidder uses the same tags.
@@ -72,45 +97,104 @@ Act: PlutusV3.variant[`Start`Bid`End ! (
 vkAddr: {[base;w] base , (`cred`stake ! ((`Key; `h ! ,w); (`None; ()!())))};
 scAddr: {[base;w] base , (`cred`stake ! ((`Script; `h ! ,w); (`None; ()!())))};
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
-/ own is the spent script's hash. Exactly one input at it is the spent input
-/ (several are refused, fail-closed); ii is its position and `pos @ i` the
-/ prefix count of ones, i.e. the 1-based index compared with the redeemer's.
-logic: {[tx;d0;a;own]
-  iidx: & tx.in.script = own;
-  $[1 = #iidx;
-    [ ii: *iidx;
-      base: Addr $ tx.in.addr @ ii;
-      d: Datum $ tx.in.datum @ ii;
-      $[a.tag ~ `Bid;
-        [ inOk: ((+\ tx.in.lovelace >= 0) @ ii) = (a.inputIdx + 1);
-          cidx: & tx.out.addr ~ scAddr[base;own];
-          $[1 = #cidx;
-            [ ci: *cidx;
-              nd: Datum $ tx.out.datum @ ci;
-              exp: d , (`hb`bid ! ((`Some; `v ! ,a.bidder); a.amount));
-              refundOk: $[d.hb.tag ~ `Some;
-                [ ridx: & (tx.out.lovelace = d.bid) * (tx.out.addr ~ vkAddr[base;d.hb.v]);
-                  $[1 = #ridx;
-                    [ ri: *ridx; ((+\ tx.out.lovelace >= 0) @ ri) = (a.refundIdx + 1) ];
-                    0b] ];
-                1b];
-              inOk & (((+\ tx.out.lovelace >= 0) @ ci) = (a.outputIdx + 1))
-                & (tx.valid.before < d.end) & hasSig[tx;a.bidder] & (a.bidder <> d.seller)
-                & (a.amount > d.bid) & (nd ~ exp)
-                & (((tx.out.asset . (own;d.item)) @ ci) = 1) & ((tx.out.lovelace @ ci) >= a.amount) & refundOk ];
-            0b] ];
-        $[a.tag ~ `End;
-          [ inOk: ((+\ tx.in.lovelace >= 0) @ ii) = (a.inputIdx + 1);
-            nftIn: +/ (tx.in.asset . (own;d.item)) * tx.in.addr ~ scAddr[base;own];
-            $[d.hb.tag ~ `Some;
-              0b;
-              [ sidx: & (tx.out.addr ~ vkAddr[base;d.seller]) * ((tx.out.asset . (own;d.item)) = 1);
-                $[1 = #sidx;
-                  [ si: *sidx;
-                    inOk & (nftIn = 1) & (tx.valid.from > d.end) & hasSig[tx;d.seller]
-                      & (((+\ tx.out.lovelace >= 0) @ si) = (a.sellerIdx + 1)) ];
-                  0b] ] ] ];
-          0b] ] ];
+/ Bid (Auction.scala:163-255). Every redeemer index is read by POSITION: the
+/ input at inputIdx must be the spent out-ref (`inputs.at(inputIdx)`, scala:119-120),
+/ the continuing output is the one at outputIdx and the refund the one at
+/ refundIdx (`outputs.at`, scala:199,244); an out-of-range or negative index fails
+/ the script as `at` does, and a second output at the script address or a second
+/ equal refund output is not read. The input must sit at a script credential
+/ (any stake part) with an inline Datum (scala:122-130); sh is that credential.
+bidArm: {[tx;amount;bidder;ii;oi;rix]
+  base: Addr $ tx.in.addr @ ii;
+  d: Datum $ tx.in.datum @ ii;
+  $[base.cred.tag ~ `Script;
+    [ sh: base.cred.h;
+      nd: Datum $ tx.out.datum @ oi;
+      exp: d , (`hb`bid ! ((`Some; `v ! ,bidder); amount));
+      refundOk: $[d.hb.tag ~ `Some;
+        (rix >= 0)
+          & ((tx.out.addr @ rix) ~ vkAddr[base;d.hb.v])
+          & ((tx.out.lovelace @ rix) = d.bid);
+        1b];
+      ((tx.in.ref @ ii) ~ tx.spent)
+        & (tx.valid.before < d.end) & hasSig[tx;bidder] & (bidder <> d.seller)
+        & (amount > d.bid)
+        & ((tx.out.addr @ oi) ~ scAddr[base;sh]) & (nd ~ exp)
+        & ((PlutusV3.valueOf[tx.out.val @ oi; sh; d.item]) = 1)
+        & ((tx.out.lovelace @ oi) >= amount) & refundOk ];
     0b]};
-validator: PlutusV3.spending[`data; Act; logic];
+/ End (Auction.scala:258-365). totalAuctionNftsSpent === 1 (scala:275-284) sums every
+/ token of the policy over the inputs at the exact stake-less script address:
+/ the spent input must be the only input at that address (fail-closed on a second
+/ UTxO there, see the header) and its own-policy token map must sum to 1. The
+/ seller/winner outputs are read at sellerIdx/winnerIdx (`outputs.at`).
+endArm: {[tx;ii;si;wi]
+  base: Addr $ tx.in.addr @ ii;
+  d: Datum $ tx.in.datum @ ii;
+  $[base.cred.tag ~ `Script;
+    [ sh: base.cred.h;
+      sa: scAddr[base;sh];
+      tot: +/ ({[v] lk: v @ sh; $[lk.tag ~ `Some; +/ lk.v; 0]}' tx.in.val) * (tx.in.addr ~ sa);
+      sk: (tx.out.val @ si) @ sh;
+      stot: $[sk.tag ~ `Some; +/ sk.v; 0];
+      spentOk: ((tx.in.ref @ ii) ~ tx.spent) & (tx.valid.from > d.end) & (tot = 1);
+      $[d.hb.tag ~ `Some;
+        [ w: d.hb.v;
+          wk: (tx.out.val @ wi) @ sh;
+          wtot: $[wk.tag ~ `Some; +/ wk.v; 0];
+          spentOk & ~(w ~ d.seller) & (wi >= 0)
+            & ((tx.out.addr @ wi) ~ vkAddr[base;w])
+            & (wtot = 1)
+            & ((PlutusV3.valueOf[tx.out.val @ wi; sh; d.item]) = 1)
+            & ((tx.out.addr @ si) ~ vkAddr[base;d.seller])
+            & ((tx.out.lovelace @ si) >= d.bid)
+            & ((tx.out.datum @ si) ~ PlutusV3.bData[sh]) ];
+        spentOk & hasSig[tx;d.seller]
+          & ((tx.out.addr @ si) ~ vkAddr[base;d.seller])
+          & (stot = 1)
+          & ((PlutusV3.valueOf[tx.out.val @ si; sh; d.item]) = 1) ] ];
+    0b]};
+/ The spend validator ignores the ScriptInfo datum (@unused datum, scala:109);
+/ Action.Start in a spend fails (scala:159-160).
+spend: {[tx;r;own]
+  $[r.tag ~ `Bid; bidArm[tx;r.amount;r.bidder;r.inputIdx;r.outputIdx;r.refundIdx];
+    $[r.tag ~ `End; endArm[tx;r.inputIdx;r.sellerIdx;r.winnerIdx]; 0b]]};
+/ One-shot out-ref (instance literal): the auction's one-shot UTxO
+/ (Auction.scala:93-99) spent to create the auction in the battery rows.
+/ Start (Auction.scala:383-455) is the dispatch mint arm over the Start
+/ redeemer (itemId, seller, startingBid, auctionEndTime): the one-shot input
+/ is spent, the seller signs, exactly one token type is minted under the policy
+/ and it is the (policy, itemId) token with quantity 1 (scala:404-412: the mint
+/ map of the own policy has one entry, named itemId, quantity 1), the range is
+/ entirely before the end, the bid is positive, and the single output at the exact
+/ script address Address(Script own, no stake) carries the NFT with the initial
+/ datum (seller, no bidder, bid, end, itemId). A non-Start redeemer is the
+/ source's burn (Auction.scala:379-381,457-466): every entry of the own policy in
+/ the mint has a negative quantity.
+oneshotTx: 0x2121212121212121212121212121212121212121212121212121212121212121;
+start: {[tx;own;item;seller;st;en]
+  lk: tx.mintdata @ own;
+  oidx: & ((tx.out.script = own) & ({[a] ((PlutusV3.unConstrTag[(PlutusV3.unConstrFields[a]) @ 1]) = 1)}' tx.out.addr));
+  $[lk.tag ~ `Some;
+    $[1 = #!lk.v;
+      $[1 = #oidx;
+        [ oi: *oidx;
+          nd: Datum $ tx.out.datum @ oi;
+          $[nd.hb.tag ~ `None;
+            (0 < #& (tx.in.txid ~ oneshotTx) * (tx.in.ix = 0))
+              & hasSig[tx;seller]
+              & ((PlutusV3.valueOf[tx.mintdata; own; item]) = 1)
+              & (tx.valid.before < en) & (st > 0)
+              & ((PlutusV3.valueOf[tx.out.val @ oi; own; item]) = 1)
+              & (nd.seller ~ seller)
+              & (nd.bid = st) & (nd.end = en) & (nd.item ~ item);
+            0b] ];
+        0b];
+      0b];
+    0b]};
+mint: {[tx;r;own]
+  $[r.tag ~ `Start;
+    start[tx;own;r.item;r.seller;r.start;r.end];
+    0 = +/ (tx.mint.pol = own) * (tx.mint.qty >= 0)]};
+validator: PlutusV3.dispatch[PlutusV3.spending[Act; spend]; PlutusV3.minting[Act; mint]];
 PlutusV3.export[`validator; validator];

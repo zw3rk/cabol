@@ -1,14 +1,208 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-214-reward-governance-votes.log
 unit: CU-214-reward-governance-votes  corpus-row: CC-0214
-oracle: {"blob_sha": "fda6b6d25039215c99233965c84b114d817baea2", "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-214-reward-governance-votes.prefail.karda", "path": "src/index.pebble", "repo": "HarmonicLabs/reward-gov-votes", "sha256": "6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 172, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 172, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "fda6b6d25039215c99233965c84b114d817baea2", "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/index.pebble", "repo": "HarmonicLabs/reward-gov-votes", "sha256": "6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00", "source_lines": {"index.pebble": 26}}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-214-reward-governance-votes.params.json
+compile default exit=0
+  diag: 160 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 258 backend warnings [BE-UPLC-STRUCT-W]
+row acc-reward-drep-voted-yes  expect=accept artifact=accept
+  why: the datum names the DRep voter; tx.votes holds a ballot of that voter on govActionId; lookup(...)! then lookup(govActionId) is Some (index.pebble:11-15)
+  arg-sha: 19af0a804ad52d278089f05c158caa0c27c344a4aee6eb450486a122d72c511e
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-vote-no-counts  expect=accept artifact=accept
+  why: any Vote value satisfies the lookup: a No ballot is still a ballot on govActionId (index.pebble:14)
+  arg-sha: cbed626615691c3a3491bcf5aa7f9ab789cf41fe079412f79dadd9809e0d9cda
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-vote-abstain-counts  expect=accept artifact=accept
+  why: an Abstain ballot is still a ballot on govActionId (index.pebble:14)
+  arg-sha: 0fa7a36f9da5e0fb9dfaf34e7d5317978393519ffd13befc22c1e0c4936e9cf9
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-ballots-include-other-actions  expect=accept artifact=accept
+  why: the voter also voted on other actions; the lookup finds govActionId among them (index.pebble:14)
+  arg-sha: be5b7b2be1eb418d4230c14e09b5d240f9f99c3fde62bfe6e53c605ae7089673
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-other-voters-present  expect=accept artifact=accept
+  why: other voters in the votes map do not matter; the expected voter has a ballot on govActionId (index.pebble:14)
+  arg-sha: e167c6ac2a7bb7d5978095d047b0798c373537f69a9f673fd4823b7b2e653efb
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-committee-voter  expect=accept artifact=accept
+  why: the datum is a committee voter Constr 0 [credential]; the lookup is by data equality, so the committee ballot on govActionId matches (index.pebble:11-14)
+  arg-sha: 561bb441752906c486660641d51ec51cea10ffc5087680e690b2d09e10f2d2bf
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-stake-pool-voter  expect=accept artifact=accept
+  why: the datum is a stake-pool voter Constr 2 [key hash]; the ballot on govActionId matches by data equality (index.pebble:11-14)
+  arg-sha: a62e6e5237e3fa2f615f2a58a2e2ed76351083952eaba55d7d10466ddc90bc08
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-datum-by-hash  expect=accept artifact=accept
+  why: the datum reaches the script through its datum hash (witness set): optionalDatum is Some{ voter } and the ballot exists (index.pebble:11-14)
+  arg-sha: bcd4e84f184e441dc6e5348e4fa8e418fa86b439e19ba8dc00ed065f9cb3ab6d
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-after-expiry-still-pays-voter  expect=accept artifact=accept
+  why: rewardVote reads no validity bound: a lower bound after expiry does not matter (index.pebble:8-16)
+  arg-sha: 4a6dd798a32646a6eb7d3416f03d7b94f134fe174f02b42ce1bd8594aaf132f9
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-reward-no-signature-needed  expect=accept artifact=accept
+  why: rewardVote reads no signature and no output: a transaction with no outputs and no signatories passes (index.pebble:8-16)
+  arg-sha: 4d000bdf96a3e9f4e7ebe732e2597f9a822d91a241d7ad73e2b32b6b65291bb3
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-no-votes  expect=reject artifact=reject
+  why: tx.votes is empty: lookup(expectedVoter) is None and the `!` unwrap fails (index.pebble:14)
+  arg-sha: 0630d2bec6bbb9ad2099a2f2a9f07f86c9f376db71ec5f60d09bb8eab220b75f
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-voter-voted-other-action-only  expect=reject artifact=reject
+  why: the voter has a ballot only on another action id: lookup(govActionId) is None, "missing vote" (index.pebble:14-15)
+  arg-sha: 5545ee86db15e66d3b68514de4b0991c32b43c38b0670b11a01a8a1503b4c9eb
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-voter-voted-other-txid  expect=reject artifact=reject
+  why: govActionId is a TxOutRef; a ballot on the same index of another transaction is a different key (index.pebble:14)
+  arg-sha: d3145f9960489556d1189c42b0ee263feded0e03f1a9717e1fe25cd9da3da427
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-empty-ballots  expect=reject artifact=reject
+  why: the voter appears with an empty ballot map: lookup(govActionId) is None (index.pebble:14-15)
+  arg-sha: dd060b127c458667a54c6e07cfadd265512a465023594f56988a94d87dd6d0b8
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-other-voter-voted  expect=reject artifact=reject
+  why: a different voter voted on govActionId; the datum names DREP, so the lookup for DREP is None (index.pebble:14)
+  arg-sha: f57a545455fc079b16b87cec7701cc7f8ed99bc93ef9239e0c842badd3b612a3
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-voter-kind-differs  expect=reject artifact=reject
+  why: a committee voter with a ballot does not satisfy a DRep datum: lookup is by data equality (index.pebble:14)
+  arg-sha: 613bcad89cf0fc204eda74d2e8a957cfb9368dfd6fedb119317a8e4b70658e1a
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-no-datum  expect=reject artifact=reject
+  why: the spent UTxO has no datum: optionalDatum is None and the Some destructure fails (index.pebble:9-12)
+  arg-sha: c229649b791e6a75a35fd91a2e1d2cc86f7df7796d6ee3fd1eb4b232bfd34450
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-datum-hash-unresolved  expect=reject artifact=reject
+  why: the UTxO carries a datum hash that no witness datum resolves: optionalDatum is None, the Some destructure fails (index.pebble:9-12)
+  arg-sha: 0f1e60f226507b691db1a0cfaccd7be0c1e47b38a69eda97fa8533555ba2da38
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-reward-wrong-purpose-twin  expect=reject artifact=reject
+  why: the contract defines spend endpoints only; a minting purpose has none (index.pebble:8,18)
+  arg-sha: 0e757f61322d748f26af62c54d81911502034ea97830c0fd854d12aa2b740ad1
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-valid  expect=accept artifact=accept
+  why: raw lower bound 2001 > expiry 2000, exactly one output, paid to ownerPkh (index.pebble:21-23)
+  arg-sha: 77f0bcde60fec3db1fa490d4e8f0e34ae1ccf3f6189acffbb2f0b8ab2bb5d1d0
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-open-lower-bound  expect=accept artifact=accept
+  why: finite() reads the RAW boundary value, closure not consulted: 2001 (open) > 2000 (index.pebble:21)
+  arg-sha: a0ee52884e5ebe9436aaa93544adc255adf6669c44a6177b2a085d6e49ccc71a
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-no-datum-needed  expect=accept artifact=accept
+  why: recoverExpired reads no datum: a datum-less UTxO recovers (index.pebble:18-24)
+  arg-sha: 8b5ebb47f173c367c3fef5b4a5dd94509fb1b33360d2995efe1957c53882a4b7
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-junk-datum-ignored  expect=accept artifact=accept
+  why: recoverExpired reads no datum: an integer datum is ignored (index.pebble:18-24)
+  arg-sha: 3454950b2ce576e9fb7742fb5523eddfd476f265081b1003715b6ec23a13aab2
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-no-signature-needed  expect=accept artifact=accept
+  why: recoverExpired reads no signature: nobody signs (index.pebble:18-24)
+  arg-sha: 77f0bcde60fec3db1fa490d4e8f0e34ae1ccf3f6189acffbb2f0b8ab2bb5d1d0
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-owner-stake-part  expect=accept artifact=accept
+  why: only the payment credential hash is compared; a stake part on the owner address is irrelevant (index.pebble:23)
+  arg-sha: 6ba7f098bc167563b8c0d4a448efa9a393c95ea2b46ca8872710d6d8ee11903d
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-owner-hash-at-script-credential  expect=accept artifact=accept
+  why: payment.hash() reads the credential bytes whether it is a key or a script credential: a script credential carrying ownerPkh passes (index.pebble:23)
+  arg-sha: 15ee36b3f060a64f9a4f4818e63804353f21033ad02a3e9da4d118d1f63d14a9
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row acc-recover-late-lower-bound  expect=accept artifact=accept
+  why: any lower bound above the expiry passes (index.pebble:21)
+  arg-sha: 4c0372ceb3a94018d3e679c2f112dd91a9e4a52761d65bf9021f01d03376eb9b
+  default=accept o1=accept OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-at-expiry  expect=reject artifact=reject
+  why: raw lower bound 2000 > expiry 2000 is false (index.pebble:21)
+  arg-sha: 3e011e107054cfecbd06c45be1872193c119443c98194144152329c2e09e7e4d
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-before-expiry  expect=reject artifact=reject
+  why: raw lower bound 1000 is not after expiry (index.pebble:21)
+  arg-sha: 3c29e85c52c5163e1a31f7985a6de38cdaf4031bc451d3aa5dca76aa053495ca
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-open-lower-at-expiry  expect=reject artifact=reject
+  why: raw 2000 (open) > 2000 is false: the raw value is read, not point+1 (index.pebble:21)
+  arg-sha: dee910692cbc7845ed2fb12e6d00bdd42eb0da150dd3aff55e1f02aa7f335489
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-neginf-lower  expect=reject artifact=reject
+  why: finite() on a -inf boundary fails (index.pebble:21)
+  arg-sha: 4c1b52cc4e6d3159213f4f6a9654ebbfac23701906f9d9d835d1c58842d9e660
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-posinf-lower  expect=reject artifact=reject
+  why: finite() on a +inf boundary fails (index.pebble:21)
+  arg-sha: 900e0fe5b9538c8ebe1525518af87e5425ef8b53609633e1de1a837f985533e5
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-two-outputs  expect=reject artifact=reject
+  why: outputs.length() === 1 fails for two outputs (index.pebble:22)
+  arg-sha: 33314991ff48d863e42cc54a99ddad49a7586f75400d5b4f3990ea931477740f
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-no-outputs  expect=reject artifact=reject
+  why: outputs.length() === 1 fails for none (index.pebble:22)
+  arg-sha: f1d5b19c00c2f83328097e8a666b2b781b623cd77889425efc53766755cb706f
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-wrong-owner  expect=reject artifact=reject
+  why: the single output is paid to another key (index.pebble:23)
+  arg-sha: ee3fb5e9cd4c3c8b2d025e570a425a6a141a43246f6c612c577c3354a3f88bb6
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-owner-output-plus-change  expect=reject artifact=reject
+  why: the owner output is not the only output: length 2 (index.pebble:22)
+  arg-sha: 97983b0f6b79d766da5397bc1a7faa766217aa75df4f5a3e22eca52bc93eff39
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-redeemer-endpoint-2  expect=reject artifact=reject
+  why: two spend endpoints, Constr 0 and Constr 1 (README); Constr 2 names none
+  arg-sha: a228c3422773d4bcd49c92d10edf6b34ae9c2c0fa8be14ca5f887a9fdb10027a
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-redeemer-bare-integer  expect=reject artifact=reject
+  why: a bare integer redeemer matches no endpoint
+  arg-sha: 223a2d0b0db6c4beb90552ca0dd7c15df88e05d9ab38fcb650533e56c6de6c55
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+row rej-recover-wrong-purpose-twin  expect=reject artifact=reject
+  why: a minting purpose has no spend endpoint (index.pebble:18)
+  arg-sha: 0cf488b98cc49eae9e92d56146ef0da1c990f4dd45ba3855777eee443b236046
+  default=reject o1=reject OK
+  encode: endpoint indices rewardVote=0 recoverExpired=1 (index.pebble:8,18; README spend endpoints); datum = the expected Voter (index.pebble:11); contract RewardVotes (index.pebble:2); def: optionalDatum: Some{ value: expectedVoter as Voter } — datum Voter, redeemer Constr 0 [] rewardVote / Constr 1 [] recoverExpired (index.pebble:8-12); def: param govActionId: TxOutRef; param expiry: int; param ownerPkh: PubKeyHash; (index.pebble:4-6)
+rows_tested=39 accepts_matched=18 rejects_matched=21
 
 RESULT: CLAIM-VERIFIED

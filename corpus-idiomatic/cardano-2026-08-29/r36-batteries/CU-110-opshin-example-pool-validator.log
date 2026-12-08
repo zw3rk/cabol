@@ -1,14 +1,261 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-110-opshin-example-pool-validator.log
 unit: CU-110-opshin-example-pool-validator  corpus-row: CC-0110
-oracle: {"blob_sha": "356ca98b1f4995a9779964f18fc0d85e1e3d3fef", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "converted form refuses instead of shipping the guard-free path", "path": "examples/smart_contracts/pool_validator.py", "repo": "OpShin/opshin", "sha256": "8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 168, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 168, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "356ca98b1f4995a9779964f18fc0d85e1e3d3fef", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/smart_contracts/pool_validator.py", "repo": "OpShin/opshin", "sha256": "8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 695 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1181 backend warnings [BE-UPLC-STRUCT-W]
+row acc-swap-honest  expect=accept artifact=accept
+  why: accept: Swap (:119-128); A grows by 100, B shrinks to 910: 1000000*1000*1000 = 1e12 <= (1100*1000 - 100*3) * (910*1000) = 1099700*910000 (check_swap, :43-53)
+  arg-sha: 5142ab2a099d053fddfa8324fbc01d0f592dc127d9f7ab2165058f0979f3b2fb
+  default=accept o1=accept OK
+  encode: accept: Swap (:119-128); A grows by 100, B shrinks to 910: 1000000*1000*1000 = 1e12 <= (1100*1000 - 100*3) * (910*1000) = 1099700*910000 (check_swap, :43-53); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-swap-b-for-a  expect=accept artifact=accept
+  why: accept: the symmetric direction, B grows by 100 and A shrinks to 910 (:39-48)
+  arg-sha: 0471c26c97d79c1ee2f36cf59d1247faf939c9e67ab5e6a83d9defe3976ed080
+  default=accept o1=accept OK
+  encode: accept: the symmetric direction, B grows by 100 and A shrinks to 910 (:39-48); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-swap-no-change  expect=accept artifact=accept
+  why: accept: a no-op swap, fee terms are zero and 1e12 <= 1e12 (:39-48)
+  arg-sha: 2e6c0b3b5037b3884411671d1f633a1c760702276f1a35bbb69b7ddad6e0750e
+  default=accept o1=accept OK
+  encode: accept: a no-op swap, fee terms are zero and 1e12 <= 1e12 (:39-48); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-swap-generous-to-pool  expect=accept artifact=accept
+  why: accept: the pool may receive more than needed, A +100 and B only -5 (:39-48)
+  arg-sha: 358645d77c57495a4f96e7087256db997f837fc741fda23072f774f1bf7a9583
+  default=accept o1=accept OK
+  encode: accept: the pool may receive more than needed, A +100 and B only -5 (:39-48); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-swap-with-extra-foreign-asset-on-output  expect=accept artifact=accept
+  why: accept: the own output may carry extra assets, only token_a and token_b are measured (:79-80)
+  arg-sha: c9918c7a5d08503e63ca4c164ad787d47c644e1dbc852498875a80a84b5219fb
+  default=accept o1=accept OK
+  encode: accept: the own output may carry extra assets, only token_a and token_b are measured (:79-80); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-swap-continuing-output-after-other-nft-outputs  expect=accept artifact=accept
+  why: accept: an earlier output holding the NFT asset class with quantity 0 is scanned past, the next with quantity 1 is own (:51-56)
+  arg-sha: 420996366ad5c9a6df4f5e1f1ef0f9c20b8537dc881ff4b0d59af1e57aaac664
+  default=accept o1=accept OK
+  encode: accept: an earlier output holding the NFT asset class with quantity 0 is scanned past, the next with quantity 1 is own (:51-56); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-swap-b-too-high  expect=reject artifact=reject
+  why: reject: B shrinks to 909: 1099700*909000 = 999627300000 < 1e12 (check_swap :43-53)
+  arg-sha: 50c2761b5e8317bc01c6172d6b0b0956e14ab6950f081a72f71257b3dc341a24
+  default=reject o1=reject OK
+  encode: reject: B shrinks to 909: 1099700*909000 = 999627300000 < 1e12 (check_swap :43-53); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-swap-pool-drained-one-side  expect=reject artifact=reject
+  why: reject: A grows but B is halved, constant-product falls (:39-48)
+  arg-sha: fd86353f3441ac1e33b68c27b19d5cbef93d6b21699d5307224b707087ea8748
+  default=reject o1=reject OK
+  encode: reject: A grows but B is halved, constant-product falls (:39-48); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-swap-with-lp-mint  expect=reject artifact=reject
+  why: reject: Swap requires new_minted_lp == 0 (:121); LP tokens minted under the pool's lp policy
+  arg-sha: c56d6f2973a2768fcdcd6abb70a89dbd7b2599b0e78d74e0940049206d9f6a6a
+  default=reject o1=reject OK
+  encode: reject: Swap requires new_minted_lp == 0 (:121); LP tokens minted under the pool's lp policy; def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-swap-minted-lp-datum-changed  expect=reject artifact=reject
+  why: reject: Swap requires the datum's minted_lp_tokens unchanged (:120)
+  arg-sha: df708dfb2d8aa51190b53b888ce6ad643fe5cfde83db923bd3f747a6b7711159
+  default=reject o1=reject OK
+  encode: reject: Swap requires the datum's minted_lp_tokens unchanged (:120); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-swap-fee-datum-changed  expect=reject artifact=reject
+  why: reject: the swap fee must carry over to the output datum (:105)
+  arg-sha: f86763ebfccf3ea627da9a958851b303742b743ae2d7ec918092c7d92ff80e5d
+  default=reject o1=reject OK
+  encode: reject: the swap fee must carry over to the output datum (:105); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-swap-fee-zero-datum-high-bound  expect=reject artifact=reject
+  why: reject: fee 0 on both sides and B = 909: 1100000*909000 = 999900000000 < 1e12 (:39-48)
+  arg-sha: db502f87d73ac5a51e909360183c5ec8d0cbbfc83fed0f108dd18d044e3a30bc
+  default=reject o1=reject OK
+  encode: reject: fee 0 on both sides and B = 909: 1100000*909000 = 999900000000 < 1e12 (:39-48); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-swap-fee-zero-boundary  expect=accept artifact=accept
+  why: accept: fee 0 and B = 910 gives 1100000*910000 = 1001000000000 >= 1e12 (:39-48)
+  arg-sha: 7963fb8691648939eea1906b1e5e94254d8b8252ed114efd16b41053a621d8b5
+  default=accept o1=accept OK
+  encode: accept: fee 0 and B = 910 gives 1100000*910000 = 1001000000000 >= 1e12 (:39-48); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-deposit-honest  expect=accept artifact=accept
+  why: accept: Deposit (:107-112); 100 LP minted, datum minted_lp 0 -> 100, 100*100 = 10000 <= 1100*1100 (:108-112)
+  arg-sha: 78ff51627871fa02abd845ba11a349cc4de5e7d6eeec7806cc149a33deb51cc7
+  default=accept o1=accept OK
+  encode: accept: Deposit (:107-112); 100 LP minted, datum minted_lp 0 -> 100, 100*100 = 10000 <= 1100*1100 (:108-112); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-deposit-exact-bound  expect=accept artifact=accept
+  why: accept: out_minted^2 == out_a*out_b is allowed (<=): 1000*1000 <= 1000*1000 with 1000 LP minted (:110-112)
+  arg-sha: 5b139302baa0342ec3868570ccd9a648ab1c9eb4287d5f4240eba06db2d0c7bc
+  default=accept o1=accept OK
+  encode: accept: out_minted^2 == out_a*out_b is allowed (<=): 1000*1000 <= 1000*1000 with 1000 LP minted (:110-112); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-deposit-increment  expect=accept artifact=accept
+  why: accept: an existing 500 minted, +50 -> 550, 550^2 = 302500 <= 1100*1100 (:108-112)
+  arg-sha: d752d62dea0039a4040dae32544fcfcd1153ea4b8d0fe954e25fc6644394d52f
+  default=accept o1=accept OK
+  encode: accept: an existing 500 minted, +50 -> 550, 550^2 = 302500 <= 1100*1100 (:108-112); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-deposit-over-minting  expect=reject artifact=reject
+  why: reject: 1101 LP minted gives 1101^2 = 1212201 > 1100*1100 = 1210000 (:110-112)
+  arg-sha: cbe7f3b65e49430733c663919085fec1513f54f269d1892723b53fd32cfaf206
+  default=reject o1=reject OK
+  encode: reject: 1101 LP minted gives 1101^2 = 1212201 > 1100*1100 = 1210000 (:110-112); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-deposit-datum-minted-wrong  expect=reject artifact=reject
+  why: reject: minted_lp_tokens + new_minted_lp must equal the output datum's value; 100 minted but datum says 90 (:108)
+  arg-sha: 973bc92b607ecaff251e7572572bf496b19f9207f43360dc8f2c22ffe6088c1f
+  default=reject o1=reject OK
+  encode: reject: minted_lp_tokens + new_minted_lp must equal the output datum's value; 100 minted but datum says 90 (:108); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-deposit-nothing-minted  expect=reject artifact=reject
+  why: reject: Deposit requires new_minted_lp > 0 (:109)
+  arg-sha: bd00a0570822b820131d95b01abe3e7229501615ddbc4cd6f9e15d07d369ac75
+  default=reject o1=reject OK
+  encode: reject: Deposit requires new_minted_lp > 0 (:109); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-deposit-negative-mint  expect=reject artifact=reject
+  why: reject: a burn is not a Deposit, new_minted_lp < 0 (:109)
+  arg-sha: a2e678b66835407c3ecc7e7aec0b7196a4a18546a8b45de6e53d367fc0e1ca3f
+  default=reject o1=reject OK
+  encode: reject: a burn is not a Deposit, new_minted_lp < 0 (:109); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-deposit-mint-under-foreign-policy  expect=reject artifact=reject
+  why: reject: only the pool's lp_token policy counts; a foreign policy mint leaves new_minted_lp = 0 (:74,109)
+  arg-sha: 20da3194f52a526770ae85ef85303232e36c2aa067bd4a62bb7e74189f82230d
+  default=reject o1=reject OK
+  encode: reject: only the pool's lp_token policy counts; a foreign policy mint leaves new_minted_lp = 0 (:74,109); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-deposit-mint-other-name  expect=reject artifact=reject
+  why: reject: the LP token name is the pool NFT name; another name under the policy does not count (:74)
+  arg-sha: 7b841133f7a66b34af5bb91856a87eeab5281460f46e316b95a626379411b820
+  default=reject o1=reject OK
+  encode: reject: the LP token name is the pool NFT name; another name under the policy does not count (:74); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-withdraw-honest  expect=accept artifact=accept
+  why: accept: Withdraw (:113-118); 100 LP burned, minted 1000 -> 900, 900^2 = 810000 <= 900*900 (:114-118)
+  arg-sha: a014f2242fbbc580a5472f0f801281dabef5c8c0076e726e7828ffa8e12b7ebe
+  default=accept o1=accept OK
+  encode: accept: Withdraw (:113-118); 100 LP burned, minted 1000 -> 900, 900^2 = 810000 <= 900*900 (:114-118); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-withdraw-exact-bound  expect=accept artifact=accept
+  why: accept: 900*900 <= 900*900 is allowed (:116-118)
+  arg-sha: a014f2242fbbc580a5472f0f801281dabef5c8c0076e726e7828ffa8e12b7ebe
+  default=accept o1=accept OK
+  encode: accept: 900*900 <= 900*900 is allowed (:116-118); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-withdraw-one-sided-reserves  expect=accept artifact=accept
+  why: accept: out_a*out_b = 1000*810 = 810000 >= 900^2 (:116-118)
+  arg-sha: 18f950fd65fa3c4409e6a62ce171b4f60634ac5a985fd82857a1d83738a1352d
+  default=accept o1=accept OK
+  encode: accept: out_a*out_b = 1000*810 = 810000 >= 900^2 (:116-118); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-withdraw-over-withdrawing  expect=reject artifact=reject
+  why: reject: 899*900 = 809100 < 900^2 = 810000 (:116-118)
+  arg-sha: 7ab6df2dc5764a39b2cc39d671c3a7cf52ea3db6d0bd28e5bd21d8f4853e2a20
+  default=reject o1=reject OK
+  encode: reject: 899*900 = 809100 < 900^2 = 810000 (:116-118); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-withdraw-no-burn  expect=reject artifact=reject
+  why: reject: Withdraw requires new_minted_lp < 0 (:115)
+  arg-sha: 01a7ac6273195702e718e20dc6f22c4a8d9ce0776cd277e5b96c9eb56c218c40
+  default=reject o1=reject OK
+  encode: reject: Withdraw requires new_minted_lp < 0 (:115); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-withdraw-positive-mint  expect=reject artifact=reject
+  why: reject: minting is not a Withdraw (:115)
+  arg-sha: 036dd4dd484e0ec3db99419f0eceea87ab6df0d9f6082c1039bc81ea2ca7a9f7
+  default=reject o1=reject OK
+  encode: reject: minting is not a Withdraw (:115); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-withdraw-datum-minted-wrong  expect=reject artifact=reject
+  why: reject: 1000 + (-100) = 900 must equal the output datum, which says 950 (:114)
+  arg-sha: 29f138245c8587bcceabf20be45fc9a503f1ba380819756143ff739e62b4ae86
+  default=reject o1=reject OK
+  encode: reject: 1000 + (-100) = 900 must equal the output datum, which says 950 (:114); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-no-own-output  expect=reject artifact=reject
+  why: reject: no output holds quantity 1 of the pool NFT (find_own_output, :53-57)
+  arg-sha: 9c623f62b5ee02e15a6dc8888e3e68fb1a5331402d6d162485afd578721a3a7d
+  default=reject o1=reject OK
+  encode: reject: no output holds quantity 1 of the pool NFT (find_own_output, :53-57); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-own-output-nft-quantity-zero  expect=reject artifact=reject
+  why: reject: NFT quantity 0 in every output (:51-56)
+  arg-sha: a94ef6f0f9d273be336a95cb3f97d764d0332d4ef45508eba82892bd44ab2d38
+  default=reject o1=reject OK
+  encode: reject: NFT quantity 0 in every output (:51-56); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-earlier-output-lacks-nft-policy  expect=reject artifact=reject
+  why: reject: an output scanned before the own one has no pool-NFT policy, value[symbol] is a KeyError (:18-19,51-56)
+  arg-sha: b74e15cbd7587657bb3c16342ccd84139511dcdbbe6d2f86e3a9ecf2db2a95f1
+  default=reject o1=reject OK
+  encode: reject: an output scanned before the own one has no pool-NFT policy, value[symbol] is a KeyError (:18-19,51-56); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-earlier-output-lacks-nft-name  expect=reject artifact=reject
+  why: reject: an earlier output holds the policy but not the name, value[symbol][name] is a KeyError (:18-19)
+  arg-sha: 82c642ff2385da03ccb48b95f021b9af463be4e332939f5721a3e1ce4a6f2ff2
+  default=reject o1=reject OK
+  encode: reject: an earlier output holds the policy but not the name, value[symbol][name] is a KeyError (:18-19); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-later-output-without-nft-not-scanned  expect=accept artifact=accept
+  why: accept: outputs after the own one are never scanned, find_own_output returns at the first match (:51-56)
+  arg-sha: 0ee9cfbe38229c07d8e6da03fc8ba276c8af1d586d2b242babfaca695ca7220e
+  default=accept o1=accept OK
+  encode: accept: outputs after the own one are never scanned, find_own_output returns at the first match (:51-56); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row acc-two-nft-outputs-first-is-own  expect=accept artifact=accept
+  why: accept: with two NFT outputs the first is the own output (:51-56)
+  arg-sha: fa8caf94205e21c58ee313173821a6858e67c2818b4bb2ad2994e193413871a6
+  default=accept o1=accept OK
+  encode: accept: with two NFT outputs the first is the own output (:51-56); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-two-nft-outputs-first-bad  expect=reject artifact=reject
+  why: reject: the first NFT output is the own output; a good second one does not help (:51-56)
+  arg-sha: c60ee974714c7d513033dd044a9a7f15a4f0cf088ebc420edaa2bd0987782bfb
+  default=reject o1=reject OK
+  encode: reject: the first NFT output is the own output; a good second one does not help (:51-56); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-no-datum  expect=reject artifact=reject
+  why: reject: the own output must carry SomeOutputDatum (:82-88)
+  arg-sha: 052ed728d5e46dbe8e246003d5b88f59da389f07f25bb31fca6527e21dd3cfe6
+  default=reject o1=reject OK
+  encode: reject: the own output must carry SomeOutputDatum (:82-88); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-datum-hash  expect=reject artifact=reject
+  why: reject: a datum-hash output is not SomeOutputDatum (:82-88)
+  arg-sha: da30adaf6d35d794d4a0321cce138ba0868549b996713dc9c1c8f9e9e0a83129
+  default=reject o1=reject OK
+  encode: reject: a datum-hash output is not SomeOutputDatum (:82-88); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-reference-script  expect=reject artifact=reject
+  why: reject: the own output must have NoScriptHash (:99-100)
+  arg-sha: 04ff4210dc2e9546f616cf8012293316c941b1afc7552072cae61eb15c89691f
+  default=reject o1=reject OK
+  encode: reject: the own output must have NoScriptHash (:99-100); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-datum-token-a-changed  expect=reject artifact=reject
+  why: reject: token_a == out_token_a (:101)
+  arg-sha: 8e0ee75c1e262697608ce9a4aec23d5e180fae6fd5277b657e1b14753d445192
+  default=reject o1=reject OK
+  encode: reject: token_a == out_token_a (:101); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-datum-token-b-changed  expect=reject artifact=reject
+  why: reject: token_b == out_token_b (:102)
+  arg-sha: 049d8882e515040bc8400a32856799aaa8c545c5a5bdde3fce51199dc181ebf2
+  default=reject o1=reject OK
+  encode: reject: token_b == out_token_b (:102); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-datum-pool-nft-changed  expect=reject artifact=reject
+  why: reject: pool_nft == out_pool_nft (:103)
+  arg-sha: cfbba43437d9d79b4a89fe4cd5dbbdf89e49a76e3f9f4e2225e6dcc563017d83
+  default=reject o1=reject OK
+  encode: reject: pool_nft == out_pool_nft (:103); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-datum-lp-token-changed  expect=reject artifact=reject
+  why: reject: lp_token == out_lp_token (:104)
+  arg-sha: c354bde18bb5b1bfabc978a39b464fd0cbc0812db77ed50b5d92aa16fb1e3a3e
+  default=reject o1=reject OK
+  encode: reject: lp_token == out_lp_token (:104); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-input-lacks-nft  expect=reject artifact=reject
+  why: reject: quantity_of_asset(own_input.value, pool_nft) == 1 fails when the input holds no NFT (:98)
+  arg-sha: b7c260c1cb3ffc2077ae977c7316b6f80eb2e4658ed0c96e117a0b3827036f06
+  default=reject o1=reject OK
+  encode: reject: quantity_of_asset(own_input.value, pool_nft) == 1 fails when the input holds no NFT (:98); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-input-lacks-token-a  expect=reject artifact=reject
+  why: reject: in_a_amount reads own_input.value[token_a], a KeyError when absent (:76)
+  arg-sha: 2e9644bd1dbe6f3c4dee0cdc7e273d563d875ef58df7eab67926d5776c18c991
+  default=reject o1=reject OK
+  encode: reject: in_a_amount reads own_input.value[token_a], a KeyError when absent (:76); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-output-lacks-token-b  expect=reject artifact=reject
+  why: reject: out_b_amount reads own_output.value[token_b], a KeyError when absent (:80)
+  arg-sha: 72c7dcd2e364fcbeca9fe2f138a2ba142ce2b34a43028802e7b58a3b9a59d943
+  default=reject o1=reject OK
+  encode: reject: out_b_amount reads own_output.value[token_b], a KeyError when absent (:80); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-input-nft-quantity-two  expect=reject artifact=reject
+  why: reject: the input's NFT quantity must be exactly 1 (:98)
+  arg-sha: 30a59562e88d21a9eba2ea993b48601777daedaba9fb8c1b53a524f4162ddba0
+  default=reject o1=reject OK
+  encode: reject: the input's NFT quantity must be exactly 1 (:98); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-redeemer-three  expect=reject artifact=reject
+  why: reject: neither Swap, Deposit nor Withdraw, assert False 'Invalid redeemer' (:129-130)
+  arg-sha: d2f146c085494b88eb7b6c4df0dcd05f451bc2dc87d42617b5a67fd6b3fdf2a9
+  default=reject o1=reject OK
+  encode: reject: neither Swap, Deposit nor Withdraw, assert False 'Invalid redeemer' (:129-130); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-redeemer-negative  expect=reject artifact=reject
+  why: reject: -1 matches no arm (:129-130)
+  arg-sha: 7f62b3eeabc522f718c05020f59001ad7678482bf5de9d81a49a151c786d5e0d
+  default=reject o1=reject OK
+  encode: reject: -1 matches no arm (:129-130); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: reject: purpose is not Spending, assert False 'Invalid purpose' (:62-65)
+  arg-sha: eaca1f2f23f852dda27a1bb872cd4daa8fdcf0480238a0afc951c3079b72f323
+  default=reject o1=reject OK
+  encode: reject: purpose is not Spending, assert False 'Invalid purpose' (:62-65); def: input_datum: Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int] with AssetClass(PlutusData) CONSTR_ID = 0 (pool_validator.py:6-10,68-69)
+rows_tested=50 accepts_matched=15 rejects_matched=35
 
 RESULT: CLAIM-VERIFIED

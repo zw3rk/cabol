@@ -7,13 +7,17 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[`data; Action; logic].
+/ ROUTE (Wave 3d-3 c2, open-world surface): PlutusV3.dispatch with the spending
+/ arm (Action; logic) and the minting arm (`data; mint).
 / The source ignores the ScriptInfo datum (datum: Option[Data] is @unused,
 / BettingValidator.scala:72) and decodes the Config from the SPENT OUTPUT's
 / inline datum (scala:77-89); the artifact does the same (Config $ tx.in.datum @ ii).
+/ The spending arm is datum-unread (PlutusV3.spending[Action; logic] inside the
+/ dispatch), so a context whose ScriptInfo datum is Nothing is accepted as in the
+/ source (row join-scriptinfo-datum-nothing).
 / Config is Constr 0 [player1, player2, oracle, expiration] (scala:30-36), Action
 / is Join = Constr 0 [], AnnounceWinner = Constr 1 [winner, payoutOutputIdx],
 / Timeout = Constr 2 [] (scala:40-56). One compositional logic decides all three
@@ -23,36 +27,46 @@
 /     bet token on input and output (V002), player2 empty, joiner signs, oracle and
 /     player1 and expiration unchanged, joiner is neither player1 nor the oracle,
 /     lovelace exactly doubled, upper bound strictly before expiration.
-/   AnnounceWinner (scala:160-199): winner in {player1, player2}, player2 not empty,
-/     the output at payoutOutputIdx pays the winner's enterprise key address (no
-/     stake credential) at least the spent lovelace (the unique qualifying output
-/     must sit at that index, a prefix count of ones), oracle signs, lower bound
-/     strictly after expiration, bet token burned (-1).
+/   AnnounceWinner (scala:160-199): the output at the redeemer's payoutOutputIdx is
+/     read by POSITION (tx.out.addr @ idx, tx.out.lovelace @ idx; an out-of-range or
+/     negative index fails the script as txInfo.outputs.at does) and must pay the
+/     winner's enterprise key address (no stake credential) at least the spent
+/     lovelace; winner in {player1, player2}, player2 not empty, oracle signs, lower
+/     bound strictly after expiration, bet token burned: quantityOf(own, betTokenName)
+/     of the mint (PlutusV3.valueOf over tx.mintdata) is -1, betTokenName being the
+/     single token name of the own policy in the spent value (scala:244-248); other
+/     mint entries are not looked at, as in the source.
 /   Timeout (scala:201-242): lower bound strictly after expiration, player1 or
-/     player2 signs, exactly one own-script input, bet token burned, the whole pot
-/     (no opponent) or half of it each (joined) refunded to the players' enterprise
-/     key addresses (sums over every output, exact address).
+/     player2 signs, exactly one own-script input, bet token burned (as above), the
+/     whole pot (no opponent) or half of it each (joined) refunded to the players'
+/     enterprise key addresses (sums over every output, exact address).
 /
-/ Claim: PARTIAL (75-row battery: 22 original accepts, 53 original rejects, 67 MATCH +
-/ 8 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Minting policy (scala:261-305) is the dispatch mint arm: exactly one token type
+/ under the own policy, either a CREATE (+1 with the single output at the exact
+/ script address Address(Script own, no stake), inline Config, player1 signature,
+/ empty player2, distinct oracle and future expiration) or a burn (-1, no further
+/ checks). The outputs_to_script filter is the exact address: an each-lambda over
+/ tx.out.addr tests the stake Maybe is Nothing, ANDed with tx.out.script = own, so
+/ an extra staked own-script output is not counted (row
+/ mint-create-extra-staked-script-output).
 /
-/ Disclosed DIFFs. One wrong-accept: a spent value holding TWO token types under the
-/ own policy is accepted by the artifact when one of them is burned, while the
-/ source rejects it (betTokenName requires exactly one token of the own policy,
-/ scala:244-248); the surface has no per-policy token-type count. Fail-closed DIFFs
-/ (the artifact rejects, the source accepts): a bet token whose name is not the
-/ instance literal betToken (lucky_number_slevin, the name the sibling Aiken template
-/ tests use; this source names no token) in Join and in AnnounceWinner, because the
-/ source accepts any token name of the own policy (scala:113-121, 244-248); a Join
-/ that also spends a second input at the own script (the own out-ref is not exposed,
-/ so the artifact requires exactly one own input, as the source's Timeout arm does);
-/ an AnnounceWinner where two outputs both pay the winner enough, the artifact needing
-/ a unique qualifying output; a context whose ScriptInfo datum is Nothing beside an
-/ inline datum on the spent output (not producible by the ledger; the spending
-/ combinator requires the datum to be present); a valid CREATE minting context and a
-/ bet-token burn minting context (the mint handler, scala:261-305, is a second
-/ purpose and one Karda artifact carries one purpose). The other mint rows (player1
-/ unsigned, opponent set, oracle equal to player1) match because both sides reject.
+/ Claim: FAITHFUL (90-row battery: 27 original accepts, 63 original rejects, 90
+/ MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/
+/ Former DIFFs, closed. (1) AnnounceWinner with two outputs that both pay the winner
+/ enough and a redeemer index naming one of them: positional index into the output
+/ columns (rows settle-two-qualifying-outputs, settle-two-qualifying-outputs-idx-1,
+/ settle-idx-names-underpaid-of-two, settle-idx-names-wrong-key-of-two). (2) The bet
+/ token is read as the own-policy key of the spent value ((tx.in.val @ ii) @ own,
+/ scala:113-121) with any token name; the AnnounceWinner/Timeout burn leg reads
+/ betTokenName (scala:244-248) as the single token name of the own policy in the
+/ spent value (`#!lk.v = 1`, name `(!lk.v) @ 0`) and requires the mint quantity of
+/ that name to be -1; a spent value with two token types rejects (row
+/ settle-two-token-types); a burn of the spent token together with other own-policy
+/ names matches (rows settle-burn-plus-other-own-name-mint, settle-burn-two-own-names;
+/ row settle-burn-other-name-only rejects). The mint arm reads tx.mintdata @ own:
+/ exactly one token type under the own policy, quantity -1 (burn) or +1 (CREATE
+/ checks), any token name (rows mint-two-token-types, mint-qty-two).
 /
 / Off-wire datum rows: the bare Int inline datum I 5 is no Config and is rejected on
 / both sides (verdicts match); the tag-1 inline datum Constr 1 [B, B, B, I] is rejected on
@@ -61,7 +75,6 @@
 /
 / Validity fences: rows use closed finite bounds; open-bound intervals are not in
 / the battery.
-
 imports:`PlutusV3;
 Config: PlutusV3.constr[0; `player1`player2`oracle`expiration ! (`bytes;`bytes;`bytes;`int)];
 Action: PlutusV3.variant[`Join`AnnounceWinner`Timeout ! (
@@ -75,7 +88,6 @@ Stake: PlutusV3.variant[`SomeStake`NoStake ! (
           PlutusV3.constr[0; `s ! ,`data];
           PlutusV3.constr[1; ()!()])];
 Addr: PlutusV3.constr[0; `payment`stake ! (Cred;Stake)];
-betToken: 0x6c75636b795f6e756d6265725f736c6576696e;
 
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
 
@@ -91,9 +103,10 @@ betJoin: {[tx;c;own;ii]
     [ oi: *oidx;
       n: Config $ tx.out.datum @ oi;
       j: n.player2;
+      ik: (tx.in.val @ ii) @ own;
+      ok: (tx.out.val @ oi) @ own;
+      $[ik.tag ~ `Some; $[ok.tag ~ `Some;
       (c.player2 ~ 0x)
-        & (((tx.in.asset . (own;betToken)) @ ii) >= 1)
-        & (((tx.out.asset . (own;betToken)) @ oi) >= 1)
         & ((tx.out.addr @ oi) ~ (tx.in.addr @ ii))
         & hasSig[tx;j]
         & (n.oracle ~ c.oracle)
@@ -102,45 +115,82 @@ betJoin: {[tx;c;own;ii]
         & ~(j ~ c.oracle)
         & ((tx.out.lovelace @ oi) = 2 * (tx.in.lovelace @ ii))
         & (n.expiration = c.expiration)
-        & (tx.valid.before < n.expiration) ];
+        & (tx.valid.before < n.expiration);
+      0b]; 0b] ];
     0b]};
 
-burned: {[tx;own] (+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = betToken)) = -1};
+/ betTokenName (scala:244-248): the spent value holds exactly one token name under
+/ the own policy; quantityOf(own, that name) of the mint must be -1. Other mint
+/ entries (other names of the own policy, other policies) are not looked at.
+burned: {[tx;own;ii]
+  lk: (tx.in.val @ ii) @ own;
+  $[lk.tag ~ `Some;
+    $[1 = #!lk.v;
+      (PlutusV3.valueOf[tx.mintdata; own; (!lk.v) @ 0]) = -1;
+      0b];
+    0b]};
 
-/ the output at index idx pays the winner's enterprise key address at least the bet's
-/ lovelace: the unique output paying the winner's key that much must sit at position idx
+/ the output at position idx (txInfo.outputs.at, scala:162-166) pays the winner's
+/ enterprise key address at least the bet's lovelace. Positional index into the
+/ ledger columns; an out-of-range index fails the script exactly like `at`.
 betSettle: {[tx;c;own;ii;w;idx]
-  gidx: & (tx.out.lovelace >= tx.in.lovelace @ ii) * (tx.out.pkh = w);
   (idx >= 0)
     & ((w ~ c.player1) | (w ~ c.player2))
     & ~(c.player2 ~ 0x)
     & hasSig[tx;c.oracle]
     & (tx.valid.from > c.expiration)
-    & burned[tx;own]
-    & $[1 = #gidx;
-        [ ci: *gidx;
-          (((+\ 1 + 0 * tx.out.lovelace) @ ci) = idx + 1)
-            & noStake[tx.out.addr @ ci] ];
-        0b]};
+    & burned[tx;own;ii]
+    & ((Addr $ tx.out.addr @ idx) ~ (`payment`stake ! ((`KeyCred; `h ! ,w); `NoStake)))
+    & ((tx.out.lovelace @ idx) >= (tx.in.lovelace @ ii))};
 
 betTimeout: {[tx;c;own;ii]
   (tx.valid.from > c.expiration)
     & (hasSig[tx;c.player1] | hasSig[tx;c.player2])
     & (1 = +/ tx.in.script = own)
-    & burned[tx;own]
+    & burned[tx;own;ii]
     & $[c.player2 ~ 0x;
         paidTo[tx;c.player1] >= tx.in.lovelace @ ii;
         (paidTo[tx;c.player1] >= (tx.in.lovelace @ ii) % 2)
           & (paidTo[tx;c.player2] >= (tx.in.lovelace @ ii) % 2)]};
 
-logic: {[tx;d;act;own]
-  iidx: & tx.in.script = own;
-  $[1 = #iidx;
-    [ ii: *iidx;
+/ The spent input is the input whose out-ref is the ScriptInfo's spent
+/ out-ref (tx.spent), exactly the source's findOwnInputOrFail (scala:77).
+/ A second UTxO at the same script does not disturb Join (row
+/ join-second-own-input); Timeout keeps its own explicit exactly-one-input
+/ check (scala:211-214).
+logic: {[tx;act;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ ii: *sidx;
       c: Config $ tx.in.datum @ ii;
       $[act.tag ~ `Join; betJoin[tx;c;own;ii];
         $[act.tag ~ `AnnounceWinner; betSettle[tx;c;own;ii;act.winner;act.payoutOutputIdx];
           betTimeout[tx;c;own;ii]]]];
     0b]};
-validator: PlutusV3.spending[`data; Action; logic];
+/ Minting policy (scala:261-305): exactly one token type under the own policy
+/ (quantity and policy total both 1 for a CREATE, both -1 for a burn; exact on
+/ the single-name battery rows, rows mint-create-valid and mint-burn). The
+/ source ignores the mint redeemer, so the arm takes opaque `data. CREATE
+/ checks (scala:281-305): the single output at the own script carries the
+/ inline Config with the player1 signature, the empty player2, an oracle
+/ distinct from player1 and a future expiration.
+mint: {[tx;r;own]
+  lk: tx.mintdata @ own;
+  $[lk.tag ~ `Some;
+    $[1 = #!lk.v;
+      [ q: +/ lk.v;
+        $[q = -1;
+          1b;
+          $[q = 1;
+            [ oidx: & ((tx.out.script = own) & ({[a] ((PlutusV3.unConstrTag[(PlutusV3.unConstrFields[a]) @ 1]) = 1)}' tx.out.addr));
+              $[1 = #oidx;
+                [ oi: *oidx;
+                  nd: Config $ tx.out.datum @ oi;
+                  ((tx.sigs ? nd.player1) < #tx.sigs) & (nd.player2 ~ 0x) & ~(nd.oracle ~ nd.player1)
+                    & (tx.valid.before < nd.expiration) ];
+                0b] ];
+            0b]] ];
+      0b];
+    0b]};
+validator: PlutusV3.dispatch[PlutusV3.spending[Action; logic]; PlutusV3.minting[`data; mint]];
 PlutusV3.export[`validator; validator];

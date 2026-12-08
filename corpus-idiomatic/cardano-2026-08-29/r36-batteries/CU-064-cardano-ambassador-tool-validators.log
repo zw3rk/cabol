@@ -1,14 +1,189 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-064-cardano-ambassador-tool-validators.log
 unit: CU-064-cardano-ambassador-tool-validators  corpus-row: CC-0064
-oracle: {"blob_sha": "4d1b30df511d642e45e1f13f0b5d6b6aedad7df8", "commit": "77297436704b93ba53887a0284203a4b264e64ad", "note": "converted form refuses instead of shipping the guard-free path", "path": "on-chain/validators/proposal/spend.ak", "repo": "cardano-foundation/cardano-ambassador-tool", "sha256": "ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 143, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 143, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "4d1b30df511d642e45e1f13f0b5d6b6aedad7df8", "commit": "77297436704b93ba53887a0284203a4b264e64ad", "note": "proposal spend burn gate (spend.ak:14-23); verdicts re-derived from spend.ak and utils.ak; the cocktail helpers value_policy_info and policy_only_minted_token are not vendored and are read from their call sites", "path": "on-chain/validators/proposal/spend.ak", "repo": "cardano-foundation/cardano-ambassador-tool", "sha256": "ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-064-cardano-ambassador-tool-validators.params.json
+compile default exit=0
+  diag: 276 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 471 backend warnings [BE-UPLC-STRUCT-W]
+row acc-burn-proposal-token  expect=accept artifact=accept
+  why: the oracle ref input holds the NFT once with an inline OracleDatum; the spent value holds one token under proposal_token; the mint is exactly that token at -1 (spend.ak:14-23)
+  arg-sha: bbdde3fbd5f1b7ef9c3a7fab625e7091cae4410955d15393d55db22d3ca212ab
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-redeemer-ignored  expect=accept artifact=accept
+  why: the redeemer is bound to _ and never read (spend.ak:10)
+  arg-sha: e2bf9d9e6e485a1193fc398311c053116349715a39c8bb2e0895b2cbc2e04af9
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-oracle-ref-second  expect=accept artifact=accept
+  why: a leading reference input without the NFT is skipped by list.find (on-chain/lib/utils.ak:19-23)
+  arg-sha: ffff04c30d5381aed755aa5e259cb1a6e04a56e2025987ec90f0984e1136c36e
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-other-inputs-present  expect=accept artifact=accept
+  why: find_input picks the spent out ref among several inputs (spend.ak:19)
+  arg-sha: ac0d10c90a376128ae168b1f787ad93da9f22727d7c34c3a482a85cb1b37b4f4
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-own-value-other-policy-ignored  expect=accept artifact=accept
+  why: only the proposal_token policy of the spent value matters (value_policy_info, spend.ak:21-22)
+  arg-sha: d844955ac3ed02379eb1950dc50da2cf113682fb99f4cb11f357f0d33a21c65d
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-oracle-ref-carries-other-tokens  expect=accept artifact=accept
+  why: the oracle input may hold other tokens: quantity_of(value, oracle_nft, "") == 1 (on-chain/lib/utils.ak:21)
+  arg-sha: 9d7387752a0e4696fd73876685ed12eab91bdcaf9001cd15280195205155c111
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-empty-asset-name-proposal-token  expect=accept artifact=accept
+  why: a proposal token with the empty asset name is identified and burned like any other
+  arg-sha: bb4ff23a64ace24d396fa9ac96704156f0cb83a328a88e7a5deedf374cea182e
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-oracle-admins-empty  expect=accept artifact=accept
+  why: OracleDatum with no admins decodes (types.ak:19-39)
+  arg-sha: ff40aa8f88e562bbad5c2f579b0cf5314fcad07b903297f71b1ad619ac6d7498
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-oracle-proposal-token-other-policy  expect=accept artifact=accept
+  why: the datum names another proposal_token policy: the spent value and the burn follow it
+  arg-sha: c5514fd759e34d5a61488e0a5d9cd0ce60f9cab72ff066ff944349bb40f4ecc3
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-spent-quantity-two-burn-one  expect=accept artifact=accept
+  why: value_policy_info yields the token, the burn gate reads only the mint (-1), not the spent quantity (spend.ak:23)
+  arg-sha: 42eccedb0fc3954660807cd1d6910f65b24491b4ddecabf8d8e58b89b711ad3f
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-no-burn  expect=reject artifact=reject
+  why: empty mint: policy_only_minted_token(mint, ..., -1) fails (spend.ak:23)
+  arg-sha: 4a2212e034cd500cc9f346b027129aa3f37a15bd0c2bc90af48e19241d10bec1
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-mint-instead-of-burn  expect=reject artifact=reject
+  why: mint of +1 is not the -1 burn (spend.ak:23)
+  arg-sha: ba171d92391794d3dff8b1ccedf679464b8fb0d3149e363ddda59da0eede3628
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-burn-two  expect=reject artifact=reject
+  why: burn of -2 is not -1 (spend.ak:23)
+  arg-sha: 10e04a5e1205bbc67e326a786eb1d531b16a7f4c77cf3405902de779420d0b8d
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-burn-wrong-name  expect=reject artifact=reject
+  why: the burned asset name differs from the spent proposal token (spend.ak:21-23)
+  arg-sha: aab6c8f805986728687faaf5ded3f9e688d5ae334c1e65ef6dc103631051aa7f
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-burn-wrong-policy  expect=reject artifact=reject
+  why: the burn is under another policy (spend.ak:23)
+  arg-sha: 53eba85d3b5c7c9f09ace0d9e42f2c3a42fecdf1a69a74cf066cccd66d45cde7
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-burn-two-names-same-policy  expect=reject artifact=reject
+  why: two tokens burned under the policy are not the single token at -1 (spend.ak:23)
+  arg-sha: 7501fa011ca17de70fdb144248c36aa05f5c2efc172533e9c04332b67c610914
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-no-reference-inputs  expect=reject artifact=reject
+  why: no reference input: expect Some(oracle_input) fails (on-chain/lib/utils.ak:17-23)
+  arg-sha: f9f6c1dbbe6a57e0f7ebbeb45400803a6bb9cc2364b089c933b9a4126a129562
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-nft-quantity-two  expect=reject artifact=reject
+  why: quantity_of(.., oracle_nft, "") == 1 fails for quantity 2 (on-chain/lib/utils.ak:21)
+  arg-sha: 4918509412b28fa55994b439c65275b21c2fb3ff629cc6571a7efc853d38f82b
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-nft-wrong-policy  expect=reject artifact=reject
+  why: the reference input holds another policy
+  arg-sha: 1c2d0e229b9db8482c4155efcb698b388d276a1f24dfa53a033dabac68b46b38
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-nft-named-token  expect=reject artifact=reject
+  why: the NFT is looked up under the empty asset name (on-chain/lib/utils.ak:21); a named token does not count
+  arg-sha: b1c8d44bb07adc91a8ec35fe8002ca41c3c250c57423d9698cb50b3e54e566a1
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-no-datum  expect=reject artifact=reject
+  why: NoDatum fails with "Oracle input does not contain any datum" (on-chain/lib/utils.ak:27)
+  arg-sha: 62566051286979fd4f2a4652b27ed31c3a30393f1b402a4073addcabbab1b228
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-datum-hash  expect=reject artifact=reject
+  why: DatumHash fails with "must be inlined" (on-chain/lib/utils.ak:28)
+  arg-sha: 4c0a774d08a874b3f081abb6c47f934c7ca61152ecca34b182aa66d52215dbbb
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-datum-not-constr  expect=reject artifact=reject
+  why: an inline datum that is not an OracleDatum fails the typed expect (on-chain/lib/utils.ak:31)
+  arg-sha: 491315db4c850816debf16c3ca7b621ccee947101fc44d4be50603f68e4e51ca
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-datum-short  expect=reject artifact=reject
+  why: OracleDatum with 18 fields fails the typed expect (on-chain/lib/utils.ak:31)
+  arg-sha: b7738d9bceedde73fc3f68552f12f9e64106a4e9c33e12634eff8ebaea5b6001
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-proposal-token-not-bytes  expect=reject artifact=reject
+  why: proposal_token field is an Int: the typed expect fails (on-chain/lib/utils.ak:31, types.ak:33)
+  arg-sha: f3cca359b0a71d77ea5608728ef941b02a3b12364f0145f244b5bf4758922436
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-admin-malformed  expect=reject artifact=reject
+  why: an admins element that is not an Address fails the typed expect (on-chain/lib/utils.ak:31, types.ak:20)
+  arg-sha: ba9fa4adbe820d47a9c46a5141d50c2f0595ae82b35e2f7626258f082d5c0d20
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-admin-bad-credential-tag  expect=reject artifact=reject
+  why: an admins Address whose payment credential has constructor tag 2 fails the typed expect (on-chain/lib/utils.ak:31, types.ak:20)
+  arg-sha: 006d2d49da878c1a8b5433e88b72323698b0383d5c6033b0a33deb4cc7c71f79
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-admin-bad-stake  expect=reject artifact=reject
+  why: an admins Address whose stake credential is a malformed Pointer fails the typed expect (on-chain/lib/utils.ak:31, types.ak:20)
+  arg-sha: 522554946dcf841f3d93b8c920e4f5ff580f235dd5e1e5f695ba6836f4a0d971
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-datum-wrong-tag  expect=reject artifact=reject
+  why: OracleDatum has the single constructor tag 0; tag 1 fails the typed expect (on-chain/lib/utils.ak:31)
+  arg-sha: 1bc72949256d74d9d910cbb13a0fd82a95357960534cf1f628155877382234a1
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-own-input-missing  expect=reject artifact=reject
+  why: the spent out ref names no input: expect Some(own_input) fails (spend.ak:19)
+  arg-sha: 590353550077b2050446cf26e89629da7f320c6e25601d899ff1ed32b92fefe2
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-own-value-no-proposal-policy  expect=reject artifact=reject
+  why: the spent value holds no token under proposal_token: value_policy_info is None (spend.ak:21-22)
+  arg-sha: f0ef88447964237829faf930c091a2a9a4d541337bbe47bbaa7a3350634b7e54
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-own-value-ada-only  expect=reject artifact=reject
+  why: the spent value is ada only: value_policy_info is None (spend.ak:21-22)
+  arg-sha: 9f28f859c7591447b73309b719b4c0d234c4e685432a2689daebfe45c30b9437
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-oracle-first-candidate-wrong-proposal-token  expect=reject artifact=reject
+  why: list.find takes the FIRST reference input holding the NFT (on-chain/lib/utils.ak:19-23): its datum names policy Q, the spent value holds P
+  arg-sha: a60499e12b10db258dee02a134a0def36ba259484910167ce88029fcb09f25da
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row acc-oracle-first-candidate-valid-second-bogus  expect=accept artifact=accept
+  why: list.find takes the FIRST reference input holding the NFT: it is valid; a second NFT input with no datum is never examined (on-chain/lib/utils.ak:19-23)
+  arg-sha: 1f807843b45cf68e37fd5d34df20284f70588745a8351eef2b75431593e8add7
+  default=accept o1=accept OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: else(_) { fail }: only the spend handler exists (spend.ak:26-28)
+  arg-sha: 0f3714841f13b766c44846f7d336f2ca284d38954a27608185f530b62a599164
+  default=reject o1=reject OK
+  encode: oracle reference input: inline OracleDatum Constr 0 [admins, admin_tenure, multi_sig_threshold, oracle_nft, oracle_address, counter_nft, counter_address, membership_intent_token, memebership_intent_address, member_token, member_address, propose_intent_token, propose_intent_address, proposal_token, proposal_address, sign_off_approval_token, sign_off_approval_address, treasury_address, treasury_withdrawal_script_hash] (on-chain/lib/utils.ak:31, types.ak:19-39); redeemer unread `_` (spend.ak:10); def: pub type OracleDatum { admins: List<Address>, admin_tenure: ByteArray, multi_sig_threshold: Int, oracle_nft: PolicyId } (types.ak:19-39)
+rows_tested=35 accepts_matched=11 rejects_matched=24
 
 RESULT: CLAIM-VERIFIED

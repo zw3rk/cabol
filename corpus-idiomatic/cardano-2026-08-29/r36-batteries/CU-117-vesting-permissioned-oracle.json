@@ -1,18 +1,851 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-117-vesting-permissioned-oracle",
   "corpus_row": "CC-0117",
-  "expect_compiles": false,
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.karda",
+  "purpose": "spending",
+  "claim": "FAITHFUL",
+  "expect_compiles": true,
+  "reason": "Wave 3d-3 c2: raw-Data positional reads of the datum and redeemer, raw-interval containment, output fee scan by credential hash, reference-input oracle scan over tx.ref.rscript/dkind/datum; every row matches the original.",
   "oracle": {
     "blob_sha": "386cd36a6db08f05fc2b7c74449360e288ce90c5",
     "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce",
-    "note": "spend Claim/Refund (contract.py:56-93); Claim needs the beneficiary signature, the whole validity range at/after the deadline, a fee output, and an oracle ref input (contract.py:56-91); Refund needs the source signature alone (contract.py:92-93); datum is the six-field VestingParams in source order (contract.py:17-22; karda header); converted form refuses instead of shipping the reject-all vesting",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "vesting_oracle_fee/vesting/contract.py",
     "repo": "cardano-apexpool/opshin-smart-contract-examples",
     "sha256": "d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61"
   },
-  "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-117-vesting-permissioned-oracle"
+  "wire": {
+    "cite": "contract.py:4-22",
+    "shapes": [
+      {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "refund-ok",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the source key signed: Refund asserts datum.source in signatories (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the source key signed: Refund asserts datum.source in signatories (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "refund-nosig",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "nobody signed (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "nobody signed (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "refund-signed-by-beneficiary-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "only the beneficiary signed, the source key did not (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "only the beneficiary signed, the source key did not (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "refund-ignores-claim-legs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Refund reads only datum.source: no validity, fee or oracle check applies (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "Refund reads only datum.source: no validity, fee or oracle check applies (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "refund-fee-address-27-bytes",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the 27-byte fee address is opaque bytes; Refund needs only the source signature (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the 27-byte fee address is opaque bytes; Refund needs only the source signature (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "refund-short-datum-reads-only-source",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Refund reads only field 0 of the datum by position; later fields are never decoded (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151]]]]))",
+      "encoder": "Refund reads only field 0 of the datum by position; later fields are never decoded (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field"
+    },
+    {
+      "name": "refund-stranger-and-source-cosign",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "any signatory list containing the source key (contract.py:92-93)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #55555555555555555555555555555555555555555555555555555555, B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "any signatory list containing the source key (contract.py:92-93) (contract.py:92-93); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "beneficiary signed, validity from the deadline, fee 600 >= 500 paid, oracle info 42 > limit 7 (contract.py:56-91)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "beneficiary signed, validity from the deadline, fee 600 >= 500 paid, oracle info 42 > limit 7 (contract.py:56-91) (contract.py:56-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-nosig",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "beneficiary did not sign (contract.py:61-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "beneficiary did not sign (contract.py:61-63) (contract.py:61-63); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-source-signs-not-beneficiary",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the source key cannot claim: the beneficiary signature is required (contract.py:61-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the source key cannot claim: the beneficiary signature is required (contract.py:61-63) (contract.py:61-63); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-cosigned",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the beneficiary among several signatories (contract.py:61-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #55555555555555555555555555555555555555555555555555555555, B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the beneficiary among several signatories (contract.py:61-63) (contract.py:61-63); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "validity starts at 999, one before deadline 1000 (contract.py:64-66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "validity starts at 999, one before deadline 1000 (contract.py:64-66) (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-closed-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "closed lower bound exactly at the deadline is contained in make_from (contract.py:64-66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "closed lower bound exactly at the deadline is contained in make_from (contract.py:64-66) (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-open-lower-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "open lower bound at the deadline: the source compares the raw limits and accepts (contract.py:64-66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "open lower bound at the deadline: the source compares the raw limits and accepts (contract.py:64-66) (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-open-lower-before-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "open lower bound at 999: raw limit 999 < 1000 is not contained (contract.py:64-66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "open lower bound at 999: raw limit 999 < 1000 is not contained (contract.py:64-66) (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-neginf-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an unbounded-below validity range is not contained in make_from (contract.py:64-66)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "an unbounded-below validity range is not contained in make_from (contract.py:64-66) (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-posinf-lower",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "a PosInf lower bound compares above the deadline and is contained (contract.py:64-66), degenerate and ledger-unreachable",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "a PosInf lower bound compares above the deadline and is contained (contract.py:64-66), degenerate and ledger-unreachable (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-nofee",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the fee output carries 100 lovelace, below the fee 500 (contract.py:70-78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the fee output carries 100 lovelace, below the fee 500 (contract.py:70-78) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-fee-exact",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "fee output carries exactly the fee 500 (contract.py:70-78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "fee output carries exactly the fee 500 (contract.py:70-78) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-fee-second-output-enough",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "two outputs at the fee address, the first too small, the second enough (contract.py:70-78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 800)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "two outputs at the fee address, the first too small, the second enough (contract.py:70-78) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-fee-script-credential",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the fee address is compared with credential_hash of either credential kind (contract.py:72)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 1 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the fee address is compared with credential_hash of either credential kind (contract.py:72) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-fee-paid-elsewhere",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "outputs go to another hash, the fee address is not found (contract.py:70-78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "outputs go to another hash, the fee address is not found (contract.py:70-78) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-fee-no-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no outputs, the fee address is not found (contract.py:70-78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "no outputs, the fee address is not found (contract.py:70-78) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-fee-big-elsewhere-small-at-fee",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the large output is at another hash and the fee output carries 100 (contract.py:70-78)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the large output is at another hash and the fee output carries 100 (contract.py:70-78) (contract.py:70-78); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-info-at-limit",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "oracle info 7 is not strictly above limit 7 (contract.py:82-91)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "oracle info 7 is not strictly above limit 7 (contract.py:82-91) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-info-above-limit",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "oracle info 8 > limit 7 (contract.py:82-91)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 8]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "oracle info 8 > limit 7 (contract.py:82-91) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-no-reference-inputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no reference input carries oracle info (contract.py:82-91)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "no reference input carries oracle info (contract.py:82-91) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-ref-has-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the only reference input carries a reference script, so it is skipped (contract.py:84-86)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the only reference input carries a reference script, so it is skipped (contract.py:84-86) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-ref-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a reference input with a datum hash is not SomeOutputDatum and is skipped (contract.py:86-88)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "a reference input with a datum hash is not SomeOutputDatum and is skipped (contract.py:86-88) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-ref-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a reference input with no datum is skipped (contract.py:86-88)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "a reference input with no datum is skipped (contract.py:86-88) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-second-ref-good",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the first reference input is below the limit, the second above it (contract.py:82-91)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222201, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 3]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222202, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the first reference input is below the limit, the second above it (contract.py:82-91) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-scripted-ref-with-bad-datum-skipped",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "a reference input with a reference script is skipped before its datum is read, even with a malformed datum (contract.py:84-86)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222201, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454]], Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222202, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "a reference input with a reference script is skipped before its datum is read, even with a malformed datum (contract.py:84-86) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-malformed-ref-datum-aborts",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a qualifying reference input whose datum has no info field aborts the positional read even though another reference input is good (contract.py:88-90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222201, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222202, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "a qualifying reference input whose datum has no info field aborts the positional read even though another reference input is good (contract.py:88-90) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-info-is-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the info field is bytes, the integer read aborts (contract.py:88-90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, B #2a]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the info field is bytes, the integer read aborts (contract.py:88-90) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-oracle-ref-tag-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the oracle datum is read positionally: any constructor tag with a third integer field counts (contract.py:88-90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 7 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42, I 1]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the oracle datum is read positionally: any constructor tag with a third integer field counts (contract.py:88-90) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "claim-datum-limit-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the datum has only five fields: reading datum.limit aborts (contract.py:90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000]]]]))",
+      "encoder": "the datum has only five fields: reading datum.limit aborts (contract.py:90) (contract.py:82-91); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "fewer-field"
+    },
+    {
+      "name": "claim-datum-beneficiary-int",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the beneficiary field is an integer, the bytes read aborts (contract.py:61-63)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, I 5, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, I 5, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the beneficiary field is an integer, the bytes read aborts (contract.py:61-63) (contract.py:61-63); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "I",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "field-kind"
+    },
+    {
+      "name": "claim-datum-other-tag",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the positional cast ignores the constructor tag (contract.py:52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "the positional cast ignores the constructor tag (contract.py:52) (contract.py:52-55); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant"
+    },
+    {
+      "name": "claim-datum-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the positional cast ignores a trailing field (contract.py:52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7, I 9]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7, I 9]]]]))",
+      "encoder": "the positional cast ignores a trailing field (contract.py:52) (contract.py:52-55); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field"
+    },
+    {
+      "name": "claim-deadline-bytes-with-posinf",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "make_from decodes the deadline integer first: a bytes deadline aborts (contract.py:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, B #01, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, B #01, I 7]]]]))",
+      "encoder": "make_from decodes the deadline integer first: a bytes deadline aborts (contract.py:65) (contract.py:64-66); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "field-kind"
+    },
+    {
+      "name": "bad-redeemer-tag2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "redeemer tag 2 matches no arm, assert False 'Wrong redeemer' (contract.py:94-95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "redeemer tag 2 matches no arm, assert False 'Wrong redeemer' (contract.py:94-95) (contract.py:94-95); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-not-constr",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an integer redeemer is not a constructor: the isinstance tag read aborts (contract.py:56)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]]]]))",
+      "encoder": "an integer redeemer is not a constructor: the isinstance tag read aborts (contract.py:56) (contract.py:56); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "datum_shape": {
+        "tag": 953126395,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "spend-without-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a spend with no datum leaves the validator no datum argument (contract.py:51-53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+      "encoder": "a spend with no datum leaves the validator no datum argument (contract.py:51-53) (contract.py:51-53); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)"
+    },
+    {
+      "name": "minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the three-parameter validator serves spends only (contract.py:51-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 953126395 [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, B #53535353535353535353535353535353535353535353535353535353, I 500, I 1000, I 7]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222200, I 3], Constr 0 [Constr 0 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #54545454545454545454545454545454545454545454545454545454, I 500, I 42]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 600)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d]]))",
+      "encoder": "the three-parameter validator serves spends only (contract.py:51-55) (contract.py:51-55); def: datum class VestingParams(PlutusData): source PubKeyHash, beneficiary PubKeyHash, fee_address bytes, fee int, deadline POSIXTime, limit int (contract.py:4-22); redeemer classes ClaimRedeemer CONSTR_ID = 0 and RefundRedeemer CONSTR_ID = 1 (contract.py:39-48)",
+      "purpose": "minting"
+    }
+  ]
 }

@@ -1,18 +1,725 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0097",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "5aed108bcf4eaa65a2a19eb3383cf151b92497d8",
     "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
-    "note": "spend swap.ak v2 Cancel/Swap; artifact reads datum key initiator the declared SwapDatum does not declare (KRD-06), check refuses located",
+    "note": "w3d3c2: verdicts read from the pinned swap.ak validator (swap.ak:29-66) with the vodka and stdlib helpers read from sidan-lab/vodka main and aiken-lang/stdlib (the aiken.toml pin is not a resolvable tag); SOURCE.md sha256 verified",
     "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak",
     "repo": "MeshJS/mesh",
     "sha256": "054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa"
   },
-  "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-097-mesh-swap"
+  "reason": "w3d3c2: spending[SD; Red] with Swap (own input, one script input, per-asset masked sums at the initiator, the provided value of the own input, from_asset_list well-formedness over both datum values) and Cancel (pubkey initiator signs); 46/46 rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "acc-swap-exact",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one script input; the initiator receives 2000000 lovelace and 1000 BBB (swap.ak:48-50) and the own input holds the 15000000 lovelace and 3 AAA to provide (swap.ak:51-53); value_geq holds on both",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-swap-overpay",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the initiator receives 9000000 lovelace and 4000 BBB, more than to_receive (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 4000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-swap-paid-in-two-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: get_all_value_to merges every output at the initiator address: lovelace in one output, BBB in another (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-swap-foreign-inputs-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: inputs_at counts only inputs at the whole script address: the two pubkey inputs do not count (swap.ak:41-46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, I 2], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-swap-own-input-richer-than-provide",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the single script input holds 20000000 lovelace, 3 AAA and an unrelated token, more than to_provide demands (swap.ak:51-53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 20000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #5a5a5a, I 9)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-swap-policy-order-free",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: from_asset_list inserts policies into a dict: a descending policy order in the datum is accepted (stdlib from_asset_list)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)]), (B #, Map [(B #, I 15000000)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)]), (B #, Map [(B #, I 2000000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)]), (B #, Map [(B #, I 15000000)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)]), (B #, Map [(B #, I 2000000)])]]"
+    },
+    {
+      "name": "acc-swap-empty-values",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: to_provide and to_receive are empty lists: from_asset_list([]) is zero and both value_geq checks are vacuous (swap.ak:48-53); the only live check is one script input",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [], Map []]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [], Map []]"
+    },
+    {
+      "name": "acc-swap-names-prefix-ascending",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: asset names \"A\" < \"AB\" are strictly ascending bytewise (stdlib dict.from_ascending_pairs_with); both are paid",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4142, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4142, I 2)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4142, I 2)])]]"
+    },
+    {
+      "name": "acc-swap-names-zero-extension-ascending",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: asset names \"A\" < \"A\\x00\" are strictly ascending bytewise (stdlib dict.from_ascending_pairs_with)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4100, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4100, I 2)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4100, I 2)])]]"
+    },
+    {
+      "name": "acc-swap-empty-name-first",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the empty asset name sorts before every other name (stdlib dict.from_ascending_pairs_with): [(\"\", 1), (\"A\", 1)] under one policy",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #, I 1), (B #41, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #, I 1), (B #41, I 1)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #, I 1), (B #41, I 1)])]]"
+    },
+    {
+      "name": "acc-swap-staked-initiator-whole-address",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the initiator Address carries a stake credential: get_all_value_to compares the whole Address (swap.ak:48-50), the output carries the same one",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-swap-script-initiator-tolerated",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a script-credential initiator is fine on Swap: address_pub_key is evaluated only on Cancel (swap.ak:56-59)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-cancel-initiator-signed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: Cancel: the pubkey initiator signs, key_signed holds (swap.ak:56-59); no payment is required",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "acc-cancel-among-signers-staked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: Cancel with several signatories and a staked pubkey initiator: address_pub_key reads the payment credential only (swap.ak:56-59)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333, B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-double-script-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a second input at the script address makes inputs_at length 2, not [_] (swap.ak:41-46) although proceeds and provide are met (the original test fail_swapping_attempting_double_satisfaction)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-own-input-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expect Some(own_input) = find_input(tx.inputs, input) fails when no input has the spent out-ref (swap.ak:39)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: datum_opt is None: expect Some(datum) fails (swap.ak:36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)"
+    },
+    {
+      "name": "rej-swap-datum-not-constr",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the datum is the integer 7: reading datum.initiator from a non-constr fails (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)])], Constr 2 [I 7], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [I 7]]]))",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; swap.ak:20-22",
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum I 7"
+    },
+    {
+      "name": "rej-swap-unpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no output pays the initiator (swap.ak:48-50; the original test fail_swapping_without_proceed_paid)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-short-ada-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the initiator receives 1999999 lovelace < 2000000 (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 1999999)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-short-token-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the initiator receives 999 BBB < 1000 (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-token-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the initiator receives lovelace only, no BBB (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-paid-to-stranger",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the full proceeds go to a stranger, not the initiator (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-initiator-stake-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the initiator Address has a stake credential but the paid output has none: the whole addresses differ (swap.ak:48-50)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-provide-ada-short-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the script input holds 14999999 lovelace < the 15000000 to_provide (swap.ak:51-53; the original test fail_swapping_without_sufficient_proceed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 14999999)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-provide-token-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the script input holds 2 AAA < the 3 AAA to_provide (swap.ak:51-53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 2)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-provide-token-absent",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the script input holds no AAA at all (swap.ak:51-53)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-receive-names-descending",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists asset names (\"BBB\", \"AAA\") descending: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) although the outputs hold both",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #414141, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #414141, I 1)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #414141, I 1)])]]"
+    },
+    {
+      "name": "rej-swap-receive-names-prefix-descending",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists (\"AB\", \"A\"): not ascending, so from_asset_list fails (stdlib dict.from_ascending_pairs_with)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4142, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4142, I 1), (B #41, I 1)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4142, I 1), (B #41, I 1)])]]"
+    },
+    {
+      "name": "rej-swap-receive-names-zero-extension-descending",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists (\"A\\x00\", \"A\"): not ascending, so from_asset_list fails (stdlib dict.from_ascending_pairs_with)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4100, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4100, I 1), (B #41, I 1)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4100, I 1), (B #41, I 1)])]]"
+    },
+    {
+      "name": "rej-swap-receive-duplicate-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists the name \"BBB\" twice under one policy: not strictly ascending, from_asset_list fails (stdlib dict.from_ascending_pairs_with)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #424242, I 1)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #424242, I 1)])]]"
+    },
+    {
+      "name": "rej-swap-receive-duplicate-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists the policy PB twice: dict.insert_with fails with \"Duplicate policy in the asset list.\" (stdlib from_asset_list)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000), (B #434343, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #434343, I 1)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #434343, I 1)])]]"
+    },
+    {
+      "name": "rej-swap-receive-empty-asset-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists the policy PB with no assets: expect Pair(p, [_, ..] as x) fails (stdlib from_asset_list)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [])]]"
+    },
+    {
+      "name": "rej-swap-receive-zero-quantity",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_receive lists BBB with quantity 0: from_ascending_pairs_with fails \"value doesn't satisfy predicate\" (stdlib from_asset_list and dict.from_ascending_pairs_with)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 0)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 0)])]]"
+    },
+    {
+      "name": "rej-swap-provide-names-descending",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_provide lists asset names (\"BBB\", \"AAA\") descending: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) although the input holds both",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3), (B #424242, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #424242, I 1), (B #414141, I 1)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #424242, I 1), (B #414141, I 1)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-provide-duplicate-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_provide lists the policy PA twice: dict.insert_with fails (stdlib from_asset_list)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3), (B #424242, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #424242, I 1)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #424242, I 1)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-provide-zero-quantity",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: to_provide lists AAA with quantity 0: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 0)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 0)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-swap-signed-but-unpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the initiator signs a Swap with no payment: signatures play no part on the Swap arm (swap.ak:38-55)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 40000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 5000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-cancel-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no signatory: key_signed is False (swap.ak:56-59; the original test fail_cancel_without_key)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-cancel-signed-by-stranger",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: only a stranger signs; the initiator key is absent (swap.ak:56-59)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-cancel-payment-without-signature",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: paying the initiator in full does not cancel: Cancel needs the initiator signature (swap.ak:56-59)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-cancel-script-initiator",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a script-credential initiator: address_pub_key is None, expect Some(pub_key) fails (swap.ak:56-59) even though a signatory equals the script hash",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #66666666666666666666666666666666666666666666666666666666], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      },
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]"
+    },
+    {
+      "name": "rej-cancel-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: datum_opt is None: expect Some(datum) fails before the redeemer is examined (swap.ak:36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)"
+    },
+    {
+      "name": "rej-purpose-minting",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a Minting purpose runs else(_) { fail } (swap.ak:63-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)"
+    },
+    {
+      "name": "rej-purpose-rewarding",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a Rewarding purpose runs else(_) { fail } (swap.ak:63-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)"
+    },
+    {
+      "name": "rej-purpose-voting",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a Voting purpose runs else(_) { fail } (swap.ak:63-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 4 [Constr 1 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)"
+    }
+  ],
+  "unit": "CU-097-mesh-swap",
+  "wire": {
+    "cite": "swap.ak:20-22",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map",
+          "Map"
+        ]
+      }
+    ]
+  },
+  "purpose": "spending"
 }

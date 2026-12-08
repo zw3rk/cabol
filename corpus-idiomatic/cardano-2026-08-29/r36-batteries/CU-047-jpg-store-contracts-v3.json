@@ -1,18 +1,1142 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0047",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "b50aa863a85ed0d5e42d03f11d625672b24dba54",
-    "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e",
-    "note": "WithdrawOrUpdate owner-signature path (ask.ak:91-93); Buy payout legs (payout_outputs_offset :27, find_payout_outputs utils.ak:23-44, check_payouts utils.ak:198-280, datum-tag :45-50, fee :76) unmodeled; converted form refuses instead of shipping owner-signed unverified payouts",
-    "path": "validators/ask.ak",
-    "repo": "jpg-store/contracts-v3",
-    "sha256": "e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.karda",
+ "corpus_row": "CC-0047",
+ "unit": "CU-047-jpg-store-contracts-v3",
+ "purpose": "spending",
+ "claim": "FAITHFUL",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "b50aa863a85ed0d5e42d03f11d625672b24dba54",
+  "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e",
+  "note": "spend handler ask.ak:32-95; Datum Constr 0 [payouts, owner] and Redeemer Buy Constr 0 [offset] | WithdrawOrUpdate Constr 1 [] (ask.ak:13-30); datum tag blake2b_256 of OutputReference CBOR rebuilt from tx.spent; discount and marketplace fee legs from utils.ak and constants.ak",
+  "path": "validators/ask.ak",
+  "repo": "jpg-store/contracts-v3",
+  "sha256": "e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3"
+ },
+ "reason": "Open-world spending validator renders WithdrawOrUpdate and Buy. 75/75 original-shaped rows match at default and -O1.",
+ "wire": {
+  "cite": "ask.ak:13-35",
+  "shapes": [
+   {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  ]
+ },
+ "rows": [
+  {
+   "name": "acc-wou-owner-signs",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: WithdrawOrUpdate needs only the datum owner among the extra signatories: list.has(extra_signatories, datum.owner) (ask.ak:91-93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
   },
-  "reason": "fail-open payment path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-047-jpg-store-contracts-v3"
+  {
+   "name": "acc-wou-owner-among-others",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the owner is one of several signatories: list.has finds it (ask.ak:91-93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b, B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-wou-stranger-signs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the owner did not sign: list.has(extra_signatories, datum.owner) is False (ask.ak:91-93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-wou-no-signers",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: no signatory at all: list.has on an empty list is False (ask.ak:91-93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-wou-authorizer-only",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a marketplace authorizer signature does not stand in for the owner on WithdrawOrUpdate (ask.ak:91-93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-wou-datum-not-datum",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the validator wrapper casts the datum argument to Datum (ask.ak:13-20, ask.ak:34-35): Constr 5 [1] is no Datum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 5 [I 1]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 5,
+    "fields": [
+     "I"
+    ]
+   },
+   "non_wire": "tag-variant"
+  },
+  {
+   "name": "rej-wou-no-datum",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the spend handler takes a Datum argument (ask.ak:34-35): a spent output without a datum cannot be cast",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)"
+  },
+  {
+   "name": "rej-redeemer-constr-2",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: Redeemer has the two constructors Buy and WithdrawOrUpdate (ask.ak:24-30): Constr 2 is no Redeemer",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-buy-minting-purpose",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: expect Spend(out_ref) = purpose fails for a minting purpose (ask.ak:43)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 0 [B #05050505050505050505050505050505050505050505050505050505]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)"
+  },
+  {
+   "name": "acc-discount-two-payouts",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: authorizer signed: check_payouts walks the two payout outputs, tag inline on the first, NoDatum on the second (ask.ak:59-66, utils.ak:198-280)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-second-authorizer",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: either hardcoded authorizer enables the discount: list.any over authorizers (ask.ak:59-61, constants.ak:17-22)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-offset-1",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: find_payout_outputs drops one output for offset 1 (ask.ak:50-55, utils.ak:23-34)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-offset-10",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: offset 10 skips ten outputs through skip_10_items (utils.ak:23-34, utils.ak:56-70)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-offset-13",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: offset 13 is one block of ten plus three single drops (utils.ak:23-45)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 13], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-trailing-outputs",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: outputs after the payouts are free: the walk stops with the payout list (utils.ak:198-240)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-overpayment",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: quantity >= amount_lovelace, so an overpaying output passes (utils.ak:227)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-identical-payouts",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: two identical payouts walk two identical outputs one by one, nothing is merged (utils.ak:198-280)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-script-payee-stake",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: payout_address == output_address is a whole-Address comparison, stake script credential included (utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e], Constr 0 [Constr 0 [Constr 1 [B #2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 1 [B #2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e], Constr 0 [Constr 0 [Constr 1 [B #2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f]]]], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-pointer-stake-payee",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: a Pointer stake reference is part of the Address: equal on both sides, the payout passes (utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 0 [Constr 1 [I 7, I 8, I 9]]], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 0 [Constr 1 [I 7, I 8, I 9]]], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-spent-index-7",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the tag covers the spent index: the output carries the tag of (txid, 7) (ask.ak:46-50)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 7], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #3cfaff5f1ce6b4c15f2d7e45419a963148b2c53ac535c3a526b5762e8ae54419], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 7], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-spent-index-30",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: an index of 24 or more is a two-byte CBOR integer in the serialised OutputReference (ask.ak:46-50)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 30], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #4445fadafe6ef6232abd26b4df6686283df592aa15deaf9d2ee59d06fd87e822], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 30], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-two-inputs",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the spent reference comes from the purpose, not from the input order (ask.ak:43)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 3], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-discount-both-authorizers",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: both authorizers sign: still the discount branch (ask.ak:59-61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb, B #53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-first-one-short",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: quantity 1999999 < amount_lovelace 2000000 (utils.ak:227)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 1999999)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-second-one-short",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: quantity >= amount_lovelace fails, the second payout output holds 2999999 < 3000000 (utils.ak:267)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 2999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-first-wrong-address",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: payout_address != output_address on the first payout (utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-second-wrong-address",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: payout_address != output_address on the second payout (utils.ak:255)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-address-stake-differs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the output address differs from the payout address in the stake reference only: whole-Address inequality (utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-tag-missing",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the first payout output holds NoDatum, not the tag: datum == datum_tag fails (utils.ak:207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-wrong-tag",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the tag of another output reference: datum == datum_tag fails (ask.ak:46-50, utils.ak:207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #d5ed515e0946c3c4c0575e319d4c0ed96322b2d1b9406f959683382344c63676], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-tag-index-mismatch",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: spent index 7 but the output carries the index 0 tag (ask.ak:46-50)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 7], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 7], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-tag-as-hash",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the tag as a datum HASH is not InlineDatum(tag) (ask.ak:46-50, utils.ak:207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-tag-not-bytes",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: an inline datum that is not the 32-byte tag fails datum == datum_tag (utils.ak:207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 0], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-second-has-tag",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: later payout outputs must hold NoDatum (utils.ak:247)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-second-datum-hash",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a datum hash on a later payout output is not NoDatum (utils.ak:247)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 1 [B #0707070707070707070707070707070707070707070707070707070707070707], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-offset-misses",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: offset 1 starts the walk at the second output, whose address is the second payee (ask.ak:50-55, utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-offset-past-end",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: tail_list of an empty list fails when the offset exceeds the outputs (utils.ak:36-45)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-offset-equals-length",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: dropping every output leaves no first payout output: expect [first_output, ..] fails (utils.ak:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-negative-offset",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a negative offset never reaches 0 and tail_list eventually fails (utils.ak:36-45)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-second-asset",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the payout output value holds a second policy: expect [(policy, tokens)] needs exactly one (utils.ak:216)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #09090909090909090909090909090909090909090909090909090909, Map [(B #54, I 1)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-second-output-asset",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the second payout output holds a second policy (utils.ak:256)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #09090909090909090909090909090909090909090909090909090909, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-non-ada-only",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a payout output without lovelace entry: the single policy is not the ADA policy (utils.ak:223)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #09090909090909090909090909090909090909090909090909090909, Map [(B #54, I 5)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-amount-zero",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: amount_lovelace > 0 fails for a zero payout (utils.ak:227)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 0)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 0]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-amount-negative",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a negative amount_lovelace fails amount_lovelace > 0 (utils.ak:227)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I -5]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-empty-payouts",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: expect [payout, ..rest_payouts] = payouts fails on an empty payout list (utils.ak:208)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-no-outputs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: expect [first_output, ..rest_outputs] = outputs fails with no outputs (utils.ak:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-two-payouts-one-output",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: each payout needs its own output: check_payouts_aux finds no second output (utils.ak:243)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-fee-shaped-outputs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: an authorizer signed but the outputs are shaped for the fee path: the first output is the marketplace address, not the first payee (utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-discount-datum-address-malformed",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the datum argument must cast to Datum, whose payout carries an Address: Constr 7 is none (ask.ak:13-20, ask.ak:34-35)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 7 [], I 2000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-buy-redeemer-offset-not-int",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: Buy { payout_outputs_offset: Int } is cast strictly: a ByteArray offset is no Redeemer (ask.ak:24-30)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #78], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 2000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 3000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-fee-exact",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: no authorizer: the marketplace output holds exactly the fee 49000000*50/49/50 = 1000000 and the payout follows (ask.ak:70-84, utils.ak:81-108)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-fee-overpaid",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: quantity >= marketplace_fee: a larger marketplace output passes (utils.ak:98-106)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1500000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-fee-stranger-signer",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: a signature that is not an authorizer leaves the fee path: the fee is enforced and met (ask.ak:59-61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-fee-floor-rounds-down",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: payouts_sum 100: 100*50/49 = 102, 102/50 = 2 with truncating division, so a fee of 2 suffices (ask.ak:72-80)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 2)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 100]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-fee-offset-2",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the marketplace output sits at the offset, after two skipped outputs (ask.ak:50-55, ask.ak:70)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "acc-fee-two-payouts-on-sum",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the fee is computed on the sum of both payouts, 49000000 (ask.ak:70-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 29000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 20000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 29000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-one-short",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the marketplace output holds 999999 < the fee 1000000 (utils.ak:105-107)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 999999)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-sum-100-one",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: payouts_sum 100 needs a fee of 2: a marketplace output of 1 fails (ask.ak:72-80, utils.ak:105-107)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 100]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-no-tag",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the marketplace output carries NoDatum, not the tag: datum_check fails (utils.ak:85-88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-wrong-tag",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the marketplace output carries the tag of another reference: datum_check fails (utils.ak:85-88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #d5ed515e0946c3c4c0575e319d4c0ed96322b2d1b9406f959683382344c63676], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-tag-as-hash",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the tag as a datum hash on the marketplace output is not InlineDatum(tag) (utils.ak:85-88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 1 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-wrong-address",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the marketplace output is at a key address, not marketplace_addr() (utils.ak:91, constants.ak:10-15)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-no-stake",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the marketplace address without the inline stake script credential is not marketplace_addr() (constants.ak:10-15)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-stake-is-key",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the stake credential is a key credential, not the marketplace stake script (constants.ak:10-15)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 0 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-stake-pointer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a Pointer stake reference is not the inline stake script credential (constants.ak:10-15)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 1 [I 1, I 2, I 3]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-other-script",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: another payment script hash with the right stake credential is not marketplace_addr() (constants.ak:7-15)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #85cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-payout-has-tag",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: in the fee path the payout outputs must hold NoDatum, the tag sits on the marketplace output (ask.ak:70-72, utils.ak:247)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-payout-one-short",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: quantity >= amount_lovelace fails, the payout output holds 48999999 < 49000000 (utils.ak:267)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 48999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-only-market-output",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: no payout output follows the marketplace output: expect [first_output, ..] fails on rest_outputs (ask.ak:70-72, utils.ak:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-second-asset",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the marketplace output holds a second policy: expect [(policy, tokens)] fails (utils.ak:93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)]), (B #09090909090909090909090909090909090909090909090909090909, Map [(B #54, I 1)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-two-payouts-below-rate",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a fee of 999999 is below the rate on the payout sum 49000000 (ask.ak:70-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 999999)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], Map [(B #, Map [(B #, I 29000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 20000000], Constr 0 [Constr 0 [Constr 0 [B #1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d], Constr 1 []], I 29000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-market-not-leading",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the first payout output must be the marketplace output: here the payee comes first (ask.ak:70, utils.ak:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-discount-shaped-outputs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: no authorizer signed but the outputs are shaped for the discount: the tag sits on the payee, no marketplace output follows (ask.ak:70-84)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-empty-payouts",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: check_payouts expects a first payout: an empty payout list fails (utils.ak:208)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 0)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "rej-fee-negative-offset",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a negative offset fails in find_payout_outputs (utils.ak:36-45)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab], Constr 0 [Constr 0 [Constr 1 [B #2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [B #0f21654446936fc62b8579cf2385e0eeb5082244a478cdf2bd9eda17b8051243], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], Map [(B #, Map [(B #, I 49000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c], Constr 1 []], I 49000000]], B #1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a]]]]))",
+   "encoder": "Datum Constr 0 [List payouts, B owner] and Redeemer Buy Constr 0 [I offset] or WithdrawOrUpdate Constr 1 [] (ask.ak:13-30, ask.ak:35); def: type Datum { payouts: List<Payout>, owner: VerificationKeyHash } (ask.ak:13-20); def: fn spend(datum: Datum, redeemer: Redeemer, ctx: ScriptContext) (ask.ak:35)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "List",
+     "B"
+    ]
+   }
+  }
+ ]
 }

@@ -39,8 +39,11 @@ Lane uncertainties for the reviewer: Parameter disposition: I chose the CU-019 d
 
 ## karda
 
-- Wave 3a (open-world re-expression attempt): RECORDED GAP. The multisig threshold (MultiSig.hs:62-65) counts how many of the configured signatories signed. With the configured signatories relocated into the datum, that count is a fold over a datum list, which the open-world surface refuses: `{[s] signedBy[tx;s]}' d.signatories` is rejected with a located KARD-E1010 (each-adverb needs a ledger vector). A fixed-N instance literal form would change the original's parameterised semantics. The unit ships no artifact; the .karda is the refused probe of the intended translation.
-- The v0.1.0 route (`PlutusV3.anyValidator` with `in` folds) no longer exists, and the prior PARTIAL battery (43 rows) is superseded by this gap record.
+- Wave 3d-3 continuation 2 (FAITHFUL, 2026-12-08): `PlutusV3.spending[Unit; Unit; msig]` with the signatories s1/s2/s3 as `PlutusV3.param[`pkh]` and the threshold minNum as `PlutusV3.param[`int]`, bound per deployment by a `--params` sidecar (MultiSig.hs:43-56,67-76). The rendered subject is validate, the n-out-of-m multisig validator (MultiSig.hs:62-65), for the 3-entry signatories list.
+- Present count (MultiSig.hs:64): the source counts the configured signatories whose key hash signs (length of the txSignedBy filter). Here that is the sum of the three membership tests `((tx.sigs ? sN) < #tx.sigs)`, one per list position, so a duplicated signatories entry counts once per position like the source filter (rows dup-acc-s1-only-counts-two-positions, dup-rej-B-only, dup-acc-A-and-B on the [A,A,B] instance) and a zero threshold admits an unsigned spend (row m0-acc-unsigned on the minNum 0 instance). The old hard-coded 2-of-[s1,s2,s3] instance and its two disclosed DIFFs are retired.
+- Datum and redeemer (MultiSig.hs:67-69): both `()`, bound _ and ignored (MultiSig.hs:63). The Unit codecs decode Constr 0 [] and any other shape rejects on both sides, as the typed-wrapper decode does (rows rej-nonunit-datum, rej-nonunit-redeemer). A Minting ScriptInfo rejects through the spending combinator (rows rej-mint-purpose-twin, m0-rej-mint-twin).
+- 15-row battery over three deployment instances (2-of-[A,B,C] default sidecar, [A,A,B] duplicate sidecar, minNum 0 sidecar), 6 original accepts, 9 original rejects, 15 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc. Rows: 15 tested.
+- Scope: the artifact is the 3-entry instantiation; a signatories list of another length needs its own sum of positions. The off-chain endpoints (lock/unlock, MultiSig.hs:80-110) are not translated; the traceIfFalse text is dropped.
 
 ## pascard
 

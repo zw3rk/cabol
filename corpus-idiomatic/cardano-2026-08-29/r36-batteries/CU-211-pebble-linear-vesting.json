@@ -1,18 +1,873 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0211",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "9cf4c3670a4a445aee8d3d1eb65fbf02bd8cc27c",
     "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
-    "note": "spend vesting (index.pebble): beneficiary signature (:45) plus start fence (:48-52) as requires; amount/continuation legs unspellable, policy fails closed (0b); converted form refuses instead of shipping the reject-all path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "examples/linear-vesting/src/index.pebble",
     "repo": "HarmonicLabs/pebble",
-    "sha256": "8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5"
+    "sha256": "8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5",
+    "source_lines": {
+      "index.pebble": 105
+    }
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-211-pebble-linear-vesting"
+  "purpose": "spending",
+  "reason": "Wave 3d-3: spending[Vest; Claim] stating the beneficiary signature, raw finite lower bound, clamped linear schedule, one-input credential scan and the unique-output continuation; 47/47 rows match at default and -O1.",
+  "unit": "CU-211-pebble-linear-vesting",
+  "wire": {
+    "cite": "index.pebble:34-39",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "acc-claim-partial-continuation",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "beneficiary signs (:45), amount 1000000 > 0 (:46), raw lower 3000 gives vested 4000000*2000/4000 = 2000000 >= amount + claimed 0 (:52-61), one own input (:73), remaining 3000000 > 0 so one output at the own address pays >= remaining with inline datum, schedule unchanged and claimed 0+1000000 (:81-101)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-exactly-vested",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "amount 2000000 equals vested - claimed (:61); continuation remaining 2000000 with claimed 2000000 (:81-98)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 2000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-one-over-vested",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "amount 2000001 > vested 2000000 - claimed 0 (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1999999)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 2000001]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 2000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000001], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-after-end-full-consume",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "raw lower 5000 >= end: vested = total 4000000 (:57-58); amount 4000000 = locked, remaining 0 so no continuation is required (:81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 4000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-after-end-partial",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "raw lower 6000 > end: vested = total (:57-58); amount 1500000, remaining 2500000 continued with claimed 1500000 (:81-98)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1500000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1500000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-after-end-over-total",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw lower 6000: vested = total 4000000, amount 4000001 > vested (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 4000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 4000001], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-at-start",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw lower 1000 = start: elapsed 0 so vested 0 (:57); amount 1 > 0 - 0 (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3999999)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-before-start",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw lower 500 < start: elapsed negative so vested 0 (:57); amount > 0 (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3999999)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a -inf lower bound fails the Finite destructure (:52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-posinf-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a +inf lower bound fails the Finite destructure (:52)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-open-lower-bound",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the RAW Finite lower value 3000 is read, closure not consulted (:52): vested 2000000 >= amount",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-open-lower-at-start",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "raw lower 1000 (open) = start: elapsed 0, vested 0 (:52-57), the raw point is read, not point+1",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3999999)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "requiredSigners lacks the beneficiary (:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-wrong-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a signature by a key other than the beneficiary (:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-beneficiary-among-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "includes is membership (:45)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-zero-amount",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "assert amount > 0 fails for amount 0 (:46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-negative-amount",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "assert amount > 0 fails for amount -5 (:46)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000005)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I -5]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -5], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-with-claimed-carry",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "claimed 1000000 already taken: amount 1000000 <= vested 2000000 - 1000000 (:61); continuation claimed 1000000+1000000 (:98)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 2000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-exceeds-after-claimed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "claimed 1500000: amount 600000 > vested 2000000 - 1500000 = 500000 (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1500000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3400000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 2100000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 600000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 600000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1500000]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-truncated-vested-boundary",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "total 4000001, raw lower 3001: vested = 4000001*2001/4000 truncates to 2001000 (:59); amount 2001000 is allowed (:61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000001, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1999000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000001, I 2001000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 2001000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2001000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000001, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-claim-one-above-truncated-vested",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "total 4000001, raw lower 3001: vested truncates to 2001000; amount 2001001 > vested (:59-61)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000001, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1998999)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000001, I 2001001]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 2001001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2001001], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000001, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-amount-exceeds-locked-no-continuation",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "datum total 6000000, raw lower 6000: vested = total; amount 5000000 <= 6000000 (:61) although the own input locks only 4000000: remaining is negative so no continuation is required (:75,81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 6000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 6000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-claim-leaves-one-lovelace",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "amount 3999999 after end, remaining 1 > 0: the continuation must hold >= 1 lovelace with claimed 3999999 (:81-98)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 3999999]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 3999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 3999999], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "remaining 3000000 > 0 but no output at the own address: the Some destructure fails (:82)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-underfunded",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation holds 2999999 < remaining 3000000 (:83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2999999)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-continuation-overfunded",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "continuation holds 3000001 >= remaining (:83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000001)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-claimed-not-advanced",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation claimed stays 0, source needs claimed + amount = 1000000 (:98)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-claimed-overadvanced",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation claimed 1000001 != 0 + 1000000 (:98)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000001]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-beneficiary-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation beneficiary differs (:94)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-start-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation start differs (:95)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 999, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-end-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation end differs (:96)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 4999, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-total-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation total differs (:97)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 3999999, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation output has no datum: the InlineDatum destructure fails (:85)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a datum hash is not an InlineDatum (:85)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-two-own-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two outputs at the own address: the filter length is 2 (:101)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-second-own-output-without-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the first own-address output is well formed but a second own-address output exists: length 2 (:101)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-continuation-other-stake-part",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "o.address == ownAddr compares the WHOLE address (:82): an output with the same payment credential but a stake part is not the own address, so the Some destructure fails",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-continuation-with-other-address-output",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "one own-address continuation plus unrelated outputs at other addresses: the filter length is 1 (:101)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-continuation-after-other-stake-output",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "an earlier output at the same payment credential but another stake part is not the own address (:82,101); the exact own-address continuation is the only match",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 50)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-second-input-same-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a second input at the same payment credential: the filter length is 2 (:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 3], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-second-input-same-credential-other-stake",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a second input with the same payment credential but another stake part counts: comparison is by PAYMENT credential (:68-73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 3], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-second-input-wallet",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "a plain wallet input is another credential: the filter length is 1 (:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 1], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "acc-second-input-other-script",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "an input at another script credential does not count (:73)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 2], Constr 0 [Constr 0 [Constr 1 [B #5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-redeemer-endpoint-1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the state has one endpoint, claim = Constr 0 (offchain/vesting.ts header); Constr 1 names no endpoint",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-redeemer-bare-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a bare integer redeemer matches no endpoint (:42)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1000000, Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-redeemer-amount-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "claim(amount) carries one integer field (:42); Constr 0 [] has no amount",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]]]]))",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I",
+          "I",
+          "I"
+        ]
+      },
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the contract defines spend endpoints only (:32-104); a minting purpose has none",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1000, I 5000, I 4000000, I 1000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000000], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } \u2014 datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) \u2014 redeemer Constr 0 [I] (index.pebble:42)"
+    }
+  ]
 }

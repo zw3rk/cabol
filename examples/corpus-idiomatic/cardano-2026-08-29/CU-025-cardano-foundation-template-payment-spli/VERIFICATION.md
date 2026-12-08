@@ -30,7 +30,9 @@
 
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 22-row, 11 original accepts, 11 original rejects, 17 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-025-cardano-foundation-template-payment-spli.log).
+- Wave 3d-2 (open-world re-expression): `PlutusV3.spending[`data; splitPayment]` with the fee as the ledger fee field and no datum codec under the datum-unread form.
+- Net acceptance relation: the decision is the source's own. 22-row original-shaped battery, 11 original accepts, 11 original rejects, 22 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- battery: 22-row original-shaped battery via the pinned pluc, 11 original accepts, 11 original rejects, 22 MATCH + 0 disclosed DIFFs, default and -O1 agree (r36-batteries/CU-025-cardano-foundation-template-payment-spli.log).
 
 ## pascard
 

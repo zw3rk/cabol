@@ -28,9 +28,11 @@
 
 ## karda
 
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.spending[`data; splitLogic]` over the three instance payees; the v0.1.0 `EqualSplitPayoutHolds` refusal no longer exists, and this artifact replaces it.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 30-row, 14 original accepts, 16 original rejects, 28 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-026-cardano-foundation-template-payment-spli.log).
+- Wave 3d-3 battery: 30-row, 14 original accepts, 16 original rejects, 30 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-026-cardano-foundation-template-payment-spli.log). Rows cover the fee-payer partition, the equal split, the remainder window, the contract-input ADA-only rule (including the fee-payer token-carrying accept), datum-less spends and purpose paths.
 
 ## pascard
 

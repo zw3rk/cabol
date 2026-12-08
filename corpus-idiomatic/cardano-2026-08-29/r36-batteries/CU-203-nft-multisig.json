@@ -1,18 +1,100 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0203",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "90eed1fea7870580d6e6ab0d4913fbd383e4b6ca",
     "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
-    "note": "standing refusal: raw hex literal for the token name where the mint view requires the `script;\"6e6674\"` spelling (KRD surface spelling gap); no overlay change",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "nft-multisig/pages/index.tsx",
     "repo": "lley154/helios-examples",
     "sha256": "a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758"
   },
-  "reason": "karda check/compile refuse with the located diagnostic and ship no artifact",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
+  "purpose": "minting",
+  "reason": "Wave 3d open-world re-expression: helios nft multisig mint (index.tsx:168-194) with the exact-one-mint leg (NFT1, index.tsx:188), the anchor-output leg (NFT2, index.tsx:189-191) and the three-signature legs (NFT3-NFT5, index.tsx:192-194); exact on all 9 constructed original-shaped rows (1 original accept, 8 original rejects, 9 MATCH + 0 disclosed DIFFs), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "acc-valid",
+      "expect": "accept",
+      "artifact": "accept",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source accepts: exactly one unit of the asset class is minted (index.tsx:188, NFT1), the anchor output is spent (index.tsx:189-191, NFT2), and buyer, seller and admin all sign (index.tsx:192-194, NFT3-NFT5); artifact qty fold reads 1 with the anchor fold hit and all three membership folds true"
+    },
+    {
+      "name": "rej-wrong-qty",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: two units minted != Value::new(assetclass, 1), NFT1 fails (index.tsx:188); artifact qty fold reads 2"
+    },
+    {
+      "name": "rej-empty-mint",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: empty mint != Value::new(assetclass, 1), NFT1 fails (index.tsx:188); artifact qty fold reads the missing pair as 0"
+    },
+    {
+      "name": "rej-anchor-unspent",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: no input output_id equals the anchor outputId, NFT2 fails (index.tsx:189-191); artifact anchor fold finds no (anchorTx, 0) input"
+    },
+    {
+      "name": "rej-buyer-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: buyer does not sign, NFT3 fails (index.tsx:192); artifact buyer membership fold is false"
+    },
+    {
+      "name": "rej-seller-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: seller does not sign, NFT4 fails (index.tsx:193); artifact seller membership fold is false"
+    },
+    {
+      "name": "rej-admin-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: admin does not sign, NFT5 fails (index.tsx:194); artifact admin membership fold is false"
+    },
+    {
+      "name": "rej-foreign-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)])]))",
+      "encoder": "minting ScriptInfo constr 0 [own policy] with the unit redeemer of the helios template (new ConstrData(0, []), index.tsx:212); NFT1 exact-one-mint leg index.tsx:188, NFT2 anchor-output leg index.tsx:189-191, NFT3/4/5 buyer/seller/admin signature legs index.tsx:192-194; def: minting nft validator script with the NFT1 value_minted equality and the NFT2-NFT5 conjunction (index.tsx:168-194)",
+      "purpose": "minting",
+      "why": "source rejects: the mint sits under a foreign policy, so value_minted != Value::new(assetclass, 1), NFT1 fails (index.tsx:188); artifact qty fold under own reads 0"
+    },
+    {
+      "name": "rej-spending-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #544b4e), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)]) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "spending ScriptInfo against the mint-only helios template (minting nft, index.tsx:168-178); a spending invocation never reaches the NFT1-NFT5 legs, index.tsx:188-194; def: minting nft validator script with func main and the NFT1 value_minted equality (index.tsx:168-194)",
+      "purpose": "spending",
+      "why": "source rejects: the minting nft template admits no spending invocation (index.tsx:168); artifact minting combinator refuses the spending ScriptInfo"
+    }
+  ],
   "unit": "CU-203-nft-multisig"
 }

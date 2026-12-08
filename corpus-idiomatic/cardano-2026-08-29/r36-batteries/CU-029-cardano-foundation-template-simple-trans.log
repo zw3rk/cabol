@@ -1,15 +1,15 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-029-cardano-foundation-template-simple-trans.log
 unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
 oracle: {"blob_sha": "21ea15e41a87c669e4e394c5c705d474f81578e2", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045", "source_lines": {"simple-transfer.ak": 14}}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 15 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 12 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 24 backend warnings [BE-UPLC-STRUCT-W]
-row receiver-signs-no-datum  expect=accept artifact=reject
-  why: datum-less spend: _datum_opt ignored, receiver signs; simple-transfer.ak:10-11
+  diag: 20 backend warnings [BE-UPLC-STRUCT-W]
+row receiver-signs-no-datum  expect=accept artifact=accept
+  why: datum-less spend: _datum_opt ignored, receiver signs (simple-transfer.ak:10-11); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH
   arg-sha: 6ef220f18ed07086dae9635c4185502010de6da76ad3223ac76bb80cbe5a6efb
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
 row receiver-signs-datum-Constr0-B  expect=accept artifact=accept
   why: datum ignored; receiver signs; simple-transfer.ak:10-11
@@ -41,10 +41,10 @@ row receiver-among-several-signers  expect=accept artifact=accept
   arg-sha: a7d5dd628a9afbea0929158a370125c40a1059e4f5812f2a03d189022e993049
   default=accept o1=accept OK
   encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B]
-row receiver-among-several-no-datum  expect=accept artifact=reject
-  why: datum-less spend, list.has finds the receiver among three extra_signatories; simple-transfer.ak:10-11
+row receiver-among-several-no-datum  expect=accept artifact=accept
+  why: datum-less spend, list.has finds the receiver among three extra_signatories (simple-transfer.ak:10-11); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH
   arg-sha: 37be2c3327e8faa678d29ff7fc31a479d5f0d7bf002768f8c04bbfb327717cdb
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
 row receiver-last-of-three  expect=accept artifact=accept
   why: receiver is the last of three signatories; simple-transfer.ak:11

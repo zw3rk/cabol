@@ -1,14 +1,81 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-141-plutus-apps-use-case-game.log
 unit: CU-141-plutus-apps-use-case-game  corpus-row: CC-0141
-oracle: {"blob_sha": "47da38447e11997a5194d930e807b3d41ea88aff", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend game (Game/Alonzo.hs): sha2_256 guess equality (:123-125) inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 124, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 124, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "47da38447e11997a5194d930e807b3d41ea88aff", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 17 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 32 backend warnings [BE-UPLC-STRUCT-W]
+row acc-guess-correct  expect=accept artifact=accept
+  why: source accepts: the datum equals sha2_256 of the guess (Alonzo.hs:124-125, isGoodGuess)
+  arg-sha: 3729d3f71783395acc9cfba31469a8f711ce8bfa8fc12a632e82f68f101870fc
+  default=accept o1=accept OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row acc-guess-empty-string  expect=accept artifact=accept
+  why: source accepts: sha2_256 of the empty guess equals the datum (Alonzo.hs:125)
+  arg-sha: f5491b4e8c7c2eedc0889fff1b0ffcf518a405a9195b1d5947ea5b7a6e50d8a7
+  default=accept o1=accept OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row acc-guess-long  expect=accept artifact=accept
+  why: source accepts: a 100-byte guess hashes to the datum (Alonzo.hs:125)
+  arg-sha: 9376eeb5d0df3a228abf79b575e087f9b6a76e360a6b8d2312b960213d25319f
+  default=accept o1=accept OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row acc-guess-context-ignored  expect=accept artifact=accept
+  why: source accepts: mkValidator ignores the ScriptContext (Alonzo.hs:121 binds _): other outputs, signers and an extra input do not matter
+  arg-sha: 2beb72a4da489239091e98000c477db6c7ffea2d1591877b66831b72fa64a297
+  default=accept o1=accept OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-guess-wrong  expect=reject artifact=reject
+  why: source rejects: sha2_256 of hunter3 is not the datum hash of hunter2 (Alonzo.hs:125)
+  arg-sha: 05b1c8601a28c688456e9d27db75c274a8d09346606eeb580c7c2a5a971a8172
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-guess-is-the-digest  expect=reject artifact=reject
+  why: source rejects: the redeemer is the digest itself, sha2_256 of the digest is not the digest (Alonzo.hs:125)
+  arg-sha: eb0ad6b844a8860fa547d5f10e0ebe3c9290e3213ee5e77f86fbdd9665d55de0
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-datum-is-clear-text  expect=reject artifact=reject
+  why: source rejects: the datum holds the clear text, not its digest (Alonzo.hs:125)
+  arg-sha: ef868d44c9bea23c0d9febe3f8e62f892a728e3786de755e531c26e5e5c3e3a7
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-guess-differs-by-one-byte  expect=reject artifact=reject
+  why: source rejects: a one-byte difference changes the digest (Alonzo.hs:125)
+  arg-sha: 5e9d8a2a487fb9b75d2a95e481b475a04901277a277b337cd3798b252815e4c0
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-datum-integer  expect=reject artifact=reject
+  why: source rejects: HashedString derives FromData as the bare bytestring (Alonzo.hs:82-83, deriving newtype); an integer datum does not decode
+  arg-sha: 7a845471359f7f8bb7a60ef348b25d154e41d439f4a730c7cd1fe588c674ad39
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-datum-constr-wrapped  expect=reject artifact=reject
+  why: source rejects: a Constr-wrapped datum does not decode as the bare newtype bytestring (Alonzo.hs:82-83)
+  arg-sha: 5edc2a1bd26b9b25a46750dd8294da48d716326aa9265d1c088bb45d08d65268
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: source rejects: ClearString derives FromData as the bare bytestring (Alonzo.hs:87-88); an integer redeemer does not decode
+  arg-sha: 0a1d8c54a56165a54fb5e1a53a9b5e9814f3d2e5427724222c32cc9cda325899
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-redeemer-constr-wrapped  expect=reject artifact=reject
+  why: source rejects: a Constr-wrapped redeemer does not decode as the bare newtype bytestring (Alonzo.hs:87-88)
+  arg-sha: a12544b9ee587bb3976aeb39564a9bf16cdd75fbdc06c2085f83470ab9090b3a
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-no-spent-datum  expect=reject artifact=reject
+  why: source rejects: a spend carrying no datum cannot decode the typed HashedString (Alonzo.hs:98-99, wrap mkUntypedValidator)
+  arg-sha: 922c1fc1c6417d15c28907d52607a892ec92c83212c52c38442f3fcf4a876b61
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+row rej-purpose-minting  expect=reject artifact=reject
+  why: source rejects: the validator is a spending validator over a typed datum (Alonzo.hs:98-99); a minting ScriptInfo carries no datum
+  arg-sha: 79e319a5456c197af3e153482cf345cbe212647374eccefe12e3aedccfb96a54
+  default=reject o1=reject OK
+  encode: Alonzo.hs:82-83 HashedString (newtype over BuiltinByteString, the datum) + Alonzo.hs:87-88 ClearString (newtype over BuiltinByteString, the redeemer) + Alonzo.hs:98-99 ValidatorTypes Game; def: newtype HashedString = HashedString BuiltinByteString
+rows_tested=14 accepts_matched=4 rejects_matched=10
 
 RESULT: CLAIM-VERIFIED

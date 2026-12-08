@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0029",
   "expect_compiles": true,
   "oracle": {
@@ -15,13 +15,13 @@
     }
   },
   "purpose": "spending",
-  "reason": "Receiver-signature gate (simple-transfer.ak:11) exact on 17/19 original-shaped rows with the receiver as a 0x instance literal and the datum and redeemer ignored as in the source (simple-transfer.ak:10); 2 disclosed fail-closed DIFFs: datum-less spends the source accepts are rejected because the open-world spending combinator requires a present datum.",
+  "reason": "Signature-gated transfer (simple-transfer.ak:8-14) under the datum-unread spending form: no datum codec is stated, exactly like the source which ignores its Option<Data> datum (simple-transfer.ak:10); the redeemer stays opaque `data; the receiver-signature membership fold decides every row. Exact on all 19 original-shaped rows (12 original accepts, 7 original rejects, 19 MATCH + 0 disclosed DIFFs), default and -O1 agree.",
   "rows": [
     {
       "name": "receiver-signs-no-datum",
       "expect": "accept",
-      "artifact": "reject",
-      "why": "datum-less spend: _datum_opt ignored, receiver signs; simple-transfer.ak:10-11",
+      "artifact": "accept",
+      "why": "datum-less spend: _datum_opt ignored, receiver signs (simple-transfer.ak:10-11); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
       "encoder": "receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)"
     },
@@ -115,8 +115,8 @@
     {
       "name": "receiver-among-several-no-datum",
       "expect": "accept",
-      "artifact": "reject",
-      "why": "datum-less spend, list.has finds the receiver among three extra_signatories; simple-transfer.ak:10-11",
+      "artifact": "accept",
+      "why": "datum-less spend, list.has finds the receiver among three extra_signatories (simple-transfer.ak:10-11); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, B #77777777777777777777777777777777777777777777777777777777], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
       "encoder": "receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)"
     },

@@ -53,17 +53,17 @@ Lane uncertainties for the reviewer: 1) Decode behavior unverified: the ask bars
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[Trade; Action; nebula]` with `Trade: PlutusV3.variant[`Listing`Bid ! (...)]`, `Address`/`Credential` constr and variant codecs and the Cancel arm `signedCred[tx; d.details.owner.payment]` (the owner's VKey credential is among `tx.sigs`); Sell and Buy are `0b`. The v0.1.0 `PlutusV3.anyValidator` / `field[...]` route no longer exists; this artifact replaces it.
-- Sell/Buy (nebula.ak:23-41): paid_fee, paid_protocol, paid_buyer and paid_seller sum tagged payment outputs against the own input's value and the royalty token; not stated, so both arms fail closed.
-- Script-credential owner: the source's tx_signed_by_address also admits an owner address whose payment credential is a script (signed by a script input, nebula utils); the artifact only admits a VKey credential, so that spend fails closed (disclosed DIFF).
-- Strict decode (FAM-2): a redeemer with another constructor index or with fields, and datums with another tag or extra arities (ListingDetails, Address, BiddingDetails) that the source decodes leniently are rejected (fail-closed DIFFs).
-- Net acceptance relation: 15-row original-shaped battery, 9 original accepts, 6 original rejects, 8 MATCH + 7 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: PARTIAL.
-
-Off-wire datum shape Constr 0 [B] (tag-0): rejected on both sides (verdicts match); rows reject-artifact-single-field-cancel, reject-artifact-single-field-sell, reject-artifact-single-field-int-redeemer.
-
-Off-wire datum shape Constr 2 [Constr] (tag-2): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-tag2.
-
-- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- Wave 3d-3 (FAITHFUL, 2026-12-09): the validator parameters protocol_key (Option KeyHash, nebula.ak:11) and royalty_token (RoyaltyToken{policy_id, asset_name}, nebula.ak:12-13, types.ak:66-69) ride as script parameters applied from the deployment sidecar r36-batteries/CU-048-nebula.params.json (protocol None, royalty dd*28 / roy). The datum and redeemer are read raw, mirroring Aiken's lazy decoder and last-branch `when` fallthrough (verified by running the repo's pinned plutus.json build under the pinned pluc): a redeemer Constr 3+ dispatches as Cancel (rows extra-redeemer-constr3-owner, extra-redeemer-cancel-field); a datum tag 2+ dispatches as Bid (row extra-datum-tag2); extra record fields are ignored by the positional field reads (rows extra-datum-listing-arity, extra-datum-address-arity, extra-datum-bid-arity).
+- Cancel (nebula.ak:48-54): the owner is read from either datum variant and tx_signed_by_address (utils.ak:43-66) decides: a VKey credential holds iff the key is an extra signatory, a Script credential iff some input (the own input included) sits at that script hash. The own input is found by out ref (get_own_input, nebula.ak:16, utils.ak:14-22); a missing own input rejects every arm (row rej-cancel-own-input-missing).
+- Sell (nebula.ak:21-31): the Bid datum is required (row reject-sell-listing) with the SpecificValue request arm only (validation.ak:168-186); accepted_lovelace is the own input lovelace (nebula.ak:23). The fee trail (validation.ak:76-102) reads the first reference input holding one royalty token and demands its inline RoyaltyInfo carry no recipients, so the whole accepted amount remains (rows acc-sell-honest, rej-sell-no-royalty-ref, rej-sell-royalty-qty-two, rej-sell-royalty-hash-unresolved). paid_protocol takes the None arm in this deployment (validation.ak:72). paid_buyer arm 1 compares the non-ADA part of the requested Value with the non-ADA part of the exactly-one tagged bidder output value (rows rej-sell-buyer-wrong-token, rej-sell-buyer-untagged, rej-sell-buyer-wrong-tag, rej-sell-buyer-paid-twice).
+- Buy (nebula.ak:32-47): the Listing datum is required (row rej-buy-bid-datum); the fee trail runs over the datum requested_lovelace (nebula.ak:34); a Some private_listing demands the private signer (rows acc-buy-private-signer, rej-buy-private-owner-signs, acc-buy-private-script-owner-input, rej-buy-private-script-owner-no-input); paid_seller demands at least the remaining lovelace through the tagged seller outputs (validation.ak:332-341; rows acc-buy-honest, rej-buy-seller-underpaid, rej-buy-seller-untagged, rej-buy-no-royalty-ref).
+- Disclosed fail-closed corners (no row diverges): a DatumHash royalty datum rejects (no transaction-datums lookup on this surface); a non-empty recipient list rejects; BidOption arms beyond SpecificValue reject (CIP-68 metadata keys not re-verified); a Some protocol key at a script address rejects (the scan covers key credentials only); buyer legs demand a unique addr+inline candidate output.
+- Datum rows: the on-wire TradeDatum shapes are Constr 0 [Constr] (Listing) and Constr 1 [Constr] (Bid).
+- Off-wire datum shape Constr 2 [Constr] (tag-variant): the source falls through to the Bid arm; accepted on both sides when the owner signs (verdicts match); row extra-datum-tag2.
+- Off-wire datum shape Constr 0 [B] (tag-0, field-kind): rejected on both sides (verdicts match); rows reject-artifact-single-field-cancel, reject-artifact-single-field-sell, reject-artifact-single-field-int-redeemer.
+- Bare integer datum (I, bare-instead-of-constr): rejected on both sides (verdicts match); row rej-cancel-integer-datum.
+- Net acceptance relation: 46-row original-shaped battery, 18 original accepts, 28 original rejects, 46 MATCH + 0 disclosed DIFFs. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1 (params sidecar applied); `karda check` exit 0.
 
 ## cardalog
 

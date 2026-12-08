@@ -1,0 +1,10 @@
+/ spending_nodatum.karda — datum-unread spending: the validator pins the
+/ spending purpose but never decodes the datum, so datum-less spends stay
+/ admissible. The only check is the custodian signature membership:
+/ (tx.sigs ? who) < #tx.sigs. Any datum shape (present, missing, or junk)
+/ verifies the same way.
+imports:`PlutusV3;
+custodian: 0x99999999999999999999999999999999999999999999999999999999;
+signedLogic: {[tx;r;own] (tx.sigs ? custodian) < #tx.sigs};
+validator: PlutusV3.spending[`data; signedLogic];
+PlutusV3.export[`validator; validator];

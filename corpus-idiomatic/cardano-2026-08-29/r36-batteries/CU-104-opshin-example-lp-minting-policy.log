@@ -1,14 +1,157 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-104-opshin-example-lp-minting-policy.log
 unit: CU-104-opshin-example-lp-minting-policy  corpus-row: CC-0104
-oracle: {"blob_sha": "7dd2b790fea3f36b439083aa04f6c66f4cddbd76", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "minting policy over the pool-NFT backing check (lp_minting_policy.py:20-31); tx[`mint;`names] view unsanctioned; standing refusal", "path": "examples/smart_contracts/lp_minting_policy.py", "repo": "OpShin/opshin", "sha256": "5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 98, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 98, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "7dd2b790fea3f36b439083aa04f6c66f4cddbd76", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/smart_contracts/lp_minting_policy.py", "repo": "OpShin/opshin", "sha256": "5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-104-opshin-example-lp-minting-policy.params.json
+compile default exit=0
+  diag: 141 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 249 backend warnings [BE-UPLC-STRUCT-W]
+row acc-single-name-backed  expect=accept artifact=accept
+  why: source accepts: one minted name whose pool NFT is held at quantity one by a spent input (lp_minting_policy.py:30-31, has_nft lp_minting_policy.py:5-8)
+  arg-sha: 82e0ba6627a789019d29eaa2a639402b0013cc940481bb2a5d57ef86c7a5dc5a
+  default=accept o1=accept OK
+  encode: source accepts: one minted name whose pool NFT is held at quantity one by a spent input (lp_minting_policy.py:30-31, has_nft lp_minting_policy.py:5-8); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-two-names-one-input  expect=accept artifact=accept
+  why: source accepts: both minted names are backed by one input holding both pool NFTs at quantity one (lp_minting_policy.py:30-31)
+  arg-sha: 025cf0fc7c59f3669228b82b618a1a33669fbc28a6aebdbb10f5f1877f44296e
+  default=accept o1=accept OK
+  encode: source accepts: both minted names are backed by one input holding both pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-two-names-two-inputs  expect=accept artifact=accept
+  why: source accepts: name A is backed by the first input; name B is skipped there (quantity two, present but not one) and backed by the second input (lp_minting_policy.py:14-17)
+  arg-sha: c5ed04efc602b43bc2d60f122895410ab561830b1eef36bae0974d7554075f12
+  default=accept o1=accept OK
+  encode: source accepts: name A is backed by the first input; name B is skipped there (quantity two, present but not one) and backed by the second input (lp_minting_policy.py:14-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-qty-two-then-backed  expect=accept artifact=accept
+  why: source accepts: the first input holds the pool NFT at quantity two, so has_nft is False and the scan continues to the second input holding quantity one (lp_minting_policy.py:14-17)
+  arg-sha: e367e0d57549fd3f6d949e0e32ba689dd945f4bb9ed15f3a1f1d49f847240688
+  default=accept o1=accept OK
+  encode: source accepts: the first input holds the pool NFT at quantity two, so has_nft is False and the scan continues to the second input holding quantity one (lp_minting_policy.py:14-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-burn-name-backed  expect=accept artifact=accept
+  why: source accepts: the minted quantity is never read, only the names, so a burn of a backed name passes (lp_minting_policy.py:29-31)
+  arg-sha: 05627884f76459e7691408622e34ecd4852461a85eaa4ad957ca9f8fa3105c99
+  default=accept o1=accept OK
+  encode: source accepts: the minted quantity is never read, only the names, so a burn of a backed name passes (lp_minting_policy.py:29-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-foreign-mint-ignored  expect=accept artifact=accept
+  why: source accepts: only tx.mint[own_symbol].keys() is iterated, a foreign-policy entry is not (lp_minting_policy.py:29)
+  arg-sha: c2f3732949dc3a688292c584057e102d3c5357398e38dc96324a592396fa88c5
+  default=accept o1=accept OK
+  encode: source accepts: only tx.mint[own_symbol].keys() is iterated, a foreign-policy entry is not (lp_minting_policy.py:29); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-later-input-not-probed  expect=accept artifact=accept
+  why: source accepts: the scan returns True at the first backing input, so a later ada-only input is never probed (lp_minting_policy.py:15-16)
+  arg-sha: cd76129af2cc59eb39788bae59411ec96a803b90d3fb8f1ff8705bc1560f809f
+  default=accept o1=accept OK
+  encode: source accepts: the scan returns True at the first backing input, so a later ada-only input is never probed (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-no-nft-input  expect=reject artifact=reject
+  why: source rejects: the only input lacks the pool NFT policy, so the nested value lookup raises (lp_minting_policy.py:8)
+  arg-sha: 382cee1427d981436c1ac16406611a64761b06708239438de73fe10c78ba870c
+  default=reject o1=reject OK
+  encode: source rejects: the only input lacks the pool NFT policy, so the nested value lookup raises (lp_minting_policy.py:8); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-nft-wrong-name  expect=reject artifact=reject
+  why: source rejects: the input holds the pool NFT policy but under another token name than the minted one, so the name lookup raises (lp_minting_policy.py:8)
+  arg-sha: 1f1a3ad042f2ab8667743b4074289b6644a01cafc8ad4b0000c5ae315347e149
+  default=reject o1=reject OK
+  encode: source rejects: the input holds the pool NFT policy but under another token name than the minted one, so the name lookup raises (lp_minting_policy.py:8); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-nft-qty-two-only  expect=reject artifact=reject
+  why: source rejects: the only backing candidate holds quantity two, has_nft is False for every input and spends_pool_nft returns False (lp_minting_policy.py:5-17)
+  arg-sha: 18bab3b3a46b4c73f502fe71c1e835c8e24439ab0ea8c5f723f416d36a97a59a
+  default=reject o1=reject OK
+  encode: source rejects: the only backing candidate holds quantity two, has_nft is False for every input and spends_pool_nft returns False (lp_minting_policy.py:5-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-second-name-unbacked  expect=reject artifact=reject
+  why: source rejects: name A is backed but name B is minted with no matching pool NFT entry, so the per-name assert fails on B (lp_minting_policy.py:30-31)
+  arg-sha: ba5223f19730466ade1e65a6a88efadea4c9ceba134b047b738559753f9c22f3
+  default=reject o1=reject OK
+  encode: source rejects: name A is backed but name B is minted with no matching pool NFT entry, so the per-name assert fails on B (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-ada-input-before-nft  expect=reject artifact=reject
+  why: source rejects: the first input lacks the pool NFT policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:14-16)
+  arg-sha: daa2b295164d9af5d905c2e5787e03cc38f102cd1cfb97c9617608cd70787910
+  default=reject o1=reject OK
+  encode: source rejects: the first input lacks the pool NFT policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:14-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-empty-mint  expect=reject artifact=reject
+  why: source rejects: tx.mint[own_symbol] has no own_symbol key (lp_minting_policy.py:29)
+  arg-sha: 6d0310a7f6db16089019268fcd5a7d97403985418561929f3ab1bbfd8a3b2c92
+  default=reject o1=reject OK
+  encode: source rejects: tx.mint[own_symbol] has no own_symbol key (lp_minting_policy.py:29); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-only-foreign-mint  expect=reject artifact=reject
+  why: source rejects: tx.mint[own_symbol] has no own_symbol key, only a foreign policy (lp_minting_policy.py:29)
+  arg-sha: 9803312e40127258ade0148f911b215c8d9ffc57ac2b2426097a8350116cf3fb
+  default=reject o1=reject OK
+  encode: source rejects: tx.mint[own_symbol] has no own_symbol key, only a foreign policy (lp_minting_policy.py:29); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-no-inputs  expect=reject artifact=reject
+  why: source rejects: with no inputs spends_pool_nft returns False for the minted name (lp_minting_policy.py:11-17)
+  arg-sha: 20c521f67ea382a034b560d0d1f0a2ec18d2f82e4e6ad515b874aba31ec47c22
+  default=reject o1=reject OK
+  encode: source rejects: with no inputs spends_pool_nft returns False for the minted name (lp_minting_policy.py:11-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-spending-purpose  expect=reject artifact=reject
+  why: source rejects: a non-Minting purpose trips assert False (lp_minting_policy.py:27)
+  arg-sha: a291c087e39daec57b717be39f465643f7baa4a56758d1243e557e77d3d560a0
+  default=reject o1=reject OK
+  encode: source rejects: a non-Minting purpose trips assert False (lp_minting_policy.py:27); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-three-names-one-input  expect=accept artifact=accept
+  why: source accepts: three minted names are each backed by one input holding all three pool NFTs at quantity one (lp_minting_policy.py:30-31)
+  arg-sha: e81f4430fbf0cb01dd9429e9e25d595a72711d38e6c58d1b91a09bb49d2d1253
+  default=accept o1=accept OK
+  encode: source accepts: three minted names are each backed by one input holding all three pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-three-names-three-inputs  expect=accept artifact=accept
+  why: source accepts: each of three minted names is backed by its own input, the earlier inputs lack the entry at quantity one only by holding another name at quantity one (lp_minting_policy.py:14-17), checked name by name (lp_minting_policy.py:30-31)
+  arg-sha: f428cd7ecb8126ce5cacd39e81eb65f981c011d5649a0b51cced2c6adb146c03
+  default=accept o1=accept OK
+  encode: source accepts: each of three minted names is backed by its own input, the earlier inputs lack the entry at quantity one only by holding another name at quantity one (lp_minting_policy.py:14-17), checked name by name (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-three-names-third-unbacked  expect=reject artifact=reject
+  why: source rejects: the third minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31)
+  arg-sha: 190e0dfb04486dbb67a58496d242cc91f0b77e660d3459533ca49d3530a45af3
+  default=reject o1=reject OK
+  encode: source rejects: the third minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-hit-before-error  expect=accept artifact=accept
+  why: source accepts: the first input holds the NFT at quantity one, the scan returns True before the second input (which lacks the entry) is probed (lp_minting_policy.py:15-16)
+  arg-sha: 188ec61666bce0420b3e255b3feb521d0d05fe50e0cae275448c45b2614b364c
+  default=accept o1=accept OK
+  encode: source accepts: the first input holds the NFT at quantity one, the scan returns True before the second input (which lacks the entry) is probed (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-error-before-hit  expect=reject artifact=reject
+  why: source rejects: the first input lacks the minted name under the pool policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:8, 14-16)
+  arg-sha: cd0a99d1901eee085df57aec21f06abc797fe6833488fafc473face42763fbb0
+  default=reject o1=reject OK
+  encode: source rejects: the first input lacks the minted name under the pool policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:8, 14-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-skip-two-then-hit-then-error  expect=accept artifact=accept
+  why: source accepts: two inputs hold the name at quantity two (skipped), the third holds it at one and ends the scan before the fourth input (which lacks it) is probed (lp_minting_policy.py:14-17)
+  arg-sha: b9099b28ebeaf9b676356dc403f290a4e164ba80e19b4db95b458e2441e25611
+  default=accept o1=accept OK
+  encode: source accepts: two inputs hold the name at quantity two (skipped), the third holds it at one and ends the scan before the fourth input (which lacks it) is probed (lp_minting_policy.py:14-17); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-two-hits-one-error-after  expect=accept artifact=accept
+  why: source accepts: the first input is a hit, so the later hit and the later error input are never probed (lp_minting_policy.py:15-16)
+  arg-sha: 182cc68deaf594c7a697f34df9194cf0beb6e6f6f851eba42e7b0a8cff796618
+  default=accept o1=accept OK
+  encode: source accepts: the first input is a hit, so the later hit and the later error input are never probed (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-error-then-two-hits  expect=reject artifact=reject
+  why: source rejects: the first input lacks the minted name and raises before either later hit (lp_minting_policy.py:8, 14-16)
+  arg-sha: a75536e4263c0f3fa933de93c5ed4390731d1b827c253500c2adb37f87ad0189
+  default=reject o1=reject OK
+  encode: source rejects: the first input lacks the minted name and raises before either later hit (lp_minting_policy.py:8, 14-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-foreign-then-own-multi-name  expect=accept artifact=accept
+  why: source accepts: a foreign-policy mint entry is never iterated, both own names are backed by one input (lp_minting_policy.py:29-31)
+  arg-sha: 25ee9127bd757b4561e40345439168cb870139765cca03a2b4459d0269f43b01
+  default=accept o1=accept OK
+  encode: source accepts: a foreign-policy mint entry is never iterated, both own names are backed by one input (lp_minting_policy.py:29-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-multi-hit-multi-error  expect=accept artifact=accept
+  why: source accepts: the first input is a hit (quantity one); the later inputs hold two more hits and two errors, but the scan returned True at the first hit (lp_minting_policy.py:15-16)
+  arg-sha: 4f99cbeb9229e984710d2ca7ef747686384bf7643da7f889f517fcff7f93fcde
+  default=accept o1=accept OK
+  encode: source accepts: the first input is a hit (quantity one); the later inputs hold two more hits and two errors, but the scan returned True at the first hit (lp_minting_policy.py:15-16); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-four-names-one-input  expect=accept artifact=accept
+  why: source accepts: four minted names are each backed by one input holding all four pool NFTs at quantity one (lp_minting_policy.py:30-31)
+  arg-sha: 242d3714bf4ef98a84fb5763d0de62282c8e8ff6960835aea28ade640879721c
+  default=accept o1=accept OK
+  encode: source accepts: four minted names are each backed by one input holding all four pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row acc-six-names-one-input  expect=accept artifact=accept
+  why: source accepts: six minted names are each backed by one input holding all six pool NFTs at quantity one (lp_minting_policy.py:30-31)
+  arg-sha: b83d1264cd4b1007d7389f4b81250bc97f1c96abf66e9ed8a34bf7d38a4659b4
+  default=accept o1=accept OK
+  encode: source accepts: six minted names are each backed by one input holding all six pool NFTs at quantity one (lp_minting_policy.py:30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+row rej-six-names-last-unbacked  expect=reject artifact=reject
+  why: source rejects: the sixth minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31)
+  arg-sha: 0f137a39a53cd9dfe3155f33b13a776670cc396497388fe6d5613e3d2decfab2
+  default=reject o1=reject OK
+  encode: source rejects: the sixth minted name has no pool NFT entry in the only input, so its lookup raises (lp_minting_policy.py:8, 30-31); def: validator(pool_nft_cs_raw: Anything, context: ScriptContext) -> None (lp_minting_policy.py:20-21)
+rows_tested=29 accepts_matched=16 rejects_matched=13
 
 RESULT: CLAIM-VERIFIED

@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-026-cardano-foundation-template-payment-spli.log
 unit: CU-026-cardano-foundation-template-payment-spli  corpus-row: CC-0026
 oracle: {"blob_sha": "3aee74295ca8e59ebb0db301decec7965372d13f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "pool payout legs of NaivePaymentSplitterValidator (PaymentSplitterValidator.scala:56-126); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 350 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 393 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 520 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 593 backend warnings [BE-UPLC-STRUCT-W]
 row SRC/accept-equal-split  expect=accept artifact=accept
   why: fee payer pa pays the fee and takes change; pb and pc receive the exact third; remainder 0; PaymentSplitterValidator.scala:79-119
   arg-sha: 8469802a91f0a9de1caa87f285f3a3bd6fd19d7604ad288574365e9d90b1d479
@@ -111,10 +111,10 @@ row SRC/accept-second-contract-input-spent  expect=accept artifact=accept
   arg-sha: c2d8e41adead43379f185fa9c9dbf62bc3c0869b0b6b8582ad043448c5450760
   default=accept o1=accept OK
   encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
-row SRC/reject-contract-input-with-token  expect=reject artifact=accept
+row SRC/reject-contract-input-with-token  expect=reject artifact=reject
   why: a contract input holding a native token: Contract input must contain only ADA; PaymentSplitterValidator.scala:64-70
   arg-sha: 4eeb095551cfca480799c31a0b7afe61ee3ace7a8c7ce8fb63f75c4a89b6bc7e
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
 row SRC/accept-payee-output-with-stake-part  expect=accept artifact=accept
   why: payee addresses compare by payment credential only: a stake part on pb's output does not matter; PaymentSplitterValidator.scala:85-91
@@ -141,10 +141,10 @@ row SRC/accept-fee-payer-output-below-share  expect=accept artifact=accept
   arg-sha: 7e7c9dba0baefd4c0ffca63f2054d7c9020f0d96731ca26b548d587784223095
   default=accept o1=accept OK
   encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
-row SRC/accept-datum-less-spend  expect=accept artifact=reject
+row SRC/accept-datum-less-spend  expect=accept artifact=accept
   why: a datum-less spend: the validator takes Option[Data] and never reads it, so None accepts; PaymentSplitterValidator.scala:39-45
   arg-sha: 6a04663fb8d79545a638aa67fec23dc1dcee28f291e19748e7344ebd17ae9156
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
 row SRC/accept-bare-int-datum  expect=accept artifact=accept
   why: any Data datum is ignored: a bare integer datum accepts; PaymentSplitterValidator.scala:39-45

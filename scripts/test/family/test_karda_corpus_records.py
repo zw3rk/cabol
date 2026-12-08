@@ -196,5 +196,74 @@ class CommentedWireSpanTest(unittest.TestCase):
         self.assertEqual(shapes, [{"tag": 0, "fields": ["I", "B", "B"]}])
 
 
+class OpenWorldWireDerivationTest(unittest.TestCase):
+    """Aiken bare `type`, hebi constructor 0, and positional Haskell data."""
+
+    def test_aiken_bare_type_datum(self):
+        cited = ("type Datum {\n"
+                 "  payouts: List<Payout>,\n"
+                 "  owner: VerificationKeyHash,\n"
+                 "}\n")
+        ok, shapes = rec.derive_datum_shapes(cited, ".ak")
+        self.assertTrue(ok)
+        self.assertEqual(shapes, [{"tag": 0, "fields": ["List", "B"]}])
+        self.assertIn("Datum", rec.wire_decl_names(cited))
+
+    def test_aiken_two_bare_types_fail(self):
+        cited = ("type Datum { owner: VerificationKeyHash }\n"
+                 "type Redeemer { Buy { payout_outputs_offset: Int } }\n")
+        ok, reason = rec.derive_datum_shapes(cited, ".ak")
+        self.assertFalse(ok)
+        self.assertIn("several aiken decls", reason)
+
+    def test_pub_type_still_derives(self):
+        cited = "pub type EscrowDatum { amount: Int, owner: PubKeyHash }\n"
+        ok, shapes = rec.derive_datum_shapes(cited, ".ak")
+        self.assertTrue(ok)
+        self.assertEqual(shapes, [{"tag": 0, "fields": ["I", "B"]}])
+
+    def test_hebi_record_without_constr_id_is_tag_0(self):
+        full = ("from hebi.prelude import *\n"
+                "class Listing(PlutusData):\n"
+                "    price: int\n"
+                "    vendor: Address\n"
+                "    owner: PubKeyHash\n")
+        ok, shapes = rec.derive_datum_shapes(full, ".py", full)
+        self.assertTrue(ok)
+        self.assertEqual(shapes, [{"tag": 0, "fields": ["I", "Constr", "B"]}])
+
+    def test_opshin_nonprimitive_without_constr_id_fails(self):
+        full = ("from opshin.prelude import *\n"
+                "class Registration(PlutusData):\n"
+                "    subject: Token\n"
+                "    signer: PubKeyHash\n")
+        ok, reason = rec.derive_datum_shapes(full, ".py", full)
+        self.assertFalse(ok)
+        self.assertIn("non-primitive", reason)
+
+    def test_positional_haskell_gamestate(self):
+        src = (
+            "newtype HashedString = HashedString BuiltinByteString\n"
+            "    deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData)\n"
+            "data GameState =\n"
+            "    Initialised MintingPolicyHash TokenName HashedString\n"
+            "    | Locked MintingPolicyHash TokenName HashedString\n"
+            "    | Finished\n"
+            "    deriving stock (Haskell.Show)\n"
+            "PlutusTx.unstableMakeIsData ''GameState\n")
+        cited = (
+            "data GameState =\n"
+            "    Initialised MintingPolicyHash TokenName HashedString\n"
+            "    | Locked MintingPolicyHash TokenName HashedString\n"
+            "    | Finished\n")
+        ok, shapes = rec.derive_datum_shapes(cited, ".hs", src)
+        self.assertTrue(ok, shapes)
+        self.assertEqual(shapes, [
+            {"tag": 0, "fields": ["B", "B", "B"]},
+            {"tag": 1, "fields": ["B", "B", "B"]},
+            {"tag": 2, "fields": []},
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()

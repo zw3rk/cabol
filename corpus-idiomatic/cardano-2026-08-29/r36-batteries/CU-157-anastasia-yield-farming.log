@@ -1,14 +1,207 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-157-anastasia-yield-farming.log
 unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
-oracle: {"blob_sha": "ca087937519933ed4296a67b3ad57e9405d4a41a", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-157-anastasia-yield-farming.prefail.karda", "path": "src/YieldFarming.hs", "repo": "Anastasia-Labs/yieldfarming", "sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 177, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 177, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "ca087937519933ed4296a67b3ad57e9405d4a41a", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from YieldFarming.hs pvalidateYieldFarm (109-189); PValue #< read as strict in every asset of the union (Plutarch source not cached)", "path": "src/YieldFarming.hs", "repo": "Anastasia-Labs/yieldfarming", "sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-157.params.json
+compile default exit=0
+  diag: 1484 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2587 backend warnings [BE-UPLC-STRUCT-W]
+row acc-terminate-owner-signed  expect=accept artifact=accept
+  why: source accepts: pterminateYieldFarming matches PPubKeyCredential and pelem finds the owner hash among the signatories (YieldFarming.hs:129-134); PTerminate dispatches to it (YieldFarming.hs:178-179)
+  arg-sha: 78ed34fcfa07cde5c6e78b2549f90aeb17ccdf934a944c96e2bbd88c53caee27
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: pterminateYieldFarming matches PPubKeyCredential and pelem finds the owner hash among the signatories (YieldFarming.hs:129-134); PTerminate dispatches to it (YieldFarming.hs:178-179); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-terminate-extra-signers  expect=accept artifact=accept
+  why: source accepts: pelem is membership, other signers do not matter (YieldFarming.hs:133-134)
+  arg-sha: d37c7c015a29ddb378ddd3070c47aa677acb4d20f2287e6c3c89fdbca4f41305
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: pelem is membership, other signers do not matter (YieldFarming.hs:133-134); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-terminate-unsigned  expect=reject artifact=reject
+  why: source rejects: pelem does not find the owner hash among the signatories (YieldFarming.hs:133-134)
+  arg-sha: cc487db2e7327e7a8d819d70af3fd3c2627f5073b280443c1e68d375f36ee58e
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelem does not find the owner hash among the signatories (YieldFarming.hs:133-134); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-terminate-wrong-signer  expect=reject artifact=reject
+  why: source rejects: pelem sees a signature by a key other than the datum owner (YieldFarming.hs:133-134)
+  arg-sha: 63bd0932046a5a28bddd2343be20e0ee172e5a70f21fc9e3018a4073cf7570cc
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelem sees a signature by a key other than the datum owner (YieldFarming.hs:133-134); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-terminate-script-owner  expect=reject artifact=reject
+  why: source rejects: a PScriptCredential owner fails the single PPubKeyCredential pattern of pmatchC (YieldFarming.hs:132-133)
+  arg-sha: 2e5d2fe1d4d875b824a41f3e375e96ef631edbc11c5cbeb71a68fba498853b54
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: a PScriptCredential owner fails the single PPubKeyCredential pattern of pmatchC (YieldFarming.hs:132-133); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-harvest-continues  expect=accept artifact=accept
+  why: source accepts: the owner signed and the output at ownIndex 0 has the own input's address and datum (YieldFarming.hs:144-154)
+  arg-sha: 0ba7271d26f66281c1043d8a9939c8db0a9ca794802a27f0a97206f8e239d1da
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: the owner signed and the output at ownIndex 0 has the own input's address and datum (YieldFarming.hs:144-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-harvest-continues-at-index-1  expect=accept artifact=accept
+  why: source accepts: pelemAt picks outputs[1] (YieldFarming.hs:145-146), which carries the same address and datum as ownInput (YieldFarming.hs:153-154)
+  arg-sha: a24a7b9bc69ad0d5eddd1f35a50cab6feb20e5b7ded2c17dc27d20ec99adf9b2
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: pelemAt picks outputs[1] (YieldFarming.hs:145-146), which carries the same address and datum as ownInput (YieldFarming.hs:153-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-harvest-value-reduced  expect=accept artifact=accept
+  why: source accepts: correctOutput compares address and datum only, not the value (YieldFarming.hs:153-154)
+  arg-sha: 70a79118b9561a7a12b50db6696fbee971b1c649028cd2683877ca3ed604743d
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: correctOutput compares address and datum only, not the value (YieldFarming.hs:153-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-redirected-address  expect=reject artifact=reject
+  why: source rejects: ownOutput.address differs from ownInput.address (YieldFarming.hs:153-154)
+  arg-sha: e296d9a7e0a3bb52f4c8c881e3176e956f3ca53a8d320a0616dffac7f980b373
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ownOutput.address differs from ownInput.address (YieldFarming.hs:153-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-datum-changed  expect=reject artifact=reject
+  why: source rejects: ownOutput.datum differs from ownInput.datum (YieldFarming.hs:153-154)
+  arg-sha: 13c8c9746a88f4f835dae86bd3996b278c2bbfb48299e4fdd514b782826b2ccf
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ownOutput.datum differs from ownInput.datum (YieldFarming.hs:153-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-datum-stripped  expect=reject artifact=reject
+  why: source rejects: ownOutput.datum is NoOutputDatum, which differs from the input's inline datum (YieldFarming.hs:153-154)
+  arg-sha: 448e9e98683fe7869a89ab6f46e08d7c6d8746015d8ea2b08287561306f8bb98
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ownOutput.datum is NoOutputDatum, which differs from the input's inline datum (YieldFarming.hs:153-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-continues-at-other-index  expect=reject artifact=reject
+  why: source rejects: pelemAt takes outputs[ownIndex 0], which is another address (YieldFarming.hs:145-146), while the continuing output at index 1 is never compared by correctOutput (YieldFarming.hs:153-154)
+  arg-sha: 8bcbda8e608be283ac744f3b1d03d5bd51ae8cf9648adc5375d665c7f6678ed0
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelemAt takes outputs[ownIndex 0], which is another address (YieldFarming.hs:145-146), while the continuing output at index 1 is never compared by correctOutput (YieldFarming.hs:153-154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: pelemAt past the end of the outputs errors (YieldFarming.hs:145-146)
+  arg-sha: 8d8a3122a50bb2179c092cf9bc56eeb0a6e9a17e4227fe356bc7f950074beae9
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelemAt past the end of the outputs errors (YieldFarming.hs:145-146); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-index-negative  expect=reject artifact=reject
+  why: source rejects: pelemAt with a negative index errors (YieldFarming.hs:145-146)
+  arg-sha: 6a99074e6e44d451bfb37c4bf09360fb8b246fed2f32b554f32d342154a03f62
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelemAt with a negative index errors (YieldFarming.hs:145-146); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-unsigned  expect=reject artifact=reject
+  why: source rejects: signedByOwner is False (YieldFarming.hs:149-151,154)
+  arg-sha: 5bfd9c4a6e4d0c0c0bdc0e5293065e95fdf82c0b8930bc4627d3f03fa38900b6
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: signedByOwner is False (YieldFarming.hs:149-151,154); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-wrong-signer  expect=reject artifact=reject
+  why: source rejects: a signature by a key other than the datum owner (YieldFarming.hs:151)
+  arg-sha: 36e280632b3e3735a89bb894c0c7353e22d571576bad4eb6544123e418d31961
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: a signature by a key other than the datum owner (YieldFarming.hs:151); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-script-owner  expect=reject artifact=reject
+  why: source rejects: a PScriptCredential owner reaches perror (YieldFarming.hs:152)
+  arg-sha: 9bc7a3ec8b5d3d0e099d4501026ffd7b83a56a83d93289b18a00f325fe114a33
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: a PScriptCredential owner reaches perror (YieldFarming.hs:152); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-harvest-own-input-missing  expect=reject artifact=reject
+  why: source rejects: ptryOwnInput finds no input with the spent out-ref and errors (YieldFarming.hs:109-118,144-145)
+  arg-sha: f3a7ee6364ca4aa692f88fc03f35c755cc99aba4bcdd5c9733892a79ca980658
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ptryOwnInput finds no input with the spent out-ref and errors (YieldFarming.hs:109-118,144-145); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-add-honest  expect=accept artifact=accept
+  why: source accepts: inputs[0] is the own input (:164,171), outputs[0] keeps address and datum with strictly greater ada and token amounts (:172), inputs[1] holds exactly one batcher token (:173); no signature is required
+  arg-sha: 02b96272f4fec5e5c709f1679ecde5ef6bae32573dbccfd1ca42bf917d018ad4
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: inputs[0] is the own input (:164,171), outputs[0] keeps address and datum with strictly greater ada and token amounts (:172), inputs[1] holds exactly one batcher token (:173); no signature is required; def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-add-auth-input-first  expect=accept artifact=accept
+  why: source accepts: ownIndex 1 picks the own input and outputs[1] through pelemAt (YieldFarming.hs:164-171), the batcher input is inputs[0], picked by authTokenIndex and checked by hasAuth (YieldFarming.hs:173-175)
+  arg-sha: 16be45cbf6353a7003f99b9437a49b2dc7647729faea2df4ee8bcf25324aa839
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: ownIndex 1 picks the own input and outputs[1] through pelemAt (YieldFarming.hs:164-171), the batcher input is inputs[0], picked by authTokenIndex and checked by hasAuth (YieldFarming.hs:173-175); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-add-five-entries  expect=accept artifact=accept
+  why: source accepts: pcountOfUniqueTokens counts exactly 5 (policy, token) entries, ada included (YieldFarming.hs:37-47), and 5 <= 5 with every asset grown holds in correctOutput (YieldFarming.hs:172)
+  arg-sha: f4fb5a46209b8d45f45771060603e7cc1caac2b9d24d3d58b36035281a624780
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: pcountOfUniqueTokens counts exactly 5 (policy, token) entries, ada included (YieldFarming.hs:37-47), and 5 <= 5 with every asset grown holds in correctOutput (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-add-new-token-appears  expect=accept artifact=accept
+  why: source accepts: a token only in the output compares as 0 < amount under the union relation, everything else grew (YieldFarming.hs:172; Plutarch pcheckBinRel missing = 0)
+  arg-sha: 9c9f6c4b0bf77791d69532998262cc326fdce9ce4d23370b49bc124c873b64fb
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: a token only in the output compares as 0 < amount under the union relation, everything else grew (YieldFarming.hs:172; Plutarch pcheckBinRel missing = 0); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row acc-add-datum-unread  expect=accept artifact=accept
+  why: source accepts: paddYieldFarmRewards never reads the datum (YieldFarming.hs:156-175), which the wrapper only passes through punsafeCoerce (YieldFarming.hs:185-189), so a datum that is not a YieldFarmingDatum does not matter
+  arg-sha: 261a85e5a0a71fb724eaad7289058752ccaa720bb4947f6b1979f6e0eb640228
+  default=accept o1=accept OK
+  encode: source accepts: source accepts: paddYieldFarmRewards never reads the datum (YieldFarming.hs:156-175), which the wrapper only passes through punsafeCoerce (YieldFarming.hs:185-189), so a datum that is not a YieldFarmingDatum does not matter; def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-ada-only-growth  expect=reject artifact=reject
+  why: source rejects: ada grew but the token amount is unchanged, input.value #< output.value needs every asset strictly greater (YieldFarming.hs:172; Plutarch pcheckBinRel (#<))
+  arg-sha: 2ab7f26aa694a7b14f49da3d8d5b255b23b80bec31abf97d0f27a3bdda6d81b5
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ada grew but the token amount is unchanged, input.value #< output.value needs every asset strictly greater (YieldFarming.hs:172; Plutarch pcheckBinRel (#<)); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-token-unchanged-ada-grew  expect=reject artifact=reject
+  why: source rejects: same as above with a different growth, only ada strictly greater (YieldFarming.hs:172)
+  arg-sha: 9aa3b1a612066d8f57994cff76993cf73e564af8d39d6eaa6de6df47ac78af4f
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: same as above with a different growth, only ada strictly greater (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-token-shrinks  expect=reject artifact=reject
+  why: source rejects: the token amount fell, 100 < 90 is false (YieldFarming.hs:172)
+  arg-sha: 3cd88693b42df22c25b9889ee0b236ceeabe6395205ce3d4933fa8ae316923e4
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: the token amount fell, 100 < 90 is false (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-input-token-dropped  expect=reject artifact=reject
+  why: source rejects: the input token is absent from the output, 100 < 0 is false (YieldFarming.hs:172)
+  arg-sha: 3035ce9e3e0ef7cac649ea74fc3ad30bea39c5b579bff347b92fba826183ad80
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: the input token is absent from the output, 100 < 0 is false (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-no-growth  expect=reject artifact=reject
+  why: source rejects: equal values are not strictly less (YieldFarming.hs:172)
+  arg-sha: 5ff5b4ddb38aa265f68461c2970d5ed3c0b9a4fcf137ef9bfe16736b155b0b39
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: equal values are not strictly less (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-six-entries  expect=reject artifact=reject
+  why: source rejects: pcountOfUniqueTokens counts 6 (policy, token) entries (YieldFarming.hs:37-47), so 6 <= 5 is false in correctOutput (YieldFarming.hs:172)
+  arg-sha: 97f6c1d261854056d10983158e53145c277d7432a458b2b4dd3757833b9decc9
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pcountOfUniqueTokens counts 6 (policy, token) entries (YieldFarming.hs:37-47), so 6 <= 5 is false in correctOutput (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-datum-changed  expect=reject artifact=reject
+  why: source rejects: ownInput.datum differs from ownOutput.datum (YieldFarming.hs:172)
+  arg-sha: 955436366553ab12567721c9e577264c81f098bf13b60d351b574ba6dffcc73f
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ownInput.datum differs from ownOutput.datum (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-address-changed  expect=reject artifact=reject
+  why: source rejects: ownInput.address differs from ownOutput.address (YieldFarming.hs:172)
+  arg-sha: 3d862722e5237411f849e6b79f6ed15359aa1af205812230f3e2d0bfdd29ba8d
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: ownInput.address differs from ownOutput.address (YieldFarming.hs:172); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-no-auth-token  expect=reject artifact=reject
+  why: source rejects: hasAuth fails, pvalueOf finds no batcher token in inputs[authTokenIndex] (YieldFarming.hs:173-175)
+  arg-sha: 8cb3a5e12e50e7a28ef425ac0c6acd1234e357eb266524b2a04d6ec8b24dc713
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: hasAuth fails, pvalueOf finds no batcher token in inputs[authTokenIndex] (YieldFarming.hs:173-175); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-auth-quantity-two  expect=reject artifact=reject
+  why: source rejects: hasAuth fails on two batcher tokens, pvalueOf == 1 is false (YieldFarming.hs:173-175)
+  arg-sha: 015e927202bea53a42d379923d2326f87d5c4fe0f6fb0a98578129236d746a39
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: hasAuth fails on two batcher tokens, pvalueOf == 1 is false (YieldFarming.hs:173-175); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-wrong-auth-token  expect=reject artifact=reject
+  why: source rejects: hasAuth fails on a token of another name under the batcher policy (YieldFarming.hs:173-175)
+  arg-sha: f160f30d177b506ac77b9e923b361ae6a84097da91ec7053810956fa3ae40774
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: hasAuth fails on a token of another name under the batcher policy (YieldFarming.hs:173-175); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-own-index-not-own-input  expect=reject artifact=reject
+  why: source rejects: pelemAt takes ownIndex, which points at the batcher input (YieldFarming.hs:164-166), whose out-ref is not the spent one, so correctIdx is False (YieldFarming.hs:171-175)
+  arg-sha: 592a161abd7d30637a32886a19c6eb997abdafd1c683041a12aed159e35647c7
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelemAt takes ownIndex, which points at the batcher input (YieldFarming.hs:164-166), whose out-ref is not the spent one, so correctIdx is False (YieldFarming.hs:171-175); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-own-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: pelemAt past the inputs errors (YieldFarming.hs:164-166)
+  arg-sha: 33cebfc0ec8dc8c9c403e90bc650f45bf19df766642332cfc83ea8f12dde1c8a
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: pelemAt past the inputs errors (YieldFarming.hs:164-166); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-add-auth-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: hasAuth applies pelemAt at authTokenIndex, past the end of the inputs it errors (YieldFarming.hs:173-175)
+  arg-sha: 89a62813177b07466bc1e5229c46b1a120455af23b8112b3fd9c0fca38c7d402
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: hasAuth applies pelemAt at authTokenIndex, past the end of the inputs it errors (YieldFarming.hs:173-175); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-redeemer-tag3  expect=reject artifact=reject
+  why: source rejects: YieldFarmRedeemer has the constructors Terminate, HarvestRewards, AddRewards (YieldFarming.hs:80-91); constructor 3 matches none
+  arg-sha: ae77dacc2b0b412c6303a8ddb985ae90eaa7476d6e11a3ff29a274065c297727
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: YieldFarmRedeemer has the constructors Terminate, HarvestRewards, AddRewards (YieldFarming.hs:80-91); constructor 3 matches none; def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: source rejects: both reachable branches match PSpending only (YieldFarming.hs:141-142,166-168)
+  arg-sha: bc10b75be049916cb0f9ee87049f46371178b3a0964dae69ce2245f8afe4ed5e
+  default=reject o1=reject OK
+  encode: source rejects: source rejects: both reachable branches match PSpending only (YieldFarming.hs:141-142,166-168); def: data YieldFarmingDatum = YieldFarmingDatum { owner :: Address, lpCS :: CurrencySymbol, lpTN :: TokenName } with PlutusTx.makeIsDataIndexed (YieldFarming.hs:49-56), data YieldFarmRedeemer Terminate | HarvestRewards | AddRewards with makeIsDataIndexed (YieldFarming.hs:80-91)
+rows_tested=39 accepts_matched=10 rejects_matched=29
 
 RESULT: CLAIM-VERIFIED

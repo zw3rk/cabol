@@ -27,11 +27,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`) via `_build/default/src/karda/karda_main.exe`
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3d3d karda executable
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
-- mechanical state: compiled-clean
-- diagnostic: clean (the open-world route replaces the v0.1.0 dust probe)
-- battery: 26-row original-shaped battery via the pinned pluc, 10 original accepts, 16 original rejects, 19 MATCH + 7 disclosed DIFFs (withdraw-two-script-inputs, reclaim-partial-donor-signs, reclaim-last-donor-drains, donate-grows-pot, three datum-less dust rescues), 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-011-cardano-foundation-template-crowdfund-ai.log)
+- Wave 3d-3 battery: 48-row, 18 original accepts, 30 original rejects, 48 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-011-cardano-foundation-template-crowdfund-ai.log). Rows: 48 tested. Example accept row acc-reclaim-partial; example reject row rej-reclaim-partial-conservation. Every row's expect was re-derived from crowdfund.ak (arm guards :46-50, :64-68, :69-94, :100-115; datum rule :33-40, :119-121; purpose fallback :125-127) and agrees with the sibling pascard FAITHFUL battery's original verdicts on all 48 rows.
+- (retired form, superseded w3d3c2) the earlier PARTIAL battery over instance literals (beneficiary 0xbb*28, goal 5000000, deadline 100000) with fail-closed RECLAIM arms is replaced by this battery.
 
 ## pascard
 

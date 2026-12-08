@@ -13,29 +13,69 @@
 / MuesliSwap order book (MuesliSwapTeam/muesliswap-cardano-contracts,
 / OrderValidator.hs) on the open-world surface. The datum is OrderDatum
 / {odOrder: Order} (OrderValidator.hs:72-76) over Order {oCreator, oBuyCurrency,
-/ oBuyToken, oBuyAmount} (OrderValidator.hs:42-64); the redeemer is OrderAction
-/ = CancelOrder | FullMatch (OrderValidator.hs:67-69). CancelOrder is stated
-/ exactly: txSignedBy over the datum's creator (OrderValidator.hs:88,148-149),
-/ one masked membership fold. FullMatch (correctFull + twoParties,
-/ OrderValidator.hs:89-91,141-156) needs lovelace/asset sums over the creator's
-/ outputs and the script's own inputs; it is not stated and fails closed (a
-/ disclosed DIFF where the source accepts a proper full match). The surface
-/ decodes fields lazily, so unread malformed buyAmount / buyCurrency fields
-/ that the source's strict record decode rejects are accepted by the artifact
-/ (two disclosed wrong-accept DIFFs, both still require the creator
-/ signature); extra fields the source ignores are rejected by the strict
-/ codecs (fail-closed DIFFs).
-/ Claim: PARTIAL (21-row battery: 7 original accepts, 14 original
-/ rejects, 15 MATCH + 6 disclosed DIFFs, default and -O1 agree).
+/ oBuyToken, oBuyAmount} (OrderValidator.hs:42-64), every field strict; the
+/ redeemer is OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-69).
+/ CancelOrder: txSignedBy over the creator (OrderValidator.hs:88,148-149).
+/ FullMatch = correctFull && twoParties (OrderValidator.hs:89-91,141-156):
+/  - getsValue (:98-102,108-118): every output is read as a key address (a
+/    script output is an error, so it rejects the whole match); the outputs
+/    paid to the creator hold the ordered asset plus 1500000 lovelace (:143-144,
+/    one Value semigroup entry, so an ADA-priced order adds the two lovelace
+/    amounts).
+/  - findOwnInput (:105,121): the input named by the spending out-ref; its
+/    whole Address is scriptAddress (:121-122) and its value is ownInValue.
+/  - isOwnScriptInput (:124-129): the input carries a datum (the V1
+/    txOutDatumHash test, read on the V3 wire as tx.in.dkind > 0, a hash or
+/    an inline datum) and sits at that whole Address.
+/  - inputValueFromScript (:131-136) geq ordered <> ownInValue <> 1500000
+/    (:145-146) asset by asset: the ordered asset and lovelace by direct sums,
+/    and every asset class of ownInValue by the nested map fold, each with the
+/    ordered/floor addend of its own class.
+/  - twoParties (:151-156): exactly two own-script inputs.
+/ The strict record decode (:48-64) is forced on every branch by reading each
+/ Order field (a self-comparison), so malformed unread fields reject as the
+/ source does.
 imports:`PlutusV3;
-Ord: PlutusV3.constr[0; `creator`buyCurrency`buyToken`buyAmount ! (`pkh;`bytes;`bytes;`int)];
+Ord: PlutusV3.constr[0; `creator`buyCurrency`buyToken`buyAmount ! (`bytes;`bytes;`bytes;`int)];
 OrderDatum: PlutusV3.constr[0; `odOrder ! ,Ord];
 OrderAction: PlutusV3.variant[`CancelOrder`FullMatch ! (
                PlutusV3.constr[0; ()!()];
                PlutusV3.constr[1; ()!()])];
+/ quantity of one asset class in a value, 0 when absent (Value geq reads it so)
+qty: {[v;p;t] PlutusV3.valueOf[v; p; t]};
 validate: {[tx;d;act;own]
+  o: d.odOrder;
+  cur: o.buyCurrency; tok: o.buyToken; amt: o.buyAmount;
+  decoded: (o.creator = o.creator) & (cur = cur) & (tok = tok) & (amt = amt);
   $[act.tag ~ `CancelOrder;
-    (tx.sigs ? d.odOrder.creator) < #tx.sigs;
-    0b]};
+    decoded & ((tx.sigs ? o.creator) < #tx.sigs);
+    [ isAda: (cur = 0x) & (tok = 0x);
+      floor: 1500000;
+      lovX: floor + amt * isAda;
+      astX: amt + floor * isAda;
+      keyLen: +/ ({[h] #h}' tx.out.pkh);
+      cmask: ({[h] h ~ o.creator}' tx.out.pkh);
+      gotLov: +/ tx.out.lovelace * cmask;
+      gotAst: +/ ({[v] qty[v; cur; tok]}' tx.out.val) * cmask;
+      sidx: & (tx.in.ref ~ tx.spent);
+      $[1 = #sidx;
+        [ si: *sidx;
+          sa: tx.in.addr @ si;
+          ov: tx.in.val @ si;
+          m: (0 < tx.in.dkind) * (tx.in.addr ~ sa);
+          inLov: +/ ({[v] qty[v; 0x; 0x]}' tx.in.val) * m;
+          inAst: +/ ({[v] qty[v; cur; tok]}' tx.in.val) * m;
+          ownLov: qty[ov; 0x; 0x];
+          ownAst: qty[ov; cur; tok];
+          covered: &/ ({[pe] &/ ({[te]
+              [ need: te.v + (amt * ((pe.k = cur) & (te.k = tok))) + (floor * ((pe.k = 0x) & (te.k = 0x)));
+                have: +/ ({[v] qty[v; pe.k; te.k]}' tx.in.val) * m;
+                have >= need ]}' pe.v)}' ov);
+          decoded & (keyLen >= 0) & (gotAst >= astX) & (gotLov >= lovX)
+            & (2 = +/ m)
+            & (inLov >= (ownLov + lovX)) & (inAst >= (ownAst + astX))
+            & covered ];
+        0b] ]]
+ };
 validator: PlutusV3.spending[OrderDatum; OrderAction; validate];
 PlutusV3.export[`validator; validator];

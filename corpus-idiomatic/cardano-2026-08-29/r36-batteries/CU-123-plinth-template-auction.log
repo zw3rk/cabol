@@ -1,14 +1,280 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-123-plinth-template-auction.log
 unit: CU-123-plinth-template-auction  corpus-row: CC-0123
-oracle: {"blob_sha": "042f85ad5902ab6762fc9ed8ae5967cd46edbb5c", "commit": "af68a89b968f5978758047f6da855ba57553f447", "note": "fail closed: both fences parameter-relative, redeemer dispatch and output/value legs inexpressible (AuctionValidator.hs:113-131; header :61-88); body admits nothing, strictly stronger (header :90-99); converted form refuses instead of shipping the reject-all policy", "path": "template/src/AuctionValidator.hs", "repo": "IntersectMBO/plinth-template", "sha256": "c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 139, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 139, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "042f85ad5902ab6762fc9ed8ae5967cd46edbb5c", "commit": "af68a89b968f5978758047f6da855ba57553f447", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts read from the pinned AuctionValidator.hs, not from an executed original", "path": "template/src/AuctionValidator.hs", "repo": "IntersectMBO/plinth-template", "sha256": "c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-123-plinth-template-auction.params.json
+compile default exit=0
+  diag: 397 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 666 backend warnings [BE-UPLC-STRUCT-W]
+row acc-newbid-first-bid-at-minimum  expect=accept artifact=accept
+  why: source accepts: first bid equal to apMinBid (sufficientBid Nothing, :135), in time (:137), no refund due (:139-140), one continuing output with the datum Just bid and the bid lovelace plus one token (:157-179)
+  arg-sha: a9597f7f7b2501f7005bd0a1f6eaa0ba55da63ce9009f3368d337abff3076fba
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-first-bid-above-minimum  expect=accept artifact=accept
+  why: source accepts: a first bid above the minimum (:135)
+  arg-sha: 20acdc30d190b1d2ee80db293a3bb7d79913d51557ca0336a26979ed27a6d3a0
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-outbid-with-refund  expect=accept artifact=accept
+  why: source accepts: the new bid is strictly higher (:134), the previous bidder is refunded exactly its bid (:141-149), the continuing output holds the new bid (:157-179)
+  arg-sha: 59680036a0d4ffc30d9ed2516cf02d163e7eaabf7b372db06b2a8c47079501f3
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-upper-closed-at-end  expect=accept artifact=accept
+  why: source accepts: `to apEndTime` contains a range ending at 10000 closed (:137, Interval contains)
+  arg-sha: 35a8dcee8059c0c597e046b5ed5f8cca70c14d03ca87540a19eeb15cb163da4c
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-upper-open-at-end  expect=accept artifact=accept
+  why: source accepts: an open upper endpoint 10000 is still at most the end time under the Interval order (:137)
+  arg-sha: d3ed172191ae6ce300b737ff30d90a6cfd32b0fc21587b923ccced9fc3210b54
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-refund-staked-address  expect=accept artifact=accept
+  why: source accepts: toPubKeyHash reads the payment credential only; a staked refund address counts (:144)
+  arg-sha: baca2133c4d688c40372f6efd40f03868aadd5597c9d323df843d2a0f2b75cfb
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-refund-output-after-others  expect=accept artifact=accept
+  why: source accepts: List.find scans every output for the refund (:142-147)
+  arg-sha: ec05c52b9b0cc2d890d492a22f136071223d3773b8a5111655fd640703ee590e
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-datum-bid-address-differs  expect=accept artifact=accept
+  why: source accepts: Bid equality compares bPkh and bAmount only, not bAddr (:54-60)
+  arg-sha: 22bd7e6777584a7b638e76fcf913f3b4cb8c38a2705778090ed319322e92252a
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-newbid-unsigned-ok  expect=accept artifact=accept
+  why: source accepts: the validator states no signature condition (:111-131); no signatories
+  arg-sha: 20acdc30d190b1d2ee80db293a3bb7d79913d51557ca0336a26979ed27a6d3a0
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-below-minimum  expect=reject artifact=reject
+  why: source rejects: a first bid below apMinBid (sufficientBid, :135)
+  arg-sha: b76078cea42fc5421def91f172c0cc3e6129e38427be6d3440825089aec8acf1
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-equal-to-highest  expect=reject artifact=reject
+  why: source rejects: the new bid must be strictly higher (:134)
+  arg-sha: b44de2021dfcf2d160fe8cf59018dc10098fa7f28710b75b9fa496f330044bca
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-lower-than-highest  expect=reject artifact=reject
+  why: source rejects: a lower bid than the highest (:134)
+  arg-sha: 3c2deac378e82c5f9199e194f5c24bead51eeb35b657b4f6752ab9360110dd3c
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-too-late-closed  expect=reject artifact=reject
+  why: source rejects: the range ends at 10001, after the end time (:137)
+  arg-sha: 0bb9a70523df1ae31ef2789a0f3b2cda850ce8d6d68210925a601c03630f43e7
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-too-late-open  expect=reject artifact=reject
+  why: source rejects: an open upper endpoint 10001 is above the end time under the Interval order (:137)
+  arg-sha: 40466e5d75e69185d0d5f2c89e862e90a6beedbbd3269e16c4a602d7bdcae923
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-unbounded-upper  expect=reject artifact=reject
+  why: source rejects: an unbounded upper bound is not contained in `to apEndTime` (:137)
+  arg-sha: 08136351b36af71ce9125504c0884163ffaeda85e43657286432826f5201c227
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-no-refund-output  expect=reject artifact=reject
+  why: source rejects: the previous highest bid is not refunded (:141-149, traceError)
+  arg-sha: 6f881ed3b9d684c1f3c10b69b49bf931e7576135f5a6da5020455c1042685665
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-refund-wrong-amount  expect=reject artifact=reject
+  why: source rejects: the refund output holds a different lovelace amount (:145)
+  arg-sha: f6e5c076d4f4a5d3e904123918db4b8ec46845d95111a0e627f6b66bddd3a5ad
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-refund-wrong-key  expect=reject artifact=reject
+  why: source rejects: the refund goes to another key (:144)
+  arg-sha: 77f93977c8745e5d35f67b31a6240452035ec64ba080fb3e839c18f87a9716ac
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-refund-to-script-credential  expect=reject artifact=reject
+  why: source rejects: toPubKeyHash of a script credential is Nothing (:144)
+  arg-sha: 2fea2d84fa4e9a28436f613d59302d024efb4ad60db67f099548ac5c24503140
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-no-continuing-output  expect=reject artifact=reject
+  why: source rejects: getContinuingOutputs is not a single output (:157-183)
+  arg-sha: 996e20b1c0a0a4dbd979a9d78b76392aaa7f452afc93d2cf6c6ee44013846b55
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-two-continuing-outputs  expect=reject artifact=reject
+  why: source rejects: two outputs at the own address (:180-183)
+  arg-sha: 84819a9cfeaad2371ec5c6467801d54a86a3c51a4380742f75aeac37627cad84
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-continuing-stake-differs  expect=reject artifact=reject
+  why: source rejects: an output at the same script hash with a stake part is not at the own address (:157)
+  arg-sha: 73d565a025e63dc2083b6d69d86b1447f99fc524b407645fb104b5048b376cca
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-datum-nothing  expect=reject artifact=reject
+  why: source rejects: the continuing datum is AuctionDatum Nothing (:165-166)
+  arg-sha: 59bcca96a63e569711f06b03dc4addc077086591dd668ee864e0676a4811cbde
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-datum-other-amount  expect=reject artifact=reject
+  why: source rejects: the continuing datum holds a different bid amount (:161-164)
+  arg-sha: 60f7766b97e4bf28b3e5a50fe4e2790f76005f8032f7c1f4a610b958e4b58466
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-datum-other-bidder  expect=reject artifact=reject
+  why: source rejects: the continuing datum names another bidder key (:161-164, :57)
+  arg-sha: e0414d33b671dd86e16fac7617370b960ec87e6f632d5e6b92646441288c10bf
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-datum-hash  expect=reject artifact=reject
+  why: source rejects: OutputDatumHash instead of an inline datum (:169-170)
+  arg-sha: 61c9be7d860cf6f6be80be308fe948358f60457512036c76fcf8a5ac89bb3b35
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-no-datum  expect=reject artifact=reject
+  why: source rejects: NoOutputDatum (:171-172)
+  arg-sha: ad986b8ca873603dc39b74f0194a6a544c22ed3456aeb13a3c9907533d8a5f1f
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-datum-malformed  expect=reject artifact=reject
+  why: source rejects: the continuing datum does not decode as AuctionDatum (:167-168)
+  arg-sha: 952894e388aa8d1987895b4f3c8714c8fc522d82eb144911d51df9309fb3624c
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-lovelace-differs  expect=reject artifact=reject
+  why: source rejects: the continuing output lovelace differs from the bid amount (:177)
+  arg-sha: bd8a453496b0ca49f9fe606394264a7bf00ab17f17fee77a08e22b0926b0e0d1
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-token-missing  expect=reject artifact=reject
+  why: source rejects: the continuing output lacks the auctioned token (:178)
+  arg-sha: c9c8b1fcff5c2f5f9e51694e5c03513ee60d81616cf7d399fd8dedcb1d57f730
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-newbid-output-two-tokens  expect=reject artifact=reject
+  why: source rejects: the auctioned token quantity must be exactly one (:178)
+  arg-sha: 5ba278bc7e1ab1820c4aa244864c1a23b5f6079f679aa56f7348a12f7658fc0e
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-payout-with-bid  expect=accept artifact=accept
+  why: source accepts: payout at the end time with a bid: the range starts at 10000 (:186), the seller gets exactly the bid lovelace (:192-198), the highest bidder gets the token (:203-214)
+  arg-sha: 3080ad8bc0346b1833140b7d74864bbd297a417127b091cc9927f4350eeb8c24
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-payout-no-bid-token-to-seller  expect=accept artifact=accept
+  why: source accepts: with no bid the seller needs no payment (:190) and the asset returns to the seller (:204-205)
+  arg-sha: a5fdafc0b6d56ee7aff5e0c7568c5aba96f4e2cda9a717b9eca2f67533dec9c7
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-payout-later-start  expect=accept artifact=accept
+  why: source accepts: a range starting after the end time (:186)
+  arg-sha: 1a3f0f870553a48428c8e7f79f262dd7c4b7c64c92e83761d4c7910ec9dd95c1
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-payout-lower-open-at-end  expect=accept artifact=accept
+  why: source accepts: an open lower endpoint 10000 is still at or after the end time (:186)
+  arg-sha: 97775fbb5df1188485c33053b860179e7539c62983d9220bed66b370e0c1c2ef
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-payout-seller-staked-address  expect=accept artifact=accept
+  why: source accepts: the payment credential decides, not the stake part (:194)
+  arg-sha: b7eee86fadc6664b944a9bfa43d53dae2eae41b1dbace79756ebbac9c2aab17a
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row acc-payout-token-and-ada-same-output-seller  expect=accept artifact=accept
+  why: source accepts: with no bid one output may carry the token to the seller (:204-214)
+  arg-sha: 639d2254c72ffae1829905f2cb1ecacbdccc054c214e70047b9ca53d5a80e343
+  default=accept o1=accept OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-too-early  expect=reject artifact=reject
+  why: source rejects: the range starts at 9999, before the end time (:186)
+  arg-sha: bdbc9def802af64ec0f074479fb0d99aa0bb4954ca87bf83122fb83434022e9b
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-unbounded-lower  expect=reject artifact=reject
+  why: source rejects: an unbounded lower bound is not contained in `from apEndTime` (:186)
+  arg-sha: 7f75deedb5c36128bf5760425d4a65d2651d79f1d437c22f60cc4583a9562115
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-seller-not-paid  expect=reject artifact=reject
+  why: source rejects: no output pays the seller the bid (:192-199)
+  arg-sha: acf61675b8f9cfcf88393b3130ff0314996a611f280afc315f569feb87251dfd
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-seller-underpaid  expect=reject artifact=reject
+  why: source rejects: the seller output holds less than the bid (:195)
+  arg-sha: 68ad36b802b481214b7a18246dde4db83ec4e76cbd37a7663cea2f7ab3c3e4e7
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-seller-overpaid  expect=reject artifact=reject
+  why: source rejects: the seller output lovelace must equal the bid exactly (:195)
+  arg-sha: f151e0b9c57bb7aab94e039046debc0b38ccdf76503bc2d06e01b45be834d080
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-bidder-no-token  expect=reject artifact=reject
+  why: source rejects: the highest bidder does not receive the token (:208-214)
+  arg-sha: 9b38ef01ee23960f1c6cc5f87d514075f3e1d67845f80bf7911c7faaa1294f1c
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-token-to-seller-despite-bid  expect=reject artifact=reject
+  why: source rejects: with a bid the token must go to the bidder, not the seller (:206)
+  arg-sha: c69379f900e815bdf22a8d77949fee3918d567e2957eec2e335f0acda0bbbfc2
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-no-bid-token-elsewhere  expect=reject artifact=reject
+  why: source rejects: with no bid the token must return to the seller (:205)
+  arg-sha: 6deeb95e5b9b6614c147f899c7ebca8b8d296c3d257909986b3e8725e2ea5271
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-payout-bidder-token-script-credential  expect=reject artifact=reject
+  why: source rejects: the token sits at a script credential, not at the bidder key (:209)
+  arg-sha: d03767d6a0a2cdf3037a620da4fb2fad28459e315af1e7c89fb490dabdfeab80
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-redeemer-constr2  expect=reject artifact=reject
+  why: source rejects: AuctionRedeemer has NewBid(0) and Payout(1) only (:78-82)
+  arg-sha: 5995c4a2093c8e31d6d1c06f21e0a73e2c538c4ef511a34284707479b51e2382
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: source rejects: an integer is not an AuctionRedeemer (:97-100)
+  arg-sha: cb732e90bfb18f94050ece7d7eaddfcbbc1616888387f8045435df20d0711d7b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-redeemer-newbid-short-bid  expect=reject artifact=reject
+  why: source rejects: NewBid carries a Bid of three fields; a two-field bid does not decode (:40-52,:98-100)
+  arg-sha: b6dc1f0e8eb11dab54a989a7dae23e0d695508bb3dc2dfc2b38b722640ce4746
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-datum-integer  expect=reject artifact=reject
+  why: source rejects: the spent datum is not a Maybe Bid (:103-109)
+  arg-sha: 35e5dae8b7eeeca09e92b3d12fd48d99f907df4a2bce045317616c2d2d323deb
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-datum-just-short-bid  expect=reject artifact=reject
+  why: source rejects: Just of a two-field bid does not decode (:106-108)
+  arg-sha: f4738edc172eb76fcf5e7a97c9615169fdfdfb346eb4d0c93b395b7641287e53
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-no-spent-datum  expect=reject artifact=reject
+  why: source rejects: the spending script info carries no datum (:109, traceError)
+  arg-sha: c112fd2cabd515dcd07e946fb076a28c8f820b7a9c7973fbaf3508409d484496
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+row rej-purpose-minting  expect=reject artifact=reject
+  why: source rejects: a non-spending script info reaches the traceError branch (:109)
+  arg-sha: cc9948fc390fef9d50e80b7e6c9444a4b151b0ba33b97a26cfe4a3d66db009a2
+  default=reject o1=reject OK
+  encode: AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout
+rows_tested=53 accepts_matched=15 rejects_matched=38
 
 RESULT: CLAIM-VERIFIED

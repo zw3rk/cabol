@@ -12,7 +12,9 @@
 /
 / Cardano Foundation payment splitter, Scalus naive form
 / (NaivePaymentSplitterValidator, PaymentSplitterValidator.scala:36-129), on the
-/ open-world surface: PlutusV3.spending[`data; `data; splitLogic]. The source
+/ open-world surface: PlutusV3.spending[`data; splitLogic]. The datum-unread
+/ spending form pins the spending purpose with no datum codec, exactly like the
+/ source which takes Option[Data] and never reads it. The source
 / takes its payee list as a script parameter (payeesData, :40,47-49); here the
 / three payees are the instance literals pa, pb, pc, one artifact per payee
 / group. The datum and the redeemer are unread Data (:41-42).
@@ -23,15 +25,17 @@
 / remainder in [0, payee count) (:110-119). Sums are lovelace only, masked sums
 / over tx.in.lovelace and tx.out.lovelace; the fee payer is the payee with an
 / input. A non-spending purpose rejects (the validator implements spend only).
-/ DISCLOSED DIFFS: (1) wrong-accept: the source rejects a contract input that
-/ holds native tokens (:64-70, withoutLovelace.isZero); the surface has no
-/ whole-value column, so the artifact does not see the tokens and accepts such a
-/ spend where the source rejects. (2) fail-closed: the Karda spending prelude
-/ binds the datum before the logic runs, so a datum-less spend rejects where the
-/ source (Option[Data], unread) accepts. Spends with two or more contract inputs
-/ and payee addresses with a stake part behave as in the source.
-/ Claim: PARTIAL (30-row battery: 14 original accepts, 16 original rejects,
-/ 28 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Contract inputs hold only ADA (:64-70, withoutLovelace.isZero): each
+/ own-script input value's policy keys (!v) must be exactly the ADA policy
+/ (at most one key and the empty key present); a native token in any contract
+/ input rejects, exactly like the source. A payee wallet input carrying a
+/ token is not inspected, as in the source (:59-62). A datum-less spend
+/ verifies as the source judges it under the datum-unread form. Spends with
+/ two or more contract inputs and payee addresses with a stake part behave
+/ as in the source.
+/ Claim: FAITHFUL (30-row battery: 14 original accepts, 16 original rejects,
+/ 30 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned
+/ pluc).
 imports:`PlutusV3;
 pa: 0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1;
 pb: 0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2;
@@ -41,10 +45,12 @@ payOut: {[tx] (tx.out.pkh = pa) | (tx.out.pkh = pb) | (tx.out.pkh = pc)};
 paidTo: {[tx;p] +/ tx.out.lovelace * tx.out.pkh = p};
 hasOut: {[tx;p] 0 < #& tx.out.pkh = p};
 hasIn:  {[tx;p] 0 < #& tx.in.pkh = p};
-splitLogic: {[tx;d;r;own]
+splitLogic: {[tx;r;own]
   nPayIn: #& payIn[tx];
-  nOwnIn: #& tx.in.script = own;
-  inputsOk: (nPayIn = 1) & ((nPayIn + nOwnIn) = #tx.in.pkh);
+  cidx: & tx.in.script = own;
+  nOwnIn: #cidx;
+  tokBad: |/ (({[v] [k: !v; (1 < #k) | ((0 < #k) & ((k ? "") = #k))]}) ' (tx.in.val @ cidx));
+  inputsOk: (nPayIn = 1) & ((nPayIn + nOwnIn) = #tx.in.pkh) & ~tokBad;
   outputsOk: (#& payOut[tx]) = #tx.out.pkh;
   paidAll: hasOut[tx;pa] & hasOut[tx;pb] & hasOut[tx;pc];
   fa: hasIn[tx;pa];
@@ -58,5 +64,5 @@ splitLogic: {[tx;d;r;own]
   feeSide: $[fa; sa; $[fb; sb; sc]];
   rem: (+/ tx.in.lovelace * tx.in.script = own) - (((sa + sb + sc) - feeSide) + split);
   inputsOk & outputsOk & paidAll & equalOk & (0 <= rem) & (rem < 3) };
-validator: PlutusV3.spending[`data; `data; splitLogic];
+validator: PlutusV3.spending[`data; splitLogic];
 PlutusV3.export[`validator; validator];

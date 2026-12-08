@@ -31,17 +31,14 @@ Lane uncertainties for the reviewer: 1) CU-167 is the campaign's first voting-pu
 
 ## karda
 
-- No voting-purpose combinator on the locked surface (KRD-15(2)) — no entry registered; the artifact deploys nothing (KRD-17 no-export; CU-201/CU-084/CU-060/CU-162/CU-166 disposition).
-- ScriptInfo/PVotingScript narrowing (Voting.hs:93-95) unexpressible — ScriptInfo is not a TxInfo view; only signatories and validity lower bound are documented (KRD-06, KRD-15(6)); the _ -> perror fall-through (:95) has no counterpart.
-- Tx input-list traversal (:64-74) unexpressible — no sanctioned inputs view and no recursion/list walking in the sanctioned set (KRD-15(5)).
-- TxInInfo/TxOut/value projections (:58-62) unexpressible (KRD-15(5)).
-- Value-as-outer-map walk (:29-56) unexpressible — no data-map traversal (KRD-15(5)).
-- cs/tn equality operands have no carriers — byte-string identities with no frozen literal spelling and no placeholder (KRD-12, KRD-15(1), KRD-19(3)); cs/tn remain named contract parameters.
-- Exactly-one quantity leg (:52) rendered only as an unregistered kernel over relocated qty; the producing find/any structure is a recorded gap, deliberately not surrogated.
-- Net acceptance relation: accepts nothing and rejects nothing — neither weaker nor stronger as a policy (no shared input class; the source's sole endpoint is a voting validator no locked combinator can state).
-- Syntax route check not run by this lane (L-4; locked-form artifact verified per A6 accepted-pending-route at the controller's gate).
+- Wave 3d (open-world re-expression): `PlutusV3.voting[Unit; vote]` with the any-input-holds-one-NFT fold over the input asset column (`tx.in.asset . (nftCs; nftTn)` with at least one input reading exactly 1). The rendered subject is mkVotingValidator, the hot-credential NFT voting check (Voting.hs:80-95).
+- Check (Voting.hs:80-83): some transaction input holds exactly one unit of the (cs, tn) token, matching the source's panyInputHasNFT (Voting.hs:64-74) with the per-entry quantity == 1 demand (pfindTNEntry, Voting.hs:52). The (cs, tn) pair are validator parameters (Voting.hs:80): the instance literals nftCs (28-byte 0xcc literal) and nftTn ("NFT", 0x4e4654, as the row args encode it), one artifact per deployment, the same per-instance property the source gets from its parameters.
+- Redeemer: absent from the source entry point (Voting.hs:80 binds csData, tnData and ctx only), so the Unit redeemer codec decodes Constr 0 [] and any other redeemer shape rejects on both sides. The voter payload inside the voting ScriptInfo is never read (Voting.hs:93), so any voter kind verifies as the source verifies it.
+- Non-voting purposes: the voting combinator pins the voting purpose (Voting.hs:92-95); Spending and Minting ScriptInfo reject on both sides, as the source's `_ -> perror` arm does.
+- Net acceptance relation: FAITHFUL. 18-row original-shaped battery, 7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree under the pinned pluc.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
-Lane uncertainties for the reviewer: Parser route not run by this lane (L-4: lanes never build; the route also rejects the locked surface per karda.md Verification note) — controller verifies per A6 at the r1/integration gate. Same-unit W5 pascard/adabasic artifacts sit in the shared unit directory and were observed before writing (L-1 note); every karda decision is grounded solely in the karda authorities — style guide KRD-01..19, locked fixture, Phase 8 LD-K1-K3, and CU-162/CU-164/CU-166/CU-084 karda precedents; the no-export posture matches CU-162/CU-166 karda independently of the siblings. Sibling postures differ (pascard placeholder-signer reject-all 'strictly stronger'; adabasic REJECT-all 'empty acceptance set') — controller may reconcile the unit story (KRD-18 near-miss pattern). CU-166 karda landed mid-session and was read as same-wave precedent. Reviewer may contest the deliberate non-rendering of an any-over-inputs kernel (operand would be fabricated).
+Lane uncertainties for the reviewer: License: MIT (pinned snapshot). Reviewer: queued, never self-accept. Source hash verified this session (fetch-manifest sha256 verified). Note: the row args encode the instance token name as "NFT" (0x4e4654); the sibling r37 params file records "CNFT" (0x434e4654) — the artifact follows the args, which the original verdicts describe.
 
 ## cardalog
 
@@ -72,3 +69,8 @@ Lane uncertainties for the reviewer: 1) LIMITATIONS.md not written: the work ord
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): the VOTING purpose (the source's sole endpoint): no voting combinator exists (the KRD-15(2) amendment keeps voting recorded), and registering a spending/rewardingValidator would swap the source's purpose (KRD-03). Unblocks at R3 purposes (a voting combinator). R4-P2 parameterization finding: the census operands cs/tn are byte-string identities (currency symbol + token name) with no frozen literal spelling (KRD-12/KRD-15(1)) — identity values are unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged), and as byte strings they are also non-integer Data the unIData channel cannot consume; they remain named contract parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## karda-r36 battery (Wave 3d, 2026-12-08)
+
+- Re-expression battery: 18-row original-shaped, 7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-167-plinth-plutarch-comparison-voting-hot-co.log). Claim: FAITHFUL.
+- The locked-surface gap records above (voting combinator unsanctioned, input traversal unsanctioned, cs/tn carriers unsanctioned) are superseded: the open-world surface lands the voting combinator, the input asset column and byte-literal instance parameters. The v0.1.0 route no longer exists.

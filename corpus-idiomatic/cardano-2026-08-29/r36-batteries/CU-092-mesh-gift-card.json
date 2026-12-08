@@ -1,8 +1,8 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0092",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "4089af17ce2a06450cbfe40ad0fe66e7c88f51dd",
     "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
@@ -11,8 +11,242 @@
     "repo": "MeshJS/mesh",
     "sha256": "59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9"
   },
-  "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-092-mesh-gift-card"
+  "reason": "w3d3c2: both source validators (redeem spend, gift_card mint) as the two arms of one PlutusV3.dispatch with the one-pair census, the token_name pin and the utxo_ref spend leg; 29/29 rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "acc-mint-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one pair under own policy, amount 1, name = token_name, utxo_ref spent (oneshot.ak:33-41; test success_mint :74-81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-mint-extra-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: list.find only needs the utxo_ref among inputs; other inputs are ignored (oneshot.ak:39-40)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 5], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 6], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-mint-with-foreign-policy-entry",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: assets.tokens(policy_id) keeps only the own policy, a foreign entry is ignored (oneshot.ak:33-36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #676f6f64627965, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-amount-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: amount == 1 fails for 2 (oneshot.ak:41; test fail_mint_with_more_than_1_mint :83-90)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-amount-minus-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Mint demands amount == 1, a -1 entry fails (oneshot.ak:41)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: asset_name == token_name fails (oneshot.ak:41; test fail_mint_without_param_name_minted :92-99)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #676f6f64627965, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-two-names",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expect [Pair(asset_name, amount)] fails on two names under the policy (oneshot.ak:33-36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1), (B #7365636f6e64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-nothing-under-own-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tokens(policy_id) is empty so the one-pair expect fails (oneshot.ak:33-36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-utxo-ref-not-spent",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expect Some(_input) = list.find(inputs, output_reference == utxo_ref) fails (oneshot.ak:39-40)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 3], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-mint-utxo-ref-wrong-index",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: same tx id but index 1 is not utxo_ref index 0 (oneshot.ak:39-40)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 1], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-burn-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one pair under the own policy, amount -1; Pair(asset_name, amount) (oneshot.ak:33-36); amount == -1 && asset_name == token_name (oneshot.ak:43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-burn-no-ref-input-needed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the Burn arm has no utxo_ref requirement; Burn -> amount == -1 && asset_name == token_name (oneshot.ak:43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 9], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-burn-with-foreign-policy-entry",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: foreign policy entries are ignored; assets.tokens(policy_id) (oneshot.ak:35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -1)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #676f6f64627965, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-burn-plus-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Burn demands -1; amount == -1 (oneshot.ak:43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-burn-minus-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: amount -2 is not -1; amount == -1 (oneshot.ak:43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-burn-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the name is wrong; asset_name == token_name (oneshot.ak:43)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #676f6f64627965, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-burn-two-names",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expect [Pair(asset_name, amount)] fails on two names (oneshot.ak:33-36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -1), (B #7365636f6e64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-redeem-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: one pair under policy_id, amount -1, name = token_name (oneshot.ak:13-17; test success_redeem :121-134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-redeem-no-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the datum is Option<Data> and ignored (oneshot.ak:11); no datum is fine",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-redeem-odd-redeemer-no-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the redeemer is ignored, any Data (oneshot.ak:11); the datum Option<Data> is absent here and ignored either way",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], B #0102, Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "acc-redeem-with-foreign-policy-entry",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: tokens(policy_id) ignores other policies (oneshot.ak:13-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -1)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #676f6f64627965, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-wrong-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: asset_name == token_name fails (oneshot.ak:17; test fail_redeem_without_correct_name :136-149)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #676f6f64627965, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-minus-two",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: amount == -1 fails for -2 (oneshot.ak:17; test fail_redeem_without_correct_mint_info :151-164)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-plus-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: amount == -1 fails for +1 (oneshot.ak:17)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-two-names",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expect [Pair(asset_name, amount)] fails on two names (oneshot.ak:13-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -1), (B #7365636f6e64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-no-mint",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no pair under policy_id, the expect fails (oneshot.ak:13-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-mint-under-other-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the burn sits under another policy so tokens(policy_id) is empty (oneshot.ak:13-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-redeem-own-minting-policy-entry-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: redeem reads policy_id (the c1 policy), not any other entry (oneshot.ak:10,13-16)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    },
+    {
+      "name": "rej-rewarding-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: both validators fall to else(_) { fail } for other purposes (oneshot.ak:20-22,47-49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #68656c6c6f20776f726c64, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]))",
+      "encoder": "Action Mint = Constr 0 [] / Burn = Constr 1 [], oneshot.ak:25-28; mint pairs Pair(asset_name, amount) under the policy, oneshot.ak:12-16,32-36; parameters token_name/policy_id/utxo_ref, oneshot.ak:10,30; datum Option<Data> ignored, oneshot.ak:11; def: pub type Action { Mint Burn } (oneshot.ak:25-28); def: validator redeem(token_name: ByteArray, policy_id: ByteArray) (oneshot.ak:10)"
+    }
+  ],
+  "unit": "CU-092-mesh-gift-card",
+  "purpose": "spending",
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-092-mesh-gift-card.params.json"
 }

@@ -28,9 +28,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 0
-- Wave 3a battery: 14-row, 7 original accepts, 7 original rejects, 9 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-039-cardano-foundation-template-vault-aiken.log).
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3d3c2 karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3c2 battery: 46-row, 18 original accepts, 28 original rejects, 46 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-039-cardano-foundation-template-vault-aiken.log). Rows: 46 tested. Example accept row acc-withdraw-reschedule; example reject row rej-withdraw-lock-equals-bound. Every verdict was re-derived from vault.ak:30-103 and agrees with an independent Python transcription of the handler on all 46 rows.
+- (retired form, superseded w3d3c2) the earlier PARTIAL battery over the relocated owner/waitTime datum is replaced by this battery.
 
 ## pascard
 

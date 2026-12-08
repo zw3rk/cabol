@@ -1,14 +1,359 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.log
 unit: CU-142-plutus-apps-use-case-game-state-machine  corpus-row: CC-0142
-oracle: {"blob_sha": "6590a871a0d97f5c0b635e89cc8d5c238a006e93", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "MintToken/Guess transition arms (GameStateMachine.hs transition :197-219); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 198, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 198, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "6590a871a0d97f5c0b635e89cc8d5c238a006e93", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.params.json
+compile default exit=0
+  diag: 1982 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 3592 backend warnings [BE-UPLC-STRUCT-W]
+row mint-same-value  expect=accept artifact=accept
+  why: source accepts: (Initialised, MintToken) mints exactly 1 and re-locks Locked with the same value (GameStateMachine.hs:198-205)
+  arg-sha: 903fb50d758b611d99815775276a8701c6fdfb26cfe2acab8e60300eb9e59857
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-nothing  expect=reject artifact=reject
+  why: source rejects: mustMintCurrency mph tn 1 unmet, nothing minted (GameStateMachine.hs:199)
+  arg-sha: c7aaa7c09f0e4184deb742ffdf234d6925a974bfb07edd32c2c0e9e6a5942fc6
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-two  expect=reject artifact=reject
+  why: source rejects: two units minted, not 1 (GameStateMachine.hs:199)
+  arg-sha: 2192ecbc29413070e82f149ed8bab8c74f55306b92b20b1c6f05e01f0ceff03b
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-burn  expect=reject artifact=reject
+  why: source rejects: burn of the guess token is not a mint of 1 (GameStateMachine.hs:199)
+  arg-sha: 2468325fae49f8e62c026046b35d7d4ab5ee7faa4b3ae5d2e1253ac81e0521f4
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-other-name  expect=reject artifact=reject
+  why: source rejects: another token name minted under the policy (GameStateMachine.hs:199)
+  arg-sha: 285e5d44f98ad6c2bf9a22a133f913702f7ad9f4545ee7cbc6bff057f3ef4c8f
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-other-policy  expect=reject artifact=reject
+  why: source rejects: the name minted under another policy (GameStateMachine.hs:199)
+  arg-sha: 197ffdb7ba49d1e0ad88ac3976f03054a54dea904ba7138998589be85af58c7f
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-short  expect=reject artifact=reject
+  why: source rejects: re-locked lovelace short of the spent value (GameStateMachine.hs:198-205)
+  arg-sha: 8a91a4bfc5a53f67765cd08648d685105f29c1e4394d77bba448189727697354
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-datum-initialised  expect=reject artifact=reject
+  why: source rejects: continuation datum still Initialised, not Locked (GameStateMachine.hs:202)
+  arg-sha: 5ac2640c61eb4089dadacd6a25a422544bdff60e23393a0695ec1f5c85fcc603
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-other-hash  expect=reject artifact=reject
+  why: source rejects: continuation Locked with another hash (GameStateMachine.hs:202)
+  arg-sha: a7259269e72c7709e6c5cd5821a86eb3e483beec3b4c538e2857bb4262e8966f
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-other-tn  expect=reject artifact=reject
+  why: source rejects: continuation Locked with another token name (GameStateMachine.hs:202)
+  arg-sha: a8d2fe082a3b29d15c81998e5dcab2566afe629b363b80a7283846d6dd4a1ed3
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-no-datum  expect=reject artifact=reject
+  why: source rejects: no continuation datum (GameStateMachine.hs:198-205)
+  arg-sha: 57bc5a5d60931bfb34c43c3f0acc6e9aef623a9ad1b8fb5e3ed74d5b64265221
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-surplus  expect=accept artifact=accept
+  why: source accepts: surplus value re-locked, coverage is leq (GameStateMachine.hs:198-205)
+  arg-sha: f2c4b7cfbaef46f40f6ec260a14f063ceea632aa9c9cdddeff3cf5d8a1a9e70c
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-split  expect=accept artifact=accept
+  why: source accepts: value split over two outputs at the address, datum on the first (GameStateMachine.hs:198-205)
+  arg-sha: 0a871cca2bd9346b8f17170d84563692ca7b8a334e2f819d4ad5b542219d63dd
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-other-address  expect=reject artifact=reject
+  why: source rejects: value paid at another address (GameStateMachine.hs:198-205)
+  arg-sha: 52381c4644980326d2027d634708ac29f28d797d34b0efd7eb9d3211de406e67
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-datum-elsewhere  expect=accept artifact=accept
+  why: source accepts: datum half on a separate output, value on the script output (GameStateMachine.hs:198-205)
+  arg-sha: 8fa142508fe032c9d3cb82bf8ea9b91b781df09430f8363d6e880db56fd77df5
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-skip-unrelated  expect=accept artifact=accept
+  why: source accepts: an earlier output with an unrelated inline datum is skipped (GameStateMachine.hs:198-205)
+  arg-sha: 10269f3c2b5a26370386abdceca795cadbe755f9abca3ccadc0fb235ee52fab0
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-drop-asset  expect=reject artifact=reject
+  why: source rejects: spent extra asset dropped from the continuation (GameStateMachine.hs:198-205)
+  arg-sha: 071b88d54e1c478ac8fc7e33041c081cb5a1ad6be56669cef057be3ad48a8f95
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-keep-asset  expect=accept artifact=accept
+  why: source accepts: spent extra asset carried over (GameStateMachine.hs:198-205)
+  arg-sha: b47d4909f74b7380303bbc73efae1bccd23ffd028c8515a83510ef526fbe9d27
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-sibling-second  expect=accept artifact=accept
+  why: source accepts: sibling input at the script, own input second (GameStateMachine.hs:198-205)
+  arg-sha: 2036192db23b8cb49f535df0e4fb0121c52bce3d2d15f524d2bd373673cfebea
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-from-locked  expect=reject artifact=reject
+  why: source rejects: MintToken from a Locked state (GameStateMachine.hs:219)
+  arg-sha: 1e35150a308fb48bf15d4541c9428ee67d3c944ba210e0e2911876d3157487c0
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row mint-from-finished  expect=reject artifact=reject
+  why: source rejects: MintToken from a Finished state (GameStateMachine.hs:219)
+  arg-sha: a8c378ac07b00131660ad3330d311f6c69393766f73fdaedc34179176052f918
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-from-initialised  expect=reject artifact=reject
+  why: source rejects: Guess from an Initialised state (GameStateMachine.hs:219)
+  arg-sha: 843985c16aaff466d09768a2565bfd6a585414abe0ead5cd7174bbc0bbcf30c5
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-right  expect=accept artifact=accept
+  why: source accepts: right word, take 3M, 7M re-locked under the next hash, token paid (GameStateMachine.hs:206-218)
+  arg-sha: c89c47d58d3d87f63cf23a700087b313b27358806323a12715107af85a17638b
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-wrong-word  expect=reject artifact=reject
+  why: source rejects: wrong word, sha2_256 mismatch (GameStateMachine.hs:207, GameStateMachine.hs:176-177)
+  arg-sha: fbfb7d3868697e541d6fbcb8a2149aabd72ccc1c0220662c67413e9def54e1ca
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-token-unpaid  expect=reject artifact=reject
+  why: source rejects: token not paid to anyone (GameStateMachine.hs:208)
+  arg-sha: 949aacf2897913987dcc3de1599b721777420d3b25eb38d54349c363b3f59a43
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-token-other-addr  expect=reject artifact=reject
+  why: source rejects: token paid to another address (GameStateMachine.hs:208)
+  arg-sha: ebaf8ac773547e86777af6c3f8d952ab3a3f9014116ddd79280bf6e44db63a3d
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-token-other-stake  expect=reject artifact=reject
+  why: source rejects: token paid to the recipient with another staking part (GameStateMachine.hs:208)
+  arg-sha: 8f19156ccfaac08ef640fd8265ed8122e543ffcb8789922505693af98400d235
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-staked-recipient  expect=accept artifact=accept
+  why: source accepts: recipient with a staking part is paid at that address (GameStateMachine.hs:206-218)
+  arg-sha: 780eeae27fc123486e683e2a8d5d8adcc0dfc474209f996d24202f32e411e36a
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-token-two  expect=accept artifact=accept
+  why: source accepts: token paid in two units, payment is leq (GameStateMachine.hs:206-218)
+  arg-sha: 3874636d09ca7ea6753a36460c391f8dd15ab41dee57330e4d368c8ba22c3047
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-token-split  expect=accept artifact=accept
+  why: source accepts: token units split over two recipient outputs (GameStateMachine.hs:206-218)
+  arg-sha: d18d4ff00b0f6c6308b4bbb4e48feaef97c56d533139be786acafef8eecd47ca
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-token-other-name  expect=reject artifact=reject
+  why: source rejects: token of another name paid (GameStateMachine.hs:208)
+  arg-sha: 037e3f39612596f510197f249659e8cf652856104bec399ca406755c05407219
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-short  expect=reject artifact=reject
+  why: source rejects: re-locked lovelace short (GameStateMachine.hs:206-218)
+  arg-sha: 56b24d947510e45a24dfe95ea661efc3727af3728bc01155b93f5335d67e620f
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-surplus  expect=accept artifact=accept
+  why: source accepts: surplus re-locked (GameStateMachine.hs:206-218)
+  arg-sha: 5fbceda00ddf09fa595d34af358f52070ad8aae8c162b10f94f2082652c7f968
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-old-hash  expect=reject artifact=reject
+  why: source rejects: continuation carries the old hash instead of the next (GameStateMachine.hs:216)
+  arg-sha: b85fa5ef534d0875f770bfebd6eff21da2bea18ade07226d11e51c1ad2565bb1
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-third-hash  expect=reject artifact=reject
+  why: source rejects: continuation carries a third hash (GameStateMachine.hs:216)
+  arg-sha: 50f0f972cc0d0fbdf10efcd64d72170486c0109e7b7c2d292b64b6fc6a9257a1
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-datum-initialised  expect=reject artifact=reject
+  why: source rejects: continuation datum Initialised (GameStateMachine.hs:216)
+  arg-sha: ff18ec69b4c7f7d6ee522077b45e07377f2607a46a8bcb3f456e545711c6f332
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-other-tn  expect=reject artifact=reject
+  why: source rejects: continuation Locked under another token name (GameStateMachine.hs:216)
+  arg-sha: 6b20fcf13b7854ed8bc989b6ba66ddf53a8624ccb5542885825f7c2ec43341b5
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-no-continuation  expect=reject artifact=reject
+  why: source rejects: no continuation while Ada remains (GameStateMachine.hs:206-218)
+  arg-sha: 3ef7134d5179f2950632f0454b142f8c3271df049fc270ce91c3be58676c0f64
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-take-nothing  expect=accept artifact=accept
+  why: source accepts: take nothing, everything re-locked (GameStateMachine.hs:210)
+  arg-sha: a69695b24a1426d1fdcf36bfa1de8b4854e3b3ccdeccb4d0d02b2c066021a0fd
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-take-9m  expect=accept artifact=accept
+  why: source accepts: take 9M, 1M re-locked (GameStateMachine.hs:216-217)
+  arg-sha: 5d76f0e90842d026e65b384d72f9230d1ac40ccae372c37cbebe52dca7e4692f
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-finish  expect=accept artifact=accept
+  why: source accepts: take everything, Finished, no continuation (GameStateMachine.hs:213-214)
+  arg-sha: 170164da5def11f7d806c2e8ab2672412cc8cdf56be332d1ddaa789b181c4744
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-finish-stray  expect=accept artifact=accept
+  why: source accepts: Finished, a stray output with a Locked datum is irrelevant (GameStateMachine.hs:213-215, GameStateMachine.hs:226-227)
+  arg-sha: a1ccd9f150ca176e21c52090351bfc78a4509683c48ea13f05b68e1e56212706
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-finish-no-token  expect=reject artifact=reject
+  why: source rejects: take everything, token not paid (GameStateMachine.hs:208)
+  arg-sha: ad3e0d84f69335a86c2669acb9630b0bbdc1f94ea751cba21f8e27fe0f53f357
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-ada-zero-asset-left  expect=reject artifact=reject
+  why: source rejects: take all Ada but an asset remains, whole new value is not zero (GameStateMachine.hs:213-215)
+  arg-sha: beb215f9f3fa4edef286d744f363c6d561d7bd180f1fd96f358bb751261a7739
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-finish-with-asset  expect=accept artifact=accept
+  why: source accepts: take all Ada and the asset, Finished (GameStateMachine.hs:213-215)
+  arg-sha: 51f539ab576b68f2620e76eb638aa09c95e2c71954ca20700dff689f30328ec1
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-ada-zero-asset-part  expect=reject artifact=reject
+  why: source rejects: take all Ada and part of the asset, remainder not zero (GameStateMachine.hs:213-215)
+  arg-sha: cd3bd86900e58a9cea10cb9eb57a3a7ffbb107cac41da4d9b90d9abde8cf1623
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-take-asset-only  expect=accept artifact=accept
+  why: source accepts: take the asset only, Ada stays, Locked, continuation without the asset (GameStateMachine.hs:210)
+  arg-sha: 1582e702b09e39d591e985345ab5de082e1e4fbcdd0633db7ac0311db4b8674d
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-asset-short  expect=reject artifact=reject
+  why: source rejects: take part of the asset, continuation lacks the remainder (GameStateMachine.hs:206-218)
+  arg-sha: 7d62e097dfc8e51e088fa7f8904d6b0c0dc941c391e1a2dda8e2058a93cd0220
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-asset-remainder  expect=accept artifact=accept
+  why: source accepts: take part of the asset, continuation holds the remainder (GameStateMachine.hs:206-218)
+  arg-sha: 2028d6b13f38793356e6d04ef6cb4c9b50964b5ee711ea145bf718a047c598e1
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-negative-ada  expect=accept artifact=accept
+  why: source accepts: taken exceeds the spent Ada, negative remainder stays Locked (GameStateMachine.hs:210-217)
+  arg-sha: 2472498289dae0c7ffad46d75a7e43cd54476de1dddbfd6618351c8af8826ef5
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-gained-asset  expect=accept artifact=accept
+  why: source accepts: taken names an asset the machine does not hold, continuation covers the gain (GameStateMachine.hs:210)
+  arg-sha: 8be4c126c11639d29962fd192fc2ab78a583758fbe82ebfb860c0df87dc08656
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-gained-asset-missing  expect=reject artifact=reject
+  why: source rejects: negative taken asset, remainder not re-locked (GameStateMachine.hs:206-218)
+  arg-sha: 183b8febff726fc3b054004bc679046b48404bf7bd370600449a4773b556d309
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-mint-same-token  expect=accept artifact=accept
+  why: source accepts: the guess token minted in the same transaction, mustMint 0 is empty (GameStateMachine.hs:209)
+  arg-sha: 372a089260346e3e61fbe84874401e55d04e866c1397c4de288f98bc191d96fb
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-mint-other  expect=accept artifact=accept
+  why: source accepts: another token minted, no mint constraint on Guess (GameStateMachine.hs:209)
+  arg-sha: 5f904ac4aef081585aae1c1a8b72d1ff64dde1d81cc811c57b33168ed5a751d9
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-sibling-second  expect=accept artifact=accept
+  why: source accepts: sibling input at the script first, own input second (GameStateMachine.hs:206-218)
+  arg-sha: a385e3aa37f98f6696bf1f68972d248df4d74273a89a1b9e32d5606f872fa942
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-from-finished  expect=reject artifact=reject
+  why: source rejects: Guess from a Finished state (GameStateMachine.hs:219)
+  arg-sha: f5d7157f3c42dc2a648d32613a95036d8a51f28a83f5536cd342a000a9b9aeee
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-empty-word  expect=accept artifact=accept
+  why: source accepts: empty word with its hash stored (GameStateMachine.hs:177)
+  arg-sha: 5ec4c24ee283df83f916da15b047483c14a676cc3789b4470a977c45199afc36
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row guess-hash-as-word  expect=reject artifact=reject
+  why: source rejects: the hash itself offered as the word (GameStateMachine.hs:177)
+  arg-sha: d979d6192c4a66d35b6eb4844c0d4c70032c468441c438ef1ba7670c9a13e94b
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row redeemer-tag-2  expect=reject artifact=reject
+  why: source rejects: redeemer constructor tag 2 (GameStateMachine.hs:180-184)
+  arg-sha: d9000e05de32376861b17c827922939474e638bac8727b3694397593af7dbfc3
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row redeemer-integer  expect=reject artifact=reject
+  why: source rejects: integer redeemer (GameStateMachine.hs:180-184)
+  arg-sha: a642ea09c186d3d32cc3b07fc339b6da097083f700d8d5294618831704aee79d
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row redeemer-taken-integer  expect=reject artifact=reject
+  why: source rejects: guess redeemer with a non-map taken value (GameStateMachine.hs:183)
+  arg-sha: 92efe5f7d48538238cfcb72fde9ceff24fcf350b7f271b4a76ca1dd7c94c354f
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row datum-integer  expect=reject artifact=reject
+  why: source rejects: integer datum (GameStateMachine.hs:156-165)
+  arg-sha: bf24ce2199793ce56258b1c97008355af37002fbba54fae19d6816b72c88552a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row datum-tag-3  expect=reject artifact=reject
+  why: source rejects: datum constructor tag 3 (GameStateMachine.hs:156-165)
+  arg-sha: db14e81e1713baa81e9aef3b8f381d02c9ed6a21a0b6798c824347dd4b925751
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row datum-absent  expect=reject artifact=reject
+  why: source rejects: absent datum on the spending purpose (GameStateMachine.hs:233-238)
+  arg-sha: 49470ae92a24a32cfb1da2907ff4a07c50ac699c3ffaf632f52ddfc81cb05aa2
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row fwd-input-at-validator  expect=accept artifact=accept
+  why: source accepts: forwarding policy, an input sits at the validator (GameStateMachine.hs:240-241)
+  arg-sha: 2933ff170d43031c1b11642c8d3ca56907faae53bd757e7174cb9f4bf1197214
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row fwd-other-script  expect=reject artifact=reject
+  why: source rejects: forwarding policy, no input at the validator (GameStateMachine.hs:240-241)
+  arg-sha: 0f02d2ed784e4ce042480190a8fdfc36a153a2d432e880f463b8f1de7e8d96f5
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row fwd-key-only  expect=reject artifact=reject
+  why: source rejects: forwarding policy, only a key input (GameStateMachine.hs:240-241)
+  arg-sha: 5de9207479d87e41ada30b3a2dd8de4f8ed43cdfc6192eb25a8cbae60cff4459
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row fwd-key-and-script  expect=accept artifact=accept
+  why: source accepts: forwarding policy, a key input beside an input at the validator (GameStateMachine.hs:240-241)
+  arg-sha: 243e2df3808853baf561f05b19393ea9d98d5a9e2a9a19483d99c077d88bcc14
+  default=accept o1=accept OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+row purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: rewarding purpose is outside the spending validator and the forwarding policy (GameStateMachine.hs:233-241)
+  arg-sha: 9bb73d14ffac4025efb191800f32a436ee61432eec7b03e99c25708470b8fdbf
+  default=reject o1=reject OK
+  encode: HashedString (GameStateMachine.hs:82-86); def: newtype HashedString = HashedString BuiltinByteString deriving newtype (Eq, PlutusTx.ToData, PlutusTx.FromData, PlutusTx.UnsafeFromData)
+rows_tested=69 accepts_matched=27 rejects_matched=42
 
 RESULT: CLAIM-VERIFIED

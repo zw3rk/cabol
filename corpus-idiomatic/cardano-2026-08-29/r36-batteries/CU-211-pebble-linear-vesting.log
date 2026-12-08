@@ -1,14 +1,247 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-211-pebble-linear-vesting.log
 unit: CU-211-pebble-linear-vesting  corpus-row: CC-0211
-oracle: {"blob_sha": "9cf4c3670a4a445aee8d3d1eb65fbf02bd8cc27c", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "note": "spend vesting (index.pebble): beneficiary signature (:45) plus start fence (:48-52) as requires; amount/continuation legs unspellable, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "examples/linear-vesting/src/index.pebble", "repo": "HarmonicLabs/pebble", "sha256": "8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 125, column 45: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 125, column 45: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9cf4c3670a4a445aee8d3d1eb65fbf02bd8cc27c", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/linear-vesting/src/index.pebble", "repo": "HarmonicLabs/pebble", "sha256": "8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5", "source_lines": {"index.pebble": 105}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 251 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 450 backend warnings [BE-UPLC-STRUCT-W]
+row acc-claim-partial-continuation  expect=accept artifact=accept
+  why: beneficiary signs (:45), amount 1000000 > 0 (:46), raw lower 3000 gives vested 4000000*2000/4000 = 2000000 >= amount + claimed 0 (:52-61), one own input (:73), remaining 3000000 > 0 so one output at the own address pays >= remaining with inline datum, schedule unchanged and claimed 0+1000000 (:81-101)
+  arg-sha: 86f8f3b9ab550ff4d8571bc8f7803aa93a5eb54b4202674ea697549693856520
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-exactly-vested  expect=accept artifact=accept
+  why: amount 2000000 equals vested - claimed (:61); continuation remaining 2000000 with claimed 2000000 (:81-98)
+  arg-sha: f5140987cdd684b1fb2f26083091415292e55ea7a43ef2e088e1258dcd9f70ae
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-one-over-vested  expect=reject artifact=reject
+  why: amount 2000001 > vested 2000000 - claimed 0 (:61)
+  arg-sha: 7d635a354f0a2533976282fdaacd2dc36464f68f29a23309b3b56eb5c4d4f53f
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-after-end-full-consume  expect=accept artifact=accept
+  why: raw lower 5000 >= end: vested = total 4000000 (:57-58); amount 4000000 = locked, remaining 0 so no continuation is required (:81)
+  arg-sha: 40371ae105da336084f20423c70d26bcc706af4091c4b4e0476207e0717b08cb
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-after-end-partial  expect=accept artifact=accept
+  why: raw lower 6000 > end: vested = total (:57-58); amount 1500000, remaining 2500000 continued with claimed 1500000 (:81-98)
+  arg-sha: 7be85b170e6bc4fb5449ac3a402224e8cde963fec177a7d9da105eb579564b84
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-after-end-over-total  expect=reject artifact=reject
+  why: raw lower 6000: vested = total 4000000, amount 4000001 > vested (:61)
+  arg-sha: 160fc4988fb44e0ff290af62b57bee2b476a2c980449eeeaeea4b2ce729998fa
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-at-start  expect=reject artifact=reject
+  why: raw lower 1000 = start: elapsed 0 so vested 0 (:57); amount 1 > 0 - 0 (:61)
+  arg-sha: 8aa11c1b7192d4cedfaabcd886def7a03583588a56fbacf7df01323107bc69a1
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-before-start  expect=reject artifact=reject
+  why: raw lower 500 < start: elapsed negative so vested 0 (:57); amount > 0 (:61)
+  arg-sha: ff1dc95de126fa6537a30adbbd15a61de3f2226d730fe1684425a5353630a30b
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-unbounded-lower  expect=reject artifact=reject
+  why: a -inf lower bound fails the Finite destructure (:52)
+  arg-sha: 712ab096171f05e095a192ad9e4f0931ad0b10d07b4cec68c5ac03f1a32a862a
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-posinf-lower  expect=reject artifact=reject
+  why: a +inf lower bound fails the Finite destructure (:52)
+  arg-sha: 0ab603fd0ce8ad259e56892e3f7959ff8597b712e90eb4b6c0a7d9389c8b6e33
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-open-lower-bound  expect=accept artifact=accept
+  why: the RAW Finite lower value 3000 is read, closure not consulted (:52): vested 2000000 >= amount
+  arg-sha: b9497e1bbbd9ce6667c9cc68ce647f31f099e3a4648c59cfefaa1c45c8fd7ce1
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-open-lower-at-start  expect=reject artifact=reject
+  why: raw lower 1000 (open) = start: elapsed 0, vested 0 (:52-57), the raw point is read, not point+1
+  arg-sha: 5592ff03dc3dee63ffdd405e5476975b16d896985fbbc932f5abb301c7069d9c
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-unsigned  expect=reject artifact=reject
+  why: requiredSigners lacks the beneficiary (:45)
+  arg-sha: 8983324db541c2be282cdc37b17229d15ad9a1d0128d7f127950720d3cda5047
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-wrong-signer  expect=reject artifact=reject
+  why: a signature by a key other than the beneficiary (:45)
+  arg-sha: 34c6937763a2730239c04a224781ed8c601b8ed7e205961e9944e80b45e8c5ee
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-beneficiary-among-signers  expect=accept artifact=accept
+  why: includes is membership (:45)
+  arg-sha: 0b4a76f73ee4c155f34530c7246cbb130ad81bc6664fd56ec585ae45f2810835
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-zero-amount  expect=reject artifact=reject
+  why: assert amount > 0 fails for amount 0 (:46)
+  arg-sha: f4e05832e019ab77273015c40e606108b5c069ae14fc233980c67d0e9ed68304
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-negative-amount  expect=reject artifact=reject
+  why: assert amount > 0 fails for amount -5 (:46)
+  arg-sha: b607898ef266e0409635ba072cbcffbd678094468ffb41d0ef6e7d8570a10abb
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-with-claimed-carry  expect=accept artifact=accept
+  why: claimed 1000000 already taken: amount 1000000 <= vested 2000000 - 1000000 (:61); continuation claimed 1000000+1000000 (:98)
+  arg-sha: 09226e20380d3bb26680a1db97278ae9944a4dcb3cccf020266f86cab7342fbf
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-exceeds-after-claimed  expect=reject artifact=reject
+  why: claimed 1500000: amount 600000 > vested 2000000 - 1500000 = 500000 (:61)
+  arg-sha: 61986a559fdcfc1d38fefdcc2499cedc4e32c439d82676ab719c2ebc3d533598
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-truncated-vested-boundary  expect=accept artifact=accept
+  why: total 4000001, raw lower 3001: vested = 4000001*2001/4000 truncates to 2001000 (:59); amount 2001000 is allowed (:61)
+  arg-sha: 0a9cdea1e4b6d153bf8cda53b466121611c57b39462449a062e1d48e35ff5b69
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-claim-one-above-truncated-vested  expect=reject artifact=reject
+  why: total 4000001, raw lower 3001: vested truncates to 2001000; amount 2001001 > vested (:59-61)
+  arg-sha: 82a25fc1ac1c93665079ff6a823d8c8a2e09683488a78b3bb59f549f5c46d04f
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-amount-exceeds-locked-no-continuation  expect=accept artifact=accept
+  why: datum total 6000000, raw lower 6000: vested = total; amount 5000000 <= 6000000 (:61) although the own input locks only 4000000: remaining is negative so no continuation is required (:75,81)
+  arg-sha: f7e792249cc2ef019abc5a22ec42cb9905758d90919113c5fbea44d6a4ac111c
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-claim-leaves-one-lovelace  expect=accept artifact=accept
+  why: amount 3999999 after end, remaining 1 > 0: the continuation must hold >= 1 lovelace with claimed 3999999 (:81-98)
+  arg-sha: 3f982e4f5ba0b2e658c7b4cf0aadf41b4d1f7a29b666eead96b019bb86dba714
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-missing  expect=reject artifact=reject
+  why: remaining 3000000 > 0 but no output at the own address: the Some destructure fails (:82)
+  arg-sha: fb8f01f07f11d9eab7c33373a53fa5b77932ac43692cd7b6e7f3196150735437
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-underfunded  expect=reject artifact=reject
+  why: continuation holds 2999999 < remaining 3000000 (:83)
+  arg-sha: 878845022ccaf2b5741bc1dc41d7db24933719585ace89c8c86422a6c4a61adc
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-continuation-overfunded  expect=accept artifact=accept
+  why: continuation holds 3000001 >= remaining (:83)
+  arg-sha: 358f77cd63df601b98a922d58eef1df5338ace779851cfb6ab4d2d23cdb656e4
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-claimed-not-advanced  expect=reject artifact=reject
+  why: continuation claimed stays 0, source needs claimed + amount = 1000000 (:98)
+  arg-sha: 0bb8df268892370acb98b9ad26c592b344624c060f7817ea9a3448df783efd77
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-claimed-overadvanced  expect=reject artifact=reject
+  why: continuation claimed 1000001 != 0 + 1000000 (:98)
+  arg-sha: 0eede46bb5c7f2f91bfad483e6404de985d69a2bae20594d63a0f30ea352c492
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-beneficiary-changed  expect=reject artifact=reject
+  why: continuation beneficiary differs (:94)
+  arg-sha: 0f58eacbb221cf37f974cccbf243259d7e3331955d2f68c252129236be99cc05
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-start-changed  expect=reject artifact=reject
+  why: continuation start differs (:95)
+  arg-sha: cf16740904246cf6acbb9cc44453c605c61e135764df56a1458c3442c60dbd77
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-end-changed  expect=reject artifact=reject
+  why: continuation end differs (:96)
+  arg-sha: e3f49ab06ab66cc65f25fd416d5ad124a060b7e7c154e67e88d734a1f5182cb3
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-total-changed  expect=reject artifact=reject
+  why: continuation total differs (:97)
+  arg-sha: 7f76da114e07c8d4032632f816a1bcfcf98c647cf79e13183be8ebff81ecd5ac
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-no-datum  expect=reject artifact=reject
+  why: the continuation output has no datum: the InlineDatum destructure fails (:85)
+  arg-sha: e7020de05ca86f86b898ce5af04a40bd7dfecf9879b7dfbd0040bcd8ca71e670
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-datum-hash  expect=reject artifact=reject
+  why: a datum hash is not an InlineDatum (:85)
+  arg-sha: 679d7f362d68bf3e3687e8efb9f30d310cd74cf09b782802573c453e3ee19ad6
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-two-own-outputs  expect=reject artifact=reject
+  why: two outputs at the own address: the filter length is 2 (:101)
+  arg-sha: 5526cf4dd955a0638cc2711cb05028b038d7b716357dfb5ff363ef6f145db3b0
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-second-own-output-without-datum  expect=reject artifact=reject
+  why: the first own-address output is well formed but a second own-address output exists: length 2 (:101)
+  arg-sha: 8c976d6e884e0ae90cb8eb1e15584fe71708ac2ea87f2e23ecba055822f3e314
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-continuation-other-stake-part  expect=reject artifact=reject
+  why: o.address == ownAddr compares the WHOLE address (:82): an output with the same payment credential but a stake part is not the own address, so the Some destructure fails
+  arg-sha: 416534689e74c33aded0bf6c96ee28381d063bee583f7d40e030267013111cc4
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-continuation-with-other-address-output  expect=accept artifact=accept
+  why: one own-address continuation plus unrelated outputs at other addresses: the filter length is 1 (:101)
+  arg-sha: e2de3f7edbed368f667ea14634906951768e09b6d037d28b82079d13dd472a46
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-continuation-after-other-stake-output  expect=accept artifact=accept
+  why: an earlier output at the same payment credential but another stake part is not the own address (:82,101); the exact own-address continuation is the only match
+  arg-sha: 338a4d1794b2a691c0b7a2904dde3375e921341d5c14bba0523b91859775184e
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-second-input-same-credential  expect=reject artifact=reject
+  why: a second input at the same payment credential: the filter length is 2 (:73)
+  arg-sha: c8fda4678433eaf2b696237b825876990d5174859293d17607edf92a3bb692bf
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-second-input-same-credential-other-stake  expect=reject artifact=reject
+  why: a second input with the same payment credential but another stake part counts: comparison is by PAYMENT credential (:68-73)
+  arg-sha: edc5a67291ccb19cce61cf049311f8a7d6a8916498a6f8499c6b0ba1d5f5bda8
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-second-input-wallet  expect=accept artifact=accept
+  why: a plain wallet input is another credential: the filter length is 1 (:73)
+  arg-sha: 28d58a9e5d2778b26e8992827e4da5ba9baf33afa38acdc6f43a4eefce90e7cd
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row acc-second-input-other-script  expect=accept artifact=accept
+  why: an input at another script credential does not count (:73)
+  arg-sha: fc64decf39313f4ee7df9fd0b05e09659bc8a86055c2eb722e03c0d3a08f8500
+  default=accept o1=accept OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-redeemer-endpoint-1  expect=reject artifact=reject
+  why: the state has one endpoint, claim = Constr 0 (offchain/vesting.ts header); Constr 1 names no endpoint
+  arg-sha: 084a81946f30de40336c67547abd2ae1622d0769aabdc850ac7fd701f2f89bd8
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-redeemer-bare-integer  expect=reject artifact=reject
+  why: a bare integer redeemer matches no endpoint (:42)
+  arg-sha: a4c4ea56700af8a69826f5bdfca203852daaf92733e5f6e5c5ff08a8aa2d6ef1
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_1000000))_failed:_expected_Constr,_got_non-tagged_data
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-redeemer-amount-missing  expect=reject artifact=reject
+  why: claim(amount) carries one integer field (:42); Constr 0 [] has no amount
+  arg-sha: 6a4362437c963b5ec88e010680800d6cdad01c6ad29edb216973ee5beff08842
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: the contract defines spend endpoints only (:32-104); a minting purpose has none
+  arg-sha: bae0f7fb29b80f7856577b5e78c6a755beb8bbb405065d0b03e7c939d80ec637
+  default=reject o1=reject OK
+  encode: claim redeemer Constr 0 [I amount] (index.pebble:42, offchain/vesting.ts claimRedeemer); datum Vesting Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39); def: state Vesting { beneficiary: PubKeyHash; start: int; end: int; total: int; claimed: int; } — datum record Constr 0 [B, I, I, I, I] (index.pebble:34-39); def: spend claim( amount: int ) — redeemer Constr 0 [I] (index.pebble:42)
+rows_tested=47 accepts_matched=15 rejects_matched=32
 
 RESULT: CLAIM-VERIFIED

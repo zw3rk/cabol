@@ -15,12 +15,17 @@
 / Karda surface (Wave 3a): PlutusV3.spending[Config; Action; htlc] with a
 / record datum codec, a tagged-sum redeemer codec and one K conditional over
 / the redeemer tag. The spending datum Config carries the committer and
-/ receiver payment-key hashes, the sha3_256 image and the POSIX millisecond
-/ timeout (HtlcValidator.scala:14-20); the redeemer Action is Timeout
+/ receiver payment-key hashes (typed `bytes: the source holds them as an
+/ unconstrained ByteString, HtlcValidator.scala:14-17), the sha3_256 image
+/ and the POSIX millisecond timeout (HtlcValidator.scala:14-20); the
+/ redeemer Action is Timeout
 / (Constr 0 []) or Reveal(preimage) (Constr 1 [B]) (HtlcValidator.scala:23-25).
 / Timeout lets the committer reclaim at or after the timeout
-/ (HtlcValidator.scala:57-60): tx.valid.from >= d.timeout plus the committer
-/ signature fold. Reveal lets the receiver claim before the timeout by
+/ (HtlcValidator.scala:57-60): (tx.valid.from >= d.timeout) or (d.timeout <= 0
+/ with an infinite lower bound, the source's finite(0) default) plus the
+/ committer signature fold. The infinite lower bound is detected by an extreme
+/ negative probe no ledger-reachable finite bound satisfies. Reveal lets the
+/ receiver claim before the timeout by
 / revealing a preimage whose sha3_256 digest equals the image
 / (HtlcValidator.scala:62-66): tx.valid.before < d.timeout, the receiver
 / signature fold, and PlutusV3.sha3[preimage] ~ d.image. The source's
@@ -37,30 +42,28 @@
 / ledger-built range (closed lower, exclusive upper); non-ledger open lower
 / and closed upper bounds differ by one tick and have no battery row.
 /
-/ Net acceptance relation: PARTIAL. 34-row original-shaped battery, 14
-/ original accepts, 20 original rejects, 31 MATCH, 3 disclosed DIFFs, 0
-/ wrong-accepts at default and -O1. The three disclosed DIFFs are all
-/ fail-closed: (1) timeout 0 with no lower bound is accepted by the source
-/ via finite(0) (HtlcValidator.scala:57) and rejected here (the fence over an
-/ infinite lower bound is false); (2) and (3) a committer or receiver key of
-/ 27 bytes that is read and signs: PubKeyHash decodes with no length check in
-/ the source (HtlcValidator.scala:14-17) and the artifact's 28-byte pkh
-/ field rejects it. Trailing-field datum and redeemer shapes have no battery
-/ row: the source's FromData decode is index-only (reasoned, no Scalus
-/ toolchain) while the codecs here are exact.
+/ Net acceptance relation: FAITHFUL. 34-row original-shaped battery, 14
+/ original accepts, 20 original rejects, 34 MATCH, 0 disclosed DIFFs, 0
+/ wrong-accepts at default and -O1. The committer and receiver datum fields
+/ are `bytes (not `pkh): PubKeyHash decodes with no length check in the
+/ source (HtlcValidator.scala:14-17), so 27-byte keys that are read and sign
+/ accept on both sides (rows timeout-27-byte-committer-signs,
+/ reveal-27-byte-receiver-signs). Trailing-field datum and redeemer shapes
+/ have no battery row: the source's FromData decode is index-only (reasoned,
+/ no Scalus toolchain) while the codecs here are exact.
 /
 / Matching off-wire datum shapes: tag-1 Constr 1 [B, B, B, I], bare I 42,
 / fewer-field Constr 0 [B, B, B] and field-kind Constr 0 [B, B, B, B] datums
 / all match the source (reject on both sides, the Config decode fails).
 imports:`PlutusV3;
-Config: PlutusV3.constr[0; `committer`receiver`image`timeout ! (`pkh;`pkh;`bytes;`int)];
+Config: PlutusV3.constr[0; `committer`receiver`image`timeout ! (`bytes;`bytes;`bytes;`int)];
 Action: PlutusV3.variant[`Timeout`Reveal ! (
           PlutusV3.constr[0; ()!()];
           PlutusV3.constr[1; `preimage ! `bytes])];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
 htlc: {[tx;d;r;own]
   $[r.tag ~ `Timeout;
-    (tx.valid.from >= d.timeout) & hasSig[tx;d.committer];
+    ((tx.valid.from >= d.timeout) | ((d.timeout <= 0) & ~(tx.valid.from >= -1000000000000000000000))) & hasSig[tx;d.committer];
     (tx.valid.before < d.timeout) & hasSig[tx;d.receiver]
       & (PlutusV3.sha3[r.preimage] ~ d.image)]};
 validator: PlutusV3.spending[Config; Action; htlc];

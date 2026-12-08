@@ -50,6 +50,11 @@ Codec symbols: `` `int `bool `bytes `asset `pkh `bytes28 `bytes32 `posix `data
 Plutus V3 `IntervalBound` fences, comparable only as `from >= d`, `from > d`,
 `before < d`, `before <= d`).
 
+Non-aborting output views (never fail on a missing datum or script):
+`tx.out.dkind` (0 none, 1 hash, 2 inline), `tx.out.dhb` (the datum hash, or
+empty bytes), `tx.out.rscript` (the reference-script hash, or empty bytes).
+The strict `tx.out.dh` still aborts on an output without a datum hash.
+
 ## Verbs and fusion
 
 Evaluation is K's: right to left. One documented deviation: the dyadic `&` and
@@ -66,6 +71,12 @@ comparisons. A leading `&` is the monad (indices of ones).
 | `{[x] ..}' v` | each | element map inside the fold |
 | `(+\ v) @ ci` | prefix sum at the unique index | one `EFold` |
 | `cidx: & mask` + `$[1 = #cidx; [ci: *cidx; ... col @ ci ...]; 0b]` | unique match | one `EFindUnique`, no index list |
+| `col @ i`, `tx.out.lovelace @ i`, `xs @ i` | element at 0-based position `i`; out of range or negative fails the script | one `EFindUnique` (index test) |
+| `col @ *& mask` | element at the least index of a (non-unique) mask; empty fails | fold + `EFindUnique` |
+| `col @ (& mask) @ k` | element at the k-th (0-based) one of a mask; missing fails | nested fold in `EFindUnique` |
+| `&/ {[e] ..}' xs`, `+/ {[e] ..}' xs`, `#& {[e] ..}' xs` | each over a decoded list/map (entries `e.k`, `e.v`) or raw Data list; the lambda closes over the surrounding names, also in each over ledger vectors | `EFold` over `UserList` |
+| `PlutusV3.valueOf[v; pol; tok]` | quantity in a raw Value map (absent = 0) | two `EMapLookup`s |
+| `PlutusV3.valueGeq[a; b]`, `valueEq[a; b]` | Plutus `geq` over the union of entries; order-insensitive equality | nested `EFold`s |
 | `Codec $ raw` | checked decode | `DecodeData` |
 | `d , (`f ! v)` | dictionary update | `EMakeRecord` |
 | `a ~ b` | deep match | `EqualsData` |

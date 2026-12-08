@@ -44,18 +44,11 @@ Lane uncertainties for the reviewer: Aiken constructor tags assumed declaration 
 
 ## karda
 
-- Redeemer dispatch (Buy vs WithdrawOrUpdate, ask.ak:41-94) untranslated: the locked policy ABI is [tx;datum] with no redeemer argument and no in-policy constructor dispatch (KRD-15 item 4); the per-decision-path artifact idiom is unavailable under the one-file interlock I-6.
-- Buy leg wholly untranslated: payout_outputs_offset (ask.ak:27), find_payout_outputs drop-N output selection (utils.ak:23-44), and check_payouts per-output matching — address equality, pure-ADA value, datum-tag/NoDatum envelope, quantity>=amount (utils.ak:198-280) — all need redeemer/output/value access absent from the locked surface (KRD-15 item 5); net effect is fail-closed on that leg (all non-owner-signed Buys reject).
-- datum_tag = InlineDatum(blake2b_256(serialise_data(out_ref))) (ask.ak:46-50) untranslatable: no hash/serialise builtins are sanctioned on the locked surface, and the spending output reference is consumed by the combinator, not exposed to the policy.
-- Fee-discount leg untranslated: constants.authorizers() are two hardcoded VerificationKeyHash literals (constants.ak:17-22); no sanctioned identity-literal spelling exists (KRD-12, KRD-15 item 1), so 'any authorizer signed' cannot be stated.
-- Marketplace-fee approximation payouts_sum*50/49/50 (ask.ak:76) and check_marketplace_payout's hardcoded marketplace address comparison (utils.ak:81-108; constants.ak:4-15) untranslated: arithmetic over an uncomputable sum, no address checked view, no script-hash literals.
-- Owner-signature guard applied unconditionally (no dispatch): preserves the WithdrawOrUpdate policy exactly (ask.ak:91-93) and strengthens the Buy leg with an owner veto the source lacks, while owner-signed unverified spends accept that the source rejects — net acceptance relation vs the source: neither weaker nor stronger (KRD-17).
-- Datum payouts list is declared in the datum module but unread by the policy: no element-wise traversal of a list of records exists on this surface (List<Payout>).
-- ListingDatumV1 datum module does not exist as a resolvable product at base commit; imported per the locked KRD-14 convention (as the fixture imports VestingDatumV1); creating it is library-layer work outside this one-file lane.
-- Lib-level constants marketplace_pct=20 and min_payout=1000000 (constants.ak:24-26) are unused by ask.ak and intentionally not translated (no invented policy).
-- Parse gate not run by this lane (L-4; the ask forbids builds/parsers/compilers); locked-surface forms are expected to be rejected by the pre-lock route (HARNESS.md baseline evidence) — A6 accepted-pending-route candidate for controller verification and wave integration re-parse.
-
-Lane uncertainties for the reviewer: Posture: kept the single expressible guard (WithdrawOrUpdate owner signature, KRD-17 rung a, CU-005 pilot precedent) rather than reject-all/no-export; a reviewer may prefer reject-all since the marketplace-dominant Buy leg is wholly untranslated, and the unconditional guard gives the owner a liveness veto over Buys the source does not have. ListingDatumV1 is my coinage following the sibling convention (VestingDatumV1, AuctionDatumV1); the module does not resolve at base commit, so the controller owns its constrType record (payouts: list of {address, amount_lovelace}; owner: PubKeyHash) or re-pins the name. Parse gate not run by this lane (L-4; the ask forbids builds/parsers) — expect A6 accepted-pending-route per HARNESS.md baseline evidence (route rejects even the locked fixture).
+- FAITHFUL spending validator. WithdrawOrUpdate (ask.ak:91-93) accepts when the datum owner is among the extra signatories. Buy (ask.ak:42-85) rebuilds the OutputReference tag with blake2b_256 (ask.ak:46-50), walks payout outputs from the redeemer offset (utils.ak:23-44, utils.ak:198-280), and on the fee arm checks the marketplace output (utils.ak:81-108, constants.ak:4-15) at fee = sum*50/49/50 (ask.ak:76). Authorizers are the two hashes at constants.ak:17-22.
+- The indexed payout walk is unrolled for two payouts. A longer payout list rejects. The 75-row battery's longest list is 2, so that bound is not row-tested.
+- Every payout address is decoded on both arms. marketplace_pct and min_payout (constants.ak:24-26) are unused by ask.ak and are not applied.
+- A datum Constr 5 [I] is not the Datum wire and matches the source reject (ask.ak:13-20).
+- 75-row battery: 22 original accepts, 53 original rejects, 75 MATCH, 0 disclosed DIFFs. Default and -O1 agree.
 
 ## pascard
 

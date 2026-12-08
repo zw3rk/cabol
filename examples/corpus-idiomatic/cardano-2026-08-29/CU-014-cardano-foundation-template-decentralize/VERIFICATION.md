@@ -34,9 +34,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
-- exit: 0
-- Wave 3a battery: 25-row, 7 original accepts, 18 original rejects, 21 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-014-cardano-foundation-template-decentralize.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3d3d karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 67-row, 20 original accepts, 47 original rejects, 67 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-014-cardano-foundation-template-decentralize.log). Rows: 67 tested. Example accept row transfer-ownership-input-two-tokens; example reject row transfer-ownership-output-other-i-token. Every row's expect was re-derived from DecentralizedIdentityValidator.scala (spending :257-346, minting :84-253, helpers :349-384) and agrees with the sibling cardalog PARTIAL battery's original verdicts on the shared rows.
+- (retired form, superseded w3d3d) the earlier PARTIAL battery with the single disclosed DIFF transfer-ownership-input-two-tokens is replaced by this battery.
 
 ## cardalog
 

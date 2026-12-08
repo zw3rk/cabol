@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-021-cardano-foundation-template-htlc-aiken.log
 unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
 oracle: {"blob_sha": "afd432fa42b9b01d26f6078507d25f4a024ee38a", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "htlc/onchain/aiken/validators/htlc.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca", "source_lines": {"htlc.ak": 43}}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 24 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 22 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 36 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 34 backend warnings [BE-UPLC-STRUCT-W]
 row guess-correct-preimage-pre-expiry-unsigned  expect=accept artifact=accept
   why: GUESS: sha2_256(answer) == secret, no other constraint; htlc.ak:29
   arg-sha: 5c60f568cbc6cd2574347e0fd9a4efb7993c4722d2810740965c4468556f4cb0
@@ -36,10 +36,10 @@ row guess-correct-preimage-datum-tag1  expect=accept artifact=accept
   arg-sha: 96e14f2a8856aa39273eb4ed7aad9b730881c886248919729f01588604087795
   default=accept o1=accept OK
   encode: Htlc GUESS{answer: ByteArray}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; parameters secret/expiration/owner, htlc.ak:17; datum Option<Data> ignored, htlc.ak:19; def: pub type Htlc { GUESS { answer: ByteArray } WITHDRAW } (htlc.ak:12-15); def: validator htlc(secret: ByteArray, expiration: Int, owner: VerificationKeyHash) (htlc.ak:17); datum Constr 1 [I, B]
-row guess-correct-preimage-no-datum  expect=accept artifact=reject
-  why: datum-less spend: the source ignores the datum and accepts a matching preimage (htlc.ak:19,29); the open-world spending combinator requires a present datum, so the artifact rejects -- disclosed DIFF, fail-closed
+row guess-correct-preimage-no-datum  expect=accept artifact=accept
+  why: datum-less spend: the source ignores its Option<Data> datum and accepts a matching preimage (htlc.ak:19,29); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH
   arg-sha: b2b9e5f3b76b142057e3281add09e2e6bb59e50b29fb5e7841eef7a4df97afd0
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Htlc GUESS{answer: ByteArray}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; parameters secret/expiration/owner, htlc.ak:17; datum Option<Data> ignored, htlc.ak:19; def: pub type Htlc { GUESS { answer: ByteArray } WITHDRAW } (htlc.ak:12-15); def: validator htlc(secret: ByteArray, expiration: Int, owner: VerificationKeyHash) (htlc.ak:17)
 row guess-WRONG-preimage-post-expiry-owner-signed  expect=reject artifact=reject
   why: GUESS arm selected: sha2_256('wrong guess') != secret; the WITHDRAW arm is not taken; htlc.ak:29
@@ -101,10 +101,10 @@ row withdraw-owner-post-expiry-datum-I42  expect=accept artifact=accept
   arg-sha: 994afce700c1abac6fb94205569ccd731e8f050e991b7b3769168247aacf9e77
   default=accept o1=accept OK
   encode: Htlc GUESS{answer: ByteArray}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; parameters secret/expiration/owner, htlc.ak:17; datum Option<Data> ignored, htlc.ak:19; def: pub type Htlc { GUESS { answer: ByteArray } WITHDRAW } (htlc.ak:12-15); def: validator htlc(secret: ByteArray, expiration: Int, owner: VerificationKeyHash) (htlc.ak:17); datum I 42
-row withdraw-owner-post-expiry-no-datum  expect=accept artifact=reject
-  why: datum-less spend: the source ignores the datum and accepts a valid WITHDRAW (htlc.ak:19,33-36); the artifact requires a present datum and rejects -- disclosed DIFF, fail-closed
+row withdraw-owner-post-expiry-no-datum  expect=accept artifact=accept
+  why: datum-less spend: the source ignores its Option<Data> datum and accepts a valid WITHDRAW (htlc.ak:19,33-36); the datum-unread spending form demands no datum, so the artifact accepts -- MATCH
   arg-sha: 9a971326f1cac74973bba084d732a030a0facba814f0b1fa911597e6e1942ad0
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Htlc GUESS{answer: ByteArray}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; parameters secret/expiration/owner, htlc.ak:17; datum Option<Data> ignored, htlc.ak:19; def: pub type Htlc { GUESS { answer: ByteArray } WITHDRAW } (htlc.ak:12-15); def: validator htlc(secret: ByteArray, expiration: Int, owner: VerificationKeyHash) (htlc.ak:17)
 row redeemer-I0-post-expiry-owner-signed  expect=reject artifact=reject
   why: redeemer I 0 is not an Htlc constructor: `when redeemer is` (htlc.ak:25) cannot match

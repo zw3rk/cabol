@@ -33,10 +33,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 165, column 5-line 165, column 33: unknown function `BankAccountsBalancePreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the refrozen Wave 3d-3 compiler
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 60-row, 14 original accepts, 46 original rejects, 60 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-081-cardano-ctf-aiken-challenges.log). Rows: 60 tested. Example accept row acc-deposit-existing-account; example reject row rej-three-account-inputs.
 
 ## cardalog
 

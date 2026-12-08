@@ -34,38 +34,36 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 
 ## karda
 
-- Wave 3a (open-world re-expression): `PlutusV3.spending[Vesting; `data; vesting]` with `Vesting: PlutusV3.constr[1441327542; `beneficiary`deadline ! (`pkh;`int)]` and the decision `(tx.sigs ? d.beneficiary) < #tx.sigs` together with `tx.valid.from >= d.deadline` (vesting.py:36-37). The v0.1.0 `PlutusV3.anyValidator` route no longer exists; this artifact replaces it.
-- Strict decode (FAM-2): the source's positional dataclass cast ignores the Constr tag and any extra fields (type_impls.py:596-611); the artifact decodes exactly the canonical Constr 1441327542 with two fields and rejects everything else (fail-closed DIFFs, never a wrong-accept on those shapes). The `data redeemer codec ignores the redeemer as the source does.
-- Interval corners: `tx.valid.from >= d.deadline` is the exact Plutus V3 fence comparison; the source's contains/compare walk (interval.py:32-83) differs on ledger-unreachable open lower bounds and the degenerate PosInf lower bound; those rows are disclosed DIFFs (one wrong-accept: open lower D-1 with an open bound, ledger-unreachable).
-- Net acceptance relation: 50-row original-shaped battery, 29 original accepts, 21 original rejects, 27 MATCH + 23 disclosed DIFFs at default and -O1. Claim: PARTIAL.
+- Wave 3d-3 continuation 2: `PlutusV3.spending[`data; `data; vesting]`. The datum is read as raw Data the way the source's positional dataclass cast reads it (vesting.py:5-8,35; type_impls.py:596-611): field 0 as bytes (the beneficiary) and field 1 as an integer (the deadline) via `PlutusV3.unConstrFields[d]` with `@ 0` / `@ 1`, no tag check and no arity check. The earlier strict `Constr 1441327542` decode (which made 23 rows fail-closed DIFFs) is retired: a datum with any Constr tag or extra fields is read like the source, and a datum that is not a Constr, has fewer than two fields or has the wrong field kinds fails the cast and rejects on both sides. The redeemer is never read (vesting.py:31); other purposes reject (vesting.py:33).
+- Decision (vesting.py:36-37): the beneficiary is among the signatories (`tx.sigs ? ben`) and the validity interval lies inside `make_from(deadline)` (vesting.py:15-20,28). The containment is read from the raw interval (`tx.validity`, interval.py:46-83): the +infinity upper side of `make_from` always contains the upper bound; a NegInf lower bound rejects; a PosInf lower bound is accepted (compare_extended gives 1); a Finite lower bound `t` is accepted if and only if `t >= deadline`, for a closed and for an open bound alike (the source compares the raw limits, and an equal limit with an open bound still counts as contained). So the open lower bound at `deadline - 1` rejects, as in the source (rows own:can-open-lower-D-minus-1, repo:reject-tag0-open-lower-before) and the PosInf lower bound accepts (rows own:can-posinf-lower, repo:accept-tag0-posinf-degenerate). The deadline field is decoded whatever the lower bound is, as `make_from(params.deadline)` does.
+- The artifact reads the datum from the ScriptInfo (inline, or by hash with the tx datums map); the source resolves it from the own input's output (prelude.py:77-90). The ledger fixes both to the same datum; a context where an own TxOutRef is absent from the inputs, or where the two datums disagree, is not battery-witnessed and not claimed. The beneficiary is not length-checked, as in the source.
+- Claim: FAITHFUL (50-row battery: 29 original accepts, 21 original rejects, 50 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc). Rows: 50 tested.
 
-Off-wire datum shape Constr 0 [B, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag0-ben-late, own:r38-tag0-posinf-lower, repo:accept-tag0-closed-at, repo:accept-tag0-open-lower-at, repo:reject-tag0-posinf-degenerate, repo:accept-tag0-cosigned, repo:accept-tag0-datum-hash.
+Off-wire datum shape Constr 0 [B, I] (tag-0): the source accepts it and the artifact accepts it (verdicts match); rows own:tag0-ben-late, own:r38-tag0-posinf-lower, repo:accept-tag0-closed-at, repo:accept-tag0-open-lower-at, repo:accept-tag0-posinf-degenerate, repo:accept-tag0-cosigned, repo:accept-tag0-datum-hash.
 
-Off-wire datum shape Constr 0 [B, I] (tag-0): rejected on both sides (verdicts match); rows own:r38-tag0-posinf-lower-stranger, repo:reject-tag0-closed-early, repo:accept-tag0-open-lower-before, repo:reject-tag0-neginf, repo:reject-tag0-stranger.
+Off-wire datum shape Constr 0 [B, I] (tag-0): rejected on both sides (verdicts match); rows own:r38-tag0-posinf-lower-stranger, repo:reject-tag0-closed-early, repo:reject-tag0-open-lower-before, repo:reject-tag0-neginf, repo:reject-tag0-stranger.
 
-Off-wire datum shape Constr 0 [B, I, B] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:r38-tag0-extra-bytes-field.
+Off-wire datum shape Constr 0 [B, I, B] (tag-0): the source accepts it and the artifact accepts it (verdicts match); rows own:r38-tag0-extra-bytes-field.
 
-Off-wire datum shape Constr 0 [B, I, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:r38-tag0-extra-field, repo:reject-tag0-extra-field.
+Off-wire datum shape Constr 0 [B, I, I] (tag-0): the source accepts it and the artifact accepts it (verdicts match); rows own:r38-tag0-extra-field, repo:accept-tag0-extra-field.
 
 Off-wire datum shape Constr 0 [B, I, I] (tag-0): rejected on both sides (verdicts match); rows own:r38-tag0-extra-field-stranger.
 
-Off-wire datum shape Constr 1 [B, I] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag1-ben-late, own:tag1-datum-by-hash, repo:extra-tag1-ben-late.
+Off-wire datum shape Constr 1 [B, I] (tag-1): the source accepts it and the artifact accepts it (verdicts match); rows own:tag1-ben-late, own:tag1-datum-by-hash, repo:extra-tag1-ben-late.
 
 Off-wire datum shape Constr 1 [B, I] (tag-1): rejected on both sides (verdicts match); rows own:tag1-ben-early, own:tag1-stranger.
 
-Off-wire datum shape Constr 1 [B, I, I] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag1-extra-field.
+Off-wire datum shape Constr 1 [B, I, I] (tag-1): the source accepts it and the artifact accepts it (verdicts match); rows own:tag1-extra-field.
 
-Off-wire datum shape Constr 2 [B, I] (tag-2): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag2-ben-late.
+Off-wire datum shape Constr 121 [B, I] (tag-121): the source accepts it and the artifact accepts it (verdicts match); rows own:tag121-ben-late, repo:extra-tag121-ben-late.
 
-Off-wire datum shape Constr 121 [B, I] (tag-121): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag121-ben-late, repo:extra-tag121-ben-late.
-
-Off-wire datum shape Constr 1441327541 [B, I] (tag-1441327541): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag-can-minus-1-ben-late, repo:extra-tagcanonminus1-ben-late.
+Off-wire datum shape Constr 1441327541 [B, I] (tag-1441327541): the source accepts it and the artifact accepts it (verdicts match); rows own:tag-can-minus-1-ben-late, repo:extra-tagcanonminus1-ben-late.
 
 Off-wire datum shape Constr 1441327542 [B] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-one-field-ben.
 
 Off-wire datum shape Constr 1441327542 [B, B] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-deadline-bytes-ben.
 
-Off-wire datum shape Constr 1441327542 [B, I, I] (tag-1441327542): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:can-extra-field, repo:reject-canonical-extra-field.
+Off-wire datum shape Constr 1441327542 [B, I, I] (tag-1441327542): the source accepts it and the artifact accepts it (verdicts match); rows own:can-extra-field, repo:accept-canonical-extra-field.
 
 Off-wire datum shape Constr 1441327542 [B, I, I] (tag-1441327542): rejected on both sides (verdicts match); rows own:r38-can-extra-field-early.
 
@@ -73,7 +71,9 @@ Off-wire datum shape Constr 1441327542 [I, B] (tag-1441327542): rejected on both
 
 Off-wire datum shape Constr 1441327542 [I, I] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-ben-int.
 
-- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+Off-wire datum shape Constr 2 [B, I] (tag-2): the source accepts it and the artifact accepts it (verdicts match); rows own:tag2-ben-late.
+
+Off-wire datum shape List []: rejected on both sides (verdicts match); rows own:datum-list.
 
 ## pascard
 

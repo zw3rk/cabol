@@ -63,17 +63,12 @@ Lane uncertainties for the reviewer: Lane law: no parser/build run (controller v
 
 ## karda
 
-- Redeemer dispatch (swap 0 / deposit 1 / withdraw 2, source 13-15, 107-130 incl. "Invalid redeemer") inexpressible — no redeemer reaches the locked policy (KRD-15(4),(6)); legs kept as contract comments.
-- tx mint view new_minted_lp (source 74) inexpressible (KRD-15(6)); kept as contract.
-- Input/output/value traversal, pool-output inline-datum (82-88) and NoScriptHash (99-100) checks, and the datum-continuity asserts (98-105) inexpressible (KRD-15(5)); kept as contract.
-- check_swap/get_diff constant-product fee formula (source 29-48, 122-128) needs scalar * and -, unattested on this surface (corpus code record: comparisons, scalar + at CU-039:9, +/ &/ reductions), and its operands are unreachable from [tx;datum]; kept as contract, not approximated.
-- Posture fail-closed: poolLogic returns 0b, admits no spend — strictly stronger than the source, which admits invariant-satisfying swap/deposit/withdraw spends; purpose preserved (KRD-17 rung b).
-- Datum rendered as named constrType record PoolDatum (module PoolDatumV1) instead of the source's anonymous 6-tuple; byte-string/nested-record field spellings unattested (only PubKeyHash/POSIXTime attested) — owned by the module record (CU-019/CU-103/CU-144 convention), declared for datum-shape fidelity only.
-- Source admits datum-hash-attached inputs via resolve_datum_unsafe (prelude.py:81-83); the locked combinator's required-Just decode nuance is boundary-owned — recorded.
-- No require guard is stated: the source has no signer or validity leg, and every conjunct is inexpressible — a surrogate condition would state a rule the source does not make.
-
-Lane uncertainties for the reviewer: Provenance verified: shasum -a 256 on the local source returned 8fa5826a…41c7, matching the ask. Parser check NOT run — forbidden by the ask (no parsers/compilers) and the route rejects the locked surface at the base commit (style-guide verification note); controller verifies at the wave gate. opshin's exact on-chain CBOR encoding of the bare 6-tuple datum (TupleType, type_impls.py:1042) vs my named constrType record is not claimed — shape fidelity disclosed only. Whether the locked adapter's required-Just decode covers the datum-hash-plus-tx.datums resolution the source's resolve_datum_unsafe admits (prelude.py:81-83) is adapter-owned; recorded as nuance, not asserted. The CU-103 sibling artifact (same repo/wave) appeared mid-ask from a parallel lane; I matched its conventions, both reviews pending.
-
+- Wave 3d-3 continuation 2: `PlutusV3.spending[`data; `int; pool]`. The datum is the source's `Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int]` (pool_validator.py:68-69), a bare six-item list on the wire, read as raw Data by position with the lp token as bytes and the two counters as integers (the unpack at :70-72). The redeemer is the source's int (Swap 0, Deposit 1, Withdraw 2, :13-15); any other value rejects (:129-130, rows rej-redeemer-three, rej-redeemer-negative), as does any purpose other than spending (row rej-minting-purpose).
+- Shared prefix (:59-105): the spent input carries exactly one pool NFT (rows rej-input-lacks-nft, rej-input-nft-quantity-two); the own output carries an inline datum (rows rej-output-no-datum, rej-output-datum-hash) and no reference script (row rej-output-reference-script, `tx.out.rscript`); its datum keeps token_a, token_b, pool_nft, lp_token and swap_fee (Data equality, rows rej-output-datum-token-a-changed through rej-swap-fee-datum-changed); the token_a and token_b amounts of the own input and output must exist (rows rej-input-lacks-token-a, rej-output-lacks-token-b). `new_minted_lp` is the lenient mint lookup under lp_token and the NFT name (`PlutusV3.valueOf` over `tx.mintdata`, rows rej-deposit-mint-under-foreign-policy, rej-deposit-mint-other-name).
+- Deposit (:107-112) and Withdraw (:113-118): minted_lp plus new_minted_lp equals the output minted_lp, new_minted_lp is positive (Deposit) or negative (Withdraw), and out_minted_lp squared is at most out_a times out_b (exact bound rows acc-deposit-exact-bound, acc-withdraw-exact-bound). Swap (:119-128): minted_lp is unchanged, new_minted_lp is 0 and `check_swap` holds with `get_diff` clamped at 0 (boundary rows acc-swap-fee-zero-boundary, rej-swap-fee-zero-datum-high-bound).
+- Own-output scan (find_own_output, :51-56): a per-output code over `tx.out.val` (a closed-over lambda doing the raw Value-map lookups `v @ policy` and `@ name`) is 1 for quantity 1, 0 for a present entry of any other quantity and 2 for a missing policy or name (the source's KeyError, :18-19). The own output is the first output with a code above 0 (the first-match index `col @ *& mask`) and its code must be 1. An earlier output without the NFT policy or name rejects (rows rej-earlier-output-lacks-nft-policy, rej-earlier-output-lacks-nft-name), an earlier present zero-quantity entry is scanned past (row acc-swap-continuing-output-after-other-nft-outputs), the first of two NFT outputs is the own output (rows acc-two-nft-outputs-first-is-own, rej-two-nft-outputs-first-bad) and an output after it is never scanned (row acc-later-output-without-nft-not-scanned).
+- The datum is read from the ScriptInfo; the source resolves it from the own input (`resolve_datum_unsafe`); the ledger fixes both to the same datum. Not battery-witnessed and not claimed: a datum list with more than six items (whether the source's unpack rejects it depends on the compiler's trace setting).
+- Claim: FAITHFUL (50-row battery: 15 original accepts, 35 original rejects, 50 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc). Rows: 50 tested. The earlier RECORDED-GAP form (a refusal on a locked-surface `PoolOutputCarriesOneNft` helper) is retired.
 
 ## cardalog
 
@@ -135,9 +130,3 @@ posture: concrete first-order instances, per-language spellings above.
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
 - Re-verified on the locked compiler (agent verify_CU-110.py, fails=0): int-redeemer read + int_mul unspellable; swap/deposit/withdraw source-ACCEPTs disclosed.
-## karda r34 battery (CU-110)
-
-- RECORDED GAP (lane 90 r31): REJECTED valid Swaps/Deposits/Withdrawals the source ACCEPTS (pool_validator.py); converted to a located
-  KARD-E2905 refusal (`PoolOutputCarriesOneNft`), no artifact ships. Gap proof:
-  r34-batteries/CU-110-opshin-example-pool-validator.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r34-batteries/CU-110-opshin-example-pool-validator.log (CLAIM-VERIFIED).

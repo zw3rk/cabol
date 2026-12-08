@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-006-cardano-foundation-template-auction-scal.log
 unit: CU-006-cardano-foundation-template-auction-scal  corpus-row: CC-0006
 oracle: {"blob_sha": "b079f78ab25e857ee71e0b60283f20a576c376c5", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Bid/End and mint Start/burn over Datum; Auction.scala:107-466; Wave 3a open-world re-expression, original-shaped ScriptContext rows", "path": "auction/fullstack/scalus/Auction.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 773 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1409 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 1300 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 2351 backend warnings [BE-UPLC-STRUCT-W]
 row bid-first-valid  expect=accept artifact=accept
   why: first bid: indexed own input, continuing output at the stake-less script address with the reflected datum, NFT, lovelace >= amount, no refund; Auction.scala:163-255
   arg-sha: 0cef7ce6cd22a8919614fc741b2b53927a776f7ca30f2faeb8d7a2a9841fc22e
@@ -21,10 +21,10 @@ row bid-outputs-reordered  expect=accept artifact=accept
   arg-sha: 5e5145f00f5e071dbaada6cdb410b75377a3c2e574d4dbb7907a61bc26c359f1
   default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row bid-datum-absent-from-script-info  expect=accept artifact=reject
+row bid-datum-absent-from-script-info  expect=accept artifact=accept
   why: the spend datum parameter is unused (@unused datum); the auction datum is read from the resolved input; Auction.scala:109,122-129
   arg-sha: 901d5ca0a5b86347d9ec2859b76188577d22ca83f46d7c64d9c211d572fb2d37
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
 row bid-more-lovelace-than-bid  expect=accept artifact=accept
   why: continuing output holds more lovelace than the bid (>= amount); Auction.scala:231-233
@@ -181,20 +181,20 @@ row bid-input-at-key-address  expect=reject artifact=reject
   arg-sha: d148e82911f018e9de9b5e39411218677c14ef834467f14b060493e9fb63ec6c
   default=reject o1=reject OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row bid-two-script-outputs  expect=accept artifact=reject
+row bid-two-script-outputs  expect=accept artifact=accept
   why: a second output at the script address: the source reads only outputs.at(outputIdx), so the indexed one decides; Auction.scala:199-205
   arg-sha: 48217af58bf6c38bc425e547d57a8a96b9f8db914ef91044d77b0d39102e1e83
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row bid-two-own-script-inputs  expect=accept artifact=reject
+row bid-two-own-script-inputs  expect=accept artifact=accept
   why: a second UTxO at the same script is spent: Bid only checks the input at inputIdx against txOutRef; Auction.scala:119-120
   arg-sha: 2aa7f801cd39417e91c29b51b3f67c2a590da28b6517c047b9c966da5702726c
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row bid-two-matching-refund-outputs  expect=accept artifact=reject
+row bid-two-matching-refund-outputs  expect=accept artifact=accept
   why: two outputs equal to the refund: only outputs.at(refundOutputIdx) is read; Auction.scala:244-252
   arg-sha: e42f2c0e11a5a3a3ab8538deac109dc49c1bf752abc06e345e6fdb86ca54c887
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
 row start-action-in-spend  expect=reject artifact=reject
   why: Action.Start in a spend: 'Start action is only valid for minting'; Auction.scala:159-160
@@ -271,40 +271,40 @@ row end-nobid-two-auction-nfts-spent  expect=reject artifact=reject
   arg-sha: a0a2e5d5a9068facc7c0580763d77f51e82512d2a114e44fede1222a528c4578
   default=reject o1=reject OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-nobid-extra-script-input-without-nft  expect=accept artifact=reject
+row end-nobid-extra-script-input-without-nft  expect=accept artifact=accept
   why: a dust UTxO at the same script without tokens is also spent: totalAuctionNftsSpent stays 1; Auction.scala:276-284
   arg-sha: 428a17f9bbdb9312c9688e933fe54c211916fad7ca02b5eec132775b12ad4437
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-nobid-seller-output-bundles-tokens  expect=reject artifact=accept
+row end-nobid-seller-output-bundles-tokens  expect=reject artifact=reject
   why: no bids: the seller output holds a second token of the auction policy: tokens(scriptHash) sum 2 != 1 (no bundling); Auction.scala:356-361
   arg-sha: 526862d5600d8aa57c5939ffcce302438f09f936febf9a2c87dc6d9a887e8c98
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-nobid-input-bundles-tokens  expect=reject artifact=accept
+row end-nobid-input-bundles-tokens  expect=reject artifact=reject
   why: the spent input holds a second token of the auction policy: totalAuctionNftsSpent sums every token, 2 != 1; Auction.scala:276-284
   arg-sha: b4d3c1987571fbd35a60606bea6d1ee2cad6f32979b1b0548064e2503242b71a
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-nobid-datum-absent-from-script-info  expect=accept artifact=reject
+row end-nobid-datum-absent-from-script-info  expect=accept artifact=accept
   why: the spend datum parameter is unused; the datum is read from the resolved input; Auction.scala:109,147-155
   arg-sha: 2b2a5b364507f5721804c2b9234b87c7a732c93847f4e945d5beabbf4f95fc26
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-win-settles  expect=accept artifact=reject
+row end-win-settles  expect=accept artifact=accept
   why: winner settlement: item to the winner, seller paid >= highestBid with its output tagged by the script hash; no signature needed; Auction.scala:286-340
   arg-sha: 52ff750191b797bef4a44c8257e828ef6ae058f632aa43ebd51e77b84ade3a05
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-win-seller-overpaid  expect=accept artifact=reject
+row end-win-seller-overpaid  expect=accept artifact=accept
   why: seller output pays more than highestBid; Auction.scala:323-326
   arg-sha: 369c77544569477ae1ef50fa86359332440573c6fdf73e009b56ebdcb1ad7320
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row end-win-outputs-reordered  expect=accept artifact=reject
+row end-win-outputs-reordered  expect=accept artifact=accept
   why: seller output before the winner output; indices follow; Auction.scala:299,318
   arg-sha: 405d01de32843d0d537c139d22a9b2998d579e0cd72cb07323bb121fd49fab18
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
 row end-win-seller-underpaid  expect=reject artifact=reject
   why: seller output pays 4999999 < highestBid; Auction.scala:323-326
@@ -361,10 +361,10 @@ row end-win-two-auction-nfts-spent  expect=reject artifact=reject
   arg-sha: 44dff9a25ee820fc144b6aa96ebdea92ec9a172a7a41509f25fb7565edcab020
   default=reject o1=reject OK
   encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
-row start-mint-valid  expect=accept artifact=reject
+row start-mint-valid  expect=accept artifact=accept
   why: Start: one-shot input spent, seller signed, one token minted, entirely before the end, positive start bid, one script output with the NFT and the initial datum; Auction.scala:383-455
   arg-sha: eda60d60ab48e465235deb602d8fb4bf953596eda3ff02bbcb6d00c99786c19e
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
 row start-mint-seller-unsigned  expect=reject artifact=reject
   why: Start: seller must sign; Auction.scala:399-402
@@ -376,16 +376,136 @@ row start-mint-without-one-shot  expect=reject artifact=reject
   arg-sha: 7a4f9a41c5d041e106ff09767d0c5143513236778074ca752ddf7a621be9e7e2
   default=reject o1=reject OK
   encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
-row burn-mint-negative  expect=accept artifact=reject
+row burn-mint-negative  expect=accept artifact=accept
   why: a non-Start redeemer under the mint purpose is a burn: all amounts negative pass; Auction.scala:379-381,457-466
   arg-sha: 9e0d41f02904cd7fcf373d4a022c86b7e074a5e3363fdac9a7cb56f2784d008a
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
 row burn-mint-positive  expect=reject artifact=reject
   why: a non-Start redeemer under the mint purpose with a positive amount is not a burn; Auction.scala:462-466
   arg-sha: fd44355c0bc85888678dbe28fe305e3496fd2ddbcb866cab6db46f0b0ad447f0
   default=reject o1=reject OK
   encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
-rows_tested=76 accepts_matched=18 rejects_matched=58
+row bid-input-index-negative  expect=reject artifact=reject
+  why: negative inputIdx: txInfo.inputs.at fails; Auction.scala:119
+  arg-sha: 872cc6a78db86e25f22eccaf76d1e25902f386b4e30bc8f181dc856a059bfff4
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row bid-output-index-out-of-range  expect=reject artifact=reject
+  why: outputIdx beyond txInfo.outputs: at() fails; Auction.scala:199
+  arg-sha: 151bda40baa3475df54c01e2ec6cf63a0b9dfe74c152199f27a3e4bfd1198d69
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row bid-refund-index-out-of-range  expect=reject artifact=reject
+  why: previous bidder exists and refundOutputIdx is beyond txInfo.outputs: at() fails; Auction.scala:244
+  arg-sha: 888742cdb4c217656e254df5a74d359f93c4ccfd54efb3d49a26cb9efe6c542a
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row bid-output-index-negative  expect=reject artifact=reject
+  why: negative outputIdx: txInfo.outputs.at fails; Auction.scala:199
+  arg-sha: 89a94c4fd68e30184042df5580ea007ff930e693fa9ea59266bdce6956d5a648
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-nobid-winner-index-ignored  expect=accept artifact=accept
+  why: no bids: winnerOutputIdx is not read (only the seller output is); Auction.scala:342-365
+  arg-sha: 16e7da4364727077a3597928efc14fd6f550e622489019e2c9153f9b6011ea0e
+  default=accept o1=accept OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-nobid-input-index-negative  expect=reject artifact=reject
+  why: no bids: negative inputIdx: txInfo.inputs.at fails; Auction.scala:144
+  arg-sha: ff399dd419b75be36af1586e64f699c66fa3a5e50f754b8963762129f5a1c501
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-nobid-seller-output-other-token-name  expect=reject artifact=reject
+  why: no bids: the seller output holds exactly one token of the policy but under another name: quantityOf(scriptHash, itemId) != 1; Auction.scala:362-365
+  arg-sha: c619971fdb61e4cd5c5e0d73f428ddb12fff39b8244e21c6cc4a6764ca839c64
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-win-winner-index-out-of-range  expect=reject artifact=reject
+  why: winnerOutputIdx beyond txInfo.outputs: at() fails; Auction.scala:299
+  arg-sha: 968ff7e8d011cf98bfce29bf9d833a419556540419cbf98f5e2f618e01c4b9a9
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-win-seller-index-out-of-range  expect=reject artifact=reject
+  why: sellerOutputIdx beyond txInfo.outputs: at() fails; Auction.scala:318
+  arg-sha: 87ce92f754725fb3ecb88bbf60ec52d194ec9e0a51b853129e812d2b1e8e0c97
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-win-winner-output-other-token-name  expect=reject artifact=reject
+  why: winner output holds exactly one token of the policy but under another name: quantityOf(scriptHash, itemId) != 1; Auction.scala:312-315
+  arg-sha: a7944103945bd3376782140a22527a4a7a8f472d1c5f147d8e62dd183835de26
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row end-win-seller-output-datum-bare-int  expect=reject artifact=reject
+  why: seller output datum is an inline Int, not the script hash; Auction.scala:337-340
+  arg-sha: 0c06b567eaee08d9a622299f9c0c4a813c2cc6baeeb248bf49aaae63658ca9ed
+  default=reject o1=reject OK
+  encode: Datum(seller, highestBidder: Option, highestBid, auctionEndTime, itemId) = Constr 0 [B, Constr, I, I, B], Auction.scala:34-41; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: enum Action derives Data.FromData, Data.ToData: case Start( itemId, seller, startingBid, auctionEndTime ) case Bid( amount, bidder, inputIdx, outputIdx, refundOutputIdx ) case End( inputIdx, sellerOutputIdx, winnerOutputIdx ) (Auction.scala:57-93)
+row start-mint-two-token-names  expect=reject artifact=reject
+  why: two token names minted under the policy: mintedTokens.size != 1; Auction.scala:404-408
+  arg-sha: ce7203aadb1e97a8dee2922a4d23f08004ce4249a38d95da65e137fc36b5b897
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-other-token-name  expect=reject artifact=reject
+  why: the single minted token is not named itemId: mintedTokenName != itemId; Auction.scala:409-412
+  arg-sha: 33c3380b9afa608b861c1f81bda8ba79a56953338cd9be0d2a425baaba896e8f
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-quantity-two  expect=reject artifact=reject
+  why: the minted quantity is 2, not exactly 1; Auction.scala:409-412
+  arg-sha: 9f4182063427d1865ff63dd41eb5c533efbfd2d9cd1941c73e988a9a640307b5
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-late-upper  expect=reject artifact=reject
+  why: the validity range is not entirely before auctionEndTime; Auction.scala:414-418
+  arg-sha: 824ebf9cf62f1a7f3ede3dd9b4276364c349d002c6a7c35d386501463b8754dd
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-zero-starting-bid  expect=reject artifact=reject
+  why: startingBid must be positive; Auction.scala:420-423
+  arg-sha: 31b1d8c22a2f574fca60ae7bf273c46c4f673f30ae854b2ef54d57f3907d3580
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-output-without-nft  expect=reject artifact=reject
+  why: the auction output does not hold the minted NFT; Auction.scala:434-437
+  arg-sha: 8ac2d12ea7915023f00434605ed2129c726de8f44df2fde91305654b783010e5
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-output-with-bidder  expect=reject artifact=reject
+  why: the auction output datum already names a bidder: not the initial datum; Auction.scala:440-455
+  arg-sha: 31a252b3fc80d6529f6f82853c8b0cfd65fadf32e9d4f7d2224fa93a0b819343
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-output-datum-wrong-end  expect=reject artifact=reject
+  why: the auction output datum carries another auctionEndTime than the redeemer; Auction.scala:440-455
+  arg-sha: 8ec45e945d4c75047d07bba530aae344bb7626d4320cc2498096899edd939dd2
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-output-no-inline-datum  expect=reject artifact=reject
+  why: the auction output has no inline datum; Auction.scala:451-455
+  arg-sha: 54c97120dd0312a9ac58467fdff330f9e8f72bc814c51847bfe402e19835a30a
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-extra-staked-script-output  expect=accept artifact=accept
+  why: an extra output at the script address WITH a stake credential is not in the exact-address filter, so the auction output is unique; Auction.scala:424-433
+  arg-sha: f61d46e52f7c9c55fc1ae194f844247bd20e221b7dc5f88618646a8f9066f329
+  default=accept o1=accept OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row start-mint-two-script-outputs  expect=reject artifact=reject
+  why: two outputs at the exact script address: not exactly one; Auction.scala:424-433
+  arg-sha: 8dd6e2bf17716585b3c10ad5270fb5b038eb0f8eeb6a134e4a5e3aa74fe551e4
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row burn-mint-two-names-negative  expect=accept artifact=accept
+  why: burn: every amount of the policy is negative, over two token names; Auction.scala:457-466
+  arg-sha: 0a3b3fdf1d49ae9b16cc8292bffb873efcb766153e5f0238ca10947a36097e5a
+  default=accept o1=accept OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+row burn-mint-mixed-signs  expect=reject artifact=reject
+  why: burn redeemer with one negative and one positive amount under the policy: forall fails; Auction.scala:462-466
+  arg-sha: cedc3cdbc24714c60300271edf91181fada2eb3478e5004cb6dc8217029f9af7
+  default=reject o1=reject OK
+  encode: Action.Start( itemId, seller, startingBid, auctionEndTime ) = Constr 0 [B, B, I, I] and the initial Datum, Auction.scala:34-41,57-63,367-455; def: case class Datum( seller: PubKeyHash, highestBidder: Option[PubKeyHash], highestBid: BigInt, auctionEndTime: PosixTime, itemId: ByteString ) (Auction.scala:34-41); def: case Start( itemId: ByteString, seller: PubKeyHash, startingBid: BigInt, auctionEndTime: PosixTime ) (Auction.scala:58-63); def: inline override def mint( oneShotData: Data, redeemer: Data, policyId: PolicyId, txInfo: TxInfo ) (Auction.scala:367-372)
+rows_tested=100 accepts_matched=21 rejects_matched=79
 
 RESULT: CLAIM-VERIFIED

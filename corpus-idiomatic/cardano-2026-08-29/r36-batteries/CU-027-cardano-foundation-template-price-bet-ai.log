@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-027-cardano-foundation-template-price-bet-ai.log
 unit: CU-027-cardano-foundation-template-price-bet-ai  corpus-row: CC-0027
 oracle: {"blob_sha": "bffb8523287ec1fa17ec305aa52d244b9b0cbff0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "pricebet/onchain/aiken/validators/bet.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 343 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 725 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 563 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1215 backend warnings [BE-UPLC-STRUCT-W]
 row join-valid  expect=accept artifact=accept
   why: no player yet, one continuation at the input address with an inline datum naming the signing player, unchanged fields, pot >= 2 * bet_amount, closed upper bound 2000 <= deadline; ak:53-86
   arg-sha: 0cccc06909d0facf6f14bedfdfabb3bb753b34b1a81d5c54357b6b54e86d930a
@@ -41,10 +41,10 @@ row join-valid-open-upper-eq-deadline  expect=accept artifact=accept
   arg-sha: d087feb9362eca4c3800dec3ecd9b9fe5cace92ed03de14dd98bea9822fe7e4a
   default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-row join-open-upper-deadline-plus-1  expect=reject artifact=accept
+row join-open-upper-deadline-plus-1  expect=reject artifact=reject
   why: open upper bound 5001: the raw value 5001 exceeds the deadline; ak:78-82
   arg-sha: 0796b08f785a8e31e3701f6adb5f666e0637d5d3d98c10eae21d8b8797fbdb24
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
 row join-upper-after-deadline  expect=reject artifact=reject
   why: closed upper bound 5001 past the deadline; ak:78-82
@@ -56,10 +56,10 @@ row join-upper-infinite  expect=reject artifact=reject
   arg-sha: e3f3d21c5f8bb33065368ef3c2ef881af27da5ae86c20a5fbfc0adfda02b416e
   default=reject o1=reject OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-row join-two-own-inputs  expect=accept artifact=reject
+row join-two-own-inputs  expect=accept artifact=accept
   why: a second input at the same script: the source finds its input by out ref and filters outputs by that address only; ak:55-61
   arg-sha: 09ef4285278aa21674046349b3c1413ec02a4add93c6df2a68f976ab098b85be
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
 row join-player-already-set  expect=reject artifact=reject
   why: input datum already has a player: expect datum.player == None; ak:54
@@ -166,10 +166,10 @@ row timeout-valid-open-lower-above-deadline  expect=accept artifact=accept
   arg-sha: 67e0be46dc4a58a04592b5d5dd06a0bf39e9ae7d61baf3a67016eaaee3cca6da
   default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-row timeout-open-lower-at-deadline  expect=reject artifact=accept
+row timeout-open-lower-at-deadline  expect=reject artifact=reject
   why: open lower bound 5000: the raw value 5000 is not > deadline; ak:144-148
   arg-sha: 40504dddaf2b628e4bcdeb37d14f0abc3afb83d1a17b866069dbf19b7dac9c09
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
 row timeout-lower-eq-deadline  expect=reject artifact=reject
   why: closed lower bound equal to the deadline; ak:144-148
@@ -226,20 +226,25 @@ row timeout-payout-pot-with-tokens  expect=accept artifact=accept
   arg-sha: eff86884dea4c89eeac7fd669a8de8c3cc317f132cf61ec5f09938011628cb61
   default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-row timeout-two-own-inputs  expect=accept artifact=reject
+row timeout-two-own-inputs  expect=accept artifact=accept
   why: a second input at the same script: the pot is the input found by out ref; ak:152-153
   arg-sha: c5cb507ebaa7e0b854af81c1500b9ac87168561a437b6305b11aab54aee6f843
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-row win-valid  expect=accept artifact=reject
+row win-valid  expect=accept artifact=accept
   why: player signs, oracle reference input at the oracle script with price 5 >= target 3, oracle unexpired at the upper bound, player paid the pot, upper bound within the deadline; ak:91-141
   arg-sha: 29317380721710e47b2cdec0b775a1cd9816ccc4dd2a54b24daa154b34d4dd7f
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-row win-valid-price-eq-target  expect=accept artifact=reject
+row win-valid-price-eq-target  expect=accept artifact=accept
   why: price 3 equals the target: price >= target; ak:130
   arg-sha: 87043ff881d77fed512c7050928f1d465eb04a61d4bb5b8ba2f6e0bc00c63f34
-  default=reject o1=reject OK
+  default=accept o1=accept OK
+  encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
+row win-valid-two-oracle-reference-inputs  expect=accept artifact=accept
+  why: two reference inputs at the oracle script: list.find takes the FIRST match (the genuine one at 4444..#7, price 5), a later second oracle input with price 1 is never read; price_bet.ak:96-107
+  arg-sha: d6128bbd16cdcd09ef7dbb3383176ac82a5ea2fac9e1fb1c76ba5076d459cc90
+  default=accept o1=accept OK
   encode: PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
 row win-price-below-target  expect=reject artifact=reject
   why: price 2 below the target 3; ak:130
@@ -313,6 +318,6 @@ row minting-purpose  expect=reject artifact=reject
   arg-sha: a5771d5617be69ac12ccd400aadedd023f039a7b2f393594f808ed37b7810dac
   default=reject o1=reject OK
   encode: this row uses a minting ScriptInfo (spend-only validator); PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)
-rows_tested=61 accepts_matched=18 rejects_matched=43
+rows_tested=62 accepts_matched=19 rejects_matched=43
 
 RESULT: CLAIM-VERIFIED

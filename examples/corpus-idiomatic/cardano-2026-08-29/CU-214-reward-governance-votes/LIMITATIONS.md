@@ -53,17 +53,11 @@ Lane uncertainties for the reviewer: Reviewer-token is 'queued' per CBL-30(1); c
 
 ## karda
 
-- rewardVote's entire policy - tx.votes voter->govActionId vote presence (index.pebble:14-15) - inexpressible: no votes view on the locked TxInfo (KRD-15(6)); keyed lookup is dossier algebra (KRD-13)
-- recoverExpired's exactly-one-output count (index.pebble:22) and outputs[0].address.payment.hash() === ownerPkh (index.pebble:23) inexpressible: no output enumeration, indexed access, or address/payment-credential views (KRD-15(5)-(6))
-- Redeemer dispatch (rewardVote=Constr 0 / recoverExpired=Constr 1) has no carrier (KRD-15(4)); one redeemer-blind body serves both entries (CU-212 convention)
-- Datum-less recovery spending unattested (KRD-15(3)); the required-Just record decode is stronger than the source's datum-agnostic recovery arm (CU-212 precedent, disclosed)
-- Validator params govActionId/expiry/ownerPkh relocated into the datum record (KRD-19(3)) - instance/trust-model change; drivers' bare-Voter funding datums (rewardVote.ts:40) no longer decode, so the artifact rejects the drivers' own txs on datum shape
-- Posture KRD-17(b) fail-closed: 0b rejects every spend; net acceptance relation strictly stronger than the source (accepts nothing the source accepts and nothing it rejects)
-- Open lower-bound tick: the documented view normalizes open t->t+1 while pebble's finite() reads the raw n ignoring isInclusive - the stated fence is one tick more permissive exactly at t==expiry (open class); moot under fail-closed; CU-211 deviation class
-- Voter (V3 voter-credential sum, preludeTypesSrc.ts:85-95) and TxOutRef constrType field spellings unattested (fixture attests PubKeyHash/POSIXTime only) - product datum library implementation contract; gap recorded (CU-211/CU-212 precedent)
-- Syntax route dune exec karda -- check NOT run (ask forbids parsers/compilers; controller verifies) - locked-form artifact is accepted-pending-route per A6, base-commit route rejects the locked fixture per the style guide's verification note
-
-Lane uncertainties for the reviewer: I read the unit's sibling AdaBasic artifact during grounding; every material choice is independently grounded in karda authorities (style guide, CU-211/CU-212, Phase 8 authority, pebble prelude/compiler) - disclosed against L-1 lane independence for the controller to weigh. Syntax route not run (ask forbids parsers/compilers; controller verifies) - A6 accepted-pending-route at campaign base 2c2700dcc. Datum module named RewardVotesDatumV1 per the CU-212 karda convention (sibling used ParamsV1); controller may reconcile across the unit. expiry declared POSIXTime (unit-faithful per KRD-09; sibling used int) - karda attests no int field spelling. Pebble .finite() raw-n, isInclusive-ignoring semantics taken from the pebble compiler's own comments/test (expressifyVars.ts:730, compiler.rewardVoter.test.ts:31-35), not executed (read-only corpus). The voter-witness entailment of the vote leg is deliberately unspelled: not a source leg, and unspellable without forbidden Voter destructuring (KRD-04) or a datum flattening that mis-decodes the drivers' Voter datums.
+- Wave 3d-3 (lane w3d3c2-karda): `PlutusV3.spending[Endpoint; vote]` in the datum-unread form with `Endpoint: PlutusV3.variant[`RewardVote`RecoverExpired ! (constr 0, constr 1, no fields)]` and `govActionId`, `expiry`, `ownerPkh` as `PlutusV3.param` script parameters bound from `r36-batteries/CU-214-reward-governance-votes.params.json`. The v0.1.0 refusal (no votes-map or owner-output view) is replaced by a stated body: rewardVote needs a ballot of the datum's Voter on govActionId in `tx.votes` (any vote value); recoverExpired needs a raw finite lower bound strictly after expiry, exactly one output and a payment credential hash (key or script credential) equal to ownerPkh.
+- Every battery row matches the source verdict at default and -O1; the unit is FAITHFUL for the stated battery.
+- Out of battery, disclosed: the redeemer decodes strictly (extra fields reject); the rewardVote datum is the votes-map key as the source `as Voter` cast reads it; recoverExpired does not read the datum, so datum-less and junk-datum spends recover.
+- Net acceptance relation: 39-row original-shaped battery, 18 original accepts, 21 original rejects, 39 MATCH + 0 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1 (with the params sidecar); `karda check` exit 0.
 
 ## cardalog
 

@@ -32,9 +32,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
-- exit: 0
-- Wave 3a battery: 31-row, 11 original accepts, 20 original rejects, 27 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-001-cardano-foundation-template-anonymous-da.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen karda_main.exe (no build)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 33-row, 11 original accepts, 22 original rejects, 33 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-001-cardano-foundation-template-anonymous-da.log). Rows: 33 tested. Example accept row reveal-valid; example reject row reveal-wrong-nonce.
 
 ## pascard
 

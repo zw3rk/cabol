@@ -30,7 +30,7 @@
 
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 20-row, 8 original accepts, 12 original rejects, 15 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-148-plutus-apps-use-case-pubkey.log).
+- Wave 3d-3 battery: 20-row, 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-148-plutus-apps-use-case-pubkey.log).
 
 ## pascard
 

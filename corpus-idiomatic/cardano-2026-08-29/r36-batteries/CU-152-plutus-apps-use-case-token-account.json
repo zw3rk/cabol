@@ -1,18 +1,206 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0152",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "d4e4fcca2d0a100591d29337be1cf3cc4d1f3768",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "spend token account (TokenAccount.hs validate :129): whole-input value traversal and multi-asset comparison inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-152-plutus-apps-use-case-token-account"
+  "reason": "Wave 3d-3 open-world re-expression: PlutusV3.spending[Unit; Unit; hold] with the account asset class (28-byte 0x77 policy, token name \"account\") as an instance literal pair and the source's own gate, valueSpent geq accountToken (TokenAccount.hs:129), as one masked fold over the asset-class column of",
+  "rows": [
+    {
+      "name": "acc-token-in-own-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: valueSpent holds the account token, geq accountToken (TokenAccount.hs:129,125)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-token-in-second-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: valueSpent sums every transaction input, the token sits in a wallet input (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-token-qty-3",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: geq holds for 3 >= 1 (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 3))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-token-split-over-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: valueSpent adds the token over two inputs, 1 + 1 >= 1 (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-token-with-other-assets",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: other assets in valueSpent do not matter to geq (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #78787878787878787878787878787878787878787878787878787878), (Map [((B #6163636f756e74), (I 5))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #7a7a7a), (I 2))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-no-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: valueSpent lacks the account token (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-wrong-token-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the valueSpent holds the other name, geq fails (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6f74686572), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-wrong-currency",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the valueSpent holds the same name under another currency, geq fails (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #78787878787878787878787878787878787878787878787878787878), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-token-only-minted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: valueSpent counts the inputs only, a mint of the token does not count (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-token-only-in-reference-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: valueSpent folds the spent inputs only, a reference input holding the token does not count (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 7)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-token-only-in-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: valueSpent is read from the inputs, an output carrying the token does not count (TokenAccount.hs:129)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-nonunit-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the datum is not the DatumType TokenAccount (TokenAccount.hs:77-78), an integer datum",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(I 3)])])]))",
+      "encoder": "this row uses datum I 3; () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; TokenAccount.hs:76-78"
+    },
+    {
+      "name": "rej-nonunit-redeemer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the redeemer is not the RedeemerType TokenAccount (TokenAccount.hs:77-78), an integer redeemer",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (I 3) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "this row uses redeemer I 3; () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-constr-with-field",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the redeemer is not the RedeemerType TokenAccount (TokenAccount.hs:77-78), a constructor with a field",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(I 1)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "this row uses redeemer Constr 0 [I 1]; () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: typedValidator is a spending validator only, mkTypedValidatorParam over validate (TokenAccount.hs:131-136); a minting-purpose context",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 3000000))])) ((B #77777777777777777777777777777777777777777777777777777777), (Map [((B #6163636f756e74), (I 1))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 4000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #99999999999999999999999999999999999999999999999999999999)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)])]))",
+      "encoder": "() datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)",
+      "purpose": "minting"
+    }
+  ],
+  "unit": "CU-152-plutus-apps-use-case-token-account",
+  "purpose": "spending",
+  "wire": {
+    "cite": "TokenAccount.hs:76-78",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": []
+      }
+    ]
+  },
+  "expect_compiles": true
 }

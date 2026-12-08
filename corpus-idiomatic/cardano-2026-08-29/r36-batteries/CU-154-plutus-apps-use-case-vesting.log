@@ -1,14 +1,223 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154-plutus-apps-use-case-vesting.log
 unit: CU-154-plutus-apps-use-case-vesting  corpus-row: CC-0154
-oracle: {"blob_sha": "80c47c6fa214bd44af86dfaa5923acb013d78725", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "standing refusal at check/compile; the artifact reads datum field `owner`, but VestingDatum declares no such field (karda :108)", "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 108, column 53: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 108, column 53: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "80c47c6fa214bd44af86dfaa5923acb013d78725", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from Vesting.hs validate (130-147) and the pinned V1 Interval.hs contains/isEmpty (IntersectMBO/plutus c3077e3665ff)", "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154.params.json
+compile default exit=0
+  diag: 233 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 400 backend warnings [BE-UPLC-STRUCT-W]
+row acc-fully-vested-at-t2-boundary  expect=accept artifact=accept
+  why: source accepts: lo=2000 closed: Interval.from 2000 and from 1000 both contain the range (:110-116), remainingExpected is zero (:136-138); owner signs (:145); nothing re-locked
+  arg-sha: 0bb1c58c64138c3a1ffd7918c95e001de7207bc99eecdc457d4b389906608c45
+  default=accept o1=accept OK
+  encode: source accepts: lo=2000 closed: Interval.from 2000 and from 1000 both contain the range (:110-116), remainingExpected is zero (:136-138); owner signs (:145); nothing re-locked; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-fully-vested-owner-among-others  expect=accept artifact=accept
+  why: source accepts: txSignedBy is membership in the signatories (:145); both tranches released
+  arg-sha: f722c2d62b0ac421675297c62156c9ae5139fb6398f6d71f2de8e619983d1871
+  default=accept o1=accept OK
+  encode: source accepts: txSignedBy is membership in the signatories (:145); both tranches released; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-fully-vested-bounded-upper  expect=accept artifact=accept
+  why: source accepts: lo=2000, upper 3000 open: from 2000 contains [2000,2999] (:110-116)
+  arg-sha: 396e1d1675d45396fe4d9a6a01c2222891bdfde95b22788ed5d32501966053cf
+  default=accept o1=accept OK
+  encode: source accepts: lo=2000, upper 3000 open: from 2000 contains [2000,2999] (:110-116); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-between-dates-at-t1-boundary-t2-relocked  expect=accept artifact=accept
+  why: source accepts: lo=1000: tranche 1 released, tranche 2 owed (:110-116,126-128): 100M ada + 7 CUR/TOK + 3 CUR2/TOK2 re-locked covers it (:140)
+  arg-sha: 53d356013bacc2336f3f53da845ad16d8f86380061f85c7269e3417b3a32724a
+  default=accept o1=accept OK
+  encode: source accepts: lo=1000: tranche 1 released, tranche 2 owed (:110-116,126-128): 100M ada + 7 CUR/TOK + 3 CUR2/TOK2 re-locked covers it (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-between-dates-one-before-t2  expect=accept artifact=accept
+  why: source accepts: lo=1999: tranche 2 still owed, covered by the re-locked share (:110-116,140)
+  arg-sha: b49e774fa8724a5983af8e554a921676e56f465e0139db248033c05947b575bd
+  default=accept o1=accept OK
+  encode: source accepts: lo=1999: tranche 2 still owed, covered by the re-locked share (:110-116,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-between-dates-surplus-relocked  expect=accept artifact=accept
+  why: source accepts: geq holds for more than expected (:140)
+  arg-sha: 472e80784696a0be448942fe10c3bcd10bcd84d1c757173325d5a69bba8b7b50
+  default=accept o1=accept OK
+  encode: source accepts: geq holds for more than expected (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-before-both-full-relock  expect=accept artifact=accept
+  why: source accepts: lo=500: nothing released, the whole total stays locked (:136-140)
+  arg-sha: 7aa69a99580d1a304783701476fc465fb5285282767d8084d6605070532eaaa9
+  default=accept o1=accept OK
+  encode: source accepts: lo=500: nothing released, the whole total stays locked (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-before-both-relock-split-over-two-outputs  expect=accept artifact=accept
+  why: source accepts: valueLockedBy sums every output at the script credential (:134)
+  arg-sha: a3ee554963d1ce7e47c5db22a9d560eaee2e2c1ac9b1e53a8373ec769dcddd6e
+  default=accept o1=accept OK
+  encode: source accepts: valueLockedBy sums every output at the script credential (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-before-both-relock-extra-asset  expect=accept artifact=accept
+  why: source accepts: geq ignores assets the expected remainder lacks (:140)
+  arg-sha: c1474ef6c79597902f09e89d8536991858cfd78a388bbf486fb4823e5ae33f94
+  default=accept o1=accept OK
+  encode: source accepts: geq ignores assets the expected remainder lacks (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-before-both-relock-with-stake-part  expect=accept artifact=accept
+  why: source accepts: valueLockedBy matches the script credential regardless of the staking part (:134)
+  arg-sha: 91ba89750880d0c9cf97f78f2999d66009eb7b3125e339304ce6f28f506c7ed0
+  default=accept o1=accept OK
+  encode: source accepts: valueLockedBy matches the script credential regardless of the staking part (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-unbounded-lower-full-relock  expect=accept artifact=accept
+  why: source accepts: lower bound -inf releases nothing (:110-116): the full total stays locked (:136-140)
+  arg-sha: c9b1f83f0a4bd53cd874f329b43d5d5b713d41c61b487b308c7a5b34c4aa613e
+  default=accept o1=accept OK
+  encode: source accepts: lower bound -inf releases nothing (:110-116): the full total stays locked (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-open-lower-1000-t1-released  expect=accept artifact=accept
+  why: source accepts: lower 1000 open: inclusive 1001, from 1000 contains it, tranche 1 released (:110-116, the pinned V1 Interval source)
+  arg-sha: b31cd624432ec60aa563a9170d48f92f0704a09d73288c28df44bc91b0420739
+  default=accept o1=accept OK
+  encode: source accepts: lower 1000 open: inclusive 1001, from 1000 contains it, tranche 1 released (:110-116, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-open-lower-999-t1-released  expect=accept artifact=accept
+  why: source accepts: lower 999 open: inclusive 1000, 1000 <= 1000 so tranche 1 released (:110-116, the pinned V1 Interval source)
+  arg-sha: 4c958e3519f5746de0171b54b022bc265f3355ba506f7ec1cdf3f81f8b167467
+  default=accept o1=accept OK
+  encode: source accepts: lower 999 open: inclusive 1000, 1000 <= 1000 so tranche 1 released (:110-116, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-open-lower-998-t1-not-released  expect=reject artifact=reject
+  why: source rejects: lower 998 open: inclusive 999 < 1000, tranche 1 not released, only the tranche 2 share is re-locked (:136-140)
+  arg-sha: 23c756adc50abf320cd85c9be91fef7c86009f9b6fb7b36fd9f00e4c24dfd51e
+  default=reject o1=reject OK
+  encode: source rejects: lower 998 open: inclusive 999 < 1000, tranche 1 not released, only the tranche 2 share is re-locked (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-empty-range-nothing-relocked  expect=accept artifact=accept
+  why: source accepts: range [500,400] is empty (the pinned V1 Interval source): every interval contains it, both tranches released, remainingExpected zero (:110-116, the pinned V1 Interval source)
+  arg-sha: 96f6cba4307ce9523cfec1bc84b273b25bcf7e50185cb081cb1781f201fff1c8
+  default=accept o1=accept OK
+  encode: source accepts: range [500,400] is empty (the pinned V1 Interval source): every interval contains it, both tranches released, remainingExpected zero (:110-116, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row acc-posinf-lower-nothing-relocked  expect=accept artifact=accept
+  why: source accepts: lower +inf, upper +inf is not empty and Finite 2000 <= PosInf, so both tranches are released (:110-116; deriveOrd Extended, the pinned V1 Interval source)
+  arg-sha: 88987a38df5804eef008755d98f126f74942c617f7324bdaf4086af473dd868f
+  default=accept o1=accept OK
+  encode: source accepts: lower +inf, upper +inf is not empty and Finite 2000 <= PosInf, so both tranches are released (:110-116; deriveOrd Extended, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-nothing-relocked  expect=reject artifact=reject
+  why: source rejects: lo=500: the whole total is owed but no output is at the script (valueLockedBy is outputs only, :134-140)
+  arg-sha: 89d967d3086a74c80d19631a6c7f71299c9e25f0958a7c3fa5376b17c9bd6053
+  default=reject o1=reject OK
+  encode: source rejects: lo=500: the whole total is owed but no output is at the script (valueLockedBy is outputs only, :134-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-one-lovelace-short  expect=reject artifact=reject
+  why: source rejects: re-locked lovelace 199999999 < 200000000 (:140)
+  arg-sha: 458763b36d236fe260a3ec0e658bd63fc7a5717f77b012ed26fb60349bbad627
+  default=reject o1=reject OK
+  encode: source rejects: re-locked lovelace 199999999 < 200000000 (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-one-native-short  expect=reject artifact=reject
+  why: source rejects: re-locked CUR/TOK 11 < 12 (:140)
+  arg-sha: 45da5114ffa3aea1e0c1de20052b6f602f9ad97268aa011c8db1a374ffef931d
+  default=reject o1=reject OK
+  encode: source rejects: re-locked CUR/TOK 11 < 12 (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-second-asset-missing  expect=reject artifact=reject
+  why: source rejects: CUR2/TOK2 owed from tranche 2 but not re-locked (:140)
+  arg-sha: 79ff4ce8a33806d94586842dd05288510edcb826b13ccbe8b99569006f34f470
+  default=reject o1=reject OK
+  encode: source rejects: CUR2/TOK2 owed from tranche 2 but not re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-lovelace-only-relocked  expect=reject artifact=reject
+  why: source rejects: the native assets are owed and not re-locked (:140)
+  arg-sha: 913294cefb66e69efbdec3688ea82368381c66d33cb27b0684f310feb73b018a
+  default=reject o1=reject OK
+  encode: source rejects: the native assets are owed and not re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-between-dates-one-lovelace-short  expect=reject artifact=reject
+  why: source rejects: tranche 2 lovelace owed 100000000, re-locked 99999999 (:126-128,140)
+  arg-sha: 2a01f89ac51bca2b4d95d342a871ce4870c84848c029f6dd84f291a3a4a2bebb
+  default=reject o1=reject OK
+  encode: source rejects: tranche 2 lovelace owed 100000000, re-locked 99999999 (:126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-between-dates-native-short  expect=reject artifact=reject
+  why: source rejects: tranche 2 CUR/TOK owed 7, re-locked 6 (:126-128,140)
+  arg-sha: 189a009e1649d8e6eba0cf0af30fa370e2a950cd74220f8477346f5eb9b6e80b
+  default=reject o1=reject OK
+  encode: source rejects: tranche 2 CUR/TOK owed 7, re-locked 6 (:126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-between-dates-second-asset-short  expect=reject artifact=reject
+  why: source rejects: tranche 2 CUR2/TOK2 owed 3, re-locked 2 (:126-128,140)
+  arg-sha: 6c4246cfc5a88a20a8d05030774d956d833c03b54287c048a0d6bec391d9f9e8
+  default=reject o1=reject OK
+  encode: source rejects: tranche 2 CUR2/TOK2 owed 3, re-locked 2 (:126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-lo-t1-minus-1-only-t2-share  expect=reject artifact=reject
+  why: source rejects: lo=999 closed: tranche 1 not released yet (:110-116), only the tranche 2 share re-locked (:140)
+  arg-sha: 4a93865056bf1bbb801ded2acf59f1fcfd9fb2fee95a8610a8733277958d6644
+  default=reject o1=reject OK
+  encode: source rejects: lo=999 closed: tranche 1 not released yet (:110-116), only the tranche 2 share re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-unbounded-lower-nothing-relocked  expect=reject artifact=reject
+  why: source rejects: lower -inf releases nothing (:110-116); nothing re-locked (:140)
+  arg-sha: a7b628c4d1b2715457cb73b925105604d3d24afb55b30f18fb834badc27a6ab9
+  default=reject o1=reject OK
+  encode: source rejects: lower -inf releases nothing (:110-116); nothing re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-unbounded-lower-only-t2-share  expect=reject artifact=reject
+  why: source rejects: lower -inf: the full total stays owed (:136-140)
+  arg-sha: 6131737357b4198e012e775aa24d472a2f192d30cebe4c30a17a18ca2c7032e9
+  default=reject o1=reject OK
+  encode: source rejects: lower -inf: the full total stays owed (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-fully-vested-unsigned  expect=reject artifact=reject
+  why: source rejects: txSignedBy owner fails: no signatories (:145)
+  arg-sha: e7217614b53cf1449011525242d78fdc66400e223bfa19f72de0ac871aaca4fc
+  default=reject o1=reject OK
+  encode: source rejects: txSignedBy owner fails: no signatories (:145); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-fully-vested-other-signer  expect=reject artifact=reject
+  why: source rejects: the owner did not sign (:145)
+  arg-sha: 20f0327e07540698ad4096c51e5cdeb768a7b3c57c7f17f98507fc64ed9453b2
+  default=reject o1=reject OK
+  encode: source rejects: the owner did not sign (:145); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-full-relock-unsigned  expect=reject artifact=reject
+  why: source rejects: the value leg alone does not suffice, the owner must sign (:140-145)
+  arg-sha: d4df342cde146d3977c96ad28a07588dbff1e76dd4db4079e7b441de174e027a
+  default=reject o1=reject OK
+  encode: source rejects: the value leg alone does not suffice, the owner must sign (:140-145); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-value-at-other-script  expect=reject artifact=reject
+  why: source rejects: valueLockedBy reads the own script credential only (:134)
+  arg-sha: c81882811cbc09eed0d31024c4a8a1f603d916abbf554248e12dd2ecf7d2dd31
+  default=reject o1=reject OK
+  encode: source rejects: valueLockedBy reads the own script credential only (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-before-both-value-at-owner-key  expect=reject artifact=reject
+  why: source rejects: an output at the owner's key address is not locked at the script (:134)
+  arg-sha: e59eae206acfbed18876028eea2c796cd9457f42060161ba4ba7bd11a4b19a1b
+  default=reject o1=reject OK
+  encode: source rejects: an output at the owner's key address is not locked at the script (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-datum-tag1  expect=reject artifact=reject
+  why: source rejects: the datum () is Constr 0 [] (:80-81); Constr 1 [] does not decode
+  arg-sha: e0ff765b3e9685562a11c3cfe5872647b7f72b387fb56db3ea481bc175a06765
+  default=reject o1=reject OK
+  encode: source rejects: the datum () is Constr 0 [] (:80-81); Constr 1 [] does not decode; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-datum-absent  expect=reject artifact=reject
+  why: source rejects: the typed validator takes the () datum of the spent output (:80-81); a missing datum cannot decode
+  arg-sha: d412da2388e62056f02b4e1656ca09fcddef29577e02e59ef8d61327f2cbcae2
+  default=reject o1=reject OK
+  encode: source rejects: the typed validator takes the () datum of the spent output (:80-81); a missing datum cannot decode; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-redeemer-tag1  expect=reject artifact=reject
+  why: source rejects: the redeemer () is Constr 0 [] (:80); Constr 1 [] does not decode
+  arg-sha: 67b5cdb5b7f902cfe2de99a40a458fbe2cc7ed36de9a89935b2923897755672b
+  default=reject o1=reject OK
+  encode: source rejects: the redeemer () is Constr 0 [] (:80); Constr 1 [] does not decode; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-redeemer-int  expect=reject artifact=reject
+  why: source rejects: the redeemer () is a constructor, not an integer (:80)
+  arg-sha: 0c2839013485b6c9088337265cee517adc80224f8dfb107c13436003a8d16328
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: source rejects: the redeemer () is a constructor, not an integer (:80); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: source rejects: a typed spending validator only (:152-157): a minting-purpose context carries no () datum
+  arg-sha: 6f9f35577a0ed77c9addc249a144f78d2767f0c3cd2f21c8475fa2786d43ab85
+  default=reject o1=reject OK
+  encode: source rejects: a typed spending validator only (:152-157): a minting-purpose context carries no () datum; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row alt-acc-between-dates-t2-share-relocked  expect=accept artifact=accept
+  why: source accepts: instance dates 100/200, amounts t1 = 10 lovelace + 1 vest + 2 tok2 and t2 = 20 lovelace: lo=150 releases tranche 1, tranche 2 owes 20 lovelace, which is relocked (Vesting.hs:110-116,126-128,140)
+  arg-sha: 019f640ec290b05a60a251512c262653a22482cce069ddeec2c4357e2d952f32
+  default=accept o1=accept OK
+  encode: source accepts: instance dates 100/200, amounts t1 = 10 lovelace + 1 vest + 2 tok2 and t2 = 20 lovelace: lo=150 releases tranche 1, tranche 2 owes 20 lovelace, which is relocked (Vesting.hs:110-116,126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row alt-rej-between-dates-t2-share-short  expect=reject artifact=reject
+  why: source rejects: same instance, lo=150: tranche 2 owes 20 lovelace and only 19 are relocked (Vesting.hs:140)
+  arg-sha: 14fb533db0767e20469077923716cf4bf6564ba5fc19cab74deae05d83ee5a55
+  default=reject o1=reject OK
+  encode: source rejects: same instance, lo=150: tranche 2 owes 20 lovelace and only 19 are relocked (Vesting.hs:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row alt-acc-before-both-full-relock  expect=accept artifact=accept
+  why: source accepts: same instance, lo=50 before both dates: the whole 30 lovelace + 1 vest + 2 tok2 is owed and relocked (Vesting.hs:136-140)
+  arg-sha: 8f3617ce9b7f966f2e35f867fcc4dd3da38b519e25f3c710cc725ae261fe0b70
+  default=accept o1=accept OK
+  encode: source accepts: same instance, lo=50 before both dates: the whole 30 lovelace + 1 vest + 2 tok2 is owed and relocked (Vesting.hs:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row alt-rej-before-both-tok2-missing  expect=reject artifact=reject
+  why: source rejects: same instance, lo=50: the tok2 share (2) is owed but not relocked (Vesting.hs:140)
+  arg-sha: 8ae806ed53bb021d948a66d66a61d28128652d3c1ffe2853328d09c9607f113e
+  default=reject o1=reject OK
+  encode: source rejects: same instance, lo=50: the tok2 share (2) is owed but not relocked (Vesting.hs:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+row alt-acc-fully-vested-nothing-relocked  expect=accept artifact=accept
+  why: source accepts: same instance, lo=200 releases both tranches: nothing is owed (Vesting.hs:110-116)
+  arg-sha: 56afb587e8e718aeb410abf1df3883248e8b157fe7da92bcb3d0dd832c3754dc
+  default=accept o1=accept OK
+  encode: source accepts: same instance, lo=200 releases both tranches: nothing is owed (Vesting.hs:110-116); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)
+rows_tested=42 accepts_matched=18 rejects_matched=24
 
 RESULT: CLAIM-VERIFIED

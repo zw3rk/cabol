@@ -3,18 +3,18 @@ unit: CU-012-cardano-foundation-template-crowdfund-sc  corpus-row: CC-0012
 oracle: {"blob_sha": "fc10d5efcd2b12a6c75a6f51a2a3883a7a1e6782", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Withdraw settlement path (Crowdfunding.scala:442-458); converted form refuses instead of shipping the guard-free Withdraw settlement path", "path": "crowdfund/fullstack/scalus/Crowdfunding.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1"}
 claim: PARTIAL
 compile default exit=0
-  diag: 295 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 283 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 519 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 495 backend warnings [BE-UPLC-STRUCT-W]
 row MINT/create-valid  expect=accept artifact=accept
   why: recipient-signed Create before the deadline: id = blake2b_256(serialiseData(first input out ref)), one NFT minted and sent to the single script output with the initial datum; accepts; Crowdfunding.scala:686-767
   arg-sha: 9b386419e32046a87b9f519a708c1c4da70877b671c1394333821cbaf3a068fa
   default=accept o1=accept OK
   encode: Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)
-row MINT/create-valid-ix-30  expect=accept artifact=reject
+row MINT/create-valid-ix-30  expect=accept artifact=accept
   why: a first input with index 30 (CBOR 18 1e) accepts; the artifact's one-byte index table covers 0..23 only so it rejects (fail-closed DIFF); Crowdfunding.scala:714-715
   arg-sha: f456e7b4621953e82bc4bb7b26600fd2054c66a8899cf448c3f5c2334532d258
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)
 row MINT/create-not-signed  expect=reject artifact=reject
   why: recipient does not sign: Create rejects; Crowdfunding.scala:694-697

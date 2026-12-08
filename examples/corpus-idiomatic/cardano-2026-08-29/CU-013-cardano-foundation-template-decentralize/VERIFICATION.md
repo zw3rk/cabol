@@ -34,9 +34,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
-- exit: 0
-- Wave 3a battery: 29-row, 8 original accepts, 21 original rejects, 24 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-013-cardano-foundation-template-decentralize.log).
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3d3d karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 29-row, 8 original accepts, 21 original rejects, 29 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-013-cardano-foundation-template-decentralize.log). Rows: 29 tested. Example accept row add-delegate-valid; example reject row add-delegate-expired. Every row's expect was re-derived from identity.ak (TransferOwner :75-82, AddDelegate :83-96, RemoveDelegate :97-107; datum rule :50-55; purpose fallback) and agrees with the sibling cardalog PARTIAL battery's original verdicts on all 29 rows.
+- (retired form, superseded w3d3c2) the earlier PARTIAL battery with fail-closed AddDelegate/RemoveDelegate arms is replaced by this battery.
 
 ## cardalog
 

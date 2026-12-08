@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-022-cardano-foundation-template-htlc-scalus.log
 unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
 oracle: {"blob_sha": "f405e07f44fffdf449fcfe4cfa1fd655fea08dff", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049", "source_lines": {"HtlcValidator.scala": 78}}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 53 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 59 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 92 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 104 backend warnings [BE-UPLC-STRUCT-W]
 row timeout-committer-at-T  expect=accept artifact=accept
   why: Timeout: timeout <= validFrom (inclusive, 10 <= 10 correct) and the committer signs; HtlcValidator.scala:57-60
   arg-sha: 06a89c75e87d1a046e246e9292a0b0855efee509947876c8f4865e36e064491d
@@ -51,10 +51,10 @@ row timeout-zero-datum-lower-0  expect=accept artifact=accept
   arg-sha: 6b1b13aed539482d7448e88d8944ec181532dad80f5f6e1f5f8f319d88fb9fa9
   default=accept o1=accept OK
   encode: Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
-row timeout-zero-no-validity  expect=accept artifact=reject
+row timeout-zero-no-validity  expect=accept artifact=accept
   why: timeout 0 with no lower bound: the source defaults validFrom to finite(0) (HtlcValidator.scala:57) and accepts 0 <= 0; the open-world fence is false on an infinite lower bound, so the artifact rejects -- disclosed DIFF, fail-closed
   arg-sha: 11c874b5b9ddfe473e10bc7436f9c67de012e50e16bb865eff91c572161e842b
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
 row timeout-short-27-receiver  expect=accept artifact=accept
   why: Timeout: the receiver key is never read and PubKeyHash decodes with no length check (HtlcValidator.scala:14-17), so a 27-byte receiver accepts; the artifact decodes only the fields it reads, so the unread 27-byte key does not matter
@@ -111,15 +111,15 @@ row reveal-short-27-committer  expect=accept artifact=accept
   arg-sha: 51f33e3d93bdc2b09eb62e2d9c8f2b9571aa7700cb9bc18b01279acfbf2a807d
   default=accept o1=accept OK
   encode: Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
-row timeout-27-byte-committer-signs  expect=accept artifact=reject
+row timeout-27-byte-committer-signs  expect=accept artifact=accept
   why: Timeout: the committer key is read; PubKeyHash decodes with no length check (HtlcValidator.scala:14-17) and a 27-byte signatory equal to it passes isSignedBy; HtlcValidator.scala:60
   arg-sha: d6656d2d2abba9dbf60460217a29a9dbf640ec49bd486c89280c70d935b4ac64
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
-row reveal-27-byte-receiver-signs  expect=accept artifact=reject
+row reveal-27-byte-receiver-signs  expect=accept artifact=accept
   why: Reveal: the receiver key is read; PubKeyHash decodes with no length check and a 27-byte signatory equal to it passes isSignedBy; HtlcValidator.scala:65
   arg-sha: 8234d3e4f988f57fc9c79306b745fd4269e98c0537b75db701b47430f60274d2
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
 row redeemer-I7  expect=reject artifact=reject
   why: redeemer I 7 is no Action; redeemer.to[Action] fails; HtlcValidator.scala:55

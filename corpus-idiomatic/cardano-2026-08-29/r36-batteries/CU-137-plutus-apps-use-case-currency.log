@@ -1,14 +1,82 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-137-plutus-apps-use-case-currency.log
 unit: CU-137-plutus-apps-use-case-currency  corpus-row: CC-0137
-oracle: {"blob_sha": "ae909b0d70599994b98d80930695499a381e43af", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "currency minting policy: tx`mint view unknown on the locked surface (E2827)", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 108, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 108, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "ae909b0d70599994b98d80930695499a381e43af", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-137-plutus-apps-use-case-currency.params.json
+compile default exit=0
+  diag: 111 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 212 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-exact-spend  expect=accept artifact=accept
+  why: source accepts: minted {TKN:100, OTH:1} == expected under the two-token OneShotCurrency (Currency.hs:97-99, currencyValue Currency.hs:73-77) and the designated output is spent (Currency.hs:103-105, V2.spendsOutput)
+  arg-sha: 11eb45423d8f9c66f1a3e082b37cbb19fd8a1a2c65c72d11f50f2a587f938a8f
+  default=accept o1=accept OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row acc-mint-exact-other-fee  expect=accept artifact=accept
+  why: source accepts: fee and outputs are not read by checkPolicy (Currency.hs:86-107); minted == expected and the designated output is spent; artifact MintQty reads 100 and the spend fold finds (refTx, 0)
+  arg-sha: ec0b2266fdb570131b3fe6b5999634300164614bc8688f9caf22c11b355e1945
+  default=accept o1=accept OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row acc-mint-exact-reordered  expect=accept artifact=accept
+  why: source accepts: Value equality is order-insensitive, so minted {OTH:1, TKN:100} == expected {TKN:100, OTH:1} (Currency.hs:97-99) and the designated output is spent
+  arg-sha: 1cf9893aa6c064ab020c72cb4b5afcfd643e813d649ba49d2127f7ff5fd90e9b
+  default=accept o1=accept OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-empty-mint  expect=reject artifact=reject
+  why: source rejects: empty mint != expected 100 TKN, C0 fails (Currency.hs:97-99); artifact MintQty reads the missing pair as 0
+  arg-sha: a55ce8106cdd21842bf5415d117afa2d535b679a68edbd645de9eb6212f62fde
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-mint-wrong-qty  expect=reject artifact=reject
+  why: source rejects: TKN is minted at 99, expected 100 (Currency.hs:97-99)
+  arg-sha: b8ee91bc69fce36f86015f6b57036cdcce92c1c8792707b7fee867093085fadf
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-mint-extra-token  expect=reject artifact=reject
+  why: source rejects: a third token EXT is minted beyond the expected {TKN:100, OTH:1}, so minted /= expected (Currency.hs:97-99)
+  arg-sha: 75fa991a873fed7d419778491cb9b6c31ad34d907b19f6a38850b7dbf72af8da
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-mint-missing-token  expect=reject artifact=reject
+  why: source rejects: only TKN:100 is minted, the expected value also carries OTH:1 (Currency.hs:97-99, currencyValue Currency.hs:73-77)
+  arg-sha: dfd317dce3945cfc76b86f4ddc41647d89e9512a4f5a1633c1f2ed8ec989acfe
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-mint-foreign-policy  expect=reject artifact=reject
+  why: source rejects: a foreign-policy entry rides along with the exact own mint, so minted /= expected (Currency.hs:97-99)
+  arg-sha: 8b22dddbfa7e05afd09f1d3ac38499342eb8f095e6121c62254cfd56ebbdedcd
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-mint-wrong-token  expect=reject artifact=reject
+  why: source rejects: only OTH:100 is minted, the expected {TKN:100, OTH:1} differs (Currency.hs:97-99)
+  arg-sha: a1b3dc8c3724afcad07e4844a3a67b4f05a82702a1e358ede4d30b85a4501950
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-mint-burn  expect=reject artifact=reject
+  why: source rejects: TKN is burnt (-100), expected +100 (Currency.hs:97-99)
+  arg-sha: e31843b60440735c5f93a79ad6afab16ad0312d677818d53bc710dc20601754a
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-no-designated-spend  expect=reject artifact=reject
+  why: source rejects: the designated output is not spent, C1 fails (Currency.hs:103-105, V2.spendsOutput); artifact spend fold finds no (refTx, 0) input
+  arg-sha: 0bb969a2d5c27337b77d36bec97ade954ea3d60c916f71a5e500eb0844147725
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-wrong-ref-index  expect=reject artifact=reject
+  why: source rejects: spendsOutput needs (refHash, refIdx), index 1 != 0 (Currency.hs:103-105); artifact spend fold requires ix 0
+  arg-sha: b830efb118b8a1d65626a43272a3a07d0c9d551b3c2723e743362ef154f90926
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-wrong-ref-hash  expect=reject artifact=reject
+  why: source rejects: spendsOutput needs (refHash, refIdx), wrong hash (Currency.hs:103-105); artifact spend fold requires refTx
+  arg-sha: 3975aca9870d187c2c9686a2282f0b3eb65d5f171efbcab4094ef043ef9164c7
+  default=reject o1=reject OK
+  encode: minting ScriptInfo constr 0 [own policy] with the unit redeemer the source binds _ , inputs as TxInInfo constr 0 [outref, resolved]; checkPolicy declaration Currency.hs:86-87 with the exact-value leg Currency.hs:92-99 and the designated-spend leg Currency.hs:100-105; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+row rej-spending-purpose-twin  expect=reject artifact=reject
+  why: source rejects: a spending invocation never reaches the minting policy body (Currency.hs:86-107); artifact fails the minting-combinator purpose gate
+  arg-sha: 8e20f0ec6db12b71e26d263beab5365e1162abf3ea6b77675c65068ef00b6368
+  default=reject o1=reject OK
+  encode: datum-less spending ScriptInfo (Nothing datum, unit redeemer) against the mint-only artifact; the source body runs only under minting Currency.hs:86-107 with the checkPolicy declaration Currency.hs:86-87; def: checkPolicy c _ ctx is the validator minting policy with redeemer _ unit check (Currency.hs:86-87)
+rows_tested=14 accepts_matched=3 rejects_matched=11
 
 RESULT: CLAIM-VERIFIED

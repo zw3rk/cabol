@@ -7,58 +7,123 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3e-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Two-party asset swap escrow (Cardano Foundation Aiken template, validator
-/ escrow/spend, escrow.ak), re-expressed on the open-world Karda surface (K3/K4
-/ vectors over the SoA ledger columns). Lifecycle: Initiation (the initiator locks
-/ their side) -> ActiveEscrow (the recipient deposits their side) -> CompleteTrade or
-/ CancelTrade. The datum is the source's EscrowDatum (escrow.ak:19-27) with its
-/ Address fields (payment credential plus stake part) and asset bundles; the
-/ redeemer is the source's EscrowRedeemer (:29-33).
-/
-/ What this artifact decides: CancelTrade on an Initiation datum (escrow.ak:95-104),
-/ exactly as the source: the spent input is the only input at the escrow address, no
-/ output returns to that full address (inputs_at / outputs_at isolation, :96-97), the
-/ own input carries an inline datum that casts to EscrowDatum (:98-99), the initiator
-/ address carries a key credential and that key signed (address_pub_key + key_signed,
-/ :102-103). The own input is the unique input at the script credential (`own`).
-/
-/ What it does not decide: every leg that needs value_geq over an asset bundle taken
-/ from the datum or the redeemer (RecipientDeposit :50-87, CancelTrade on ActiveEscrow
-/ :106-132, CompleteTrade :138-162) has no fold over a datum asset map on this
-/ surface, so the artifact REJECTS those redeemer arms (fail closed, disclosed in
-/ LIMITATIONS.md, never a wrong-accept).
+/ escrow/spend, escrow.ak) on the open-world Karda surface: all three redeemer
+/ arms. Lifecycle: Initiation (the initiator locks their side) -> ActiveEscrow
+/ (the recipient deposits their side) -> CompleteTrade or CancelTrade. The datum
+/ is the source's EscrowDatum (escrow.ak:19-27) with Address fields (kept as raw
+/ Data, compared whole, the key credential read through Addr) and MValue asset
+/ bundles (decoded as nested maps, escrow.ak:16-17); the redeemer is the source's
+/ EscrowRedeemer (:29-33). The source ignores its Option datum (_datum) and reads
+/ the spent input's inline datum, so does the artifact (datum-unread spending form,
+/ explicit decode of tx.in.datum at the spent input).
+/ Common prefix (:43-44, :51-52, :96-97, :139-140): the spent input is found by
+/ out ref (tx.spent); its whole address is the isolation boundary: exactly one
+/ input at that full address; the output count at it is 1 for RecipientDeposit and
+/ 0 for CancelTrade and CompleteTrade.
+/ RecipientDeposit (:50-87): inline Initiation in, inline ActiveEscrow out, same
+/ initiator, the out recipient equals the redeemer's, both bundle pairs equal under
+/ from_asset_list, and the output value covers the input value merged with the
+/ recipient bundle (cov: every asset of the merge). No signature, as the source.
+/ CancelTrade (:95-134): Initiation needs the initiator's payment key signature;
+/ ActiveEscrow needs both parties key credentials, either one signing, and each
+/ party's whole address receiving at least its own bundle summed over the outputs
+/ (recv, the get_all_value_to + value_geq pair). CompleteTrade (:138-162):
+/ ActiveEscrow only, both parties sign, the bundles are crossed.
+/ from_asset_list (wf) fails on a duplicate policy, an empty asset list, a zero
+/ quantity, and asset names not strictly ascending bytewise (nl: names zero-padded
+/ to the longer length read as big-endian integers, equal padded keys order the
+/ shorter first). It applies exactly where the source applies it: never on a
+/ CancelTrade over Initiation.
+/ The vodka helpers are not vendored in the pinned file; their semantics follow the
+/ dependency sources at the aiken.lock versions (sidan-lab/vodka 0.1.23, aiken-lang
+/ stdlib v3.1.0), the same reading the sibling renderings use.
 imports:`PlutusV3;
+MV: PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
 Cred: PlutusV3.variant[`Key`Script ! (
         PlutusV3.constr[0; `h ! ,`pkh];
         PlutusV3.constr[1; `h ! ,`bytes28])];
 Addr: PlutusV3.constr[0; `cred`stake ! (Cred;`data)];
 Escrow: PlutusV3.variant[`Initiation`ActiveEscrow ! (
-          PlutusV3.constr[0; `initiator`initiatorAssets ! (Addr;`data)];
-          PlutusV3.constr[1; `initiator`initiatorAssets`recipient`recipientAssets ! (Addr;`data;Addr;`data)])];
+          PlutusV3.constr[0; `initiator`initiatorAssets ! (`data;MV)];
+          PlutusV3.constr[1; `initiator`initiatorAssets`recipient`recipientAssets ! (`data;MV;`data;MV)])];
 Act: PlutusV3.variant[`RecipientDeposit`CancelTrade`CompleteTrade ! (
-          PlutusV3.constr[0; `recipient`recipientAssets ! (Addr;`data)];
+          PlutusV3.constr[0; `recipient`recipientAssets ! (`data;MV)];
           PlutusV3.constr[1; ()!()];
           PlutusV3.constr[2; ()!()])];
 hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
-escrow: {[tx;d;act;own]
-  cidx: & tx.in.script = own;
-  $[act.tag ~ `CancelTrade;
-    $[1 = #cidx;
-      [ ci: *cidx;
-        ocs: & tx.out.addr ~ tx.in.addr @ ci;
-        $[0 = #ocs;
-          [ cur: Escrow $ tx.in.datum @ ci;
-            $[cur.tag ~ `Initiation;
-              $[cur.initiator.cred.tag ~ `Key;
-                hasSig[tx; cur.initiator.cred.h];
+nl: {[x;y]
+  lx: PlutusV3.len[x];
+  ly: PlutusV3.len[y];
+  m: $[lx > ly; lx; ly];
+  kx: PlutusV3.bytesToInt[1b; x , PlutusV3.intToBytes[1b; m - lx; 0]];
+  ky: PlutusV3.bytesToInt[1b; y , PlutusV3.intToBytes[1b; m - ly; 0]];
+  (kx < ky) | ((kx = ky) & (lx < ly))};
+wf: {[w]
+  (&/ {[pe] (#& {[qe] qe.k = pe.k}' w) = 1}' w)
+    & (&/ {[pe] 0 < #!pe.v}' w)
+    & (&/ {[pe] &/ {[te] ~ (te.v = 0)}' pe.v}' w)
+    & (&/ {[pe] &/ {[te] (#& {[ue] ue.k = te.k}' pe.v) = 1}' pe.v}' w)
+    & (&/ {[pe] &/ {[te] [ k: #& {[ue] nl[ue.k; te.k]}' pe.v; ((!pe.v) @ ((#!pe.v) - (1 + k))) = te.k ]}' pe.v}' w)};
+qty: {[b;p;n] +/ {[pe] (+/ {[te] te.v * (te.k ~ n)}' pe.v) * (pe.k ~ p)}' b};
+cnt: {[b] +/ {[pe] #!pe.v}' b};
+beq: {[a;b] (&/ {[pe] &/ {[te] (qty[b; pe.k; te.k]) = te.v}' pe.v}' a) & ((cnt[a]) = (cnt[b]))};
+recv: {[tx;a;b]
+  &/ {[pe] &/ {[te] (+/ ({[v] PlutusV3.valueOf[v; pe.k; te.k]}' tx.out.val) * (tx.out.addr ~ a)) >= te.v}' pe.v}' b};
+cov: {[iv;ov;rc]
+  (&/ {[pe] &/ {[te] (PlutusV3.valueOf[ov; pe.k; te.k]) >= (PlutusV3.valueOf[iv; pe.k; te.k]) + te.v}' pe.v}' rc)
+    & (&/ {[pe] &/ {[te] (PlutusV3.valueOf[ov; pe.k; te.k]) >= te.v + (qty[rc; pe.k; te.k])}' pe.v}' iv)};
+keyed: {[a] ca: Addr $ a; $[ca.cred.tag ~ `Key; 1b; 0b]};
+signed: {[tx;a] ca: Addr $ a; $[ca.cred.tag ~ `Key; hasSig[tx; ca.cred.h]; 0b]};
+escrow: {[tx;act;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      ia: tx.in.addr @ si;
+      oidx: & (tx.out.addr ~ ia);
+      $[1 = #& (tx.in.addr ~ ia);
+        $[act.tag ~ `RecipientDeposit;
+          $[1 = #oidx;
+            [ oi: *oidx;
+              din: Escrow $ tx.in.datum @ si;
+              dout: Escrow $ tx.out.datum @ oi;
+              $[din.tag ~ `Initiation;
+               $[dout.tag ~ `ActiveEscrow;
+                (dout.initiator ~ din.initiator)
+                  & (dout.recipient ~ act.recipient)
+                  & wf[din.initiatorAssets] & wf[dout.initiatorAssets]
+                  & wf[dout.recipientAssets] & wf[act.recipientAssets]
+                  & beq[dout.initiatorAssets; din.initiatorAssets]
+                  & beq[dout.recipientAssets; act.recipientAssets]
+                  & cov[tx.in.val @ si; tx.out.val @ oi; act.recipientAssets];
                 0b];
-              0b] ];
-          0b] ];
-      0b];
+               0b] ];
+            0b];
+          $[0 = #oidx;
+            [ d: Escrow $ tx.in.datum @ si;
+              $[act.tag ~ `CancelTrade;
+                $[d.tag ~ `Initiation;
+                  $[keyed[d.initiator]; signed[tx; d.initiator]; 0b];
+                  $[keyed[d.initiator] & keyed[d.recipient];
+                    (signed[tx; d.initiator] | signed[tx; d.recipient])
+                      & wf[d.initiatorAssets] & wf[d.recipientAssets]
+                      & recv[tx; d.initiator; d.initiatorAssets]
+                      & recv[tx; d.recipient; d.recipientAssets];
+                    0b]];
+                $[d.tag ~ `ActiveEscrow;
+                  $[keyed[d.initiator] & keyed[d.recipient];
+                    signed[tx; d.initiator] & signed[tx; d.recipient]
+                      & wf[d.initiatorAssets] & wf[d.recipientAssets]
+                      & recv[tx; d.initiator; d.recipientAssets]
+                      & recv[tx; d.recipient; d.initiatorAssets];
+                    0b];
+                  0b]] ];
+            0b]];
+        0b] ];
     0b]
  };
-validator: PlutusV3.spending[`data; Act; escrow];
+validator: PlutusV3.spending[Act; escrow];
 PlutusV3.export[`validator; validator];

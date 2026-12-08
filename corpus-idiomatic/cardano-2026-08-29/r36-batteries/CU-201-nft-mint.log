@@ -1,14 +1,61 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-201-nft-mint.log
 unit: CU-201-nft-mint  corpus-row: CC-0201
-oracle: {"blob_sha": "dc8d0ee250af6a911e4afff6c501702c639532b4", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "standing refusal at check; source at pinned path (see oracle)", "path": "nft/contracts/nft.hl", "repo": "lley154/helios-examples", "sha256": "aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 72, column 40: SQL/q word `where` is not Karda (pure K3/K4 vector algebra, no SQL, no q); filter with the K monadic `&` (indices of ones): `xs @ & mask`, or sum with a mask product: `+/ xs * mask`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 72, column 40: SQL/q word `where` is not Karda (pure K3/K4 vector algebra, no SQL, no q); filter with the K monadic `&` (indices of ones): `xs @ & mask`, or sum with a mask product: `+/ xs * mask`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "dc8d0ee250af6a911e4afff6c501702c639532b4", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "minting nft (nft.hl:1,13-27); whole minted Value equality and authority out-ref; redeemer discarded", "path": "nft/contracts/nft.hl", "repo": "lley154/helios-examples", "sha256": "aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3", "source_lines": {"nft.hl": 28}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 60 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 116 backend warnings [BE-UPLC-STRUCT-W]
+row mint-one-auth  expect=accept artifact=accept
+  why: source admits: one empty-name token under the own policy and input #abc123#0 (nft.hl:22-27) (nft.hl:23)
+  arg-sha: b34c1aa96e2aa50c8252d7a97d45ca10d6a663907e936332abda64c9aa2f0dfb
+  default=accept o1=accept OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row mint-one-auth-int-redeemer  expect=accept artifact=accept
+  why: source admits: redeemer is discarded (nft.hl:13) so a bare integer still mints (nft.hl:23)
+  arg-sha: 78068f362a09b183d411a9c93d29ddf8bc69067bab52e3b4df690c090b476631
+  default=accept o1=accept OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row mint-one-auth-among-inputs  expect=accept artifact=accept
+  why: source admits: inputs.any matches #abc123#0 beside another input (nft.hl:24-27) (nft.hl:23)
+  arg-sha: 8bef0c454f0413f09241d0d3e1410f4f7bb3d3f5182dd3cb660f1bbfb748a6eb
+  default=accept o1=accept OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row no-auth-input  expect=reject artifact=reject
+  why: source refuses: no input output_id equals TxOutputId(#abc123, 0) (nft.hl:24-27) (nft.hl:23)
+  arg-sha: a222663bcc37625ace0c4a2a92a38c2b482285d3cb34f82efbf9c725a7bb2774
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row auth-wrong-index  expect=reject artifact=reject
+  why: source refuses: the authority index is 1, not 0 (nft.hl:8-10) (nft.hl:23)
+  arg-sha: 25abdc573113db6d2d4f9cad9715b077b0261906d0675845857db17b084cc9b6
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row qty-two  expect=reject artifact=reject
+  why: source refuses: minted quantity is 2, not 1 (nft.hl:22-23) (nft.hl:23)
+  arg-sha: b3288432525d998cb34631bac9adfe97f4737db504626acf61a7bc6f4f7442c4
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row named-token  expect=reject artifact=reject
+  why: source refuses: token name is not the empty TN (nft.hl:11,22-23) (nft.hl:23)
+  arg-sha: 3956f239f28da9381f2970ae51558caa16b737c842c8e04b120b302fea1d7a3b
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row two-names  expect=reject artifact=reject
+  why: source refuses: two names under the policy (nft.hl:22-23) (nft.hl:23)
+  arg-sha: 46fe34c0e5227e8aa9dfc4687a80a3e7af1494295886f7c81ab270e5e6e6eb7c
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row foreign-policy  expect=reject artifact=reject
+  why: source refuses: whole minted Value is not exactly the one asset (nft.hl:22-23) (nft.hl:23)
+  arg-sha: e39b31db39ce29129cc857857961b0a719b74ba2ad43b1888e7bcc0bb67e0db8
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+row spending-purpose  expect=reject artifact=reject
+  why: source refuses: the policy is minting (nft.hl:1,13) (nft.hl:23)
+  arg-sha: 0b4265404bcf263ad4a804be2e8dac1f8bb25c287310ec0837c7a0c1cfd181ba
+  default=reject o1=reject OK
+  encode: nft.hl:3-5 Redeemer Init discarded + nft.hl:7-11 TX_ID #abc123 TX_IDX 0 TN empty + nft.hl:13-27 func main; def: func main(_, ctx: ScriptContext) -> Bool validator
+rows_tested=10 accepts_matched=3 rejects_matched=7
 
 RESULT: CLAIM-VERIFIED

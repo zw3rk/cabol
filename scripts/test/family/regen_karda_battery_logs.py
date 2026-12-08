@@ -23,7 +23,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 BATTERY_DIRS = ("r31-batteries", "r34-batteries", "r36-batteries")
 CAMP = "corpus-idiomatic/cardano-2026-08-29"
-KARDA = os.path.join(ROOT, "_build/install/default/bin/karda")
+KARDA = os.environ.get("KARDA_BIN") or os.path.join(
+    ROOT, "_build/install/default/bin/karda")
+# Compile bound in seconds; raise it on a loaded host (vault-sized units).
+COMPILE_TIMEOUT = int(os.environ.get("KARDA_COMPILE_TIMEOUT", "300"))
 PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
 
 
@@ -80,22 +83,35 @@ def regen(jsonp, tmpdir):
         return None
     u = j.get("unit")
     art_src = os.path.join(ROOT, j["artifact"])
-    uplc_d = os.path.join(tmpdir, u + ".d.uplc")
-    uplc_o = os.path.join(tmpdir, u + ".o.uplc")
-    rc, log = run([KARDA, "compile", art_src, "-o", uplc_d], 300)
-    if rc != 0:
-        raise SystemExit("FAIL %s: default compile exit=%d\n%s" % (u, rc, log[:800]))
-    diag_d = first_diag(log)
-    rc, log = run([KARDA, "compile", art_src, "-o", uplc_o, "-O", "1"], 300)
-    if rc != 0:
-        raise SystemExit("FAIL %s: o1 compile exit=%d\n%s" % (u, rc, log[:800]))
-    diag_o = first_diag(log)
+    # Script-parameter units: spec-level `params` sidecar, optional per-row
+    # override; every distinct instance is compiled (default and -O1).
+    sides = [j.get("params")]
+    for r in j["rows"]:
+        if r.get("params") not in sides:
+            sides.append(r.get("params"))
+    uplcs = {}
+    diags = {}
+    for k, side in enumerate(sides):
+        for lvl, flag in (("d", []), ("o", ["-O", "1"])):
+            out = os.path.join(tmpdir, "%s.%d.%s.uplc" % (u, k, lvl))
+            pflag = [] if side is None else ["--params", os.path.join(ROOT, side)]
+            rc, log = run([KARDA, "compile", art_src, "-o", out] + flag + pflag,
+                          COMPILE_TIMEOUT)
+            if rc != 0:
+                raise SystemExit("FAIL %s: %s compile exit=%d\n%s"
+                                 % (u, lvl, rc, log[:800]))
+            uplcs[(side, lvl)] = out
+            diags[(side, lvl)] = first_diag(log)
+    diag_d = diags[(j.get("params"), "d")]
+    diag_o = diags[(j.get("params"), "o")]
     lines = []
     lines.append("battery: %s/%s/%s.log" % (CAMP, os.path.basename(
         os.path.dirname(jsonp)), os.path.basename(jsonp)[:-5]))
     lines.append("unit: %s  corpus-row: %s" % (u, j.get("corpus_row")))
     lines.append("oracle: %s" % json.dumps(j.get("oracle")))
     lines.append("claim: %s" % j.get("claim"))
+    if j.get("params"):
+        lines.append("params: %s" % j["params"])
     lines.append("compile default exit=0")
     lines.append("  diag: %s" % diag_d)
     lines.append("compile o1 exit=0")
@@ -104,8 +120,9 @@ def regen(jsonp, tmpdir):
     for r in j["rows"]:
         name, want = r["name"], r["artifact"]
         arg = r.get("arg", "")
-        vd, ed = pluc_verdict(uplc_d, arg)
-        vo, eo = pluc_verdict(uplc_o, arg)
+        side = r.get("params", j.get("params"))
+        vd, ed = pluc_verdict(uplcs[(side, "d")], arg)
+        vo, eo = pluc_verdict(uplcs[(side, "o")], arg)
         if vd != want or vo != want:
             raise SystemExit(
                 "FAIL %s row %s: pluc default=%s o1=%s != artifact %s\n  %s %s"

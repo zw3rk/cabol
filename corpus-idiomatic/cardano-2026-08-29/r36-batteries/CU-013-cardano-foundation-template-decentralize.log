@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-013-cardano-foundation-template-decentralize.log
 unit: CU-013-cardano-foundation-template-decentralize  corpus-row: CC-0013
-oracle: {"blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a open-world: spend handler TransferOwner (owner-signed rotation over a single continuing identity cell) plus fail-closed AddDelegate/RemoveDelegate (identity.ak:40-109)", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"}
-claim: PARTIAL
+oracle: {"blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"}
+claim: FAITHFUL
 compile default exit=0
-  diag: 166 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 721 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 270 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1385 backend warnings [BE-UPLC-STRUCT-W]
 row transfer-owner-rotates  expect=accept artifact=accept
   why: owner signed, new owner in the continuing datum, delegates and lovelace unchanged (identity.ak:75-82)
   arg-sha: 9fe1e2f9991e92ad319ec3ff63062048652753b0a6fe957d9af8777c6d59a92a
@@ -26,10 +26,10 @@ row transfer-same-assets-kept  expect=accept artifact=accept
   arg-sha: 53c9464b10b6fb6fdd9616cb34a06c84ece59e8b837b8ffb1971381fd1449aa5
   default=accept o1=accept OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
-row datumless-scriptinfo-accepts  expect=accept artifact=reject
+row datumless-scriptinfo-accepts  expect=accept artifact=accept
   why: ScriptInfo carries no datum: the handler ignores datum_opt and re-reads the spent input's inline datum (identity.ak:40-55)
   arg-sha: a3f15295d29d7dd916422fd7d44851b06cf7059167670c24d2ad900cb80758e6
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
 row transfer-not-owner-signed  expect=reject artifact=reject
   why: owner key absent from signatories (identity.ak:71,76)
@@ -76,25 +76,25 @@ row transfer-input-hash-datum  expect=reject artifact=reject
   arg-sha: 8ed82d152a9def48dc5c2fadba3a77ac34eed2b65869ef5c4931beeca45f290a
   default=reject o1=reject OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
-row transfer-extra-asset-in-output  expect=reject artifact=accept
+row transfer-extra-asset-in-output  expect=reject artifact=reject
   why: output holds an extra native asset: input_value == output_value fails (identity.ak:80)
   arg-sha: 53780d0e906a3ac50d82fb5d8c22cc0d3883aa06643bd8188ac80032e29191f1
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
-row two-script-inputs-transfer  expect=accept artifact=reject
+row two-script-inputs-transfer  expect=accept artifact=accept
   why: a second input at the same script address: the handler finds the spent input by its ref and counts one continuing output (identity.ak:50,59-62)
   arg-sha: e767a0256c207f4d0727b1738b41ce8ff95e57a4aa3709d519a6d0778f2e9ab4
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
-row add-delegate-valid  expect=accept artifact=reject
+row add-delegate-valid  expect=accept artifact=accept
   why: owner signed, new delegate appended, length +1, expires after the tx upper bound (identity.ak:86-96)
   arg-sha: 72c819a0bb1350a32206fdc1069d62a31a4136406fe88614c031fc4cd5d6e2a2
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
-row remove-delegate-valid  expect=accept artifact=reject
+row remove-delegate-valid  expect=accept artifact=accept
   why: owner signed, delegate removed, length -1, value unchanged (identity.ak:100-107)
   arg-sha: f81cef94ed482a93b2bcbee46436cc9a8adbe62937c3180c44a61c81f50588b4
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
 row add-delegate-not-owner-signed  expect=reject artifact=reject
   why: owner signature missing on AddDelegate (identity.ak:87)

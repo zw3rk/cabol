@@ -1,18 +1,116 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0083",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "fdc4a1e0a829da86988922143fe231966520454b",
-    "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
-    "note": "REWARDING withdraw-zero pattern; locked module form applies a purpose combinator with no sanctioned rewarding entry (KRD-03), check refuses located",
-    "path": "lib/aiken-design-patterns/stake-validator.ak",
-    "repo": "Anastasia-Labs/aiken-design-patterns",
-    "sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda",
+ "claim": "PARTIAL",
+ "corpus_row": "CC-0083",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "fdc4a1e0a829da86988922143fe231966520454b",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "note": "validate_withdraw_minimal (stake-validator.ak:69-77) as a datum-unread spending validator; withdraw_script_hash is the bytes28 param; the other two exports need positional redeemers and a callback and are not instantiated",
+  "path": "lib/aiken-design-patterns/stake-validator.ak",
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-083-withdraw-zero-stake-validator.params.json",
+ "purpose": "spending",
+ "reason": "Wave 3d-3: validate_withdraw_minimal exact; 12/12 rows match at default and -O1; validate_withdraw and validate_withdraw_with_amount unrendered",
+ "rows": [
+  {
+   "name": "single-withdrawal",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "the only withdrawal is Script(hash) at index 0, zero amount: both ACCEPT (stake-validator.ak:74-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
   },
-  "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships",
-  "refusal_re": "KARD-E1060.*the module declares no validat",
-  "rows": [],
-  "unit": "CU-083-withdraw-zero-stake-validator"
+  {
+   "name": "amount-ignored",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "a non-zero withdrawal amount does not matter: both ACCEPT (stake-validator.ak:74-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 7000000)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "second-withdrawal",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "the index selects the second withdrawal: both ACCEPT (stake-validator.ak:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #84848484848484848484848484848484848484848484848484848484], I 0), (Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "trailing-withdrawals",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "further withdrawals after the selected one: both ACCEPT (stake-validator.ak:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0), (Constr 1 [B #84848484848484848484848484848484848484848484848484848484], I 5), (Constr 0 [B #84848484848484848484848484848484848484848484848484848484], I 1)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "index-selects-other",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "the index selects another script even though ours is present: both REJECT (stake-validator.ak:76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #84848484848484848484848484848484848484848484848484848484], I 0), (Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "index-out-of-range",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "the index is beyond the withdrawals: both REJECT (stake-validator.ak:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "negative-index",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "a negative index selects nothing: both REJECT (stake-validator.ak:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I -1, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "no-withdrawals",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "no withdrawals at all: both REJECT (stake-validator.ak:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "key-credential",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "a key credential with the same hash is not Script(hash): both REJECT (stake-validator.ak:76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "redeemer-not-int",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "the redeemer is a constructor, not an integer index: both REJECT (stake-validator.ak:72)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "minting-purpose",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "a minting purpose is not this spending consumer: both REJECT (stake-validator.ak:69-77)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #83838383838383838383838383838383838383838383838383838383]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  },
+  {
+   "name": "rewarding-purpose",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "a rewarding purpose is not this spending consumer: both REJECT (stake-validator.ak:69-77)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #83838383838383838383838383838383838383838383838383838383], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 2 [Constr 1 [B #83838383838383838383838383838383838383838383838383838383]]]))",
+   "encoder": "withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)"
+  }
+ ],
+ "unit": "CU-083-withdraw-zero-stake-validator"
 }

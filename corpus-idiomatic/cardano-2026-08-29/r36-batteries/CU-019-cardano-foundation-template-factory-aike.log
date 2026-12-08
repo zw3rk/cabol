@@ -1,14 +1,203 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-019-cardano-foundation-template-factory-aike.log
 unit: CU-019-cardano-foundation-template-factory-aike  corpus-row: CC-0019
-oracle: {"blob_sha": "df695f60db644438db1db771f07793ca84576904", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a live reason: per-policy token count over a value and datum-list fold are not statable on the open-world surface.", "path": "factory/onchain/aiken/validators/factory.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 69, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 69, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "df695f60db644438db1db771f07793ca84576904", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "factory/onchain/aiken/validators/factory.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d", "source_lines": {"factory.ak": 68, "types.ak": 9}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 198 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 348 backend warnings [BE-UPLC-STRUCT-W]
+row owner-signs-marker-carried-product-minted-policy-listed  expect=accept artifact=accept
+  why: all CreateProduct legs hold: owner signs, marker carried over, product minted, policy listed; factory.ak:62
+  arg-sha: 7a03708d4e690bf0541f819215d184686bf1f8fc6769f9525f0b55ed9f601185
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row products-list-holds-other-policies-first-and-last  expect=accept artifact=accept
+  why: list.has needs no ordering: other policies before and after the product policy; factory.ak:57-60
+  arg-sha: 3d56019b1ea302dcb41514d42683d83f7b4a8773b2cb357f122e2322dc1f9c0d
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row products-list-carries-duplicate-entry  expect=accept artifact=accept
+  why: no de-duplication enforced on the products list; factory.ak:57-59
+  arg-sha: c365b31d7c099f09fdf40c66ffccff44a59a04b9851ae846bb2dd622712de672
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-carries-inline-factorydatum-ignored  expect=accept artifact=accept
+  why: the spent input carries an inline FactoryDatum at TxOut level while ScriptInfo carries no datum; the source ignores its datum and accepts, and the datum-unread spending form demands no datum; factory.ak:23
+  arg-sha: 47996ab01328c15cd7075963f8e2192a9ee814a24839b72765acff371374b183
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row signers-list-holds-owner-among-others  expect=accept artifact=accept
+  why: key_signed is membership over extra_signatories; factory.ak:62
+  arg-sha: 5e1196650a473046a721726edf42ac2c53733a7ea94abfc9c53e10fc5a15c04d
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row unrelated-input-listed-before-factory-input  expect=accept artifact=accept
+  why: find_input locates the spent input by output reference; factory.ak:32
+  arg-sha: 9fc4070fa1cb97d6ca6126c65fe9a2429b404d97af8966d2efbf71461bdd0e4c
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row unrelated-bystander-output-beside-continuing-output  expect=accept artifact=accept
+  why: only marker outputs at the spent address count; factory.ak:46-49
+  arg-sha: 802795310635791c8f04ae5ba1fc7b91cbdcd9fdb7eb56abf5809e8802b7b0ae
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row script-address-output-without-marker-beside-continuing-one  expect=accept artifact=accept
+  why: outputs_with filters on the marker; factory.ak:49
+  arg-sha: 7ef8ba23f5e4963da01eab5135f74694b6b0aadaf2f8dec78972eef3aafacae0
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row continuing-output-holds-extra-lovelace-and-foreign-token  expect=accept artifact=accept
+  why: only the marker quantity is tested on outputs; factory.ak:49
+  arg-sha: 85c934b77fab19bb480c6bdb9090d3509eeefc5591922b8081059a693632dd81
+  default=accept o1=accept OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row owner-does-not-sign  expect=reject artifact=reject
+  why: key_signed fails with no signers; factory.ak:62
+  arg-sha: 83d71b2700a09ec690ed9a04fd52c3b7f2e444f35a1bce1cbc73f8222c845dec
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row stranger-signs-instead-of-owner  expect=reject artifact=reject
+  why: key_signed fails for a stranger; factory.ak:62
+  arg-sha: 91e58e76c587849df48e7004dca020cf1baf7c68b26ea06a8962c59594dbf7db
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-holds-no-marker  expect=reject artifact=reject
+  why: has_nft_strict fails with no marker; factory.ak:37-42
+  arg-sha: 6cc1bfdf59ce14dc365d14e7fb57b66666b63266e785e1128fe6154647487c3f
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-holds-marker-of-another-policy  expect=reject artifact=reject
+  why: marker policy mismatch; factory.ak:37-42
+  arg-sha: f29c37916afd865450d0d0d4eca4f98773fb2669da969e1b768d94b5d06b42f0
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-holds-marker-policy-under-another-name  expect=reject artifact=reject
+  why: asset name mismatch under the marker policy; factory.ak:41
+  arg-sha: 9dddeef39fc4132a493c9824cf375d515a0851af66ab1a3ab3e8529ec3ba89e5
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-holds-marker-with-quantity-two  expect=reject artifact=reject
+  why: strict NFT quantity is one; factory.ak:37-42
+  arg-sha: b38dc9a7ebb97437d1dca5818a2ad3b5c334ca18b192876983e8c837933e1821
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-holds-marker-plus-foreign-token  expect=reject artifact=reject
+  why: strict rejects extra assets in the spent value; factory.ak:34-37 -- disclosed DIFF, fail-open
+  arg-sha: f0be7a0ab423387bdc6e065275e33dd1f30e92684bd9315d0b723c951c555931
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-holds-marker-plus-second-name-of-its-policy  expect=reject artifact=reject
+  why: strict rejects a second name under the marker policy; factory.ak:37-42 -- disclosed DIFF, fail-open
+  arg-sha: a67fa7179d30563ad5c815a0578c38ff39a7e5867e1d1484036157f67346d73f
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row spent-input-missing-from-inputs  expect=reject artifact=reject
+  why: expect Some(own_input) fails; factory.ak:32
+  arg-sha: e858eb03d8e02ae31080e130824216a29cd635c61b4d2c1b4cb08480ca96e63f
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row no-continuing-output-at-all  expect=reject artifact=reject
+  why: expect [continuing_output] fails on the empty list; factory.ak:46
+  arg-sha: 3661a6ef26e78e6f3f5d1580cc4bf03e3d936f8bc89b46587d5730fa387c2ac6
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row marker-forked-over-two-script-outputs  expect=reject artifact=reject
+  why: marker continuity is exactly one output, not a fork; factory.ak:44-46
+  arg-sha: a95744cda71cebd2e04b36d57dda9dc8de6ccef95594b4f0758359a3fc2ad398
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row marker-moved-to-another-script-address  expect=reject artifact=reject
+  why: outputs_at scopes to the spent address; factory.ak:48
+  arg-sha: 847694943099064f55954ec0843c93b6b136a8b32ccec7ac1c9a0e4b6b809467
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row marker-output-at-address-with-quantity-two  expect=reject artifact=reject
+  why: outputs_with needs quantity one; factory.ak:49
+  arg-sha: 1378d26680c0958e3200c7b300679d2976239fd711d8632f3b57e3e0a2a868b0
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row continuing-output-without-datum  expect=reject artifact=reject
+  why: expect InlineDatum fails on a datum-less output; factory.ak:54
+  arg-sha: 421443174fd3713bb14138540180a03adab2dfcb9d98f8284401c7fe6cacaf4e
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row continuing-output-with-datum-hash-only  expect=reject artifact=reject
+  why: expect InlineDatum fails on a hash-only datum; factory.ak:54
+  arg-sha: 34984313a8259452e956b8258b2e9069debf6465f358953602de99f68f57ceab
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row continuing-inline-datum-is-not-factorydatum  expect=reject artifact=reject
+  why: expect FactoryDatum { products } fails on Constr 2 [I]; factory.ak:55
+  arg-sha: 81e91738e7a7025e48dc988dcb3f217f4c3b0cd0ef5944b8729a0af25bf76c3f
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row product-policy-missing-from-products-list  expect=reject artifact=reject
+  why: list.has fails when the product policy is absent; factory.ak:60
+  arg-sha: fae912ea4e0a209c79e1088f5da2cd5feec7cbd6ce040771ec6ae3f56783e06f
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row products-list-is-empty  expect=reject artifact=reject
+  why: list.has fails on the empty list; factory.ak:60
+  arg-sha: 1a3e6ddda0f590ee159f36723ff9fca2ec983bcd57fef6795b36ac382b8bd2b6
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row nothing-minted  expect=reject artifact=reject
+  why: only_minted_token fails on the empty mint; factory.ak:51-52
+  arg-sha: d41324653079a7aa81cf7157b37fa5ec0f907a01750b2f8ebcc3bee9625c5ac2
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row product-minted-with-quantity-two  expect=reject artifact=reject
+  why: minted quantity must be one; factory.ak:52
+  arg-sha: 5bc6d93cab29bf0316d26cb1b14d8aefc734422d0db0edc21100c58470a8225d
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row another-product-token-minted  expect=reject artifact=reject
+  why: minted policy mismatch; factory.ak:52
+  arg-sha: 4f44ea3200bc6942e7fe7e5cbce6dcf4308639e05ec44021ee9c52042826c6c7
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row product-policy-minted-under-another-name  expect=reject artifact=reject
+  why: minted asset name mismatch; factory.ak:52
+  arg-sha: 7cbe543a9cd927d2070533503052216b2e76873c0e25db779923204852b0ba32
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row product-token-plus-second-policy-minted  expect=reject artifact=reject
+  why: only_minted_token flattens the whole mint; factory.ak:51-52
+  arg-sha: 477790de4485c9042e5ba2656d3e4c87f6aa094e83f1f6d1c9475643716c374a
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row product-token-plus-second-name-of-policy-minted  expect=reject artifact=reject
+  why: the whole mint must be exactly one entry; factory.ak:51-52
+  arg-sha: 3e65a1055148a7c62811689c41550cb1250a7c9114f5c6a179561ada7eab89cb
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row redeemer-names-product-that-is-not-minted  expect=reject artifact=reject
+  why: the redeemer drives the mint check; factory.ak:30,52
+  arg-sha: 934d81d9e982d457437780da25965c664ecc6a6f5f372f7db73679e463fcbfc8
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row redeemer-is-integer  expect=reject artifact=reject
+  why: the redeemer cast to CreateProduct fails; factory.ak:30
+  arg-sha: 8cb5db42beaf20b84d4734bae873a02c0fc5976a6b853f7dd942e09b759e441a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row redeemer-record-is-one-field-short  expect=reject artifact=reject
+  why: CreateProduct carries two fields; factory.ak:17-19
+  arg-sha: 1b3f91b83d3c7d5b3fcce54d54be935cf3c076a3498df6c4fa067acdf1c68e42
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row minting-purpose  expect=reject artifact=reject
+  why: else(_) fails non-spending purposes; factory.ak:65-67
+  arg-sha: 20c7d3f0fb04ccab1cbb94fb5ad5aa453cc3dc885d0bdf9a8b60e838590558c3
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+row rewarding-purpose  expect=reject artifact=reject
+  why: else(_) fails non-spending purposes; factory.ak:65-67
+  arg-sha: c34cc0a5888227d6de88d1a7ce7de211c385805a5585602f0af4cdfcfdf967b8
+  default=reject o1=reject OK
+  encode: CreateProduct{product_policy_id, product_id}=Constr 0 [B, B], factory.ak:17-19; parameters owner/factory_marker_policy, factory.ak:21; datum Option<FactoryDatum> ignored, factory.ak:23; def: pub type FactoryRedeemer { CreateProduct { product_policy_id: ByteArray, product_id: ByteArray } } (factory.ak:17-19); def: validator factory(owner: VerificationKeyHash, factory_marker_policy: PolicyId) (factory.ak:21)
+rows_tested=38 accepts_matched=9 rejects_matched=29
 
 RESULT: CLAIM-VERIFIED

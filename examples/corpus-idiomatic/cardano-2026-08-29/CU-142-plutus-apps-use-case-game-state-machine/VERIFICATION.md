@@ -34,10 +34,11 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 192, column 136-line 192, column 163: unknown function `StateMachineTransitionHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` (default and `-O 1`) via `KARDA_BIN`, with `--params` `r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.params.json` (`vhash` = 5c*28)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- mechanical state: FAITHFUL
+- battery: `r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.log` (regen_karda_battery_logs.py). 69-row original-shaped battery, 27 original accepts, 42 original rejects, 69 MATCH, 0 disclosed DIFF, default and -O1 agree.
+- diagnostic: clean check; compile warnings are backend structural notes, not errors
 
 ## cardalog
 

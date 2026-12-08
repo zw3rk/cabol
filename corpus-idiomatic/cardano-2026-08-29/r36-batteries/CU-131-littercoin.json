@@ -1,18 +1,828 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-131-littercoin",
   "corpus_row": "CC-0131",
-  "expect_compiles": false,
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.karda",
   "oracle": {
     "blob_sha": "a1a2f61b3866b17dd679db94dedd43630ef0cca3",
     "commit": "1e5a9a71d27d493292766601f76a2118124a4fac",
-    "note": "AddAda/Mint/Burn arms of main (lcValidator.hl:65-160); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts read from the pinned lcValidator.hl, not from an executed original",
     "path": "src/lcValidator.hl",
     "repo": "lley154/littercoin",
     "sha256": "85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-131-littercoin"
+  "purpose": "spending",
+  "claim": "FAITHFUL",
+  "reason": "Wave 3d-3c2: promoted, all rows match at default and -O1.",
+  "expect_compiles": true,
+  "wire": {
+    "cite": "lcValidator.hl:3-10",
+    "shapes": [
+      {
+        "tag": "List",
+        "fields": []
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "acc-addada-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: AddAda; one output locked at the validator holds exactly the thread token and the new 5000000 ada (LCV1, :79), 3000000 ada were added (LCV2, :80) and exactly 3 donation rewards were minted (LCV3, :81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-addada-minimum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: exactly 2000000 added mints 2 rewards (:72,80-81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 4000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-addada-rewards-round-down",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: 2999999 added gives 2999999 / 1000000 = 2 rewards (quotient, :72)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 4999999)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 4999999, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-addada-other-outputs-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: outputs not locked at the validator are not inspected (:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-addada-staking-part-still-locked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: outputs_locked_by tests the script credential only; a staking part is ignored (:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-addada-lc-field-free",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: AddAda reads only adaAmount; the littercoin count may change arbitrarily (:70-81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 99]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-add-below-minimum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: 1999999 ada added is below minAda (LCV2, :80)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 3999999)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 3999999, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-rewards-too-few",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: 3000000 added needs exactly 3 rewards, 2 minted (LCV3, :81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-rewards-too-many",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: 4 rewards minted for 3000000 added (LCV3, :81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 4)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-no-rewards",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: nothing minted but 3 rewards are due (LCV3, :81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-rewards-plus-extra-mint",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: tx.minted == Value::new(...) is exact, a second minted asset breaks it (LCV3, :81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)]), (B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-wrong-rewards-name",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the rewards asset class has the name 'Donation Rewards Littercoin' (:42-47,81)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #4f74686572, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-output-lacks-thread-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the locked value must contain the thread token (LCV1, :79)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-output-extra-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: value_locked_by must equal ttVal + lovelace exactly (LCV1, :79)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)]), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [(B #78, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-output-ada-differs-from-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the output holds 5000001 ada but the datum says 5000000 (LCV1, :71,79)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000001)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-two-locked-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: txOutputs.length == 1 fails (LCV5, :66,85-87)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-no-locked-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: no output locked at the validator (LCV5, :66,85-87)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-datum-hash-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the continuing output must carry an inline datum (LCV4, :67-68,83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-no-datum-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a datum-less continuing output is not Inline (LCV4, :83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-addada-ada-decreased",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the ada in the datum must grow by at least minAda (:80)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 1000000, I 2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 2000000, I 2]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-mint-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Mint; ada unchanged (LCV6, :105), the locked value is the thread token and 5000000 ada (LCV7, :106), exactly 5 littercoin minted (LCV8, :107), the owner signs (LCV9, :108), 0 < 5 < 5000000 (LCV10, :109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-mint-one-littercoin",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the smallest mint, 1 littercoin (:109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 11]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-mint-upper-bound",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: lcDatumAmt = adaAmount - 1 = 4999999 is still strictly below the ada (:109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 5000009]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 4999999)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-mint-extra-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: the owner among several signers (:108)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272, B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-not-signed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the owner did not sign (LCV9, :108)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-other-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a stranger's signature (LCV9, :108)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-ada-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the datum's ada must not change (LCV6, :105)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 6000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-amount-too-few",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: 5 littercoin are due, 4 minted (LCV8, :107)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 4)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-amount-too-many",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: 6 minted for a datum increase of 5 (LCV8, :107)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 6)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-nothing-minted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: nothing minted, 5 are due (:107)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-extra-mint-entry",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the minted value must be exactly the littercoin (LCV8, :107)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)]), (B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-lc-not-increased",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: lcDatumAmt = 0 fails 0 < lcDatumAmt (LCV10, :109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-lc-decreased",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a negative lcDatumAmt is not > 0 (LCV10, :109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 7]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-lc-reaches-ada",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: lcDatumAmt must be strictly below the ada, 5000000 is not (LCV10, :109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 5000010]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5000000)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-thread-token-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the locked value lacks the thread token (LCV7, :106)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-wrong-asset-minted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the littercoin asset class is (lcMph, 'Littercoin') (:34-39,107)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4f74686572, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-two-locked-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: txOutputs.length == 1 (LCV12, :90,113-115)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 15]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [List [I 2000000, I 1]], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-datum-hash-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a non-inline continuing datum (LCV11, :91-92,111)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-burn-honest",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Burn; ratio 10000000 / 10 = 1000000, 3 burned so adaWithdraw = 3000000 = the ada removed from the datum (LCV15, :147), the burn value is -3 (LCV16, :148), two merchant outputs: minAda + merchant token, then 3000000 (LCV17-19, :149-151), thread token stays (LCV20, :152), owner signs (LCV21, :153)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-burn-ratio-rounds-down",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: datum ada 10000001 gives ratio 10000001 / 10 = 1000000 (quotient), the withdraw is still 3000000 (:126-127)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000001)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000001, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000001)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000001, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000001, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-burn-other-outputs-interleaved",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: merchant outputs are the first and second sent to the merchant key, other outputs may sit between (:130,150-151)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 9)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-burn-other-merchant-and-token",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: merchant key and token name come from the redeemer (:129-135)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6f74686572, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #72727272727272727272727272727272727272727272727272727272, B #6f74686572], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-burn-negative-lc-datum-quotient",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "accept: Int / is quotientInteger (truncation): datum 10000000 / -3 = -3333333, 2 'burned' with a negative count gives lcDatumAmt -2 and adaWithdraw 6666666, matching the ada removed (:126-127,147)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I -3]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 3333334)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 3333334, I -1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 6666666)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I -3]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-negative-lc-datum-floored",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the same shape with the floored ratio -3333334 (6666668 withdraw / 3333332 ada left) fails because Helios divides with quotientInteger (:126-127,147)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I -3]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 3333332)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 3333332, I -1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 6666668)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I -3]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-not-signed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the owner did not sign (LCV21, :153)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-withdraw-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: ada removed from the datum 3000001 != adaWithdraw 3000000 (LCV15, :147)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 6999999)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 6999999, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-withdraw-below-min",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: adaWithdraw 1000000 < minAda (LCV14, :146)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 9000000, I 9]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-remaining-ada-below-min",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the datum ada after the burn, 1000000, is below minAda (LCV13, :145)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 1000000, I 1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -9)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-burn-too-little",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: -3 are due, only -2 burned (LCV16, :148)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-burn-too-much",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: -4 burned for a datum decrease of 3 (LCV16, :148)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -4)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-mint-instead-of-burn",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a positive mint is not the burn value (LCV16, :125,148)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-extra-mint-entry",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the minted value must be exactly the burn (LCV16, :148)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)]), (B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-one-merchant-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: merchOutTxs.length >= 2 fails (LCV17, :149)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-merchant-token-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the first merchant output must be exactly minAda + the merchant token (LCV18, :150)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-merchant-first-output-more-ada",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: Value == is exact, 2000001 ada != minAda (LCV18, :150)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000001)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-merchant-outputs-swapped",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the withdraw output must be the second merchant output, not the first (LCV18-19, :150-151)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-withdraw-output-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the second merchant output holds 2999999, not adaWithdraw (LCV19, :151)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2999999)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-withdraw-output-with-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the second merchant output must be lovelace only (LCV19, :151)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [(B #78, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-merchant-token-wrong-policy",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the merchant token is under the fixed merchant policy (:50-51,135)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-thread-token-not-returned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: the locked value must keep the thread token (LCV20, :152)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-merchant-outputs-at-wrong-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: outputs_sent_to the redeemer's key finds none (LCV17, :129-130,149)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-zero-datum-lc",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: datum.get_ratio divides by lcAmount = 0, an error (:126)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I -3]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 0]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-two-locked-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: txOutputs.length == 1 (LCV23, :118,157-159)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [List [I 2000000, I 1]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-burn-datum-hash-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: a non-inline continuing datum (LCV22, :119-120,155)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 1 [B #4444444444444444444444444444444444444444444444444444444444444444], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "reject: ctx.get_current_validator_hash fails outside a spending purpose (:60)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 2000000, I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 5000000, I 2]], Constr 1 []]], I 0, Map [(B #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33, Map [(B #446f6e6174696f6e2052657761726473204c6974746572636f696e, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {"
+    },
+    {
+      "name": "acc-burn-third-merchant-output-repeats-first",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: only get(0) and get(1) of the outputs sent to the merchant key are read (lcValidator.hl:150-151); a third merchant output equal to the first is ignored",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-burn-third-merchant-output-repeats-second",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: only get(0) and get(1) of the outputs sent to the merchant key are read (lcValidator.hl:150-151); a third merchant output equal to the second is ignored",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 10000000, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd, Map [(B #54687265616420546f6b656e204c6974746572636f696e, I 1)])], Constr 2 [List [I 7000000, I 7]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686, Map [(B #6d65726368746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #71717171717171717171717171717171717171717171717171717171], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04, Map [(B #4c6974746572636f696e, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #71717171717171717171717171717171717171717171717171717171, B #6d65726368746f6b], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, I 10]]]]))",
+      "encoder": "lcValidator.hl:3-10 Datum (adaAmount, lcAmount, a Helios struct is a bare List) + lcValidator.hl:12-19 Redeemer (AddAda | Mint | Burn {pkhBA, tnBA}) enum Constr 0/1/2; def: struct Datum {",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      }
+    }
+  ]
 }

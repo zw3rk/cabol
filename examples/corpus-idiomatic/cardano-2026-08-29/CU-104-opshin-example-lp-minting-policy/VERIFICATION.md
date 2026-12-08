@@ -32,10 +32,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the refrozen Wave 3d-3 continuation 2 compiler
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 29-row, 16 original accepts, 13 original rejects, 29 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-104-opshin-example-lp-minting-policy.log). Rows: 29 tested. Example accept row acc-six-names-one-input; example reject row rej-error-before-hit.
 
 ## cardalog
 

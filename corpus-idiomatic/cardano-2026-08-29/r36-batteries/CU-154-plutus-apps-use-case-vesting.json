@@ -1,18 +1,532 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0154",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "80c47c6fa214bd44af86dfaa5923acb013d78725",
     "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "standing refusal at check/compile; the artifact reads datum field `owner`, but VestingDatum declares no such field (karda :108)",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts derived from Vesting.hs validate (130-147) and the pinned V1 Interval.hs contains/isEmpty (IntersectMBO/plutus c3077e3665ff)",
     "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs",
     "repo": "IntersectMBO/plutus-apps",
     "sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"
   },
-  "reason": "standing refusal, no overlay change; no artifact ships",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-154-plutus-apps-use-case-vesting"
+  "reason": "Wave 3d-3 continuation 2: spending[Unit; Unit; vest] with the tranche dates, owner and per-asset tranche amounts as script parameters, raw validity interval with the pinned Interval contains/isEmpty reading, per-asset valueLockedBy sum; 42 of 42 original-shaped rows match (18 original accepts, 24 original rejects), default and -O1 agree.",
+  "rows": [
+    {
+      "name": "acc-fully-vested-at-t2-boundary",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lo=2000 closed: Interval.from 2000 and from 1000 both contain the range (:110-116), remainingExpected is zero (:136-138); owner signs (:145); nothing re-locked",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lo=2000 closed: Interval.from 2000 and from 1000 both contain the range (:110-116), remainingExpected is zero (:136-138); owner signs (:145); nothing re-locked; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-fully-vested-owner-among-others",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: txSignedBy is membership in the signatories (:145); both tranches released",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: txSignedBy is membership in the signatories (:145); both tranches released; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-fully-vested-bounded-upper",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lo=2000, upper 3000 open: from 2000 contains [2000,2999] (:110-116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lo=2000, upper 3000 open: from 2000 contains [2000,2999] (:110-116); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-between-dates-at-t1-boundary-t2-relocked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lo=1000: tranche 1 released, tranche 2 owed (:110-116,126-128): 100M ada + 7 CUR/TOK + 3 CUR2/TOK2 re-locked covers it (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lo=1000: tranche 1 released, tranche 2 owed (:110-116,126-128): 100M ada + 7 CUR/TOK + 3 CUR2/TOK2 re-locked covers it (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-between-dates-one-before-t2",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lo=1999: tranche 2 still owed, covered by the re-locked share (:110-116,140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lo=1999: tranche 2 still owed, covered by the re-locked share (:110-116,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-between-dates-surplus-relocked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: geq holds for more than expected (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000005)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 8)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 4)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: geq holds for more than expected (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-before-both-full-relock",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lo=500: nothing released, the whole total stays locked (:136-140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lo=500: nothing released, the whole total stays locked (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-before-both-relock-split-over-two-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: valueLockedBy sums every output at the script credential (:134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 120000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 5)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 80000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: valueLockedBy sums every output at the script credential (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-before-both-relock-extra-asset",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: geq ignores assets the expected remainder lacks (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)]), (B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [(B #01, I 9)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: geq ignores assets the expected remainder lacks (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-before-both-relock-with-stake-part",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: valueLockedBy matches the script credential regardless of the staking part (:134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]]]], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: valueLockedBy matches the script credential regardless of the staking part (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-unbounded-lower-full-relock",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lower bound -inf releases nothing (:110-116): the full total stays locked (:136-140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lower bound -inf releases nothing (:110-116): the full total stays locked (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-open-lower-1000-t1-released",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lower 1000 open: inclusive 1001, from 1000 contains it, tranche 1 released (:110-116, the pinned V1 Interval source)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lower 1000 open: inclusive 1001, from 1000 contains it, tranche 1 released (:110-116, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-open-lower-999-t1-released",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lower 999 open: inclusive 1000, 1000 <= 1000 so tranche 1 released (:110-116, the pinned V1 Interval source)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lower 999 open: inclusive 1000, 1000 <= 1000 so tranche 1 released (:110-116, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-open-lower-998-t1-not-released",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: lower 998 open: inclusive 999 < 1000, tranche 1 not released, only the tranche 2 share is re-locked (:136-140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: lower 998 open: inclusive 999 < 1000, tranche 1 not released, only the tranche 2 share is re-locked (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-empty-range-nothing-relocked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: range [500,400] is empty (the pinned V1 Interval source): every interval contains it, both tranches released, remainingExpected zero (:110-116, the pinned V1 Interval source)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 400], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: range [500,400] is empty (the pinned V1 Interval source): every interval contains it, both tranches released, remainingExpected zero (:110-116, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-posinf-lower-nothing-relocked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: lower +inf, upper +inf is not empty and Finite 2000 <= PosInf, so both tranches are released (:110-116; deriveOrd Extended, the pinned V1 Interval source)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: lower +inf, upper +inf is not empty and Finite 2000 <= PosInf, so both tranches are released (:110-116; deriveOrd Extended, the pinned V1 Interval source); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-nothing-relocked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: lo=500: the whole total is owed but no output is at the script (valueLockedBy is outputs only, :134-140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: lo=500: the whole total is owed but no output is at the script (valueLockedBy is outputs only, :134-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-one-lovelace-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: re-locked lovelace 199999999 < 200000000 (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 199999999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: re-locked lovelace 199999999 < 200000000 (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-one-native-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: re-locked CUR/TOK 11 < 12 (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 11)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: re-locked CUR/TOK 11 < 12 (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-second-asset-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: CUR2/TOK2 owed from tranche 2 but not re-locked (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: CUR2/TOK2 owed from tranche 2 but not re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-lovelace-only-relocked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the native assets are owed and not re-locked (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the native assets are owed and not re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-between-dates-one-lovelace-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tranche 2 lovelace owed 100000000, re-locked 99999999 (:126-128,140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 99999999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: tranche 2 lovelace owed 100000000, re-locked 99999999 (:126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-between-dates-native-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tranche 2 CUR/TOK owed 7, re-locked 6 (:126-128,140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 6)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: tranche 2 CUR/TOK owed 7, re-locked 6 (:126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-between-dates-second-asset-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: tranche 2 CUR2/TOK2 owed 3, re-locked 2 (:126-128,140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: tranche 2 CUR2/TOK2 owed 3, re-locked 2 (:126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-lo-t1-minus-1-only-t2-share",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: lo=999 closed: tranche 1 not released yet (:110-116), only the tranche 2 share re-locked (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: lo=999 closed: tranche 1 not released yet (:110-116), only the tranche 2 share re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-unbounded-lower-nothing-relocked",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: lower -inf releases nothing (:110-116); nothing re-locked (:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: lower -inf releases nothing (:110-116); nothing re-locked (:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-unbounded-lower-only-t2-share",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: lower -inf: the full total stays owed (:136-140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: lower -inf: the full total stays owed (:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-fully-vested-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: txSignedBy owner fails: no signatories (:145)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: txSignedBy owner fails: no signatories (:145); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-fully-vested-other-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the owner did not sign (:145)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the owner did not sign (:145); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-full-relock-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the value leg alone does not suffice, the owner must sign (:140-145)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the value leg alone does not suffice, the owner must sign (:140-145); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-value-at-other-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: valueLockedBy reads the own script credential only (:134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: valueLockedBy reads the own script credential only (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-before-both-value-at-owner-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an output at the owner's key address is not locked at the script (:134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: an output at the owner's key address is not locked at the script (:134); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-tag1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the datum () is Constr 0 [] (:80-81); Constr 1 [] does not decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "source rejects: the datum () is Constr 0 [] (:80-81); Constr 1 [] does not decode; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      },
+      "non_wire": "tag-variant"
+    },
+    {
+      "name": "rej-datum-absent",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the typed validator takes the () datum of the spent output (:80-81); a missing datum cannot decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))",
+      "encoder": "source rejects: the typed validator takes the () datum of the spent output (:80-81); a missing datum cannot decode; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)"
+    },
+    {
+      "name": "rej-redeemer-tag1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the redeemer () is Constr 0 [] (:80); Constr 1 [] does not decode",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the redeemer () is Constr 0 [] (:80); Constr 1 [] does not decode; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-int",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the redeemer () is a constructor, not an integer (:80)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: the redeemer () is a constructor, not an integer (:80); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a typed spending validator only (:152-157): a minting-purpose context carries no () datum",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))",
+      "encoder": "source rejects: a typed spending validator only (:152-157): a minting-purpose context carries no () datum; def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "purpose": "minting"
+    },
+    {
+      "name": "alt-acc-between-dates-t2-share-relocked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: instance dates 100/200, amounts t1 = 10 lovelace + 1 vest + 2 tok2 and t2 = 20 lovelace: lo=150 releases tranche 1, tranche 2 owes 20 lovelace, which is relocked (Vesting.hs:110-116,126-128,140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 20)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 150], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: instance dates 100/200, amounts t1 = 10 lovelace + 1 vest + 2 tok2 and t2 = 20 lovelace: lo=150 releases tranche 1, tranche 2 owes 20 lovelace, which is relocked (Vesting.hs:110-116,126-128,140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      },
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154-alt.params.json"
+    },
+    {
+      "name": "alt-rej-between-dates-t2-share-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: same instance, lo=150: tranche 2 owes 20 lovelace and only 19 are relocked (Vesting.hs:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 19)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 150], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: same instance, lo=150: tranche 2 owes 20 lovelace and only 19 are relocked (Vesting.hs:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      },
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154-alt.params.json"
+    },
+    {
+      "name": "alt-acc-before-both-full-relock",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: same instance, lo=50 before both dates: the whole 30 lovelace + 1 vest + 2 tok2 is owed and relocked (Vesting.hs:136-140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 30)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 1)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: same instance, lo=50 before both dates: the whole 30 lovelace + 1 vest + 2 tok2 is owed and relocked (Vesting.hs:136-140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      },
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154-alt.params.json"
+    },
+    {
+      "name": "alt-rej-before-both-tok2-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: same instance, lo=50: the tok2 share (2) is owed but not relocked (Vesting.hs:140)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 30)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source rejects: same instance, lo=50: the tok2 share (2) is owed but not relocked (Vesting.hs:140); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      },
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154-alt.params.json"
+    },
+    {
+      "name": "alt-acc-fully-vested-nothing-relocked",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: same instance, lo=200 releases both tranches: nothing is owed (Vesting.hs:110-116)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 200], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "source accepts: same instance, lo=200 releases both tranches: nothing is owed (Vesting.hs:110-116); def: instance ValidatorTypes Vesting with RedeemerType () and DatumType () unit datum (Vesting.hs:79-81), validate VestingParams () () ctx (Vesting.hs:130-147)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      },
+      "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154-alt.params.json"
+    }
+  ],
+  "unit": "CU-154-plutus-apps-use-case-vesting",
+  "wire": {
+    "cite": "Vesting.hs:79-81",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": []
+      }
+    ]
+  },
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-154.params.json",
+  "purpose": "spending"
 }

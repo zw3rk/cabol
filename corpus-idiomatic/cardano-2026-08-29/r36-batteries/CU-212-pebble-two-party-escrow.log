@@ -1,134 +1,267 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-212-pebble-two-party-escrow.log
 unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
 oracle: {"blob_sha": "00b80153a11b517f35549c78f89f3bbf409e65e6", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/two-party-escrow/src/index.pebble", "repo": "HarmonicLabs/pebble", "sha256": "01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff", "source_lines": {"index.pebble": 96}}
-claim: PARTIAL
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-212-pebble-two-party-escrow.params.json
 compile default exit=0
-  diag: 26 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 344 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 38 backend warnings [BE-UPLC-STRUCT-W]
-row reject-settle-buyer-only  expect=reject artifact=reject
-  why: seller leg fails (index.pebble:88)
-  arg-sha: 6b44cba060b0e354d92f38a1b96f5d331d7ea9530848debab22653c9cfc17da2
-  default=reject o1=reject OK
-  encode: endpoint index settle=2, index.pebble:85; buyer/seller params, index.pebble:33-34; artifact 1-field escrow Constr 0 [I deadline] + 0xaa/0xbb instance literals; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-settle-seller-only  expect=reject artifact=reject
-  why: buyer leg fails (index.pebble:87)
-  arg-sha: 8afecc88d7ad0e0f43b8296798a7da37e47fce4642c889155052b8b98520a620
-  default=reject o1=reject OK
-  encode: endpoint index settle=2, index.pebble:85; artifact 1-field escrow Constr 0 [I deadline] + 0xaa/0xbb instance literals; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row accept-refund-buyer-past-deadline  expect=accept artifact=accept
-  why: buyer signs + txEarliest past deadline (index.pebble:76,80-81)
-  arg-sha: 84cebf8feb4feb8a1a1a87138c66f146f39f4b13969e1e79bd81a363b0de20e0
+  diag: 542 backend warnings [BE-UPLC-STRUCT-W]
+row acc-accept-valid  expect=accept artifact=accept
+  why: accept: seller signs (:45), raw upper 1000 <= deadline 1000 (:49-50), one escrow input (:54-56), seller output >= price tagged with the spent ref (:61-69)
+  arg-sha: cb88ca2982ed0bdd7011f2ff18ba6505207ab14a7a57c6ec2d8a6801b4e45d78
   default=accept o1=accept OK
-  encode: Escrow Constr 0 [deadline], index.pebble:37-38; endpoint index refund=1, index.pebble:73; strict past-deadline fence, index.pebble:80-81; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-refund-exact-boundary  expect=reject artifact=reject
-  why: strict > fails at equality (index.pebble:81)
-  arg-sha: 8f693c4e71539915b2be79945c37c28799056fdb4110a8ad9e92a2637ee676b6
-  default=reject o1=reject OK
-  encode: endpoint index refund=1, index.pebble:73; strict fence, index.pebble:80-81; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-refund-seller-only-late  expect=reject artifact=reject
-  why: buyer leg fails (index.pebble:76)
-  arg-sha: 82019a24b548af5a6ea9ec7512f0b96f746f3f2a8ca0e91f5b0afd169061cd2d
-  default=reject o1=reject OK
-  encode: endpoint index refund=1, index.pebble:73; buyer param, index.pebble:33; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row disclosed-accept-seller-paid-tagged  expect=accept artifact=reject
-  why: DISCLOSED DROP: source accepts (seller signs, upper fence, one escrow input, payment + tag, index.pebble:45-69); arm fails closed (no output/value/upper-bound/input-scan views, KRD-15(5),(6)) Artifact rejects (arm fails closed); source-accept disclosed.
-  arg-sha: 4b59860d511df0c71e90af73b77c23a0d503c9392a606bb138893b302ea41c8c
-  default=reject o1=reject OK
-  encode: endpoint index accept=0, index.pebble:41; seller payment >= price with TxOutRef tag, index.pebble:58-69; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row disclosed-recover-wellformed-nosigs  expect=reject artifact=reject
-  why: well-formed datum + Constr 3 hits the per-state else-Fail (pinned compiler); no such endpoint under the driver reading (escrow.ts:16-17); both sides reject
-  arg-sha: ce45e466540bee2e7a0400efbfe9b7531dc06d30e193ecb60493e53d5d9a2859
-  default=reject o1=reject OK
-  encode: endpoint index accept/refund/settle/recover, index.pebble:41,73,85,95; bare recover body, index.pebble:95; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-settle-no-datum  expect=accept artifact=reject
-  why: missing spent datum fails the state-datum destructure (index.pebble:42,74,87)
-  arg-sha: 5fc32f0f3024d2e3218f68301e2b69ba6def2357f6553fd6ff2813b064926093
-  default=reject o1=reject OK
-  encode: state Escrow datum required, index.pebble:37-42; spent-output datum position; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-junk-redeemer  expect=reject artifact=reject
-  why: no endpoint for Constr 7 (index.pebble:41-95)
-  arg-sha: bb1a585b0963c08c6b0a4aebf30623579985ce57669d7c311c3ee3b03cd3d78f
-  default=reject o1=reject OK
-  encode: endpoints accept/refund/settle/recover, index.pebble:41,73,85,95; this row uses Constr 7 []; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-redeemer-I0  expect=reject artifact=reject
-  why: endpoint-index decode cannot match a non-Constr redeemer (index.pebble:41-95)
-  arg-sha: 72b304f048b966d631206fe2c2876938ce7bce2de1bb42758902576f8989d29d
-  default=reject o1=reject OK
-  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: endpoint redeemer indices, index.pebble:41,73,85,95; this row uses I 0; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row reject-minting-purpose  expect=reject artifact=reject
-  why: spending contract (index.pebble:31); Minting ScriptInfo fails the Spending cast
-  arg-sha: d1f218bef2b9245e375c3f60a3cfaa6c8fe1d9c30ccc55f36bc8ed6a6fc0dc8d
-  default=reject o1=reject OK
-  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Spending contract gate, index.pebble:31.; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-settle-both-sign  expect=accept artifact=accept
-  why: settle arm accepts: both instance signatures, any time (index.pebble:85-89); 1-field source datum
-  arg-sha: cc2cb28fdb9cd21d4497bd6cfbfd97e5753bd169d23e01a793925d3818082b7d
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-upper-closed-at-deadline  expect=accept artifact=accept
+  why: raw upper 1000 closed <= 1000: the closure flag is not consulted (:49-50)
+  arg-sha: 0eecc4e3029c060439d5637f0e0cd9233f00b141faba151498c5df986efd7c8e
   default=accept o1=accept OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-refund-buyer-late  expect=accept artifact=accept
-  why: refund arm accepts: buyer signature + txEarliest past deadline (index.pebble:73-82); 1-field source datum
-  arg-sha: 17193b87fc1e72886af9c0cac5ec2a7a546dee8f457c2e7f08c08c4b98f664f9
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-upper-early  expect=accept artifact=accept
+  why: raw upper 500 <= 1000 (:50)
+  arg-sha: 0abaeb0005e65e5510814be30460b3a9e12cecef8d544b94d2fbd4c0689c3883
   default=accept o1=accept OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-settle-buyer-only  expect=reject artifact=reject
-  why: settle arm needs both signatures (index.pebble:87-88); buyer-only rejects on both sides
-  arg-sha: 0e63e6ced8de6372b3197616582bddd2d694a35e1d6703968b5b036cfbd3319a
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-upper-one-past-deadline  expect=reject artifact=reject
+  why: raw upper 1001 > 1000: assert txLatest <= deadline fails (:50)
+  arg-sha: 19645c57ac931ea7f96f3750ddbcad7ad23d27e4643fea7f6b0f6674b6c6a8ae
   default=reject o1=reject OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-refund-at-deadline  expect=reject artifact=reject
-  why: refund arm needs txEarliest strictly past deadline (index.pebble:80); at-deadline rejects on both sides
-  arg-sha: 620ff07c4a21a4e36d1b61f78ac5938219643849cbe5e1b5d1fdd647bee54212
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-unbounded-upper  expect=reject artifact=reject
+  why: a +inf upper bound fails the Finite destructure (:48-49)
+  arg-sha: c6221da16ebea85070845f72afe1a476388fd100f4c9c4bcf146dd217375b0fc
   default=reject o1=reject OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-redeemer-constr3  expect=reject artifact=reject
-  why: Constr 3 on a well-formed datum hits the per-state else-Fail (pinned compiler); no endpoint exists under the driver reading (escrow.ts:16-17); both sides reject
-  arg-sha: a4b26f6b30dd1eea29bfef8b2d29a0d31bf48b50bc940555ac1bb17db82e127c
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-neginf-upper  expect=reject artifact=reject
+  why: a -inf upper bound fails the Finite destructure (:49)
+  arg-sha: 88d5d6327f2e9ba83619278acea31652dda927f8c1a34fe9b2fcb52372345fe2
   default=reject o1=reject OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-redeemer-I0  expect=reject artifact=reject
-  why: non-Constr redeemer matches no endpoint (index.pebble:41,73,85,95); both sides reject
-  arg-sha: 4d60505ef663bcb13caa47d5b4d03651fa994f7d0d507a97dd7692f6ab869939
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-payout-above-price  expect=accept artifact=accept
+  why: payOut lovelace >= price (:64)
+  arg-sha: 6eab9774d8d68dc26f7666a49c55248b706edd588587bbed1efea6aef739d262
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-payout-one-short  expect=reject artifact=reject
+  why: payOut lovelace price-1 < price (:64)
+  arg-sha: b90f8e65a0d67ca2b8db4b62bf5bdf65a70914d2025b9d98b06bea393141369a
   default=reject o1=reject OK
-  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row orig-accept-seller-paid-tagged  expect=accept artifact=reject
-  why: accept arm accepts: seller paid, tagged, in-window (index.pebble:41-69); artifact accept arm is fail-closed (no output/value/input-scan views, KRD-15(5),(6)) — disclosed DIFF
-  arg-sha: 51979f913dd724f78c5796750090cf61f72a6cc45bf9b4841965c5243948d8fb
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-buyer-signs-only  expect=reject artifact=reject
+  why: the seller did not sign (:45)
+  arg-sha: c60a581544c854e409fd38f39a3d8cc84341a0d4b27b47309dc612f21476c483
   default=reject o1=reject OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row recover-no-datum  expect=accept artifact=reject
-  why: recover fallback accepts datum-less spends with any redeemer (pinned compiler datum fallback; not executed against the original — offchain driver not fetched); artifact datum gate rejects — disclosed decoder DIFF
-  arg-sha: bcbad34aa362982fbeeeb54788c706a5134ff5e504e46f52c089b865dff63608
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-unsigned  expect=reject artifact=reject
+  why: requiredSigners lacks the seller (:45)
+  arg-sha: a6e89369b786d7983dec099a167493e7afa5d6d8dbb7e1e9d4d027123fed3fc3
   default=reject o1=reject OK
-  encode: no datum (recover fallback class, index.pebble:92-95); this row uses Nothing; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row recover-no-datum-I0  expect=accept artifact=reject
-  why: recover fallback reads no redeemer (pinned compiler); artifact datum gate rejects — disclosed decoder DIFF
-  arg-sha: 50da8a50cc26b511b99f604b8c5025db69c414857ade48ad64953cdff301b0ff
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-seller-among-signers  expect=accept artifact=accept
+  why: includes is membership (:45)
+  arg-sha: 9f7ecd5c2b74a28149072b1cba29c17d620dc597dea8b7f93c854b8e1d609544
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-payout-after-other-outputs  expect=accept artifact=accept
+  why: find takes the first seller output; earlier outputs to others are skipped (:61-63)
+  arg-sha: cd2b856055a094bb69251ac1c46084c30b2f0e4c597328c08b197daf1d1161f2
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-first-seller-output-underpaid  expect=reject artifact=reject
+  why: find picks the FIRST seller output (:61-63), which is underpaid (:64), even though a later one pays enough; the artifact reads the first seller output (col @ *& mask) and rejects for the same reason
+  arg-sha: 6bb24afe79bf386347d269b498ffd3fc96058f756bafb6b291886d46f0eed347
   default=reject o1=reject OK
-  encode: no datum (recover fallback class, index.pebble:92-95); this row uses Nothing; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row recover-datum-int  expect=accept artifact=reject
-  why: recover fallback accepts non-Constr datum (pinned compiler); artifact datum gate rejects — disclosed decoder DIFF
-  arg-sha: 24be4127b95214ff1c3661db20d4e15e96781b52447d5bf11e82046bae641c1b
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-first-seller-output-untagged  expect=reject artifact=reject
+  why: find picks the first seller output, whose datum is not inline (:66), although a later one is tagged; the artifact reads the first seller output (col @ *& mask) and rejects for the same reason
+  arg-sha: 49d45b25ac21cc474cae738d7649b5a08c60bcbfefef7d09831844f9e336c499
   default=reject o1=reject OK
-  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: non-Constr datum (recover fallback class, index.pebble:92-95); this row uses I datum; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row recover-datum-tag1  expect=accept artifact=reject
-  why: recover fallback accepts tag>=1 datum (pinned compiler); artifact datum gate rejects — disclosed decoder DIFF
-  arg-sha: 6beca4c9b57d5e431bf47eb209c0ce5968b89d9f204e6b674a7d87499556b4bd
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-payout-no-datum  expect=reject artifact=reject
+  why: the payment output carries no inline datum: the InlineDatum destructure fails (:66)
+  arg-sha: d39677463d6bd6fc74db9ed763e7a782f7fe5fe011905519a6b7c9c47d7636c1
   default=reject o1=reject OK
-  encode: tag-1 datum (recover fallback class, index.pebble:92-95); this row uses Constr 1 datum; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row disclosed-settle-datum-extra-field  expect=accept artifact=reject
-  why: settle arm accepts: both instance signatures (index.pebble:85-89); the source reads datum fields lazily and ignores the extra field (ExpressifyCtx.ts:370-401; review r37: constructor-index dispatch, ExpressifyCtx.ts:344-401); the artifact 1=count gate rejects — disclosed DIFF
-  arg-sha: fa63bba584a3bca8a6a8155dd7f39ced0865d133b42f076e873428f197de5112
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-payout-datum-hash  expect=reject artifact=reject
+  why: a datum hash is not an InlineDatum (:66)
+  arg-sha: 25d9459f759d67440a66aa69341d69ef47cd059d805adee548b54355e0a1d17e
   default=reject o1=reject OK
-  encode: endpoint index settle=2, index.pebble:85; datum Constr 0 [I deadline] plus one extra I field (source wire shape, index.pebble:37-38); def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-row disclosed-settle-redeemer-extra-field  expect=accept artifact=reject
-  why: settle arm accepts with extra redeemer fields: the source dispatches on the redeemer constructor index only (index.pebble:85-89; ExpressifyCtx.ts:344-401); the artifact exact on-arm rejects — disclosed DIFF
-  arg-sha: d85e9723f7bf7820303af5c8ae358759c6117ad5d8f4810b8ee64cff3424ddde
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-payout-tag-wrong-id  expect=reject artifact=reject
+  why: the tag id differs from the spent ref id (:68)
+  arg-sha: 4a3eb7af8736f6cde1141d6e5536bad76b43d55d48bc42c749ffb483da5f9768
   default=reject o1=reject OK
-  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; endpoint index settle=2, index.pebble:85; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-rows_tested=24 accepts_matched=12 rejects_matched=12
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-payout-tag-wrong-index  expect=reject artifact=reject
+  why: the tag index differs from the spent ref index (:69)
+  arg-sha: 7536233c86be452b3a48178e1f45b4d6c23a6369e58d05ccb9d70d72a39d294b
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-no-seller-output  expect=reject artifact=reject
+  why: no output pays the seller key: the Some destructure fails (:61-63)
+  arg-sha: c798a54b6dbe064d3b33cdaf896f40b2ebe14187e8f84e244d44387824217f26
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-seller-hash-at-script-credential  expect=reject artifact=reject
+  why: an output at a ScriptCredential carrying the seller hash is not Credential.PubKey{seller} (:62)
+  arg-sha: 071dbf62105d5fe6d2ebc6aa533f2f8056498776c06613e3ae1e140a4e3a1d7f
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-seller-with-stake-part  expect=accept artifact=accept
+  why: only the payment credential is compared (:62): a stake part is irrelevant
+  arg-sha: 32a1e3b715660f1aaaf4b2a030abd8b48de203eabeb21046a06aa6339e6cb3ff
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-accept-second-input-same-credential  expect=reject artifact=reject
+  why: two inputs share the escrow payment credential: length == 1 fails (:56)
+  arg-sha: 538c3281766e6d75bd03b0ffc7edd272e6229b7a29ad2f225792455f17127798
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-second-input-other-credential  expect=accept artifact=accept
+  why: a second input at another script credential does not count (:56)
+  arg-sha: f9cb9ac4da3ccd85f8350f4f070a5d9b5aefcefad0e25200a4ac43e4c151ef3f
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-refund-after-deadline  expect=accept artifact=accept
+  why: refund: buyer signs (:76), raw lower 1001 > 1000 (:80-81)
+  arg-sha: 9e643652d8ef4108a5d3ae6ac85280bf0dff4b43861dbf9e515f03c96f595deb
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-at-deadline  expect=reject artifact=reject
+  why: raw lower 1000 > 1000 false (:81)
+  arg-sha: 1fe7f6e01f4603c9cc541ab8e2a4f1948a1e6cc20674b58e9fe887254f9324cc
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-refund-open-lower-after-deadline  expect=accept artifact=accept
+  why: raw lower 1001 (open) > 1000: closure not consulted (:80-81)
+  arg-sha: b269eeb74ee7f6638c60284ad5992b7b673933f869d7696ec9977582f5d73e06
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-open-lower-at-deadline  expect=reject artifact=reject
+  why: raw lower 1000 (open) > 1000 false: the raw point is read, not point+1 (:80-81)
+  arg-sha: 67d3cc3a3427ad3cd6a1771ad9cbf969032840e3f9dbd69f3c60461985c8bdc6
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-unbounded-lower  expect=reject artifact=reject
+  why: a -inf lower bound fails the Finite destructure (:80)
+  arg-sha: c340b38b3b63386748a05b84cad2507d2fccfaeb25e1a5fc7a5d1f688ceb1cd2
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-posinf-lower  expect=reject artifact=reject
+  why: a +inf lower bound fails the Finite destructure (:80)
+  arg-sha: 63f1980ff86121984610d821829a400a4a74ded96242d77039ba114b3dbb0962
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-seller-signs-only  expect=reject artifact=reject
+  why: the buyer did not sign (:76)
+  arg-sha: a44551bf427c77e7f58c6821adca3d913b3fc59d97a491103af5aa650fd746ec
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-unsigned  expect=reject artifact=reject
+  why: requiredSigners lacks the buyer (:76)
+  arg-sha: 5009062bcd2a69cedab8d7a5beb4b19b6f09a46db57573944939689bdff2f4d3
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-refund-buyer-among-signers  expect=accept artifact=accept
+  why: includes is membership (:76)
+  arg-sha: a9f6dc7f2a4d221816e03c0b5b2edf711c6ce8b4d97673ad2cb3ee867da0b714
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-settle-both-signed  expect=accept artifact=accept
+  why: settle: both buyer and seller sign (:87-88); no time condition
+  arg-sha: 3a6a9210850df15cab6119c3719dee030ebb13ae90098269342615abda3e50f8
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-settle-unbounded-validity  expect=accept artifact=accept
+  why: settle has no validity condition (:85-89)
+  arg-sha: ef51017d710b8764b582bdf1e6260a40036de907bfc855160643c202b8b0ef0a
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-settle-buyer-only  expect=reject artifact=reject
+  why: the seller did not sign (:88)
+  arg-sha: 5a9e188e237d2b79f4d1f892883e335dd3b2107883314e16eec4e97fb63a4f8a
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-settle-seller-only  expect=reject artifact=reject
+  why: the buyer did not sign (:87)
+  arg-sha: 2d3b9ea8d9bdfb4ab578b0ccc69c117b3547405067786f75669cae40f38a1a20
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-settle-wrong-pair  expect=reject artifact=reject
+  why: two signers that are neither buyer nor seller (:87-88)
+  arg-sha: eca424bff5b8a18fce0046845129b7b9e493194771429d736db3dd0bc17821d0
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-redeemer-endpoint-3  expect=reject artifact=reject
+  why: the state endpoints are numbered 0-2 (escrow.ts:12-15): index 3 names no endpoint
+  arg-sha: 75cee78cc267f218c754542685df4ab10c015f3fa35aa42e25debb57904b5921
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-wrong-tag  expect=accept artifact=accept
+  why: SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the datum is the inline Constr 1 [5], not a state (Constr 0), and the redeemer is Constr 0; the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)
+  arg-sha: 15dfd41b54d8fb995efdea6e6784c1331d72b1b7dfa906b5aaf2dec7ad26f368
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 1 [I 5]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-tag-seven  expect=accept artifact=accept
+  why: SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the datum is the inline Constr 7 [], not a state; the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)
+  arg-sha: 9f046820ddbec9efbb9999d15f24d4d7c8e75f8d3e2303b79e75fc6d9995f213
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 7 []; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-missing-datum  expect=accept artifact=accept
+  why: SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the spent output has no datum (ScriptInfo datum Nothing: "malformed or missing datum", index.pebble:92-95); the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)
+  arg-sha: 31e5bcc08928607035eba3b7b9bd661706aa02b82c66c891995f02c58fdc3465
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries no spending datum; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-hash-wrong-tag  expect=accept artifact=accept
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the spent output carries a datum HASH whose witness-set datum is Constr 1 [5], not a state (the ledger hands the script that witness datum)
+  arg-sha: 7f35414a0646f65451643afb5a86e7762a7faa060b1da53b86e325b0e88ce67d
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 1 [I 5]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-integer  expect=accept artifact=accept
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is the bare integer 5 is no state ("malformed datum", index.pebble:92-95)
+  arg-sha: b279211daf138cc53f5c5f884f39aa9466011bbb074b76501793c15f0e38a2dc
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum I 5; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-bytes  expect=accept artifact=accept
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is the byte string 0xab is no state ("malformed datum", index.pebble:92-95)
+  arg-sha: 9a4ad1d5bb940cfde60300a1ed8a03b404846cc4df2a78b3de17033ceb6281a4
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum B #ab; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-list  expect=accept artifact=accept
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is a list [0, 1000] is no state ("malformed datum", index.pebble:92-95)
+  arg-sha: 0c5dfa28291b7b040b97d0b78c32c874265807f9c018e16be38c009051f75bcf
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum List [I 0, I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-recover-datum-map  expect=accept artifact=accept
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum Map [(0, 1000)] is no state although it contains the state integers
+  arg-sha: a54eb1b0aa9a365b05cf4483ee5228653c83c7cd4805b8e4009991ca08502cb2
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Map [(I 0, I 1000)]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-refund-state-datum-by-hash  expect=accept artifact=accept
+  why: source accepts: the datum is the state Constr 0 [1000] delivered through a datum hash (witness set), a state, so refund (index.pebble:73-82) runs: buyer signed and the raw lower bound is after the deadline
+  arg-sha: 341838a0980464b36acc3d150a6ac0c5976874de87a420d89db176deff7fd5d5
+  default=accept o1=accept OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-refund-state-datum-by-hash-unsigned  expect=reject artifact=reject
+  why: source rejects: the datum is the state Constr 0 [1000] delivered through a datum hash, so the refund endpoint (redeemer Constr 1) requires the buyer signature (index.pebble:76) and there is none; the state is not diverted to recover
+  arg-sha: deecb2b5d04cc9580f1fb66d02fba9183ee00d44b1aa66143fb95b2dcedd140c
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: the contract defines spend endpoints only (:31-95); a minting purpose has none
+  arg-sha: ba657dba1ec628833e96706c2432d5c1581649726e008f67870aa27fb60cb4cf
+  default=reject o1=reject OK
+  encode: endpoint indices accept=0 refund=1 settle=2 (index.pebble:41,73,85); recover fallback = redeemer Constr 0 on a datum that is no Escrow state (index.pebble:92-95); this row carries no spending datum; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-first-seller-output-ok-second-underpaid  expect=accept artifact=accept
+  why: source accepts: find takes the FIRST seller output (index.pebble:61-63), which pays price and carries the spent ref tag (:64-69); the later underpaid seller output is never read; the artifact reads the first seller output (col @ *& mask) and accepts
+  arg-sha: 53533722d6afa24d69215fdead4510cb8062d29394a849a66abc24789dc303fc
+  default=accept o1=accept OK
+  encode: endpoint index accept=0 (index.pebble:41); two outputs at the seller key, the FIRST pays price and is tagged, the second is underpaid or untagged; this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row acc-accept-two-seller-outputs-both-tagged  expect=accept artifact=accept
+  why: source accepts: the first seller output pays price and carries the spent ref tag (index.pebble:61-69), a second identical seller output is ignored; the artifact reads the first seller output and accepts
+  arg-sha: c85a0ee560f319e4e8295a62de507c28a033216b670f617b28eef9d406db0994
+  default=accept o1=accept OK
+  encode: endpoint index accept=0 (index.pebble:41); two outputs at the seller key, the FIRST pays price and is tagged, the second is underpaid or untagged; this row carries datum Constr 0 [I 1000]; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+rows_tested=51 accepts_matched=24 rejects_matched=27
 
 RESULT: CLAIM-VERIFIED

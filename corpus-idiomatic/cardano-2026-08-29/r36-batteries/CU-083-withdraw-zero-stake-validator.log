@@ -1,14 +1,72 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-083-withdraw-zero-stake-validator.log
 unit: CU-083-withdraw-zero-stake-validator  corpus-row: CC-0083
-oracle: {"blob_sha": "fdc4a1e0a829da86988922143fe231966520454b", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "REWARDING withdraw-zero pattern; locked module form applies a purpose combinator with no sanctioned rewarding entry (KRD-03), check refuses located", "path": "lib/aiken-design-patterns/stake-validator.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 114, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 114, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "fdc4a1e0a829da86988922143fe231966520454b", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "validate_withdraw_minimal (stake-validator.ak:69-77) as a datum-unread spending validator; withdraw_script_hash is the bytes28 param; the other two exports need positional redeemers and a callback and are not instantiated", "path": "lib/aiken-design-patterns/stake-validator.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a"}
+claim: PARTIAL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-083-withdraw-zero-stake-validator.params.json
+compile default exit=0
+  diag: 45 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 82 backend warnings [BE-UPLC-STRUCT-W]
+row single-withdrawal  expect=accept artifact=accept
+  why: the only withdrawal is Script(hash) at index 0, zero amount: both ACCEPT (stake-validator.ak:74-76)
+  arg-sha: b7fd408dd129bd3c704651ca2df53e48492c885c2077cff5a6b106588552ef18
+  default=accept o1=accept OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row amount-ignored  expect=accept artifact=accept
+  why: a non-zero withdrawal amount does not matter: both ACCEPT (stake-validator.ak:74-76)
+  arg-sha: 61194a481a2655d7e2ecaff755bc5ba1d2366ddf35c539a22d79c9ce94ce82ad
+  default=accept o1=accept OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row second-withdrawal  expect=accept artifact=accept
+  why: the index selects the second withdrawal: both ACCEPT (stake-validator.ak:74)
+  arg-sha: ed427fcbef4127aef85acc520aca320ec97daa9962f055d38d19e7c38e70d8a0
+  default=accept o1=accept OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row trailing-withdrawals  expect=accept artifact=accept
+  why: further withdrawals after the selected one: both ACCEPT (stake-validator.ak:74)
+  arg-sha: 085a19f3224fd9b5e14d745768c0a7db78fef1dd909f6a683dd433db8af93aeb
+  default=accept o1=accept OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row index-selects-other  expect=reject artifact=reject
+  why: the index selects another script even though ours is present: both REJECT (stake-validator.ak:76)
+  arg-sha: 5285dc648a239f046628bf2b321df0a60e7ea384ae95d882db6eaa48edfe7805
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row index-out-of-range  expect=reject artifact=reject
+  why: the index is beyond the withdrawals: both REJECT (stake-validator.ak:74)
+  arg-sha: 57d4772e0aed54b60d82460752ac450692833b013098bf5f2aae753c49aa179a
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row negative-index  expect=reject artifact=reject
+  why: a negative index selects nothing: both REJECT (stake-validator.ak:74)
+  arg-sha: ddecd0bcf46d4cc4e415398622544114ba6bebced2e919a2edc676d3e4b90309
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row no-withdrawals  expect=reject artifact=reject
+  why: no withdrawals at all: both REJECT (stake-validator.ak:74)
+  arg-sha: b139bf50347eb568711767d3de98c04a12dfc5d4f6f95dbe427b626db047eec1
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row key-credential  expect=reject artifact=reject
+  why: a key credential with the same hash is not Script(hash): both REJECT (stake-validator.ak:76)
+  arg-sha: 359920f4313a2560a462bb4552e608e55c993ebeefec563efb491e9ea153fe4a
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row redeemer-not-int  expect=reject artifact=reject
+  why: the redeemer is a constructor, not an integer index: both REJECT (stake-validator.ak:72)
+  arg-sha: 9a7da23ece5b9ef30cad811b51157fa66800ae5b8f0fee7ed924b512515272b3
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row minting-purpose  expect=reject artifact=reject
+  why: a minting purpose is not this spending consumer: both REJECT (stake-validator.ak:69-77)
+  arg-sha: 60c1be8d27e4d4dd7ff3d79156eb85692d419be4e285b5b6a34c20ddb257fbf5
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+row rewarding-purpose  expect=reject artifact=reject
+  why: a rewarding purpose is not this spending consumer: both REJECT (stake-validator.ak:69-77)
+  arg-sha: 67ab12804bf8538ce4487d72c0315af15a23237d7ddcc7bdac494ccfcfaaef57
+  default=reject o1=reject OK
+  encode: withdrawal_index: Int is the consumer spend redeemer (stake-validator.ak:72); withdrawals list.at (stake-validator.ak:74); credential Script(withdraw_script_hash) (stake-validator.ak:76); def: pub fn validate_withdraw_minimal(withdraw_script_hash: ScriptHash, withdrawals: Pairs<Credential, Lovelace>, withdrawal_index: Int) -> Bool, the index is the spend redeemer (stake-validator.ak:69-73)
+rows_tested=12 accepts_matched=4 rejects_matched=8
 
 RESULT: CLAIM-VERIFIED

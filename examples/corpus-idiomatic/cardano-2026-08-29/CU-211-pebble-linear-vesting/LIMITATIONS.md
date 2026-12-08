@@ -43,26 +43,11 @@ Lane uncertainties for the reviewer: Posture follows the accepted CU-042 twin (l
 
 ## karda
 
-- Redeemer parameter `amount` (index.pebble:42-43) never reaches the locked policy (KRD-15(4)); asserts amount>0 (:46) and amount<=vested-claimed (:61) dropped fail-closed.
-- Clamped linear entitlement total*elapsed/duration (:55-59) unspellable: no scalar multiplication, no integer division, and no branching on the locked surface (KRD-07/KRD-15).
-- Own-input lookup and lovelace read (:64-66) unspellable: no input traversal view (KRD-15(5)-(6)).
-- Single-script-input payment-credential guard against double satisfaction (:68-73) unspellable: no input/address/credential views.
-- Continuation contract (:81-101) — continuing-output discovery, lovelace>=remaining, inline-datum decode, five field equalities with claimed advanced by amount, single-continuation count — unspellable (KRD-15(5)-(6)).
-- Posture KRD-17(b) fail-closed: artifact rejects every transaction; net acceptance relation strictly stronger — accepts nothing the source accepts and nothing it rejects.
-- Open lower bound: source comment rejects it (:49-51); the locked view normalizes open t→t+1, so the stated fence would read a class the source rejects — moot under fail-closed, recorded.
-- Integer constrType field spellings for total/claimed unattested on the locked surface (fixture attests only PubKeyHash/POSIXTime); deferred to the product datum library's implementation contract (CU-207/CU-144 precedent).
-- Stated fence `> datum`start` is an entailment of the source's guards under claimed>=0, not a source-asserted leg; the degenerate claimed<0 pre-start class is rejected here where the raw source conjunction would admit it (moot under fail-closed).
-- Syntax route not run (ask prohibits parsers/compilers; controller verifies) — locked-form artifact verified per A6 accepted-pending-route, to be re-verified at the wave integration gate.
-
-Lane uncertainties for the reviewer: Fail-closed spelled as bare 0b result following the accepted CU-207/CU-017/CU-025/CU-040 precedents (reviewer may prefer a require-form 0b leg). The open-bound destructure semantics were taken from the source's own comment (index.pebble:49-51); pebble's boundary type encoding was not independently verified (read-only corpus access). The exact integer constrType field spelling for total/claimed is an open surface decision by design (KRD-12/KRD-15). Syntax route `dune exec karda -- check` NOT run — the ask prohibits parsers/compilers (controller verifies); per the style guide's verification note the base-commit route rejects locked forms, so A6 accepted-pending-route and re-verification at the wave integration gate apply.
-- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The clamped linear entitlement, amount asserts and continuation schedule (index.pebble:55-101). Value-proven by r31
-  battery CU-211-pebble-linear-vesting.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-vested-claim
-  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Redeemer amount carriage and output/continuation traversal cannot be restored on
-  the locked surface, so the artifact now refuses: the honest guard VestingScheduleContinues[tx;datum]
-  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
-  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda line 134); no artifact
-  ships. Battery CU-211-pebble-linear-vesting.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
-  rejection-subset reading of this unit is superseded.
+- Wave 3d-3 (lane w3d3c2-karda): `PlutusV3.spending[Vest; Claim; vesting]` with `Vest: PlutusV3.constr[0; `beneficiary`start`fin`total`claimed ! (`pkh;`int;`int;`int;`int)]` and `Claim: PlutusV3.constr[0; `amount ! ,`int]` (the source field `end` is spelled `fin`; wire positions are unchanged). The v0.1.0 refusal (no amount carriage, no output traversal) is replaced by a stated body: beneficiary signature, `amount > 0`, the raw finite lower bound, the clamped linear schedule (`PlutusV3.mulDiv`), `amount <= vested - claimed`, one input at the own payment credential (`tx.in.script`) and, when `lockedNow - amount > 0`, the continuation (exactly one output at the whole own address with at least the remainder and an inline datum with the schedule unchanged and claimed advanced by exactly the amount).
+- Every battery row matches the source verdict at default and -O1; the unit is FAITHFUL for the stated battery.
+- Out of battery, disclosed: the datum and the continuation datum decode strictly (extra fields reject where the source cast may read them leniently); division is exact for non-negative schedules (a negative total is not probed); a spend with an absent or malformed datum rejects (the contract has no recover endpoint); the claim lower bound is the RAW value (closure not consulted), as the source `Finite{ n }` destructure.
+- Net acceptance relation: 47-row original-shaped battery, 15 original accepts, 32 original rejects, 47 MATCH + 0 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 

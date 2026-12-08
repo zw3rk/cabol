@@ -1,14 +1,242 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-097-mesh-swap.log
 unit: CU-097-mesh-swap  corpus-row: CC-0097
-oracle: {"blob_sha": "5aed108bcf4eaa65a2a19eb3383cf151b92497d8", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "spend swap.ak v2 Cancel/Swap; artifact reads datum key initiator the declared SwapDatum does not declare (KRD-06), check refuses located", "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak", "repo": "MeshJS/mesh", "sha256": "054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 88, column 50: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 88, column 50: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "5aed108bcf4eaa65a2a19eb3383cf151b92497d8", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "w3d3c2: verdicts read from the pinned swap.ak validator (swap.ak:29-66) with the vodka and stdlib helpers read from sidan-lab/vodka main and aiken-lang/stdlib (the aiken.toml pin is not a resolvable tag); SOURCE.md sha256 verified", "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak", "repo": "MeshJS/mesh", "sha256": "054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 877 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1691 backend warnings [BE-UPLC-STRUCT-W]
+row acc-swap-exact  expect=accept artifact=accept
+  why: source accepts: one script input; the initiator receives 2000000 lovelace and 1000 BBB (swap.ak:48-50) and the own input holds the 15000000 lovelace and 3 AAA to provide (swap.ak:51-53); value_geq holds on both
+  arg-sha: 3b7ea15ef28f2c0ed42abbb7eefee7f8151f21b10efb69f606d424d3e0ef8a80
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-swap-overpay  expect=accept artifact=accept
+  why: source accepts: the initiator receives 9000000 lovelace and 4000 BBB, more than to_receive (swap.ak:48-50)
+  arg-sha: 4e6ffbee4eb879ddb2c561c7f1551ebcc1d874907a30f93ff719f56e6cfa18b5
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-swap-paid-in-two-outputs  expect=accept artifact=accept
+  why: source accepts: get_all_value_to merges every output at the initiator address: lovelace in one output, BBB in another (swap.ak:48-50)
+  arg-sha: e6e69b64f6610586e969e072e7f67281d5d2cb3e4e692fd22bd43107c86d9a8f
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-swap-foreign-inputs-ignored  expect=accept artifact=accept
+  why: source accepts: inputs_at counts only inputs at the whole script address: the two pubkey inputs do not count (swap.ak:41-46)
+  arg-sha: 36ebeade92b827df4987de166154de920578878b390e9944a628505d8c0b6b45
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-swap-own-input-richer-than-provide  expect=accept artifact=accept
+  why: source accepts: the single script input holds 20000000 lovelace, 3 AAA and an unrelated token, more than to_provide demands (swap.ak:51-53)
+  arg-sha: 417a43c3aefae10a32122bfba8b9ed8ecc652ef865cf10c701c115532bd141b2
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-swap-policy-order-free  expect=accept artifact=accept
+  why: source accepts: from_asset_list inserts policies into a dict: a descending policy order in the datum is accepted (stdlib from_asset_list)
+  arg-sha: 21bc9decbd9215fc3ff672ad8025266965a189d17af722c9ddb5675ea570973e
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)]), (B #, Map [(B #, I 15000000)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)]), (B #, Map [(B #, I 2000000)])]]
+row acc-swap-empty-values  expect=accept artifact=accept
+  why: source accepts: to_provide and to_receive are empty lists: from_asset_list([]) is zero and both value_geq checks are vacuous (swap.ak:48-53); the only live check is one script input
+  arg-sha: b5b48870ae028877140913552c215feaad817dce3204332c57c4585a9acfd26e
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [], Map []]
+row acc-swap-names-prefix-ascending  expect=accept artifact=accept
+  why: source accepts: asset names "A" < "AB" are strictly ascending bytewise (stdlib dict.from_ascending_pairs_with); both are paid
+  arg-sha: 27b000cede3a4e3cb0bca3b3f83130760138a45a2d1ffb5531190b7136b96fc2
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4142, I 2)])]]
+row acc-swap-names-zero-extension-ascending  expect=accept artifact=accept
+  why: source accepts: asset names "A" < "A\x00" are strictly ascending bytewise (stdlib dict.from_ascending_pairs_with)
+  arg-sha: dca4716a208c050cd84f15bb46ab4063541dcd5ccf67c8467fcac68545d95673
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #41, I 1), (B #4100, I 2)])]]
+row acc-swap-empty-name-first  expect=accept artifact=accept
+  why: source accepts: the empty asset name sorts before every other name (stdlib dict.from_ascending_pairs_with): [("", 1), ("A", 1)] under one policy
+  arg-sha: c190018055d80780160c837f4a8cae43f98c761e5ae4f208c40c352f44529e5d
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #, I 1), (B #41, I 1)])]]
+row acc-swap-staked-initiator-whole-address  expect=accept artifact=accept
+  why: source accepts: the initiator Address carries a stake credential: get_all_value_to compares the whole Address (swap.ak:48-50), the output carries the same one
+  arg-sha: 3812ed729b58ab69573b62d6334b9735f3c41d39d1bd5b46963c48b006417375
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-swap-script-initiator-tolerated  expect=accept artifact=accept
+  why: source accepts: a script-credential initiator is fine on Swap: address_pub_key is evaluated only on Cancel (swap.ak:56-59)
+  arg-sha: 16258b1aa410c3f7d324e581050044812c31cc303264bbb28f2160c5af231e36
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-cancel-initiator-signed  expect=accept artifact=accept
+  why: source accepts: Cancel: the pubkey initiator signs, key_signed holds (swap.ak:56-59); no payment is required
+  arg-sha: 41ae60f84fb98555a3220e4f883673e9567e01f6cd7e13da1b1ddfde46d39528
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row acc-cancel-among-signers-staked  expect=accept artifact=accept
+  why: source accepts: Cancel with several signatories and a staked pubkey initiator: address_pub_key reads the payment credential only (swap.ak:56-59)
+  arg-sha: 40785f2b8f4676349cfcd462e95762501536a536ecc3819337ba4b69ad1b3d49
+  default=accept o1=accept OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-double-script-input  expect=reject artifact=reject
+  why: source rejects: a second input at the script address makes inputs_at length 2, not [_] (swap.ak:41-46) although proceeds and provide are met (the original test fail_swapping_attempting_double_satisfaction)
+  arg-sha: e924bd54ae9e214f6f8b24acfa9ab31a6fae2bb248cb7864c3df1ebbd7f64c64
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-own-input-missing  expect=reject artifact=reject
+  why: source rejects: expect Some(own_input) = find_input(tx.inputs, input) fails when no input has the spent out-ref (swap.ak:39)
+  arg-sha: 1e4d5a200ad213ae1fbd9a84946de75b0f3a4ebfb03b448f2e79c542e590a651
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-no-datum  expect=reject artifact=reject
+  why: source rejects: datum_opt is None: expect Some(datum) fails (swap.ak:36)
+  arg-sha: f10daabb225790c5843ba931dec8d2af8f8f5714cc55377ccf240d34f3142333
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)
+row rej-swap-datum-not-constr  expect=reject artifact=reject
+  why: source rejects: the datum is the integer 7: reading datum.initiator from a non-constr fails (swap.ak:48-50)
+  arg-sha: c90f498615fee10859bbf74f3f1bb2003abaa12f925f4002f1230980d3c91b85
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum I 7
+row rej-swap-unpaid  expect=reject artifact=reject
+  why: source rejects: no output pays the initiator (swap.ak:48-50; the original test fail_swapping_without_proceed_paid)
+  arg-sha: 002613010e172e0e38f9a0d1736a7068931651eb5337f4aa5653bb3930822590
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-short-ada-by-one  expect=reject artifact=reject
+  why: source rejects: the initiator receives 1999999 lovelace < 2000000 (swap.ak:48-50)
+  arg-sha: edd6f50c372c778942c96989742d5587631701ef08894844b4cccb9044e99751
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-short-token-by-one  expect=reject artifact=reject
+  why: source rejects: the initiator receives 999 BBB < 1000 (swap.ak:48-50)
+  arg-sha: 71cdbf80938667a6421b3e242940158e56cbc7af2529ab0c2cd20c138c2104f1
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-token-missing  expect=reject artifact=reject
+  why: source rejects: the initiator receives lovelace only, no BBB (swap.ak:48-50)
+  arg-sha: be51530e523328548d7b308576fbc5030b72ad27a14170a713d7157ad8be06d6
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-paid-to-stranger  expect=reject artifact=reject
+  why: source rejects: the full proceeds go to a stranger, not the initiator (swap.ak:48-50)
+  arg-sha: b6884f4e60fc1999bf34ce846b9b6de20347192716cfbd58cb2f278c241381b7
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-initiator-stake-mismatch  expect=reject artifact=reject
+  why: source rejects: the initiator Address has a stake credential but the paid output has none: the whole addresses differ (swap.ak:48-50)
+  arg-sha: b1b5c7ed4dda232362d5f302bd8c2cc718df8a4aea55cb70dad38397a87e6b23
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-provide-ada-short-by-one  expect=reject artifact=reject
+  why: source rejects: the script input holds 14999999 lovelace < the 15000000 to_provide (swap.ak:51-53; the original test fail_swapping_without_sufficient_proceed)
+  arg-sha: 7a55624315906c3dbd63de75e44d7f1eae19b035d73e715969a73533b9682ab9
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-provide-token-short  expect=reject artifact=reject
+  why: source rejects: the script input holds 2 AAA < the 3 AAA to_provide (swap.ak:51-53)
+  arg-sha: 8a947d4b3facb346516c40dbb27373239ddffdee2acbde973f76d954576080f2
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-provide-token-absent  expect=reject artifact=reject
+  why: source rejects: the script input holds no AAA at all (swap.ak:51-53)
+  arg-sha: a7b063435b63d702c5e896d4827c22573a298be1d8e849089856e630905922a3
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-receive-names-descending  expect=reject artifact=reject
+  why: source rejects: to_receive lists asset names ("BBB", "AAA") descending: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) although the outputs hold both
+  arg-sha: 32a1f799d517d466d60091e010f5264727129742f3005c3605b8586cbc333402
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #414141, I 1)])]]
+row rej-swap-receive-names-prefix-descending  expect=reject artifact=reject
+  why: source rejects: to_receive lists ("AB", "A"): not ascending, so from_asset_list fails (stdlib dict.from_ascending_pairs_with)
+  arg-sha: 19e65fec5b7ca2b3cfd09eafc1159125ab41e3e93a964d1f4188622f988d941c
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4142, I 1), (B #41, I 1)])]]
+row rej-swap-receive-names-zero-extension-descending  expect=reject artifact=reject
+  why: source rejects: to_receive lists ("A\x00", "A"): not ascending, so from_asset_list fails (stdlib dict.from_ascending_pairs_with)
+  arg-sha: d790c8f39f43d260a0ab04cc7e87250efa3784e7daafa7ec7dfbe93f0fcfbfa4
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4100, I 1), (B #41, I 1)])]]
+row rej-swap-receive-duplicate-name  expect=reject artifact=reject
+  why: source rejects: to_receive lists the name "BBB" twice under one policy: not strictly ascending, from_asset_list fails (stdlib dict.from_ascending_pairs_with)
+  arg-sha: 3e8c78f4de582505612784948616d3ae2bc8f58d1b63489c91c05ec6be906f35
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1), (B #424242, I 1)])]]
+row rej-swap-receive-duplicate-policy  expect=reject artifact=reject
+  why: source rejects: to_receive lists the policy PB twice: dict.insert_with fails with "Duplicate policy in the asset list." (stdlib from_asset_list)
+  arg-sha: f4ccc2e6ca1548d5fbf3ac94802188fe28263476af2c87f33ec019bd6df1ee2c
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #434343, I 1)])]]
+row rej-swap-receive-empty-asset-list  expect=reject artifact=reject
+  why: source rejects: to_receive lists the policy PB with no assets: expect Pair(p, [_, ..] as x) fails (stdlib from_asset_list)
+  arg-sha: 89acec1ed9f35e3917a54066350d677d3ef4cdd112a202bc3fbe2a34901929c0
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [])]]
+row rej-swap-receive-zero-quantity  expect=reject artifact=reject
+  why: source rejects: to_receive lists BBB with quantity 0: from_ascending_pairs_with fails "value doesn't satisfy predicate" (stdlib from_asset_list and dict.from_ascending_pairs_with)
+  arg-sha: 9b8e60f6ddced486ecffc17ce1e3925327af98f14ca97896f2e6a1007d8d21c8
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 0)])]]
+row rej-swap-provide-names-descending  expect=reject artifact=reject
+  why: source rejects: to_provide lists asset names ("BBB", "AAA") descending: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) although the input holds both
+  arg-sha: 422c6961112bdfcf7bcff94f98611e0f22ed3b4021111e3274f00b11f75beb79
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #424242, I 1), (B #414141, I 1)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-provide-duplicate-policy  expect=reject artifact=reject
+  why: source rejects: to_provide lists the policy PA twice: dict.insert_with fails (stdlib from_asset_list)
+  arg-sha: 154c224fc7b618ce54038b4d4b19a03323453deb79be7c0ea40851b9232c3f58
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #424242, I 1)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-provide-zero-quantity  expect=reject artifact=reject
+  why: source rejects: to_provide lists AAA with quantity 0: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with)
+  arg-sha: 3870fa66c3af60e8aa5914b79475b230f9a0c31243d21f68a600665c854612b3
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 0)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-swap-signed-but-unpaid  expect=reject artifact=reject
+  why: source rejects: the initiator signs a Swap with no payment: signatures play no part on the Swap arm (swap.ak:38-55)
+  arg-sha: 4bc4a8fa4f5d85df63fdea62d61040a978b7b83082f2162dae0cd9157fbfd372
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-cancel-unsigned  expect=reject artifact=reject
+  why: source rejects: no signatory: key_signed is False (swap.ak:56-59; the original test fail_cancel_without_key)
+  arg-sha: 01fb741a05ce2e4be50f6ef41bb68e8a8ea04d173f4ca0f32ddd0610b5f66fd9
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-cancel-signed-by-stranger  expect=reject artifact=reject
+  why: source rejects: only a stranger signs; the initiator key is absent (swap.ak:56-59)
+  arg-sha: 3e30a5dd833e33099f736044544325fe8ed82ab087a8fc55165cdb1a7ad1fce5
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-cancel-payment-without-signature  expect=reject artifact=reject
+  why: source rejects: paying the initiator in full does not cancel: Cancel needs the initiator signature (swap.ak:56-59)
+  arg-sha: 144c73afca1b76f27371ddb0aa086b0be7d210c68ca018b37fc11c45335920d9
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-cancel-script-initiator  expect=reject artifact=reject
+  why: source rejects: a script-credential initiator: address_pub_key is None, expect Some(pub_key) fails (swap.ak:56-59) even though a signatory equals the script hash
+  arg-sha: 87dd5390835f0e219a9c2aa07312c6ff53d813e6de48182a5bc529fd4eb71760
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27); datum Constr 0 [Constr 0 [Constr 1 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 15000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 3)])], Map [(B #, Map [(B #, I 2000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #424242, I 1000)])]]
+row rej-cancel-no-datum  expect=reject artifact=reject
+  why: source rejects: datum_opt is None: expect Some(datum) fails before the redeemer is examined (swap.ak:36)
+  arg-sha: 39a82ece8b565ef2517692c5755de49a93b0a2f16457de1a37877fcb5fe13e83
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)
+row rej-purpose-minting  expect=reject artifact=reject
+  why: source rejects: a Minting purpose runs else(_) { fail } (swap.ak:63-65)
+  arg-sha: 56d3127b01bb8256792153e1c179143c452ead947a338488799b5f1ebbfc00cf
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)
+row rej-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: a Rewarding purpose runs else(_) { fail } (swap.ak:63-65)
+  arg-sha: 5205d436865c5341bad28dc445a1c1d7bb5146b1166c998a028c517758173db0
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)
+row rej-purpose-voting  expect=reject artifact=reject
+  why: source rejects: a Voting purpose runs else(_) { fail } (swap.ak:63-65)
+  arg-sha: 0d67cbac74fbe05235a1116e37fd6050b70764124a2c0786b9c3b749756645eb
+  default=reject o1=reject OK
+  encode: SwapDatum Constr 0 [Address initiator, Pairs to_provide, Pairs to_receive] and SwapRedeemer Cancel = Constr 0 [] / Swap = Constr 1 [], swap.ak:17-27; MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, swap.ak:17-18; def: pub type SwapDatum { SwapDatum { initiator: Address, to_provide: MValue, to_receive: MValue } } (swap.ak:20-22); def: pub type SwapRedeemer { Cancel Swap } (swap.ak:24-27)
+rows_tested=46 accepts_matched=14 rejects_matched=32
 
 RESULT: CLAIM-VERIFIED

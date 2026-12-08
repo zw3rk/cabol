@@ -7,104 +7,80 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-097-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ Mesh swap spending validator (MeshJS mesh-contract, validator swap/spend,
-/ swap.ak:29-66), translated onto the locked Karda surface. The datum
-/ carries initiator (Address), to_provide (MValue), and to_receive
-/ (MValue), where MValue is Pairs<PolicyId, Pairs<AssetName, Int>>
-/ (swap.ak:17-22); the redeemer picks Swap or Cancel (swap.ak:24-27).
-/ Swap (swap.ak:38-55) requires the script address to contribute
-/ exactly one input (inputs_at over tx.inputs against the spent
-/ output's address, swap.ak:41-46), the script-address inputs to cover
-/ the escrowed to_provide bundle (get_all_value_from over
-/ inputs_from_script value_geq from_asset_list(to_provide),
-/ swap.ak:51-53), and the outputs to pay the initiator at least the
-/ to_receive bundle (get_all_value_to(tx.outputs, datum.initiator)
-/ value_geq from_asset_list(to_receive), swap.ak:48-50), all three
-/ conjoined at swap.ak:54. Cancel (swap.ak:56-59) requires the payment
-/ key of the initiator address to sign the transaction (key_signed
-/ over extra_signatories). The vodka_* helpers the source imports
-/ (vodka_address, vodka_extra_signatories, vodka_inputs, vodka_value)
-/ are outside the corpus snapshot; their semantics are read from the
-/ call sites above.
-
-/ Mapping: the locked spendingValidator hands the policy only the
-/ checked TxInfo and the decoded datum -- no redeemer reaches the
-/ policy (KRD-15(4),(6)), and no sanctioned TxInfo view exposes
-/ transaction inputs, outputs, or values (KRD-15(5)), so this artifact
-/ states the expressible guard set of the Cancel path, the arm whose
-/ signer leg is expressible here: key_signed over the initiator's
-/ payment key becomes membership over the complete signatory list
-/ (swap.ak:57-58, CU-094/CU-011 sibling precedent). The Swap path has
-/ no expressible leg: the one-script-input check, the to_provide
-/ coverage leg, and the to_receive proceeds leg are input, output, and
-/ value traversals outside the locked contract; they are dropped and
-/ recorded, not approximated -- no surrogate condition states an
-/ obligation the source does not make. Because the redeemer is
-/ invisible to the policy, the initiator-signature guard applies to
-/ every spend. Net acceptance relation: neither weaker nor stronger --
-/ the artifact rejects swaps the source accepts (a correctly paying
-/ transaction under a Swap redeemer without the initiator's signature;
-/ the source's Swap arm checks no signer, swap.ak:38-55) and accepts
-/ spends the source rejects under a Swap redeemer (an initiator-signed
-/ spend that neither covers to_provide nor pays to_receive, which the
-/ source admits only as a Cancel).
-
-/ Parameter and field relocation (KRD-19(3)): initiator is a source
-/ datum field and travels in the decoded spending datum, narrowed from
-/ Address to PubKeyHash: the source's own Cancel path admits only
-/ initiators whose address yields a payment key -- expect Some(pub_key)
-/ = address_pub_key(datum.initiator) (swap.ak:57) fails otherwise --
-/ so the datum field carries the 28-byte payment-key hash the signer
-/ check consumes; swaps whose initiator address carries a script
-/ payment credential, which the source can hold and serve via Swap
-/ (its Cancel arm always fails for them), are unrepresentable as
-/ datums here. No in-policy leg reads to_provide or to_receive (their
-/ only reads are the dropped traversal guards); they are declared for
-/ datum-shape fidelity.
 /
-/ SwapDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares SwapDatum as
-/ constrType tag 0 with the fields initiator of type PubKeyHash and
-/ to_provide and to_receive of nested policy-id -> asset-name ->
-/ integer association types. Only PubKeyHash and POSIXTime field
-/ spellings are attested on the locked contract: the module record
-/ owns the nested association-type spellings, and the gaps are
-/ recorded in the lane limitations (the adjudicated
-/ CU-011/CU-019/CU-144 module convention).
-
-imports:`PlutusV3`SwapDatumV1;
-
-/ Pure business logic receives checked TxInfo and SwapDatum values.
-/ The single guard states the Cancel arm; no Swap arm exists on this
-/ surface.
-swapLogic:{[tx;datum]
-  / Cancel: key_signed(tx.extra_signatories,
-  / address_pub_key(datum.initiator)) -- the initiator's payment key
-  / signs (swap.ak:56-59).
-  require["initiator must sign";(datum`initiator) in tx`signatories];
-  / Swap conjuncts -- exactly one script-address input (swap.ak:41-46),
-  / script inputs covering to_provide (swap.ak:51-53), and outputs
-  / paying the initiator at least to_receive (swap.ak:48-50), conjoined
-  / at swap.ak:54 -- are input, output, and value traversals with no
-  / locked-surface form (recorded gaps); no surrogate stands in.
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type, and owns the raw context decode including the spent
-/ output reference the source recovers via find_input (swap.ak:39).
-/ The source's expect Some(datum) = datum_opt (swap.ak:36) makes the
-/ combinator's required-Just datum match the source, and the source's
-/ non-spend else(_) { fail } (swap.ak:63-65) is the same boundary's
-/ purpose pinning.
-compiledValidator:PlutusV3.spendingValidator[
-  SwapDatumV1.SwapDatum;
-  swapLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Mesh swap spending validator (MeshJS mesh-contract, swap validators swap.ak:
+/ validator swap, :29-66) on the open-world surface:
+/ PlutusV3.spending[SD; Red; swap]. The datum is SwapDatum = Constr 0
+/ [initiator: Address, to_provide: MValue, to_receive: MValue] (swap.ak:17-22,
+/ MValue = Pairs<PolicyId, Pairs<AssetName, Int>>, decoded as nested maps); the
+/ redeemer is SwapRedeemer, Cancel = Constr 0 or Swap = Constr 1 (swap.ak:24-27).
+/ A missing datum rejects (expect Some(datum), swap.ak:36; rows rej-swap-no-datum,
+/ rej-cancel-no-datum), as does a non-record datum (row rej-swap-datum-not-constr).
+/ Swap (swap.ak:37-55): the spent input is found by its out ref (row
+/ rej-swap-own-input-missing); exactly one input sits at its whole address
+/ (rows acc-swap-foreign-inputs-ignored, rej-swap-double-script-input); the
+/ outputs at the initiator's whole Address, summed per asset across outputs
+/ (the get_all_value_to merge, one masked sum per to_receive entry, an each over
+/ the decoded datum value), must cover every to_receive entry (rows
+/ acc-swap-exact, acc-swap-overpay, acc-swap-paid-in-two-outputs,
+/ rej-swap-unpaid, rej-swap-short-ada-by-one, rej-swap-short-token-by-one,
+/ rej-swap-token-missing, rej-swap-paid-to-stranger,
+/ rej-swap-initiator-stake-mismatch), and the single script input must hold
+/ every to_provide entry (rows acc-swap-own-input-richer-than-provide,
+/ rej-swap-provide-ada-short-by-one, rej-swap-provide-token-short,
+/ rej-swap-provide-token-absent). Both datum values pass the stdlib
+/ from_asset_list checks first (an each over the decoded maps): policies unique,
+/ no empty inner list, names strictly ascending bytewise, no zero quantity (rows
+/ acc-swap-policy-order-free, acc-swap-empty-values, the acc-swap-names-* rows,
+/ rej-swap-receive-names-descending, rej-swap-receive-names-prefix-descending,
+/ rej-swap-receive-names-zero-extension-descending,
+/ rej-swap-receive-duplicate-name, rej-swap-receive-duplicate-policy,
+/ rej-swap-receive-empty-asset-list, rej-swap-receive-zero-quantity and the
+/ rej-swap-provide-* twins). Asset names order by an integer key (the name
+/ zero-padded to 32 bytes read big-endian, times 64, plus its length), which is
+/ bytewise lexicographic order for names of at most 32 bytes (the AssetName
+/ bound). Cancel (swap.ak:56-59): the initiator's payment pubkey must sign (rows
+/ acc-cancel-initiator-signed, acc-cancel-among-signers-staked,
+/ rej-cancel-unsigned, rej-cancel-signed-by-stranger,
+/ rej-cancel-payment-without-signature); a script-credential initiator cannot
+/ cancel (row rej-cancel-script-initiator), while a Swap tolerates one (row
+/ acc-swap-script-initiator-tolerated). Other purposes reject like else(_) { fail }
+/ (swap.ak:63-65; rows rej-purpose-minting, rej-purpose-rewarding,
+/ rej-purpose-voting). The vodka helpers are not part of the pinned blob; their
+/ semantics were read from sidan-lab/vodka main.
+/ Claim: FAITHFUL (see the battery .log for the row tallies).
+imports:`PlutusV3;
+MV: PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
+Cred: PlutusV3.variant[`Key`Script ! (PlutusV3.constr[0; `h ! `bytes]; PlutusV3.constr[1; `h ! `bytes])];
+Stk: PlutusV3.variant[`Some`None ! (PlutusV3.constr[0; `c ! `data]; PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `cred`stake ! (Cred;Stk)];
+SD: PlutusV3.constr[0; `initiator`provide`receive ! (`data;MV;MV)];
+Red: PlutusV3.variant[`Cancel`Swap ! (PlutusV3.constr[0; ()!()]; PlutusV3.constr[1; ()!()])];
+okey: {[x] (64 * PlutusV3.bytesToInt[1b; PlutusV3.slice[0; 32; x , 0x0000000000000000000000000000000000000000000000000000000000000000]]) + PlutusV3.len[x]};
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+/ from_asset_list well-formedness: unique policies, non-empty inner lists, strictly
+/ ascending names, no zero quantity. The key list of a decoded map is in reverse
+/ entry order in this lowering, so the name of rank k sits at index (n - 1 - k).
+wf: {[w]
+  (&/ {[pe] (#& {[qe] qe.k = pe.k}' w) = 1}' w)
+    & (&/ {[pe] 0 < #!pe.v}' w)
+    & (&/ {[pe] &/ {[te] ~ (te.v = 0)}' pe.v}' w)
+    & (&/ {[pe] &/ {[te] (#& {[ue] ue.k = te.k}' pe.v) = 1}' pe.v}' w)
+    & (&/ {[pe] &/ {[te] [ k: #& {[ue] (okey[ue.k]) < (okey[te.k])}' pe.v; ((!pe.v) @ ((#!pe.v) - (1 + k))) = te.k ]}' pe.v}' w)};
+swap: {[tx;d;r;own]
+  $[r.tag ~ `Swap;
+    [ sidx: & (tx.in.ref ~ tx.spent);
+      $[1 = #sidx;
+        [ si: *sidx;
+          ia: tx.in.addr @ si;
+          (1 = #& (tx.in.addr ~ ia))
+            & wf[d.receive] & wf[d.provide]
+            & (&/ {[pe] &/ {[te] (+/ ({[v] PlutusV3.valueOf[v; pe.k; te.k]}' tx.out.val) * (tx.out.addr ~ d.initiator)) >= te.v}' pe.v}' d.receive)
+            & (&/ {[pe] &/ {[te] (PlutusV3.valueOf[tx.in.val @ si; pe.k; te.k]) >= te.v}' pe.v}' d.provide) ];
+        0b] ];
+    [ sa: Addr $ d.initiator;
+      $[sa.cred.tag ~ `Key; hasSig[tx; sa.cred.h]; 0b] ]]};
+validator: PlutusV3.spending[SD; Red; swap];
+PlutusV3.export[`validator; validator];

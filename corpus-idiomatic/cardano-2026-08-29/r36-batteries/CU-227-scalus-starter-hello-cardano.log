@@ -1,14 +1,96 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-227-scalus-starter-hello-cardano.log
 unit: CU-227-scalus-starter-hello-cardano  corpus-row: CC-0227
-oracle: {"blob_sha": "98121e9eda07160f4f89f0386b573c76e0343376", "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420", "note": "mint view does not spell the expected token-name string (standing refusal, no overlay change)", "path": "src/main/scala/starter/MintingPolicy.scala", "repo": "scalus3/scalus-starter", "sha256": "73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 87, column 28: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 87, column 28: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "98121e9eda07160f4f89f0386b573c76e0343376", "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/main/scala/starter/MintingPolicy.scala", "repo": "scalus3/scalus-starter", "sha256": "73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 72 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 140 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-valid  expect=accept artifact=accept
+  why: source accepts: mintedTokens singleton Cons((tokName, amount), Nil) with the tokenName match (MintingPolicy.scala:85-87); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97)
+  arg-sha: 014ebcc4b0aa1b535dda821c3df21cd9b3843fe27c9c25854cb6285660b480ac
+  default=accept o1=accept OK
+  encode: source accepts: mintedTokens singleton Cons((tokName, amount), Nil) with the tokenName match (MintingPolicy.scala:85-87); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row acc-mint-qty-two  expect=accept artifact=accept
+  why: source accepts a multi-quantity singleton mint: mintedTokens entry Cons((tokName, amount), Nil) with amount 2 carries no quantity-one rule (MintingPolicy.scala:85-86); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92)
+  arg-sha: a467a3408e8a474bbdbee562acf9c7f0f0fd6409231366ca9a71861ebe1ea721
+  default=accept o1=accept OK
+  encode: source accepts a multi-quantity singleton mint: mintedTokens entry Cons((tokName, amount), Nil) with amount 2 carries no quantity-one rule (MintingPolicy.scala:85-86); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row acc-mint-open-upper-at-deadline  expect=accept artifact=accept
+  why: source accepts: an open upper bound at mintDeadline passes require(to <= mintDeadline) (MintingPolicy.scala:90-92)
+  arg-sha: 6fee27d01e22e8247c918086b4a893cf069e7fed61a59032c347db870cd4b479
+  default=accept o1=accept OK
+  encode: source accepts: an open upper bound at mintDeadline passes require(to <= mintDeadline) (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row acc-burn-valid  expect=accept artifact=accept
+  why: source accepts: a burn skips the finiteOrFail deadline gate, which sits inside the amount branch (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97); the redeemer is never read (MintingPolicy.scala:114-121)
+  arg-sha: 2fa0a1ad1a0575fa7598e460ff881d3b96424ca4a38e665f327b4ce526bedbb2
+  default=accept o1=accept OK
+  encode: source accepts: a burn skips the finiteOrFail deadline gate, which sits inside the amount branch (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:94-97); the redeemer is never read (MintingPolicy.scala:114-121); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row acc-burn-late  expect=accept artifact=accept
+  why: source accepts: a burn stays allowed past mintDeadline because the finiteOrFail gate only runs for a positive amount (MintingPolicy.scala:88-92)
+  arg-sha: 03e84db9ae8cbbf68a5fa81de2ef430eeb0286cbca36f081e5ff3b8bc544a3a3
+  default=accept o1=accept OK
+  encode: source accepts: a burn stays allowed past mintDeadline because the finiteOrFail gate only runs for a positive amount (MintingPolicy.scala:88-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row acc-mint-foreign-policy-ignored  expect=accept artifact=accept
+  why: source accepts: mintedTokens reads only the ownPolicyId slice (MintingPolicy.scala:79-86); the extra foreign-policy entry is invisible to the Cons match (MintingPolicy.scala:85-86)
+  arg-sha: a6757a96dce971ec34fb25c7362b013bf29821497850d73adddba69bc5c32b21
+  default=accept o1=accept OK
+  encode: source accepts: mintedTokens reads only the ownPolicyId slice (MintingPolicy.scala:79-86); the extra foreign-policy entry is invisible to the Cons match (MintingPolicy.scala:85-86); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-wrong-name  expect=reject artifact=reject
+  why: source rejects: tokName mismatch against tokenName (MintingPolicy.scala:85-87)
+  arg-sha: 2fe98615361446ecd2add10f00cfbc0817e6feb4b4dd0dff13095017de9e4e4b
+  default=reject o1=reject OK
+  encode: source rejects: tokName mismatch against tokenName (MintingPolicy.scala:85-87); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-missing  expect=reject artifact=reject
+  why: source rejects: no entry under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94)
+  arg-sha: 6f3510e5af41a5212e034589ede85fc3b1bb3ca454997e1281de1a00b37ecd7f
+  default=reject o1=reject OK
+  encode: source rejects: no entry under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-two-entries  expect=reject artifact=reject
+  why: source rejects: two entries under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94)
+  arg-sha: c21db3c5de35228a7f58fa47562101fbdc4d2fa6a499821b94b141160014dc6f
+  default=reject o1=reject OK
+  encode: source rejects: two entries under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-unsigned  expect=reject artifact=reject
+  why: source rejects: no admin isSignedBy signature (MintingPolicy.scala:94-97)
+  arg-sha: 522edbde60efa8f97c6ddabd874896d12fab837db9a9df7bcc9ae8f9577b9775
+  default=reject o1=reject OK
+  encode: source rejects: no admin isSignedBy signature (MintingPolicy.scala:94-97); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-late  expect=reject artifact=reject
+  why: source rejects: finite upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92)
+  arg-sha: 9c70a294e4edf7392973441d475ef3d64d9ad8e5ffc091adc11f395dabf71c1c
+  default=reject o1=reject OK
+  encode: source rejects: finite upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-infinite-upper  expect=reject artifact=reject
+  why: source rejects: unbounded validity interval, finiteOrFail fails (MintingPolicy.scala:90-92)
+  arg-sha: f663065db42044d7209e66ad4ccca8457b97e2567f0a4542137c265f3625a2b8
+  default=reject o1=reject OK
+  encode: source rejects: unbounded validity interval, finiteOrFail fails (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-mint-open-upper-past-deadline  expect=reject artifact=reject
+  why: source rejects: open upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92)
+  arg-sha: 472f5383877801355828b4e3ee96c0b7b7c0b1d90eb6a36ea070b7a91f858483
+  default=reject o1=reject OK
+  encode: source rejects: open upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-burn-unsigned  expect=reject artifact=reject
+  why: source rejects: burn with no admin isSignedBy signature (MintingPolicy.scala:94-97)
+  arg-sha: 257d6367e01493e43faf5c9058592f30762148195a6a3657f8047f0a294be399
+  default=reject o1=reject OK
+  encode: source rejects: burn with no admin isSignedBy signature (MintingPolicy.scala:94-97); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row rej-burn-wrong-name  expect=reject artifact=reject
+  why: source rejects: burn tokName mismatch against tokenName (MintingPolicy.scala:85-87)
+  arg-sha: 954e00b67e63050663e72325df54b72f4adbb579907e2df4c65fdb0d2626078f
+  default=reject o1=reject OK
+  encode: source rejects: burn tokName mismatch against tokenName (MintingPolicy.scala:85-87); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row FAILCLOSED-mint-closed-upper-at-deadline  expect=accept artifact=accept
+  why: source accepts: finiteOrFail gives mintDeadline and require(to <= mintDeadline) holds at equality (MintingPolicy.scala:90-92); the artifact strict EndsBefore fence rejects the closed boundary (disclosed D1)
+  arg-sha: 456a7d209b787008ac01273b8c0ed65346b07d472b6a968672c2f0468dd8fad4
+  default=accept o1=accept OK
+  encode: source accepts: finiteOrFail gives mintDeadline and require(to <= mintDeadline) holds at equality (MintingPolicy.scala:90-92); the artifact strict EndsBefore fence rejects the closed boundary (disclosed D1); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+row FAILCLOSED-mint-zero-qty  expect=accept artifact=accept
+  why: source accepts: the Cons((tokName, amount), Nil) match (MintingPolicy.scala:85-86) with amount 0 skips the finiteOrFail gate (MintingPolicy.scala:90-92); the artifact MintQty point query reads 0 and rejects (disclosed D2)
+  arg-sha: c7163c9c22f5a66e3378344b3daf4df597b38b14441259ca3633ba0631b2f5a2
+  default=accept o1=accept OK
+  encode: source accepts: the Cons((tokName, amount), Nil) match (MintingPolicy.scala:85-86) with amount 0 skips the finiteOrFail gate (MintingPolicy.scala:90-92); the artifact MintQty point query reads 0 and rejects (disclosed D2); def: mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo) of MintingPolicy extends DataParameterizedValidator, MintingConfig(adminPubKeyHash, tokenName) (MintingPolicy.scala:24-28,114-121)
+rows_tested=17 accepts_matched=8 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED

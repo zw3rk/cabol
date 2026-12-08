@@ -1,14 +1,228 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-113-opshin-example-wrapped-token.log
 unit: CU-113-opshin-example-wrapped-token  corpus-row: CC-0113
 oracle: {"blob_sha": "03982c22297e10797c0ea21bf24816e24c92beed", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "mint+spend wrap/unwrap; artifact reads TxInfo view inputs/out_ref outside the sanctioned view list, check refuses located", "path": "examples/smart_contracts/wrapped_token.py", "repo": "OpShin/opshin", "sha256": "e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 115, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 115, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-113-opshin-example-wrapped-token.params.json
+compile default exit=0
+  diag: 395 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 592 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-wrap-three  expect=accept artifact=accept
+  why: accept: Minting purpose; 3 MILK locked at Address(Script(own policy), NoStaking) with the inline datum b'' (wrapped_token.py:46-57), nothing unlocked, so (3-0)*1000000 = 3000000 = minted b'wMILK' under the own policy (wrapped_token.py:92,96-98)
+  arg-sha: ce67ef2803250cf3c5c6575188ef19ee6ec0d849a4911276b4191a8ea57bebb6
+  default=accept o1=accept OK
+  encode: accept: Minting purpose; 3 MILK locked at Address(Script(own policy), NoStaking) with the inline datum b'' (wrapped_token.py:46-57), nothing unlocked, so (3-0)*1000000 = 3000000 = minted b'wMILK' under the own policy (wrapped_token.py:92,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-burn-two  expect=accept artifact=accept
+  why: accept: 2 MILK unlocked from an input at the own address, none locked: (0-2)*1000000 = -2000000 = minted (wrapped_token.py:11-21,96-98)
+  arg-sha: 385778d58e0b041ff6bf649c0f14114dc70aed6d53887b3da83b652d3ac865e7
+  default=accept o1=accept OK
+  encode: accept: 2 MILK unlocked from an input at the own address, none locked: (0-2)*1000000 = -2000000 = minted (wrapped_token.py:11-21,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-lock-and-unlock-net  expect=accept artifact=accept
+  why: accept: 5 locked, 2 unlocked: (5-2)*1000000 = 3000000 minted (wrapped_token.py:96-98)
+  arg-sha: 2d4c38863b1757e6bdb01deb9d43288c553c9309322ceb32ed1a2b427fb63c95
+  default=accept o1=accept OK
+  encode: accept: 5 locked, 2 unlocked: (5-2)*1000000 = 3000000 minted (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-outputs-summed  expect=accept artifact=accept
+  why: accept: two outputs at the own address, 1 + 2 MILK, mint 3000000 (:46-57 sums every output)
+  arg-sha: 076da353d1f248433891266897bae6b28fb227c76284273195d2c421c12f8ce9
+  default=accept o1=accept OK
+  encode: accept: two outputs at the own address, 1 + 2 MILK, mint 3000000 (:46-57 sums every output); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-inputs-summed  expect=accept artifact=accept
+  why: accept: two inputs at the own address, 1 + 3 MILK, burn 4000000 (:11-21 sums every input)
+  arg-sha: 1b2d7623c630abc023127c086dc185bdbe52ad00b2997c469b1137b14d017f9d
+  default=accept o1=accept OK
+  encode: accept: two inputs at the own address, 1 + 3 MILK, burn 4000000 (:11-21 sums every input); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-nothing-moves  expect=accept artifact=accept
+  why: accept: no MILK locked or unlocked and no wMILK minted gives 0 == 0; the policy runs because another name is minted under it (wrapped_token.py:92,96-98)
+  arg-sha: 35b846dafa3fb609a4ecd6a5b14a65b8609b0ad555c564aaacde3b3e53eb7016
+  default=accept o1=accept OK
+  encode: accept: no MILK locked or unlocked and no wMILK minted gives 0 == 0; the policy runs because another name is minted under it (wrapped_token.py:92,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-foreign-outputs-ignored  expect=accept artifact=accept
+  why: accept: outputs at other addresses and key addresses are neither counted nor datum-checked (wrapped_token.py:46-57)
+  arg-sha: 40b2c340c84a25a164d856363212f12f8155568561aff2834636f8a63d41ceb2
+  default=accept o1=accept OK
+  encode: accept: outputs at other addresses and key addresses are neither counted nor datum-checked (wrapped_token.py:46-57); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-other-token-at-address-not-counted  expect=accept artifact=accept
+  why: accept: only (token_policy_id, token_name) counts; another asset at the own address adds nothing (wrapped_token.py:52)
+  arg-sha: d7f1d9a13e34ef37db3e6449ee8dad143c8d01b13706c1228042f57a1e1cb874
+  default=accept o1=accept OK
+  encode: accept: only (token_policy_id, token_name) counts; another asset at the own address adds nothing (wrapped_token.py:52); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-mint-zero-token-output-needs-datum-but-has-it  expect=accept artifact=accept
+  why: accept: an output at the own address without MILK adds 0 and carries the required inline datum (wrapped_token.py:52-56)
+  arg-sha: b004aecf9c3efdd714e1f906cc3bcaf9f7d1cbf95b68bf11956269eb9b1f1edc
+  default=accept o1=accept OK
+  encode: accept: an output at the own address without MILK adds 0 and carries the required inline datum (wrapped_token.py:52-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row acc-mint-staking-address-not-own  expect=accept artifact=accept
+  why: accept: an output at the same script with a staking part is a different address, not counted and not datum-checked (wrapped_token.py:51)
+  arg-sha: 8491e3a58ee4ac0e526e596312a0d07ef6030e431fcdaf260be712d8f2372585
+  default=accept o1=accept OK
+  encode: accept: an output at the same script with a staking part is a different address, not counted and not datum-checked (wrapped_token.py:51); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-wrong-amount-too-few  expect=reject artifact=reject
+  why: reject: 3 locked needs 3000000 minted; 2999999 minted (wrapped_token.py:96-98)
+  arg-sha: cc8ad235f3a0449abb00c58daf430138d6b4e559aa1d7478e5774de104f71f39
+  default=reject o1=reject OK
+  encode: reject: 3 locked needs 3000000 minted; 2999999 minted (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-wrong-amount-too-many  expect=reject artifact=reject
+  why: reject: 3000001 minted for 3 locked (wrapped_token.py:96-98)
+  arg-sha: 5b2e6f7f8e134b716159a234e21c3c45bbc8d2b4e891238ab12a53e6c5acea12
+  default=reject o1=reject OK
+  encode: reject: 3000001 minted for 3 locked (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-nothing-minted  expect=reject artifact=reject
+  why: reject: 3 locked but wMILK is not minted, 3000000 != 0 (wrapped_token.py:92,96-98)
+  arg-sha: b0475a136dc5cfd0ef88e57f4e8af8a4e43cefa40a0a56ecf3eacfef15501f73
+  default=reject o1=reject OK
+  encode: reject: 3 locked but wMILK is not minted, 3000000 != 0 (wrapped_token.py:92,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-wrong-sign-on-lock  expect=reject artifact=reject
+  why: reject: locking 3 and burning 3000000 is the wrong sign (wrapped_token.py:96-98)
+  arg-sha: da90ce812cb817c30b61e566955fa44d4acfa618b9c1952aa7960f95680ec102
+  default=reject o1=reject OK
+  encode: reject: locking 3 and burning 3000000 is the wrong sign (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-unwrapped-name  expect=reject artifact=reject
+  why: reject: the minted name must be b'w' + token_name; MILK itself does not count (wrapped_token.py:92)
+  arg-sha: ad252ed59b8731c12b3fc31163185674d3afe7beb78a64dddbf101d190067cff
+  default=reject o1=reject OK
+  encode: reject: the minted name must be b'w' + token_name; MILK itself does not count (wrapped_token.py:92); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-burn-without-burning  expect=reject artifact=reject
+  why: reject: unlocking 2 MILK needs -2000000 minted, nothing is (wrapped_token.py:96-98)
+  arg-sha: 7315d28fcc9c687221489324c9173e10a32c18fda0f2798773ac5e5222954bb7
+  default=reject o1=reject OK
+  encode: reject: unlocking 2 MILK needs -2000000 minted, nothing is (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-output-without-datum  expect=reject artifact=reject
+  why: reject: an output at the own address with no datum fails the assert even when it carries no MILK (wrapped_token.py:52-56)
+  arg-sha: c2bf6b6ad2343020a51b23adf372ce371454c6f4f92355cc4937d9a365054501
+  default=reject o1=reject OK
+  encode: reject: an output at the own address with no datum fails the assert even when it carries no MILK (wrapped_token.py:52-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-mint-output-datum-hash  expect=reject artifact=reject
+  why: reject: a datum-hash output is not SomeOutputDatum(b'') (wrapped_token.py:54-56)
+  arg-sha: 2452832060f7a7c3d90ed7e5131f5cfcb2fa1d6cbfb3186d8ef06fd0ceab846b
+  default=reject o1=reject OK
+  encode: reject: a datum-hash output is not SomeOutputDatum(b'') (wrapped_token.py:54-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-mint-output-wrong-inline-datum  expect=reject artifact=reject
+  why: reject: the inline datum b'00' differs from b'' (wrapped_token.py:54-56)
+  arg-sha: c9b6b6db2e7a5de0d1c69bc2e77f0de04532ce0c9300582d491762f171566c3d
+  default=reject o1=reject OK
+  encode: reject: the inline datum b'00' differs from b'' (wrapped_token.py:54-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-mint-output-inline-unit-datum  expect=reject artifact=reject
+  why: reject: an inline datum Constr 0 [] differs from b'' (wrapped_token.py:54-56)
+  arg-sha: 96e25920b1a3e555bc59e871837ea2afb5565df0bc0d44d0b2ef18a4de171c4a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((Constr_0_[]))_failed:_expected_B_(bytestring),_got_major_type_6_(tagged)
+  encode: reject: an inline datum Constr 0 [] differs from b'' (wrapped_token.py:54-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-mint-second-output-without-datum  expect=reject artifact=reject
+  why: reject: the first output is fine but a second one at the own address lacks the datum (wrapped_token.py:52-56)
+  arg-sha: a9b76a98957804b2dc00d4e1a072a3624287c38c22591366f236f8c9bd6f5bef
+  default=reject o1=reject OK
+  encode: reject: the first output is fine but a second one at the own address lacks the datum (wrapped_token.py:52-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-mint-lock-at-staking-address  expect=reject artifact=reject
+  why: reject: 3 MILK at the same script with a staking part do not count, so 3000000 minted is unbacked (wrapped_token.py:51,96-98)
+  arg-sha: d2cef4ea6219620a54ce30c9d80a90e9a4b6330c705c91b0e69afe4e3fca477d
+  default=reject o1=reject OK
+  encode: reject: 3 MILK at the same script with a staking part do not count, so 3000000 minted is unbacked (wrapped_token.py:51,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-lock-at-other-script  expect=reject artifact=reject
+  why: reject: tokens at another script are not locked here (wrapped_token.py:51)
+  arg-sha: ef032e0a81482b338c435df1e1f0be066c69b7f464d65a328299698e57ba3eb3
+  default=reject o1=reject OK
+  encode: reject: tokens at another script are not locked here (wrapped_token.py:51); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-wrong-base-policy  expect=reject artifact=reject
+  why: reject: locked tokens of another policy are not MILK (wrapped_token.py:52)
+  arg-sha: c42640966190ab99ab451871b3acaf2c7264b8b760d67853e7311c9a9917b637
+  default=reject o1=reject OK
+  encode: reject: locked tokens of another policy are not MILK (wrapped_token.py:52); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-wrong-base-name  expect=reject artifact=reject
+  why: reject: locked tokens with another name are not MILK (wrapped_token.py:52)
+  arg-sha: 444bc36ba4bfd746c946ffeafb9f1786f5f6859783e43a84fc7c1471bdd7f0b0
+  default=reject o1=reject OK
+  encode: reject: locked tokens with another name are not MILK (wrapped_token.py:52); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-wrapped-under-foreign-policy  expect=reject artifact=reject
+  why: reject: the wrapped token must be minted under the own policy (wrapped_token.py:92)
+  arg-sha: 050d46e117219b93960439e886013abddbf505ecedc71c3881fdd515be7b8197
+  default=reject o1=reject OK
+  encode: reject: the wrapped token must be minted under the own policy (wrapped_token.py:92); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-mint-unlock-foreign-input-not-counted  expect=reject artifact=reject
+  why: reject: an input at another script is not unlocked from this contract, so the burn is unbacked (wrapped_token.py:11-21)
+  arg-sha: 4dbd2c8899a61afa1a7bb63f3a0293b8aff7a761e0cd10e14fc5b29426f949a4
+  default=reject o1=reject OK
+  encode: reject: an input at another script is not unlocked from this contract, so the burn is unbacked (wrapped_token.py:11-21); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-spend-unwrap-six  expect=accept artifact=accept
+  why: accept: Spending purpose; own_pid is the script hash of the spent input (wrapped_token.py:33-37); 10 MILK unlocked, 4 locked back with the datum: (4-10)*1000000 = -6000000 minted (wrapped_token.py:78-82,96-98)
+  arg-sha: 22309232d57bba1468e1df23ce913b2984a247b5e432d5eec819099433b0b61a
+  default=accept o1=accept OK
+  encode: accept: Spending purpose; own_pid is the script hash of the spent input (wrapped_token.py:33-37); 10 MILK unlocked, 4 locked back with the datum: (4-10)*1000000 = -6000000 minted (wrapped_token.py:78-82,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-spend-neutral-pass-through  expect=accept artifact=accept
+  why: accept: everything unlocked is locked back, (10-10)*1000000 = 0 and nothing minted (wrapped_token.py:96-98)
+  arg-sha: d4b2d021eda9e5946b2a702eba84f1165661851fbb888fa8478ad3dfc571559f
+  default=accept o1=accept OK
+  encode: accept: everything unlocked is locked back, (10-10)*1000000 = 0 and nothing minted (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-spend-wrap-while-spending  expect=accept artifact=accept
+  why: accept: spending the contract input while locking 13: (13-10)*1000000 = 3000000 minted (wrapped_token.py:96-98)
+  arg-sha: 80364fc1e8a311f65b349361537113d2a72aba9f35682dfeb705cec8949acdb0
+  default=accept o1=accept OK
+  encode: accept: spending the contract input while locking 13: (13-10)*1000000 = 3000000 minted (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-spend-own-address-with-staking-part  expect=accept artifact=accept
+  why: accept: own_addr is the spent input's whole address incl. staking part (wrapped_token.py:82); outputs at it count and need the datum
+  arg-sha: 5fae759578fc72e3d7e2b99284a8761a38c52990c992af9debc3f570e0c61f76
+  default=accept o1=accept OK
+  encode: accept: own_addr is the spent input's whole address incl. staking part (wrapped_token.py:82); outputs at it count and need the datum; def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-spend-no-staking-output-not-counted  expect=accept artifact=accept
+  why: accept: with a staking-part own address, an output at the plain script address is not own and carries no datum requirement (wrapped_token.py:51,82)
+  arg-sha: f4855af02ee7d76c6bdb754481b70157c3ef3c182b550f518774e26f0c8bcbf2
+  default=accept o1=accept OK
+  encode: accept: with a staking-part own address, an output at the plain script address is not own and carries no datum requirement (wrapped_token.py:51,82); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row acc-spend-second-contract-input-counted  expect=accept artifact=accept
+  why: accept: every input at the own address is unlocked, 10 + 5 MILK, locked 0: -15000000 minted (wrapped_token.py:11-21)
+  arg-sha: b9a765bd2cfc53c3a3a8bddb7ede47f529b7b7aaf4df896d2bfd656610e217cf
+  default=accept o1=accept OK
+  encode: accept: every input at the own address is unlocked, 10 + 5 MILK, locked 0: -15000000 minted (wrapped_token.py:11-21); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-spend-burn-too-little  expect=reject artifact=reject
+  why: reject: (4-10)*1000000 = -6000000 but only -5000000 minted (wrapped_token.py:96-98)
+  arg-sha: 90366889973fb3396892bed5953ebb294f29582454eaa1411ece728aa841eb59
+  default=reject o1=reject OK
+  encode: reject: (4-10)*1000000 = -6000000 but only -5000000 minted (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-spend-unwrap-without-burn  expect=reject artifact=reject
+  why: reject: unlocking 10 with nothing burned (wrapped_token.py:96-98)
+  arg-sha: 46ab6382b8fdfa328dc213c24dc7c2ae82033ec817b224a795db28e99e6b900a
+  default=reject o1=reject OK
+  encode: reject: unlocking 10 with nothing burned (wrapped_token.py:96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-spend-output-missing-datum  expect=reject artifact=reject
+  why: reject: a locked-back output without the inline b'' datum fails the assert (wrapped_token.py:52-56)
+  arg-sha: e1b8ead2a4b394219e443bd470b7f09f4c8d054be883b5677250d54e036d214f
+  default=reject o1=reject OK
+  encode: reject: a locked-back output without the inline b'' datum fails the assert (wrapped_token.py:52-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-spend-output-datum-hash  expect=reject artifact=reject
+  why: reject: a datum-hash output fails (wrapped_token.py:54-56)
+  arg-sha: fde4ace7a3bcfb9c55098351fb9a9b9fa16e08c6652f2b30b585c439b81c69af
+  default=reject o1=reject OK
+  encode: reject: a datum-hash output fails (wrapped_token.py:54-56); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72); def: class Empty(PlutusData) (wrapped_token.py:5-7)
+row rej-spend-wrapped-minted-under-other-policy  expect=reject artifact=reject
+  why: reject: the burn is looked up under own_pid, the script hash of the spent input, not another policy (wrapped_token.py:92)
+  arg-sha: 9fd7b8418b6ccad4f3d823e683486db5f993ebb99c3712f9daa9107e7948452e
+  default=reject o1=reject OK
+  encode: reject: the burn is looked up under own_pid, the script hash of the spent input, not another policy (wrapped_token.py:92); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-spend-own-input-at-key-address  expect=reject artifact=reject
+  why: reject: a key credential makes own_policy_id raise a NameError (wrapped_token.py:33-37)
+  arg-sha: 4e1d0fbc7939ee5d16530c6e34baa4440b7e9088a58d3109efbc9f64bcc38367
+  default=reject o1=reject OK
+  encode: reject: a key credential makes own_policy_id raise a NameError (wrapped_token.py:33-37); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-spend-own-input-missing  expect=reject artifact=reject
+  why: reject: own_spent_utxo finds no input for the ScriptInfo out-ref, NameError (wrapped_token.py:24-30)
+  arg-sha: 2077cb3bb7356bac6d1d1bf483a95497b8861c606cc221846ac98f826f595420
+  default=reject o1=reject OK
+  encode: reject: own_spent_utxo finds no input for the ScriptInfo out-ref, NameError (wrapped_token.py:24-30); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-spend-contract-at-staking-part-lock-elsewhere  expect=reject artifact=reject
+  why: reject: locking at the plain address while the own address has a staking part leaves 0 locked and 10 unlocked, nothing burned (wrapped_token.py:51,82,96-98)
+  arg-sha: baa1430ccd413fed1da36862593f99dbac09e8a503f0052bb0ce6ea722c35cbb
+  default=reject o1=reject OK
+  encode: reject: locking at the plain address while the own address has a staking part leaves 0 locked and 10 unlocked, nothing burned (wrapped_token.py:51,82,96-98); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-rewarding-purpose  expect=reject artifact=reject
+  why: reject: a Rewarding purpose hits the final assert False (wrapped_token.py:83-84)
+  arg-sha: 263593229b4cca148708d77cdd7e7d314a5cf4a817782d50e77b8c56f24bad91
+  default=reject o1=reject OK
+  encode: reject: a Rewarding purpose hits the final assert False (wrapped_token.py:83-84); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+row rej-certifying-purpose  expect=reject artifact=reject
+  why: reject: a Certifying purpose hits the final assert False (wrapped_token.py:83-84)
+  arg-sha: 7f1ff5c69e706c356f3f963117e72f40dbe4baa90fdc21d94acc1ea47259342d
+  default=reject o1=reject OK
+  encode: reject: a Certifying purpose hits the final assert False (wrapped_token.py:83-84); def: validator(token_policy_id: bytes, token_name: bytes, wrapping_factor: int, ctx: ScriptContext) -> None (wrapped_token.py:67-72)
+rows_tested=43 accepts_matched=16 rejects_matched=27
 
 RESULT: CLAIM-VERIFIED

@@ -1,18 +1,167 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0133",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "5774ab2b3bc80cc5c90f94b69909e4edb0f5d33c",
     "commit": "3b5476e45725578622889114e1b36d9a6cf56535",
-    "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-133-plutus-cardano-samples.prefail.karda",
+    "note": "validateSolution x*x == y (MathBounty.hs:59-62); MathBountyDatum unstableMakeIsData (MathBounty.hs:49-54); RedeemerType Integer (MathBounty.hs:76)",
     "path": "src/MathBounty.hs",
     "repo": "ernius/plutus-cardano-samples",
-    "sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78"
+    "sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78",
+    "source_lines": {
+      "MathBounty.hs": 205
+    }
   },
-  "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-133-plutus-cardano-samples"
+  "purpose": "spending",
+  "reason": "Wave 3d-3: spending[MathBountyDatum; data] over x*x == mTarget; 10/10 rows match at default and -O1.",
+  "rows": [
+    {
+      "name": "square-five",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: 5*5 == 25 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 25]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 25]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "square-zero",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: 0*0 == 0 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 0]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "square-neg-three",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: (-3)*(-3) == 9 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I -3, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 9]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "square-one",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source admits: (-1)*(-1) == 1 (MathBounty.hs:62); artifact admits (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I -1, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 1]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "wrong-five",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: 5*5 != 24 (MathBounty.hs:62 Wrong guess); artifact refuses (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 24]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 24]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "wrong-zero",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: 0*0 != 1 (MathBounty.hs:62); artifact refuses (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 1]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "wrong-neg",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: (-3)*(-3) != 8 (MathBounty.hs:62); artifact refuses (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 8]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I -3, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 8]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-constr",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: redeemer is not an Integer (MathBounty.hs:76); artifact refuses at unI (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 0]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: redeemer is not an Integer (MathBounty.hs:76); artifact refuses at unI (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], B #01, Constr 1 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [I 1]]]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: typed spending wrapper (MathBounty.hs:80-85); artifact refuses (MathBounty.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5555555555555555555555555555555555555555555555555555555555555555, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 25]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+      "encoder": "MathBounty.hs:49-54 MathBountyDatum {mTarget :: Integer} + MathBounty.hs:54 unstableMakeIsData + MathBounty.hs:59-62 validateSolution + MathBounty.hs:76 RedeemerType Integer; def: data MathBountyDatum = MathBountyDatum { mTarget :: Integer }"
+    }
+  ],
+  "unit": "CU-133-plutus-cardano-samples",
+  "wire": {
+    "cite": "MathBounty.hs:49-54",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "I"
+        ]
+      }
+    ]
+  }
 }

@@ -7,75 +7,84 @@
 / license: MIT
 / purpose: none (library module -- no validator or script purpose in source)
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-23
-/ lane: w1-cu-089-karda
-/ reviewer: queued
-
-/ Validity-range handling (Anastasia Labs design patterns,
-/ validity-range-normalization), translated onto the locked Karda
-/ surface (locked FC01 fixture layer: slash comments and q-shaped
-/ bindings; the fixture's four-part validator skeleton has no
-/ counterpart here because the source declares no validator entry,
-/ no datum, and no identity literals, so nothing is imported and no
-/ entry is exported). The source is a pattern LIBRARY, not a
-/ validator: it declares NormalizedTimeRange -- five variants in the
-/ declaration order ClosedRange, FromNegInf, ToPosInf, Always,
-/ InvalidRange -- and a total pure classifier normalize_time_range
-/ over a ValidityRange value, with resolve_lower and resolve_upper
-/ making every bound inclusive (an exclusive b becomes b+1 on the
-/ lower end and b-1 on the upper end). No validator, datum,
-/ redeemer, signer, deadline, amount, hash, or mint logic exists in
-/ the source; none is added. A spendingValidator registration would
-/ fabricate an entry and a required-Just datum the source does not
-/ have, and the locked surface sanctions no other combinator
-/ (KRD-15(2)), so the artifact records the gap and registers no
-/ entry (KRD-17 no-export posture, CU-084 precedent). The source
-/ module defines no acceptance relation, so the artifact is neither
-/ stronger nor weaker against the module itself.
-
-/ Mapping: the classifier's dispatch on the two bounds' bound_type
-/ values (NegativeInfinity, Finite, PositiveInfinity; source lines
-/ 40-59) needs pattern matching plus branching, and the locked
-/ surface states neither: control flow is guard-clause require
-/ (KRD-07), and the only documented validity views are
-/ tx[`validity] and tx[`validity;`from] -- the effective finite
-/ lower bound (closed t becomes t, open t becomes t+1 ms, infinite
-/ or malformed rejects on access). No sanctioned view exposes the
-/ upper bound, the bound types, or the inclusivity flags; views
-/ beyond the documented ones are unsanctioned guesses (KRD-06,
-/ KRD-15(6)). The locked view also rejects an infinite bound on
-/ access rather than yielding the source's FromNegInf, ToPosInf,
-/ and Always classes, so the classification domain is not reachable
-/ from a checked TxInfo. NormalizedTimeRange itself cannot be
-/ declared or constructed here: datum types come only from imported
-/ constrType modules (KRD-14), inline type declarations do not
-/ exist, and no value-construction form for user variants is
-/ sanctioned -- the five-variant skeleton is carried by this header
-/ instead. The private helpers resolve_lower and resolve_upper need
-/ a branch on is_inclusive plus the +1/-1 adjustment; integer
-/ arithmetic is not in the locked surface's sanctioned set (KRD-15
-/ list; no locked artifact attests it), so both helpers are
-/ recorded gaps. (For the transaction's own lower bound the surface
-/ bakes the same exclusive-to-inclusive convention into the
-/ tx[`validity;`from] view itself.)
-
-/ What the locked surface does express is the classifier's one
-/ reject-shaped decision, the InvalidRange re-check the source
-/ re-performs even though Cardano's first validation phase already
-/ performs it (source lines 47-55): once both ends are resolved to
-/ inclusive integers, lower >= upper classifies InvalidRange and
-/ lower < upper classifies a non-empty ClosedRange. It is rendered
-/ over already-resolved inclusive bounds -- the resolution itself
-/ is the recorded gap -- as a pure Boolean lambda; the resolved
-/ bounds arrive by parameter, as in CU-084's amounts deviation.
-
-/ closedRangeValid: the source's lower >= upper InvalidRange
-/ re-check as a Boolean projection. Arguments are the resolved
-/ inclusive lower and upper bounds; 1b means the range classifies
-/ as ClosedRange, 0b means InvalidRange (equal bounds included).
-/ The other four NormalizedTimeRange classes have no Boolean
-/ projection here.
-closedRangeValid:{[lower;upper]
-  ordered:lower<upper;
-  ordered
- };
+/ lane: w3d3d-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ Validity-range handling (Anastasia Labs aiken-design-patterns,
+/ validity-range-normalization.ak) on the open-world surface. The source is a
+/ pure LIBRARY module: it declares NormalizedTimeRange (five variants in the
+/ order ClosedRange, FromNegInf, ToPosInf, Always, InvalidRange, :16-22) and
+/ the total classifier normalize_time_range (:25-60) with resolve_lower
+/ (:62-68) and resolve_upper (:70-76). It declares no validator, no datum, no
+/ redeemer and no accept/reject relation, so the artifact is NOT a translation
+/ of a source validator. The vehicle is a spending validator
+/ PlutusV3.spending[Norm; classify] over a harness relation that is an
+/ addition of this artifact, disclosed as such: the redeemer carries a claimed
+/ NormalizedTimeRange and the script accepts iff the claim equals
+/ normalize_time_range of the transaction's own raw validity interval
+/ (tx.validity). The datum is not read. The source defines no accept/reject
+/ relation (it returns values), so FAITHFUL here means every battery row
+/ matches the verdict the harness relation assigns to the source
+/ classification, derived by hand from validity-range-normalization.ak:40-59
+/ with resolve_lower :62-68 and resolve_upper :70-76.
+/ The classifier is rendered in full (rows named after the arm they exercise):
+/ (NegInf, PosInf) is Always (acc-always); (NegInf, Finite) is FromNegInf with
+/ the upper bound made inclusive (acc-fromneginf-inclusive,
+/ acc-fromneginf-exclusive); (Finite, PosInf) is ToPosInf with the lower bound
+/ made inclusive (acc-toposinf-inclusive, acc-toposinf-exclusive); (Finite,
+/ Finite) resolves both ends (an exclusive lower becomes b+1, an exclusive
+/ upper b-1) and is ClosedRange when lower < upper, InvalidRange otherwise
+/ (acc-closed-both-inclusive, acc-closed-lower-exclusive,
+/ acc-closed-upper-exclusive, acc-closed-both-exclusive,
+/ acc-equal-bounds-invalid, acc-reversed-invalid,
+/ acc-both-exclusive-collapse-invalid, acc-both-exclusive-width-one); every
+/ other pairing is InvalidRange (acc-neginf-neginf-invalid,
+/ acc-posinf-posinf-invalid, acc-posinf-finite-invalid,
+/ acc-posinf-neginf-invalid, acc-finite-neginf-invalid). A wrong claim for a
+/ shape rejects (rows rej-always-claimed-invalid,
+/ rej-fromneginf-inclusive-off-by-minus-one, rej-toposinf-exclusive-unadjusted,
+/ rej-closed-wrong-upper, rej-invalid-claimed-closed,
+/ rej-equal-bounds-claimed-closed, rej-valid-claimed-invalid and the other
+/ rej- shape rows), and a malformed redeemer rejects (rows
+/ rej-redeemer-unknown-constructor, rej-redeemer-integer,
+/ rej-redeemer-wrong-arity).
+/ Claim: FAITHFUL (40-row battery: 21 original accepts, 19 original rejects,
+/ 40 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+imports:`PlutusV3;
+Norm: PlutusV3.variant[`Closed`FromNeg`ToPos`Always`Invalid ! (
+        PlutusV3.constr[0; `lower`upper ! (`int;`int)];
+        PlutusV3.constr[1; `upper ! ,`int];
+        PlutusV3.constr[2; `lower ! ,`int];
+        PlutusV3.constr[3; ()!()];
+        PlutusV3.constr[4; ()!()])];
+Ext: PlutusV3.variant[`Neg`Fin`Pos ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; `t ! ,`int];
+        PlutusV3.constr[2; ()!()])];
+Bnd: PlutusV3.constr[0; `pos`inc ! (Ext;`bool)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bnd;Bnd)];
+resLo: {[inc;t] $[inc; t; t + 1]};
+resHi: {[inc;t] $[inc; t; t - 1]};
+classify: {[tx;r;own]
+  v: Iv $ tx.validity;
+  lp: v.lo.pos;
+  up: v.hi.pos;
+  $[lp.tag ~ `Neg;
+    $[up.tag ~ `Pos;
+      $[r.tag ~ `Always; 1b; 0b];
+      $[up.tag ~ `Fin;
+        $[r.tag ~ `FromNeg; r.upper = resHi[v.hi.inc; up.t]; 0b];
+        $[r.tag ~ `Invalid; 1b; 0b]]];
+    $[lp.tag ~ `Fin;
+      $[up.tag ~ `Fin;
+        [ lo: resLo[v.lo.inc; lp.t];
+          hi: resHi[v.hi.inc; up.t];
+          $[lo >= hi;
+            $[r.tag ~ `Invalid; 1b; 0b];
+            $[r.tag ~ `Closed; (r.lower = lo) & (r.upper = hi); 0b]] ];
+        $[up.tag ~ `Pos;
+          $[r.tag ~ `ToPos; r.lower = resLo[v.lo.inc; lp.t]; 0b];
+          $[r.tag ~ `Invalid; 1b; 0b]]];
+      $[r.tag ~ `Invalid; 1b; 0b]]]};
+validator: PlutusV3.spending[Norm; classify];
+PlutusV3.export[`validator; validator];

@@ -1,18 +1,167 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0057",
-  "expect_compiles": false,
   "oracle": {
     "blob_sha": "9b32675a8d7d28670e8eb281f3474a906f121b38",
     "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56",
-    "note": "spend swap.ak; artifact reads datum key deadline the declared SwapDatum does not declare (KRD-06), locked check refuses located",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
     "path": "validators/swap.ak",
     "repo": "FluidTokens/ft-cardano-fluidswaps-sc",
     "sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"
   },
-  "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-057-fluidswaps"
+  "reason": "Wave 3d-3 open-world re-expression: PlutusV3.spending[Swap; swap], datum unread (swap.ak:20) and redeemer SwapRedeemer = Claim {preimage, signature} (tag 0) | Cancel (tag 1) decoded strictly (lib/redeemer.ak, swap.ak:25-49); the validator parameters are instance literals, one artifact per deployment",
+  "rows": [
+    {
+      "name": "acc-claim-source-test-vector",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:19-129); Claim needs no validity range and no signature of the transaction",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:19-129); Claim needs no validity range and no signature of the transaction; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-claim-wrong-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #3132333435363738) (B #f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-claim-tampered-signature",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #f290c3e41dc18886238c86e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-claim-signature-by-other-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #889a9208f2cd5784d077e44162e032be86948f4c301638d4f2ffbf59f6f7a48d6f22a8ff9c6a226d0e913257c2994c45056878e4834568c11f2f0561b17c6499)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-claim-short-signature",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:19-101)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:19-101); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-claim-empty-signature",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:19-101)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:19-101); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "acc-cancel-after-deadline-signed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:19-47)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "acc-cancel-owner-among-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: list.has finds the owner among several signatories (swap.ak:19-47)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source accepts: list.has finds the owner among several signatories (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "acc-cancel-open-lower-bound-above-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 0 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-cancel-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-cancel-before-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-cancel-no-lower-bound",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-cancel-posinf-lower-bound",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a positive-infinite lower bound is not Finite, the default arm is False (swap.ak:59-62)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 2 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a positive-infinite lower bound is not Finite, the default arm is False (swap.ak:59-62); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-cancel-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the owner is not among the signatories, list.has fails (swap.ak:19-47)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: the owner is not among the signatories, list.has fails (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-cancel-wrong-signer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a signature by a key other than owner_ada_pubkey_hash, list.has fails (swap.ak:19-47)",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: a signature by a key other than owner_ada_pubkey_hash, list.has fails (swap.ak:19-47); def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-unknown-redeemer-constructor",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 2 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "rej-mint-purpose-twin",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the else handler is fail for every other purpose (swap.ak:19-54), a minting-purpose context",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 0 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)])]))",
+      "encoder": "source rejects: the else handler is fail for every other purpose (swap.ak:19-54), a minting-purpose context; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    },
+    {
+      "name": "DIFF-LD-A3-cancel-open-lower-bound-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]) (Constr 0 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))",
+      "encoder": "source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts; def: validator swap spend(_datum: Option<Data>, redeemer: SwapRedeemer, _own_ref: OutputReference, self: Transaction) (swap.ak:19-24), pub type SwapRedeemer { Claim { preimage: ByteArray, signature: ByteArray } Cancel } (lib/redeemer.ak:14-17)"
+    }
+  ],
+  "unit": "CU-057-fluidswaps",
+  "purpose": "spending",
+  "wire": {
+    "cite": "swap.ak:19-24",
+    "shapes": []
+  },
+  "expect_compiles": true
 }

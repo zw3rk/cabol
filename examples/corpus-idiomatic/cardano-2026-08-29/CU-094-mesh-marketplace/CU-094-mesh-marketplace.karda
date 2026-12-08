@@ -7,123 +7,70 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-094-karda
+/ lane: w3d3c2-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the redeemer-blind Close guard below admits seller-signed spends the source admits only as a Close: a seller-signed spend paying neither seller proceeds nor the owner fee is source-REJECTED under the Buy arm (marketplace.ak:32-52) yet artifact-ACCEPTED (value-proven: r34 battery CU-094.prefail, CLAIM-NOT-VERIFIED, default and -O1).
-/ The guard cannot be restored on the locked surface (the Buy proceeds and fee checks (marketplace.ak:41-50) need input, output, and value traversal), so the unit refuses instead of shipping: the honest guard below spells the source
-/ check with an inexpressible operand, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-094-mesh-marketplace.prefail (gap proof vs the pre-gap form) and CU-094-mesh-marketplace.json
-/ (refusal, CLAIM-VERIFIED).
-
-
-/ Mesh marketplace spending validator (MeshJS mesh-contract, validator
-/ marketplace/spend, marketplace.ak:23-63), translated onto the locked
-/ Karda surface. The validator parameters owner (Address) and
-/ fee_percentage_basis_point (Int) fix the marketplace operator and its
-/ fee at script-hash time; the datum carries seller (Address), price
-/ (Int, lovelace), policy (ByteArray), and tokenName (ByteArray); the
-/ redeemer picks Buy or Close. Buy (marketplace.ak:32-52) requires the
-/ script address to contribute exactly one input (inputs_at over
-/ tx.inputs against the spent output's address, marketplace.ak:33-39),
-/ pays the seller at least price plus the lovelace locked in the spent
-/ output (get_all_value_to(tx.outputs, datum.seller) value_geq
-/ from_lovelace(price + lovelace_of(own_input.output.value)),
-/ marketplace.ak:41-45), and pays the owner at least
-/ price * fee_percentage_basis_point / 10000 (marketplace.ak:46-50).
-/ Close (marketplace.ak:53-56) requires the payment key of the seller
-/ address to sign the transaction (key_signed over extra_signatories).
-/ The vodka_* helpers the source imports (vodka_address,
-/ vodka_extra_signatories, vodka_inputs, vodka_value) are outside the
-/ corpus snapshot; their semantics are read from the call sites above.
-
-/ Mapping: the locked spendingValidator hands the policy only the
-/ checked TxInfo and the decoded datum -- no redeemer reaches the
-/ policy (KRD-15(4),(6)), and no sanctioned TxInfo view exposes
-/ transaction inputs, outputs, or values (KRD-15(5)), so this artifact
-/ states the expressible guard set of the Close path, the arm whose
-/ signer leg is expressible here: key_signed over the seller's payment
-/ key becomes membership over the complete signatory list
-/ (marketplace.ak:55-56, CU-011 sibling precedent). The Buy path has
-/ no expressible leg: the one-script-input check, the seller proceeds
-/ leg, and the owner fee leg are input, output, and value traversals
-/ outside the locked contract; they are dropped and recorded, not
-/ approximated -- no surrogate condition states an obligation the
-/ source does not make. Because the redeemer is invisible to the
-/ policy, the Close guard applies to every spend. Net acceptance
-/ relation: neither weaker nor stronger -- the artifact rejects buys
-/ the source accepts (a correctly paying transaction without the
-/ seller's signature; the source's Buy arm checks no signer,
-/ marketplace.ak:32-52) and accepts spends the source rejects under a
-/ Buy redeemer (a seller-signed spend that pays neither proceeds nor
-/ fee, which the source admits only as a Close).
-
-/ Parameter relocation (KRD-19(3)): owner (Address, the fee recipient)
-/ and fee_percentage_basis_point (Int) travel as constrType fields of
-/ the decoded spending datum beside the source datum fields -- the
-/ standard instance/trust-model change: parameter selection moves to
-/ output-datum configuration, so the source's single fee-fixed
-/ marketplace script address does not survive (CU-011/CU-039 sibling
-/ precedent). seller is likewise narrowed from Address to PubKeyHash:
-/ the source's own Close path admits only sellers whose address yields
-/ a payment key -- expect Some(pub_key) = address_pub_key(datum.seller)
-/ (marketplace.ak:54) fails otherwise -- so the datum field carries the
-/ 28-byte payment-key hash the signer check consumes; listings whose
-/ seller address carries a script payment credential, which the source
-/ can hold and serve via Buy (its Close arm always fails for them), are
-/ unrepresentable as datums here. No in-policy leg reads owner,
-/ fee_percentage_basis_point, price, policy, or tokenName (the fee and
-/ proceeds legs are the dropped traversal guards); they are declared
-/ for datum-shape fidelity.
 /
-/ MarketplaceDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1) declares
-/ MarketplaceDatum as constrType tag 0 with the fields owner of type
-/ PubKeyHash and fee_percentage_basis_point of an arbitrary-precision
-/ integer type -- validator parameters first in their source order --
-/ then the source datum fields seller of type PubKeyHash, price of an
-/ arbitrary-precision integer type, and policy and tokenName of
-/ byte-array types. Only PubKeyHash and POSIXTime field spellings are
-/ attested on the locked contract: the module record owns the
-/ bare-integer and byte-array spellings, and the gaps are recorded in
-/ the lane limitations (the adjudicated CU-011/CU-019/CU-144 module
-/ convention).
-
-imports:`PlutusV3`MarketplaceDatumV1;
-
-/ Pure business logic receives checked TxInfo and MarketplaceDatum
-/ values. The single guard states the Close arm; no Buy arm exists on
-/ this surface.
-marketplaceLogic:{[tx;datum]
-  / Close: key_signed(tx.extra_signatories,
-  / address_pub_key(datum.seller)) -- the seller's payment key signs
-  / (marketplace.ak:54-56).
-  require["seller must sign";(datum`seller) in tx`signatories];
-  require["seller proceeds and owner fee paid (recorded gap: no output/value traversal)";
-    SellerProceedsAndOwnerFeePaid[tx;datum]];
-  / Buy conjuncts -- exactly one script-address input
-  / (marketplace.ak:33-39), seller proceeds >= price + lovelace of the
-  / spent output (marketplace.ak:41-45), and owner fee >=
-  / price * fee_percentage_basis_point / 10000 (marketplace.ak:46-50)
-  / -- are input, output, and value traversals with no locked-surface
-  / form (recorded gaps); no surrogate stands in.
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type, and owns the raw context decode including the spent
-/ output reference the source recovers via find_input
-/ (marketplace.ak:33). The source's expect Some(datum) = datum_opt
-/ (marketplace.ak:30) makes the combinator's required-Just datum match
-/ the source, and the source's non-spend else(_) { fail }
-/ (marketplace.ak:60-62) is the same boundary's purpose pinning.
-compiledValidator:PlutusV3.spendingValidator[
-  MarketplaceDatumV1.MarketplaceDatum;
-  marketplaceLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Mesh marketplace spending validator (MeshJS mesh-contract, marketplace
+/ validators marketplace.ak:23-63) on the open-world surface:
+/ PlutusV3.spending[MD; Red; market]. The validator parameters owner (the
+/ fee Address, Data) and fee_percentage_basis_point (Int) are deployment
+/ parameters (PlutusV3.param) applied from the --params sidecar
+/ r36-batteries/CU-094-mesh-marketplace.params.json. The datum is
+/ MarketplaceDatum = Constr 0 [seller: Address, price, policy, tokenName]
+/ (marketplace.ak:9-16; policy and tokenName are kept as opaque Data, the
+/ source never reads them); the redeemer is Buy = Constr 0 or Close =
+/ Constr 1 (marketplace.ak:18-21). A missing datum rejects (expect Some
+/ (datum), marketplace.ak:30; rows rej-buy-no-datum, rej-close-no-datum), as
+/ does a datum that is no four-field record (row rej-buy-datum-not-constr).
+/ Buy (marketplace.ak:32-52): the spent input is found by its out ref (tx.spent;
+/ row rej-buy-own-input-missing); exactly one input sits at its whole address
+/ (inputs_at is [_]; rows acc-buy-extra-nonscript-inputs,
+/ rej-buy-double-script-input, rej-buy-double-script-input-fee-less); the outputs
+/ at the seller's whole Address hold at least price plus the spent input's
+/ lovelace (rows acc-buy-exact, acc-buy-seller-paid-in-two-outputs,
+/ acc-buy-price-zero-needs-stepup, rej-buy-price-only-no-stepup,
+/ rej-buy-seller-short-by-one, rej-buy-proceeds-to-stranger) and the outputs at
+/ the owner parameter hold at least price * fee_percentage_basis_point / 10000
+/ (rows acc-buy-fee-split-in-two-outputs, acc-buy-fee-floors-to-zero,
+/ rej-buy-fee-unpaid, rej-buy-fee-short-by-one, rej-buy-fee-to-stranger).
+/ Addresses compare whole, stake part included (rows
+/ acc-buy-staked-seller-whole-address, rej-buy-seller-stake-mismatch), one
+/ output may serve both legs when seller and owner coincide (row
+/ acc-buy-seller-is-owner-one-output), a script seller is tolerated on Buy (row
+/ acc-buy-script-seller-tolerated) and a signature is irrelevant on Buy (row
+/ rej-buy-signed-but-unpaid). Close (marketplace.ak:53-56): the seller's
+/ payment pubkey must sign (rows acc-close-seller-signed,
+/ acc-close-seller-among-signers, acc-close-staked-seller-signed,
+/ rej-close-unsigned, rej-close-signed-by-stranger,
+/ rej-close-signed-by-owner-not-seller, rej-close-payment-without-signature); a
+/ script-credential seller cannot close (row rej-close-script-seller). Other
+/ purposes reject like else(_) { fail } (marketplace.ak:60-62; rows
+/ rej-purpose-minting, rej-purpose-rewarding, rej-purpose-certifying).
+/ The fee bound uses K division (%); a negative price has no battery row and
+/ the compared lovelace sums are never negative. The vodka helpers are not part of the pinned blob; their
+/ semantics were read from sidan-lab/vodka main (aiken.toml pins 0.1.0-beta,
+/ not a resolvable tag).
+/ Claim: FAITHFUL (see the battery .log for the row tallies).
+imports:`PlutusV3;
+owner: PlutusV3.param[`data];
+feeBp: PlutusV3.param[`int];
+Cred: PlutusV3.variant[`Key`Script ! (PlutusV3.constr[0; `h ! `bytes]; PlutusV3.constr[1; `h ! `bytes])];
+Stk: PlutusV3.variant[`Some`None ! (PlutusV3.constr[0; `c ! `data]; PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `cred`stake ! (Cred;Stk)];
+MD: PlutusV3.constr[0; `seller`price`policy`tokenName ! (`data;`int;`data;`data)];
+Red: PlutusV3.variant[`Buy`Close ! (PlutusV3.constr[0; ()!()]; PlutusV3.constr[1; ()!()])];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+market: {[tx;d;r;own]
+  $[r.tag ~ `Buy;
+    [ sidx: & (tx.in.ref ~ tx.spent);
+      $[1 = #sidx;
+        [ si: *sidx;
+          ia: tx.in.addr @ si;
+          (1 = #& (tx.in.addr ~ ia))
+            & ((+/ tx.out.lovelace * (tx.out.addr ~ d.seller)) >= (d.price + (tx.in.lovelace @ si)))
+            & ((+/ tx.out.lovelace * (tx.out.addr ~ owner)) >= ((d.price * feeBp) % 10000)) ];
+        0b] ];
+    [ sa: Addr $ d.seller;
+      $[sa.cred.tag ~ `Key; hasSig[tx; sa.cred.h]; 0b] ]]};
+validator: PlutusV3.spending[MD; Red; market];
+PlutusV3.export[`validator; validator];

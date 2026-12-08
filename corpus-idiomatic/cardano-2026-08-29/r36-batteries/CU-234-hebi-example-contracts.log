@@ -1,14 +1,111 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-234-hebi-example-contracts.log
 unit: CU-234-hebi-example-contracts  corpus-row: CC-0234
-oracle: {"blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23", "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-234-hebi-example-contracts.prefail.karda", "path": "examples/smart_contracts/marketplace.py", "repo": "OpShin/hebi", "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 118, column 57: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 118, column 57: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23", "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac", "note": "Buy/Unlist on the hebi marketplace wire (marketplace.py:55-69, helpers :29-52). Listing constructor defaults to 0 (no CONSTR_ID on the class). Verdicts are the source oracle on V3 ScriptContexts.", "path": "examples/smart_contracts/marketplace.py", "repo": "OpShin/hebi", "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 73 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 117 backend warnings [BE-UPLC-STRUCT-W]
+row acc-buy-exact-price  expect=accept artifact=accept
+  why: source accepts: one own input (marketplace.py:59-61), an output at vendor with lovelace 2000000 >= price 2000000 (:29-36,:62-63); Buy needs no signature
+  arg-sha: 0f7d6dd08f71d712b3df58f96de52fd1c66f70bb2bfb2795fdfdcf4df1a448e1
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row acc-buy-overpay  expect=accept artifact=accept
+  why: source accepts: lovelace 3000000 >= price (marketplace.py:33)
+  arg-sha: c7b6a824e5b65f9a2ba745857003e9aaf3ac60df6cb09e96762a9c72dd0e4036
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row acc-buy-split-outputs-one-enough  expect=accept artifact=accept
+  why: source accepts: any() over outputs finds the single output of 2500000 >= price (marketplace.py:31-35)
+  arg-sha: 0acfc96c75b948e640853bad5ed45b92da7efe415fbc861590c64cb6bb008e0e
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row acc-buy-key-input-too  expect=accept artifact=accept
+  why: source accepts: the plain key input is not at the own address, count == 1 (marketplace.py:41-48)
+  arg-sha: 3b696273d2b998ef3d6506b42e1c3a084e208941c009d63de5f68052abf3b3b3
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row acc-buy-script-input-other-staking-part  expect=accept artifact=accept
+  why: source accepts: a second input at the same payment credential but another staking part is a different Address, so resolved.address == addr counts only the own input (marketplace.py:41-48)
+  arg-sha: f7a76f2ba72290a449a42e7f921efd349f364d129c348a221c574376416ae1ec
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-underpay  expect=reject artifact=reject
+  why: source rejects: 1999999 < price 2000000 (marketplace.py:33-36)
+  arg-sha: f5a28ba4f477b9b8f0b6d3238f768b7a90e4e0074d7ae20b3624f28829c1d725
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-split-outputs-none-enough  expect=reject artifact=reject
+  why: source rejects: check_paid needs ONE output >= price; two outputs of 1000000 each do not add up (marketplace.py:31-35)
+  arg-sha: 8be58e8b89c3719ff0ecd431235349e0e0b4b4df321f1b242d989adcc6e72d14
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-wrong-vendor  expect=reject artifact=reject
+  why: source rejects: the large payment goes to another address, none to the vendor address (marketplace.py:33)
+  arg-sha: 5b5f6f009153f6517cf3d9a5c4ed8c8b6c3739c9872dad148feb4304e7963f49
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-vendor-different-staking-part  expect=reject artifact=reject
+  why: source rejects: txo.address == addr compares the whole Address; the payment credential matches but a staking credential is present (marketplace.py:33)
+  arg-sha: 924728d8757bbcd6b79e6b267ba661d4a0d06dad28147f2d1e6205afcdecca4e
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-no-outputs  expect=reject artifact=reject
+  why: source rejects: assert any over the empty txouts list is False (marketplace.py:31-36)
+  arg-sha: 12f0cff0dbf260f233766781c430da32b3cb5bef596068e125050555e7cfee6d
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-owner-signs-but-no-payment  expect=reject artifact=reject
+  why: source rejects: Buy checks payment, not a signature (marketplace.py:62-63)
+  arg-sha: 475660f3f368322909380aa6f9eb52b2f1fb8c952b37f820ab9d9e67111be893
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-buy-two-own-address-inputs  expect=reject artifact=reject
+  why: source rejects: two inputs resolve to the own address, count == 2 != 1 (marketplace.py:41-48)
+  arg-sha: 440bee0ab94bd1ffaadaaa72a10185c0dfbaf2a3f93034656d3c89310cc335be
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row acc-unlist-owner-signed  expect=accept artifact=accept
+  why: source accepts: one own input, the datum owner is in signatories (marketplace.py:51-52,:64-65); no payment needed
+  arg-sha: e630dd3316c36512adc99213022ee1d4fd7f80ac2b4fef34c8d806c9c0e7688f
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row acc-unlist-owner-signed-key-input-too  expect=accept artifact=accept
+  why: source accepts: a key input is not at the own address (marketplace.py:41-48)
+  arg-sha: 2b0b6bceadaf697eb3bea242741d8796ade0ca6b7f8b651d0807fb5aab98aa7d
+  default=accept o1=accept OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-unlist-unsigned  expect=reject artifact=reject
+  why: source rejects: owner not in signatories (marketplace.py:52)
+  arg-sha: e75391682c8bcf73f88d768a60316e31f06c86f523c76dff3d75427deb7d0b4e
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-unlist-wrong-signer  expect=reject artifact=reject
+  why: source rejects: a signature by a key other than datum.owner (marketplace.py:52)
+  arg-sha: 7efad43b2059daec0159c4a1988520624ef9d550110c2d5b2bbf6c0180e65b84
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-unlist-paid-vendor-not-signed  expect=reject artifact=reject
+  why: source rejects: paying the vendor does not satisfy Unlist, which only checks the owner signature (marketplace.py:64-65)
+  arg-sha: 8d7cb2cba78fee1332cf3d26f92be7c18e1d8248b81141aaae0ac637e65f3d78
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-unlist-two-own-address-inputs  expect=reject artifact=reject
+  why: source rejects: check_single_utxo_spent runs before the dispatch, so an owner-signed unlist with two own-address inputs fails (marketplace.py:41-48,:61)
+  arg-sha: 209d0e3952ef7121e731b5f61f92317cda1688e35650079ea0f4df77c1273652
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-redeemer-tag2  expect=reject artifact=reject
+  why: source rejects: Constr 2 is neither Buy nor Unlist, assert False 'Wrong redeemer' (marketplace.py:66-67)
+  arg-sha: e1db337abdade1b7ff605d9bdb78724589cb92dacd82f24dd21d4fd932fe5062
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: source rejects: not a Spending purpose, assert False 'Wrong script purpose' (marketplace.py:58,68-69)
+  arg-sha: c9d3a93286bc0500bea011cf03baaefd2a7ea487055abe734e463b750ad32914
+  default=reject o1=reject OK
+  encode: Listing datum Constr 0 [I price, Address vendor, B owner] and ListingAction redeemer Buy = Constr 0 [] or Unlist = Constr 1 [], marketplace.py:4-11; def: datum class Listing(PlutusData) with fields price: int, vendor: Address, owner: PubKeyHash (marketplace.py:4-11); def: class Buy(PlutusData): CONSTR_ID = 0 (marketplace.py:14-17); def: class Unlist(PlutusData): CONSTR_ID = 1 (marketplace.py:20-23)
+rows_tested=20 accepts_matched=7 rejects_matched=13
 
 RESULT: CLAIM-VERIFIED

@@ -36,19 +36,14 @@ Lane uncertainties for the reviewer: Parse not run (non-goal; controller verifie
 
 ## karda
 
-- Spent-output policy scan (assets.policies piped into list.find, source :33-35) has no locked TxInfo view — dropped (KRD-15(5)/(6)); the policy-present branch condition is unreadable.
-- Target-assetName membership in the spent value (assets.tokens + dict.has_key, :41, :66) inexpressible — dropped; a receiver-signed spend no longer proves the target token is held.
-- Anti-batching sweep (list.any over outputs: without_lovelace, foreign-policy/foreign-name detection, script-address exemption, :42-62) inexpressible — dropped; a receiver-signed transaction may route foreign tokens to other addresses where the source rejects.
-- Two-branch disjunction (policy present vs absent, :36-74) has no spelling; the receiver signature gate is enforced unconditionally (KRD-17(a) expressible subset) — no surrogate condition stands in for the dropped legs.
-- None->True escape hatch (:70-73) dropped: UTxOs lacking the target asset now require the receiver's signature where the source let anyone spend; net acceptance relation vs source: neither weaker nor stronger (stronger on no-target-asset UTxOs, weaker on target-asset UTxOs).
-- expected_policy == policy conjunct (:65) untranslated — trivially true by construction of the list.find equality; defensive tautology with no semantic content.
-- Datum-presence deviation forced by the surface (KRD-15(3)): a spend here requires a Just TokenTransferDatum on the spent output; the source ignores _datum_opt (:26) and its tests pass None.
-- Validator parameters relocated to the datum (KRD-19(3), CU-029/CU-148 disposition): the (receiver, policy, assetName) instance is chosen per lock-up via output datum instead of at script creation; the per-instance distinct-script-address deployment property does not survive (instance/trust-model change).
-- policy (PolicyId) and assetName (ByteArray) datum fields are byte-string identities with no sanctioned locked type spelling (KRD-12, KRD-15(1)) — the datum module owns their structure; both fields are unread because their consuming legs are the inexpressible ones (CU-152 unread-field precedent).
-- The four mocktail/cocktail Aiken tests (:85-218) are host-side test code with no locked-surface counterpart — not translated.
-- Syntax route not run (ask forbids parser/compiler execution): locked-form artifact stands accepted-pending-route (A6) per the style guide's verification note; controller verifies at the wave integration gate.
-
-Lane uncertainties for the reviewer: TokenTransferDatumV1 is referenced per the CU-029/CU-152 convention (resolved from the installed module set like the fixture's VestingDatumV1); the artifact does not spell the module (one-file lane law), so its three-field shape — receiver PubKeyHash (sanctioned spelling), policy/assetName byte-string structures the module owns — is described in header comments only; if the controller's installed module set differs in name or shape, the imports line needs controller reconciliation. Posture KRD-17(a) (unconditional receiver gate) over CU-017-style fail-closed 0b is a judgment call: the signature leg is source-stated and spellable, so rung (a) applies, but a reviewer may prefer (b) given the anti-batching drop. No parser/compiler route was run — the ask forbids it; locked forms stand accepted-pending-route (A6) per the style guide's verification note; the controller verifies.
+- Wave 3d-3 (open-world re-expression): the unit is `PlutusV3.spending[`data; guard]`, the datum-unread arm: datum and redeemer are not decoded, exactly as the source ignores its `Option<Data>` datum and `Data` redeemer (token-transfer.ak:26-27). Datum-less spends and spends carrying any datum or redeemer shape verify as the source judges them.
+- Parameter position: the source's validator parameters (receiver, policy, assetName; token-transfer.ak:20-24) are instance literals (receiver 0x52 key hash, 0x50 policy id, `TKN` asset name), one artifact per deployment, not datum fields.
+- Spent input: the input whose ref equals the ScriptInfo out-ref (`tx.in.ref ~ tx.spent`, find_input at :32); an unknown out-ref rejects (expect Some).
+- Policy absent from the spent value: accept (the None arm, token-transfer.ak:73), signature not required.
+- Policy present: the asset name must be a key of the policy's token map (dict.has_key, :66), the receiver must be among the signatories (key_signed, :67), and no output at an address other than the spent input's address (full address equality, so a staked variant of the same script hash is a different address, :63) may carry a policy other than ada and the expected one (:44-47) or a token name other than the asset name under the expected policy (:48-62). The output leg is the per-output-value fold `foreign' tx.out.val` over the key lists (`!v`) with membership probes (`ks ? key`), counted with `+/` against the address mask.
+- Non-spend `else(_) { fail }` (token-transfer.ak:77-79): the spending combinator rejects minting and the other ScriptInfo purposes (battery row rej-minting-purpose).
+- Net acceptance relation: FAITHFUL. 18-row original-shaped battery, 6 original accepts, 12 original rejects, 18 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree under the pinned pluc.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## cardalog
 

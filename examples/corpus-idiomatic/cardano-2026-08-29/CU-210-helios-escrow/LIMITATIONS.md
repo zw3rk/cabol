@@ -44,17 +44,12 @@ Lane uncertainties for the reviewer: Helios semantics were grounded against @hel
 
 ## karda
 
-- Redeemer dispatch (Cancel/Complete/Recycle) and TxOutId have no carrier in the locked policy signature (KRD-15(4)); the artifact is redeemer-blind.
-- All value-transfer legs — tx.value_sent_to refunds/payout/fee, input find/filter/fold by txId+index, get_lovelace — are output/value traversal gaps (KRD-15(5)/(6)); kept as contract comments, not code.
-- TREASURY_PKH and BETA_TESTER_MPH identity constants have no locked spelling (KRD-15(1)/KRD-12); not relocated under KRD-19(3) because relocation would change the policy (fixed protocol treasury -> per-escrow choice); no placeholder fabricated. — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's subjects are identity-valued (policy ids / key hashes / credentials / script hashes) and remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged — identity arrives only from the script context). The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- The beta-tester discount additionally needs whole-input traversal (tx.inputs.any) — inexpressible (KRD-15(5)); the fee constants 3 and 3_000_000 have no surviving leg.
-- Datum field type spellings for cancelFee (bare integer) and paymentTokens (byte string) are unattested on the locked contract; the HeliosEscrowDatumV1 module record owns them (adjudicated CU-019/CU-144/CU-012 convention).
-- Posture KRD-17(b) fail-closed: body is constant 0b; net acceptance relation strictly stronger — rejects every transaction, accepts nothing the source accepts and nothing it rejects.
-- Time fences (cancelWindowEnd > now strict; inclusive window containment; now > releaseDate strict; now > createdAt + 31,536,000,000 ms strict) are expressible in form but unstated — redeemer-blind enforcement is unsound (CU-138 disposition); source strictness preserved in the record comments.
-- HeliosEscrowDatum is constructor-wrapped under the required-Just combinator decode (KRD-15(3)); eight fields in source order; no in-policy leg reads any datum field (the source never reads paymentTokens either).
-- No syntax check run: prohibited by the ask (controller verifies); the check the route would run is dune exec karda -- check, which rejects the locked surface at this base commit per the style guide's verification note.
-
-Lane uncertainties for the reviewer: Helios TimeRange.contains is recorded as inclusive at both ends and the fee branch's division as truncating (3/100=0) from Helios language semantics; this repo's pinned Helios version was not checked (the fences are record-only, so no artifact behavior depends on the reading). Module name HeliosEscrowDatumV1 was chosen distinct from CU-0138's EscrowDatumV1 to avoid an installed-module collision; the controller owns the installed module set and may rename. No syntax route was run — the ask prohibits builds/parsers/compilers; per the style-guide verification note the route rejects the locked surface at this base commit anyway, so verification is A6 accepted-pending-route, controller-owned.
+- Wave 3d-3 (lane w3d3c2-karda): `PlutusV3.spending[`data; Red; escrow]` with the Helios list datum read by position and `Red: PlutusV3.variant[`Cancel`Complete`Recycle ! (constr 0 [TxId; Int], constr 1 [list], constr 2 [])]`. The v0.1.0 refusal (no redeemer-located inputs, value-sent legs or fee arithmetic) is replaced by a stated body: Cancel (named input by `tx.in.val @ *& mask`, window arms, benefactor refund and beneficiary fee), Complete (listed inputs by an each over `tx.in.ref`, fee schedule, per-asset coverage and exact treasury value) and Recycle (treasury signature and age).
+- `value_sent_to` is a masked per-asset sum, `+/ ({[v] PlutusV3.valueOf[v; pol; tok]}' tx.out.val) * tx.out.pkh = who`; the Value comparisons iterate the entries of the decoded Value with nested each lambdas.
+- Every battery row matches the source verdict at default and -O1; the unit is FAITHFUL for the stated battery.
+- Out of battery, disclosed: the source is a V2 script, the V3 artifact needs a Spending ScriptInfo; the redeemer decodes strictly (extra fields reject); a Value entry with quantity zero counts as present for the beta-tester policy test; integer division is exact for non-negative operands.
+- Net acceptance relation: 73-row original-shaped battery, 33 original accepts, 40 original rejects, 73 MATCH + 0 disclosed DIFFs at default and -O1, 0 wrong-accepts. Claim: FAITHFUL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 

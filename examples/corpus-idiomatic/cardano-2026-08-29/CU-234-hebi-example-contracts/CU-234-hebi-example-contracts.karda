@@ -7,127 +7,56 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-30
-/ lane: w6-cu-234-karda
+/ date: 2026-12-09
+/ lane: w3d3e-cu-234-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
-/ the Buy path below is guard-free on the source's payment check
-/ (some output pays the vendor address at least the datum price,
-/ check_paid, marketplace.py:29-36) and the shared single-contract-
-/ UTXO precondition needs input traversal the surface lacks
-/ (check_single_utxo_spent, marketplace.py:39-48), so the pre-gap
-/ form ACCEPTED source-shaped two-input Unlist spends the source
-/ REJECTS (value-proven: r34 battery CU-234.prefail,
-/ CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored
-/ on the locked surface (no output/value or input traversal), so the
-/ unit refuses instead of shipping: the honest guard below spells
-/ the source Buy check, but the operand is inexpressible, so
-/ `karda check` and `karda compile` (default and -O1) refuse with the
-/ located KARD-E2905 unknown-function diagnostic and no artifact is
-/ written.
-/ Battery refs: r34 battery CU-234-hebi-example-contracts.prefail (gap proof vs the pre-gap form) and CU-234-hebi-example-contracts.json (refusal, CLAIM-VERIFIED).
-
-
-/ Marketplace listing (the hebi example smart contracts collection,
-/ marketplace.py, sha256 verified this session), translated onto the
-/ locked Karda surface (locked FC01 fixture layer: slash comments,
-/ q-shaped bindings, the spendingValidator/exportValidator pair). One
-/ contract UTxO holds one Listing datum -- the price in lovelace, the
-/ vendor Address that must be paid, and the owner PubKeyHash allowed
-/ to withdraw the listing (marketplace.py:4-11; the dataclass carries
-/ no explicit CONSTR_ID, so tag 0 is the implicit first-dataclass
-/ tag). The ListingAction redeemer (Buy CONSTR_ID 0, marketplace.py:
-/ 14-17; Unlist CONSTR_ID 1, marketplace.py:20-23; the Union at :26)
-/ selects Buy -- some output pays the vendor address at least the
-/ datum price (check_paid, marketplace.py:29-36, called at :63) --
-/ or Unlist -- the owner signs (check_owner_signed, marketplace.py:
-/ 51-52, called at :65). Shared preconditions: the purpose is
-/ Spending (marketplace.py:58) and exactly one UTxO is unlocked from
-/ the contract address (check_single_utxo_spent, marketplace.py:
-/ 39-48, called at :61 -- the double-spend guard).
 /
-/ Mapping: the spendingValidator combinator owns the purpose
-/ assertion (isinstance(purpose, Spending), marketplace.py:58; the
-/ "Wrong script purpose" else at :68-69) and spent-UTXO resolution
-/ (the source's resolve_spent_utxo, marketplace.py:59, and the own
-/ address at :60; purpose stated at the call site) and the
-/ required-Just datum decode. The hebi variant makes no
-/ check_integrity calls, so no integrity residue beyond the
-/ combinator's nominal constrType decode (tag, arity, field types)
-/ arises. The combinator passes no redeemer (KRD-15(4)), so the
-/ Buy/Unlist dispatch, and the trailing "Wrong redeemer" else
-/ (marketplace.py:62-67) are inexpressible; this artifact states the
-/ Unlist path's expressible signer guard as the redeemer-blind
-/ policy -- the CU-021/CU-011 disposition. The choice is sound
-/ redeemer-blind: the source arms share no contradicting fence (no
-/ CU-006-style reject-all trigger), the policy reads only datum
-/ fields, and apart from the dropped shared guard and the dropped
-/ redeemer view (below) every admitted spend is source-admissible
-/ via the Unlist redeemer, so the blind guard fabricates no
-/ acceptance class of its own.
-/
-/ Dropped legs, all outside the locked contract: check_paid
-/ (marketplace.py:29-36) needs the tx.outputs traversal, an
-/ output-address equality, and a lovelace value lookup --
-/ unsanctioned views (KRD-15(5)); check_single_utxo_spent
-/ (marketplace.py:39-48) needs the tx.inputs traversal and
-/ own-address resolution (KRD-15(5)). Their contracts are kept as
-/ comment, not code: "Did not send required amount of lovelace to
-/ vendor" (marketplace.py:36), and "Only 1 contract utxo allowed"
-/ (marketplace.py:48 -- the exactly-one contract UTxO count). The
-/ stated guard keeps the source's message verbatim --
-/ check_owner_signed's plain assertion string, "Owner did not sign
-/ transaction" (marketplace.py:52; unlike the opshin twin there is
-/ no f-string interpolation to strip).
-/
-/ Net acceptance relation against the source: neither weaker nor
-/ stronger. Weaker: an owner-signed transaction unlocking more
-/ than one contract UTxO is admitted here and source-rejected
-/ (the dropped single-UTxO guard), and an owner-signed spend
-/ carrying the Buy redeemer without the vendor payment is admitted
-/ here unchecked (the dropped payment leg and redeemer view).
-/ Stronger: every source-valid anonymous Buy rejects here -- the
-/ payment leg has no render and the stated guard demands the
-/ owner's signature.
-/
-/ ListingDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1)
-/ declares Listing as constrType tag 0 -- the implicit
-/ first-dataclass tag, marketplace.py:4-11 -- with the fields
-/ price, vendor, owner in source order (:7, :9, :11). price is an
-/ arbitrary-precision lovelace integer (the source's int); vendor
-/ mirrors the source's Address, a payment-credential constructor
-/ union with no single-tag constrType spelling -- the module owns
-/ that field's spelling (the CU-006 module-record convention);
-/ owner is the attested PubKeyHash spelling. Only owner is read
-/ in-policy; price and vendor back the dropped Buy leg and are
-/ declared for datum-shape fidelity (the CU-011 convention). The
-/ bare-integer and address-union field spellings are module-record
-/ gaps recorded in the lane limitations.
-
-imports:`PlutusV3`ListingDatumV1;
-
-/ Pure business logic receives checked TxInfo and Listing values.
-marketplaceLogic:{[tx;datum]
-  / Shared precondition, unstatable here: check_single_utxo_spent
-  / -- exactly one input at the contract address; no tx.inputs
-  / traversal or own-address view exists on this surface
-  / (recorded gap).
-  / Unlist conjunct: check_owner_signed -- the listing owner signs.
-  require["Owner did not sign transaction";(datum`owner) in tx`signatories];
-  require["sale pays vendor at least price (recorded gap: no output/value traversal)";
-    MarketplaceSalePaysVendor[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type, and owns the spent-input identification the
-/ source performs via resolve_spent_utxo (marketplace.py:59).
-compiledValidator:PlutusV3.spendingValidator[
-  ListingDatumV1.Listing;
-  marketplaceLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Hebi marketplace (marketplace.py:55-69) on the open-world surface:
+/ PlutusV3.spending[Listing; Act; market]. The datum is Listing, Constr 0
+/ [price, vendor kept as raw Data and compared whole, owner PubKeyHash]
+/ (marketplace.py:4-11). Hebi's RecordReader leaves the constructor at 0
+/ when the class states no CONSTR_ID. The redeemer is Buy = Constr 0 or
+/ Unlist = Constr 1 (marketplace.py:14-26). Another redeemer tag rejects
+/ ("Wrong redeemer", marketplace.py:66-67). Another purpose rejects
+/ ("Wrong script purpose", marketplace.py:58,68-69).
+/ The single-UTxO guard (check_single_utxo_spent, marketplace.py:39-48,
+/ applied at :61) runs before both arms. The spent input is the UTxO
+/ named via tx.spent (resolve_spent_utxo, marketplace.py:59-60) and
+/ exactly one input sits at that whole address. A plain key input is
+/ not counted (acc-buy-key-input-too, acc-unlist-owner-signed-key-input-too).
+/ A second script input whose staking part differs is a different
+/ Address and is not counted (acc-buy-script-input-other-staking-part).
+/ Two inputs at the own address reject (rej-buy-two-own-address-inputs,
+/ rej-unlist-two-own-address-inputs).
+/ Buy (check_paid, marketplace.py:29-36, applied at :62-63): one output
+/ at the vendor whole Address carries at least price lovelace on its
+/ own. Outputs are never summed. Exact price, overpay, and a split
+/ whose one output is enough accept (acc-buy-exact-price,
+/ acc-buy-overpay, acc-buy-split-outputs-one-enough). Underpay, a split
+/ whose outputs are each short, a wrong vendor, a staking-part mismatch,
+/ no outputs, and an owner signature without payment reject.
+/ Unlist (check_owner_signed, marketplace.py:51-52, applied at :64-65):
+/ the owner key must sit among the signatories. Payment is not required.
+/ An unsigned unlist, a different signer, and a paid vendor without the
+/ owner signature reject.
+/ Strict decode rejects a wrong datum tag, a short datum, and a redeemer
+/ with surplus fields. Hebi reads datum fields positionally and tests
+/ isinstance on the constructor id only (no check_integrity call). Those
+/ shapes are outside this battery.
+/ Claim: FAITHFUL. 20-row battery, 7 original accepts, 13 original
+/ rejects, 20 MATCH, 0 disclosed DIFFs.
+imports:`PlutusV3;
+Listing: PlutusV3.constr[0; `price`vendor`owner ! (`int;`data;`bytes)];
+Act: PlutusV3.variant[`Buy`Unlist ! (PlutusV3.constr[0; ()!()]; PlutusV3.constr[1; ()!()])];
+market: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      ia: tx.in.addr @ si;
+      (1 = #& (tx.in.addr ~ ia))
+        & $[r.tag ~ `Buy;
+            0 < #& ((tx.out.lovelace >= d.price) * (tx.out.addr ~ d.vendor));
+            (tx.sigs ? d.owner) < #tx.sigs] ];
+    0b]};
+validator: PlutusV3.spending[Listing; Act; market];
+PlutusV3.export[`validator; validator];

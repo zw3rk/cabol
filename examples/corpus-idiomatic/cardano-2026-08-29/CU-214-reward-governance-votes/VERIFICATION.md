@@ -32,10 +32,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 166, column 5-line 166, column 35: unknown function `RewardVotesMapApprovesProposal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (frozen exe karda_main.exe)
+- exit: 0
+- Wave 3d-3 battery: 39-row, 18 original accepts, 21 original rejects, 39 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-214-reward-governance-votes.log); params sidecar r36-batteries/CU-214-reward-governance-votes.params.json.
 
 ## cardalog
 

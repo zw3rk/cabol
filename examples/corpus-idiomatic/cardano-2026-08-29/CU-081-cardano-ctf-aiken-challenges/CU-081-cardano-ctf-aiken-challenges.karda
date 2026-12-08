@@ -7,177 +7,144 @@
 / license: GPL-3.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-30
-/ lane: w7-cu-0081-karda
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): reference-input, count, value and mint legs are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the balance-preserving transfer the source accepts (value-proven: r34 battery CU-081-cardano-ctf-aiken-challenges.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no reference-input, value or mint views), so the unit
-/ refuses instead of shipping: the honest guard below spells the
-/ source check, but
-/ the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located
-/ KARD-E2905 unknown-function diagnostic and no artifact is
-/ written. Battery refs: r34 battery CU-081-cardano-ctf-aiken-challenges.prefail (gap proof vs
-/ the pre-gap form) and CU-081-cardano-ctf-aiken-challenges.json (refusal, CLAIM-VERIFIED).
-
-/ Cardano CTF bank_10_transfer bank validator (Invariant-0/cardano-ctf
-/ bank.ak, Plutus V3 era), translated onto the locked Karda surface
-/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
-/ The bank is a single UTxO holding all bank funds, parameterized by
-/ config_policy_id (bank.ak:14). Its spend endpoint ignores both its
-/ own datum (Option<Data>, bank.ak:16) and its redeemer (Void,
-/ bank.ak:17) and enforces, with no signer and no deadline checks:
-/ the account script credential is read from a ConfigDatum found on a
-/ reference input whose value carries exactly one CONFIG token under
-/ config_policy_id (bank.ak:23-24; utils.ak:12-26; ConfigDatum fields
-/ types.ak:3-6); the own input is located by OutputReference and its
-/ payment credential expected to be a Script credential (bank.ak:25-27);
-/ exactly one bank script input and one bank script output must exist
-/ (bank.ak:30-35); the lovelace amounts of both are read (bank.ak:37-38);
-/ account UTxOs are the inputs and outputs whose payment credential is
-/ the account script credential (bank.ak:40-58), at least one account
-/ output is required -- "We don't allow closing accounts" (bank.ak:49-58)
-/ -- and its inline AccountDatum{balance, owner} is decoded
-/ (bank.ak:59; utils.ak:6-10; types.ak:9-14). fund_difference is
-/ bank_output_value - bank_input_value, positive on deposit, negative
-/ on withdraw (bank.ak:61-63). Minted account tokens are the mint's
-/ tokens under the account credential as name/quantity pairs
-/ (bank.ak:65-66), and the policy dispatches on the account-input
-/ count (bank.ak:71-155): two account inputs are the transfer flow --
-/ exactly two account outputs, no account tokens minted, account-token
-/ quantity > 0 on both inputs and both outputs, summed balance
-/ conservation, and fund_difference == 0 (bank.ak:73-110); one account
-/ input is the deposit-or-withdraw flow -- a single account output, no
-/ mint, token present on both sides, and the output balance equal to
-/ the input balance plus fund_difference (bank.ak:111-133); zero
-/ account inputs is account opening -- exactly one minted pair, the
-/ account token name, quantity 1, the new token carried by the account
-/ output, fund_difference >= 0, and balance == fund_difference
-/ (bank.ak:134-153); more than two account inputs fail "more than two
-/ account inputs not supported for safety" (bank.ak:154). Finally the
-/ account balance may not go below 0 (bank.ak:157-161). The Aiken
-/ else(_) fail (bank.ak:164-166) fails every other purpose and is the
-/ purpose pinning of this artifact. The source has no signers and no
-/ deadlines; none is added.
-
-/ Mapping: the spendingValidator combinator owns the spending purpose
-/ (stated at the call site, standing in for the Aiken spend/else
-/ endpoint split), the raw ScriptContext decode, the required-Just
-/ datum handling, and the Boolean-to-Unit conversion; the policy
-/ receives checked TxInfo and BankDatum values and no redeemer -- the
-/ source's Void redeemer carries no decision, and dispatch is on
-/ transaction shape, not the redeemer.
-
-/ Inexpressible core, recorded not silenced. Every policy leg needs
-/ machinery this surface does not sanction: the config-datum fetch
-/ traverses reference inputs, their values, and their inline datums,
-/ and counts a token quantity -- no sanctioned TxInfo view exposes
-/ reference inputs, input/output lists, output values, or other
-/ outputs' inline datums (documented views are the signatory list and
-/ the effective validity lower bound, KRD-06; traversal and
-/ mint/policy inspection are pre-lock route only, KRD-15(5)-(6), and
-/ views beyond the documented ones are unsanctioned guesses, KRD-06);
-/ the own-input lookup needs OutputReference equality over the input
-/ list and the Script(own_credential) unwrap of a payment credential,
-/ and the account filters compare Script credentials -- credential
-/ inspection and wrapping have no locked spelling (KRD-15(5); the
-/ CU-083 credential-wrap disposition); the single-bank-input/output
-/ expectations are counted filters (find_script_outputs under expect,
-/ bank.ak:30-35) and no sanctioned form counts a list; the lovelace
-/ reads and fund_difference need value views and subtraction, and the
-/ sanctioned surface states comparisons, membership, and the +/ and &/
-/ reductions but no arithmetic on ledger amounts; the minted-token
-/ inspection filters the mint by policy and converts to pairs
-/ (bank.ak:65-66) -- the mint field and Value-to-token-map traversal
-/ are unattested (the CU-084 recorded gap); the account datums sit on
-/ other outputs, so the combinator's own-datum decode cannot reach
-/ them (KRD-15(5)); and the count dispatch with its per-flow leg sets
-/ is branching over transaction shape, while this surface's control
-/ flow is guard-clause require (KRD-07). Each flow's obligations are
-/ therefore stated -- untranslated -- in the policy comments below.
-/ Accepting anything would authorize unverified bank accounting (the
-/ bank holds all bank funds), so the policy fails closed and never
-/ admits (KRD-17(b), the whole-policy reject-all posture; the CU-152/
-/ CU-207 karda posture). Net acceptance relation against the source:
-/ strictly stronger -- this artifact rejects every transaction; it
-/ accepts nothing the source accepts and nothing it rejects.
-
-/ BankDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares BankDatum as
-/ constrType tag 0 with the single field configPolicyId: the validator
-/ parameter config_policy_id: PolicyId (bank.ak:14) has no consuming
-/ construct on this surface and relocates into the datum module's
-/ constrType record (KRD-19(3)) -- an instance/trust-model change: the
-/ config policy is chosen per bank UTxO through the spent output's
-/ datum instead of at script creation (the CU-152 Account relocation).
-/ The module owns the field's concrete spelling: PolicyId is a
-/ byte-string identity and the fixture module form attests only
-/ PubKeyHash and POSIXTime field types, so no sanctioned byte-string
-/ constrType field spelling exists (KRD-12, KRD-15(1); the CU-152
-/ AssetClass precedent); the gap is recorded. The relocated field is
-/ unread: the checks it would feed are the inexpressible ones (the
-/ CU-149/CU-152 unread-field precedent). Deviation: a spend here
-/ requires a Just datum decoding to BankDatum, where the source
-/ accepted any Option<Data> and ignored it (bank.ak:16; KRD-15(3)).
-
-/ The source constants account_token_name = "A" and config_token_name
-/ = "CONFIG" (types.ak:22,25) have no expressible use here and are not
-/ fabricated into checks: no byte-array literal spelling exists on
-/ this surface (KRD-12), and their only consumers -- the minted-name
-/ comparison and the config-input find -- are themselves unexpressed
-/ constructs (the CU-021/CU-207 constant precedent). The account
-/ validator and its AccountRedeemer (validators/account.ak,
-/ types.ak:16-19) are a different script outside this unit's
-/ source path and are not translated; lib/utils.ak and lib/types.ak
-/ are cited for facts only, off-surface.
-
-imports:`PlutusV3`BankDatumV1;
-
-/ Pure business logic receives checked TxInfo and BankDatum values.
-/ The source's obligations, per account-input count (bank.ak:71-161):
-/ shape -- exactly one bank script input and one bank script output at
-/   this script's credential (30-35), the own input located by
-/   OutputReference (25-26) with a Script payment credential (27);
-/ config -- a reference input carrying exactly one CONFIG token under
-/   config_policy_id, its inline ConfigDatum giving
-/   account_script_credential (23-24, utils.ak:12-26);
-/ transfer (two account inputs, 73-110) -- exactly two account
-/   outputs, no account tokens minted, account-token quantity > 0 on
-/   both account inputs and both account outputs, summed balance
-/   conservation across the four datums, fund_difference == 0;
-/ deposit/withdraw (one account input, 111-133) -- a single account
-/   output, no mint, account token on both sides, output balance ==
-/   input balance + fund_difference;
-/ open (no account input, 134-153) -- exactly one minted pair, name ==
-/   account_token_name, quantity == 1, the new token on the account
-/   output, fund_difference >= 0, balance == fund_difference;
-/ more than two account inputs fail (154); at least one account output
-/   always exists (50-58); and account_output_datum.balance >= 0
-/   (157-161). Reference-input, input/output, value, mint, other-output
-/   datum, and credential views are all outside the sanctioned surface,
-/   the count dispatch has no branching form (KRD-07), and no
-/   arithmetic on ledger amounts exists. No sanctioned guard expresses
-/   any obligation, and a surrogate condition would state one the
-/   source does not make. tx and datum carry the combinator's checked
-/   types. Fail closed: a 0b result rejects every spend of the bank
-/   UTxO (KRD-17(b)).
-bankLogic:{[tx;datum]
-  require["account inputs are at most two, an account output exists, and balances do not go negative (recorded gap: no reference-input/value views)";
-    BankAccountsBalancePreserved[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type -- the locked counterpart of the source's spend
-/ endpoint plus its else(_) fail (bank.ak:15-20,164-166).
-compiledValidator:PlutusV3.spendingValidator[
-  BankDatumV1.BankDatum;
-  bankLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
-
-/ Locked-form artifact: accepted-pending-route per A6 (the locked
-/ fixture itself fails the campaign-base check route; style-guide
-/ verification note 2026-09-22); the controller verifies the route at
-/ the integration gate.
+/
+/ Bank vault (Invariant-0/cardano-ctf bank_10_transfer/validators/bank.ak:14-162)
+/ on the open-world surface: PlutusV3.spending[`data; bank] with the spent
+/ datum and redeemer unread (bank.ak:16-17 _datum, _redeemer). The script
+/ parameter config_policy_id (bank.ak:14) is the deployment parameter
+/ cfg: PlutusV3.param[`bytes28], applied from the --params sidecar
+/ r36-batteries/CU-081-...params.json; the redeemer is never read (row
+/ acc-deposit-existing-account).
+/ CONFIG (utils.ak:12-26): the first reference input holding exactly one
+/ (config_policy_id, "CONFIG") token supplies the inline ConfigDatum =
+/ Constr 0 [bank_script_credential, account_script_credential]
+/ (types.ak:3-6); the first such holder is final (rows
+/ acc-config-not-first-reference-input, acc-config-quantity-two-skipped,
+/ rej-config-missing, rej-config-wrong-policy, rej-config-quantity-two-only,
+/ rej-config-in-regular-input-only,
+/ rej-config-first-holder-without-inline-datum, rej-config-datum-malformed,
+/ rej-config-names-other-account-credential).
+/ BANK (bank.ak:25-38): the spent input (found by tx.spent, unique in every
+/ row) must sit at a script credential (a key credential fails the script
+/ like the source expect, row rej-spent-input-not-a-script; a missing spent
+/ input rejects, row rej-own-input-missing) and be the only input at it, and
+/ exactly one output sits at it (rows rej-two-bank-inputs, rej-no-bank-output,
+/ rej-two-bank-outputs, acc-bank-output-with-stake-part); the stake part is
+/ not compared. fund_difference is the change in lovelace of the bank UTxO
+/ (rows acc-no-funds-moved, rej-transfer-funds-moved).
+/ ACCOUNTS (bank.ak:40-59): the account inputs and outputs are those at
+/ account_script_credential; at least one account output exists and the first
+/ one's inline AccountDatum = Constr 0 [balance, owner] (types.ak:9-14) is
+/ read (rows rej-no-account-output, rej-account-output-no-datum,
+/ rej-account-output-datum-hash, rej-account-output-datum-malformed,
+/ acc-account-output-with-stake-part). The flow is dispatched by the number
+/ of account inputs: 0 (open, bank.ak:134-153: exactly one account output,
+/ exactly one (account policy, "A") token minted with quantity 1 and nothing
+/ else under that policy, the output holds it, the bank does not shrink and
+/ the balance equals the deposit; rows acc-open-account-deposit,
+/ acc-open-account-empty, rej-open-no-mint, rej-open-mint-other-policy-only,
+/ rej-open-mint-quantity-two, rej-open-wrong-name, rej-open-mint-two-names,
+/ rej-open-output-lacks-token, rej-open-with-withdrawal,
+/ rej-open-balance-not-deposit, rej-open-second-account-output); 1 (single,
+/ bank.ak:111-133: exactly one account output, nothing minted, both hold the
+/ token, output balance equals input balance plus fund_difference; rows
+/ acc-deposit-existing-account, acc-withdraw-partial, acc-withdraw-to-zero,
+/ rej-deposit-balance-not-updated, rej-deposit-balance-too-high,
+/ rej-withdraw-below-zero, rej-oneinput-account-output-lacks-token,
+/ rej-oneinput-account-input-lacks-token, rej-oneinput-mints-account-token,
+/ rej-oneinput-second-account-output, rej-account-input-datum-malformed); 2
+/ (transfer, bank.ak:73-110: exactly two account outputs, nothing minted,
+/ all four hold the token, balances conserved, fund_difference zero; rows
+/ acc-transfer-two-accounts, acc-transfer-no-change,
+/ acc-transfer-second-output-negative, rej-transfer-first-output-negative,
+/ rej-transfer-balance-not-conserved, rej-transfer-mints-token,
+/ rej-transfer-first-input-lacks-token,
+/ rej-transfer-second-input-lacks-token,
+/ rej-transfer-first-output-lacks-token,
+/ rej-transfer-second-output-lacks-token, rej-transfer-only-one-account-output,
+/ rej-transfer-three-account-outputs); 3 or more fail (bank.ak:154, row
+/ rej-three-account-inputs). The first account output balance is never
+/ negative (bank.ak:157-161). Any other purpose rejects like the source
+/ else fail (rows rej-purpose-minting, rej-purpose-rewarding). The spent
+/ ScriptInfo datum is never read, so any datum there is ignored (row
+/ acc-spent-datum-ignored carries Just Constr 9 [I 1], a non-wire unwired
+/ probe against the empty datum wire: MATCH accept).
+/ Claim: FAITHFUL (see the battery .log for the row tallies).
+imports:`PlutusV3;
+CfgD: PlutusV3.constr[0; `bank`acct ! (`bytes28;`bytes28)];
+AcctD: PlutusV3.constr[0; `balance`owner ! (`int;`bytes)];
+cfg: PlutusV3.param[`bytes28];
+bank: {[tx;r;ownb]
+  cq: (tx.ref.asset . (cfg;"CONFIG")) = 1;
+  $[0 < #& cq;
+    [ci: *& cq;
+     cf: CfgD $ tx.ref.datum @ ci;
+     acct: cf.acct;
+     sidx: & (tx.in.ref ~ tx.spent);
+     $[1 = #sidx;
+       [si: *sidx;
+        own: tx.in.script @ si;
+        bii: & tx.in.script = own;
+        $[1 = #bii;
+          [boi: & tx.out.script = own;
+           $[1 = #boi;
+             [bo: *boi;
+              fund: (tx.out.lovelace @ bo) - (tx.in.lovelace @ si);
+              aim: tx.in.script = acct;
+              aom: tx.out.script = acct;
+              ni: #& aim;
+              no: #& aom;
+              lm: tx.mintdata @ acct;
+              $[ni = 2;
+                [$[2 = no;
+                  [ai1: (& aim) @ 0;
+                   ai2: (& aim) @ 1;
+                   ao1: (& aom) @ 0;
+                   ao2: (& aom) @ 1;
+                   id1: AcctD $ tx.in.datum @ ai1;
+                   id2: AcctD $ tx.in.datum @ ai2;
+                   od1: AcctD $ tx.out.datum @ ao1;
+                   od2: AcctD $ tx.out.datum @ ao2;
+                   iq1: (tx.in.asset . (acct;"A")) @ ai1;
+                   iq2: (tx.in.asset . (acct;"A")) @ ai2;
+                   oq1: (tx.out.asset . (acct;"A")) @ ao1;
+                   oq2: (tx.out.asset . (acct;"A")) @ ao2;
+                   $[lm.tag ~ `Some; 0b;
+                     (((iq1 > 0) & (iq2 > 0)) & ((oq1 > 0) & (oq2 > 0)))
+                       & ((id1.balance + id2.balance) = (od1.balance + od2.balance))
+                       & (fund = 0) & (od1.balance >= 0)]];
+                  0b]];
+                $[ni = 1;
+                  [$[1 = no;
+                    [ai1: (& aim) @ 0;
+                     ao1: (& aom) @ 0;
+                     id1: AcctD $ tx.in.datum @ ai1;
+                     od1: AcctD $ tx.out.datum @ ao1;
+                     iq1: (tx.in.asset . (acct;"A")) @ ai1;
+                     oq1: (tx.out.asset . (acct;"A")) @ ao1;
+                     $[lm.tag ~ `Some; 0b;
+                       ((iq1 > 0) & (oq1 > 0))
+                         & (od1.balance = (id1.balance + fund))
+                         & (od1.balance >= 0)]];
+                    0b]];
+                  $[ni = 0;
+                    [$[1 = no;
+                      [ao1: (& aom) @ 0;
+                       od1: AcctD $ tx.out.datum @ ao1;
+                       oq1: (tx.out.asset . (acct;"A")) @ ao1;
+                       $[lm.tag ~ `Some;
+                         [m: lm.v;
+                          ((1 = #!m) & (&/ {[e] (e.k = "A") & (e.v = 1)}' m))
+                            & (oq1 > 0) & (fund >= 0)
+                            & (od1.balance = fund) & (od1.balance >= 0)];
+                         0b]];
+                      0b]];
+                    0b]]]];
+            0b]];
+          0b]];
+       0b]];
+    0b]};
+validator: PlutusV3.spending[`data; bank];
+PlutusV3.export[`validator; validator];

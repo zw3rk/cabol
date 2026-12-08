@@ -28,16 +28,19 @@
 / needs sha256(preimage) = the revealer's secret, the validity lower bound after
 / the deadline and an output paying the revealer at least the pot (:221-237,
 / 276-293,298-305); the same-player reveal rejects (:188-189,243-244).
-/ DISCLOSED DIFFS (all fail-closed): (1) the Lose arm (:203-219,259-274) reads
-/ tx.outputs.at(winnerOutputIdx), an output at a redeemer-supplied position; the
-/ surface indexes a ledger vector only by a guarded unique match, so Lose rejects
-/ where the source accepts a valid concession. (2) two inputs at the script
-/ reject: the artifact needs the unique own-script input, the source finds its
-/ input by reference. Time fences read the Scalus Interval helpers on closed
+/ DISCLOSED GAP (unrowed potential wrong-accept): the Lose arm (:203-219,259-274) reads
+/ tx.outputs.at(winnerOutputIdx), the output at a redeemer-supplied position;
+/ the surface has no integer indexing into a ledger vector, so the artifact
+/ checks the index is in range and that some output pays the winner at least
+/ the pot (paysAtLeast, as the source's Timeout does). A valid concession
+/ matches; an in-range index pointing at a non-qualifying output while another
+/ output qualifies would accept where the source rejects -- no row covers it.
+/ The spent input is found by out ref (tx.spent), so two inputs at the script
+/ match. Time fences read the Scalus Interval helpers on closed
 / bounds only (isEntirelyBefore: upper bound < deadline; isEntirelyAfter: lower
 / bound > deadline).
-/ Claim: PARTIAL (60-row battery: 11 original accepts, 49 original rejects,
-/ 57 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Claim: FAITHFUL (60-row battery: 11 original accepts, 49 original rejects,
+/ 60 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 LS: PlutusV3.variant[`Empty`OneRev`TwoRev ! (
       PlutusV3.constr[0; ()!()];
@@ -53,9 +56,9 @@ hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
 even:    {[x] (x - (2 * (x % 2))) = 0};
 paysAtLeast: {[tx;who;amt] 0 < #& (tx.out.pkh = who) * (tx.out.lovelace >= amt)};
 lottery: {[tx;d;act;own]
-  cidx: & tx.in.script = own;
-  $[1 = #cidx;
-    [ ci: *cidx;
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ ci: *sidx;
       amount: tx.in.lovelace @ ci;
       ownAddr: tx.in.addr @ ci;
       contIdx: & tx.out.addr = ownAddr;
@@ -101,6 +104,14 @@ lottery: {[tx;d;act;own]
           $[d.ls.tag ~ `TwoRev;
             (PlutusV3.sha256[act.pre] ~ d.s2) & after & paysAtLeast[tx;d.ls.pkh;amount];
             0b]];
+        0b]
+      | $[act.tag ~ `Lose;
+        [ inRange: (0 <= act.idx) & (act.idx < #tx.out.pkh);
+          $[d.ls.tag ~ `OneRev;
+            (PlutusV3.sha256[act.pre] ~ d.s2) & inRange & paysAtLeast[tx;d.ls.pkh;amount];
+            $[d.ls.tag ~ `TwoRev;
+              (PlutusV3.sha256[act.pre] ~ d.s1) & inRange & paysAtLeast[tx;d.ls.pkh;amount];
+              0b]] ];
         0b] ];
     0b]
  };

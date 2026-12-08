@@ -33,10 +33,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3d3d karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3d-3 battery: 22-row, 9 original accepts, 13 original rejects, 22 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-095-mesh-nft-minting-machine.log). Rows: 22 tested. Example accept row rmint-count-zero; example reject row rmint-wrong-name. Every verdict was re-derived from plutus_nft.ak:13-41 and agrees with the source's own mocktail test vectors (plutus_nft.ak:43-160).
 
 ## cardalog
 

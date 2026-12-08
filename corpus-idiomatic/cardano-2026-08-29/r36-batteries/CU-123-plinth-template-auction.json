@@ -1,18 +1,708 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.karda",
-  "claim": "RECORDED-GAP",
+  "unit": "CU-123-plinth-template-auction",
   "corpus_row": "CC-0123",
-  "expect_compiles": false,
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.karda",
   "oracle": {
     "blob_sha": "042f85ad5902ab6762fc9ed8ae5967cd46edbb5c",
     "commit": "af68a89b968f5978758047f6da855ba57553f447",
-    "note": "fail closed: both fences parameter-relative, redeemer dispatch and output/value legs inexpressible (AuctionValidator.hs:113-131; header :61-88); body admits nothing, strictly stronger (header :90-99); converted form refuses instead of shipping the reject-all policy",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; verdicts read from the pinned AuctionValidator.hs, not from an executed original",
     "path": "template/src/AuctionValidator.hs",
     "repo": "IntersectMBO/plinth-template",
     "sha256": "c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-123-plinth-template-auction"
+  "purpose": "spending",
+  "claim": "FAITHFUL",
+  "reason": "Wave 3d-3c2: promoted, all rows match at default and -O1.",
+  "expect_compiles": true,
+  "wire": {
+    "cite": "AuctionValidator.hs:65-72",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      },
+      {
+        "tag": 1,
+        "fields": []
+      }
+    ]
+  },
+  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-123-plinth-template-auction.params.json",
+  "rows": [
+    {
+      "name": "acc-newbid-first-bid-at-minimum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: first bid equal to apMinBid (sufficientBid Nothing, :135), in time (:137), no refund due (:139-140), one continuing output with the datum Just bid and the bid lovelace plus one token (:157-179)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-newbid-first-bid-above-minimum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a first bid above the minimum (:135)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-newbid-outbid-with-refund",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the new bid is strictly higher (:134), the previous bidder is refunded exactly its bid (:141-149), the continuing output holds the new bid (:157-179)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-newbid-upper-closed-at-end",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: `to apEndTime` contains a range ending at 10000 closed (:137, Interval contains)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-newbid-upper-open-at-end",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: an open upper endpoint 10000 is still at most the end time under the Interval order (:137)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 0 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-newbid-refund-staked-address",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: toPubKeyHash reads the payment credential only; a staked refund address counts (:144)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-newbid-refund-output-after-others",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: List.find scans every output for the refund (:142-147)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-newbid-datum-bid-address-differs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: Bid equality compares bPkh and bAmount only, not bAddr (:54-60)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616e6f746865722d61646472657373, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-newbid-unsigned-ok",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the validator states no signature condition (:111-131); no signatories",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-below-minimum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a first bid below apMinBid (sufficientBid, :135)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 4999999)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262, I 4999999]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262, I 4999999]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-equal-to-highest",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the new bid must be strictly higher (:134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-newbid-lower-than-highest",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a lower bid than the highest (:134)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262, I 4000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262, I 4000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-newbid-too-late-closed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the range ends at 10001, after the end time (:137)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10001], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-too-late-open",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an open upper endpoint 10001 is above the end time under the Interval order (:137)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10001], Constr 0 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-unbounded-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an unbounded upper bound is not contained in `to apEndTime` (:137)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d6d696e, B #62626262626262626262626262626262626262626262626262626262, I 5000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-no-refund-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the previous highest bid is not refunded (:141-149, traceError)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-newbid-refund-wrong-amount",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the refund output holds a different lovelace amount (:145)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-newbid-refund-wrong-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the refund goes to another key (:144)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-newbid-refund-to-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: toPubKeyHash of a script credential is Nothing (:144)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 5000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-newbid-no-continuing-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: getContinuingOutputs is not a single output (:157-183)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-two-continuing-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: two outputs at the own address (:180-183)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-continuing-stake-differs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an output at the same script hash with a stake part is not at the own address (:157)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-datum-nothing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing datum is AuctionDatum Nothing (:165-166)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-datum-other-amount",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing datum holds a different bid amount (:161-164)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000001]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-datum-other-bidder",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing datum names another bidder key (:161-164, :57)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #63636363636363636363636363636363636363636363636363636363, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: OutputDatumHash instead of an inline datum (:169-170)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 1 [B #8888888888888888888888888888888888888888888888888888888888888888], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-no-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: NoOutputDatum (:171-172)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-datum-malformed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing datum does not decode as AuctionDatum (:167-168)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [I 5], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-lovelace-differs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing output lovelace differs from the bid amount (:177)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000001)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-token-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the continuing output lacks the auctioned token (:178)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-newbid-output-two-tokens",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the auctioned token quantity must be exactly one (:178)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 2)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-payout-with-bid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: payout at the end time with a bid: the range starts at 10000 (:186), the seller gets exactly the bid lovelace (:192-198), the highest bidder gets the token (:203-214)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-payout-no-bid-token-to-seller",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: with no bid the seller needs no payment (:190) and the asset returns to the seller (:204-205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "acc-payout-later-start",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: a range starting after the end time (:186)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 15000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-payout-lower-open-at-end",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: an open lower endpoint 10000 is still at or after the end time (:186)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-payout-seller-staked-address",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: the payment credential decides, not the stake part (:194)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "acc-payout-token-and-ada-same-output-seller",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: with no bid one output may carry the token to the seller (:204-214)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-payout-too-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the range starts at 9999, before the end time (:186)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an unbounded lower bound is not contained in `from apEndTime` (:186)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-seller-not-paid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no output pays the seller the bid (:192-199)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-seller-underpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the seller output holds less than the bid (:195)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 6999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-seller-overpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the seller output lovelace must equal the bid exactly (:195)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-bidder-no-token",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the highest bidder does not receive the token (:208-214)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-token-to-seller-despite-bid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: with a bid the token must go to the bidder, not the seller (:206)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-payout-no-bid-token-elsewhere",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: with no bid the token must return to the seller (:205)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-payout-bidder-token-script-credential",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the token sits at a script credential, not at the bidder key (:209)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464722d70726576, B #61616161616161616161616161616161616161616161616161616161, I 7000000]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-redeemer-constr2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: AuctionRedeemer has NewBid(0) and Payout(1) only (:78-82)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: an integer is not an AuctionRedeemer (:97-100)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-redeemer-newbid-short-bid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: NewBid carries a Bid of three fields; a two-field bid does not decode (:40-52,:98-100)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 1 []]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 1,
+        "fields": []
+      }
+    },
+    {
+      "name": "rej-datum-integer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spent datum is not a Maybe Bid (:103-109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [I 5], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [I 5]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr"
+    },
+    {
+      "name": "rej-datum-just-short-bid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Just of a two-field bid does not decode (:106-108)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262]]], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 0 [B #61, B #62626262626262626262626262626262626262626262626262626262]]]]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "rej-no-spent-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the spending script info carries no datum (:109, traceError)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 1 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 1 []]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout"
+    },
+    {
+      "name": "rej-purpose-minting",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a non-spending script info reaches the traceError branch (:109)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2121212121212121212121212121212121212121212121212121212121212121, I 0], Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #2323232323232323232323232323232323232323232323232323232323232323, I 1], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #544b4e, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [], Map [], Map [], B #5555555555555555555555555555555555555555555555555555555555555555, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464722d736978, B #62626262626262626262626262626262626262626262626262626262, I 6000000]], Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a]]))",
+      "encoder": "AuctionValidator.hs:20-35 AuctionParams (apSeller, apCurrencySymbol, apTokenName, apMinBid, apEndTime) lifted parameter + AuctionValidator.hs:40-52 Bid (bAddr, bPkh, bAmount) + AuctionValidator.hs:65-72 AuctionDatum (Maybe Bid) + AuctionValidator.hs:78-82 AuctionRedeemer (NewBid Bid | Payout) makeIsDataSchemaIndexed; def: data AuctionRedeemer = NewBid Bid | Payout"
+    }
+  ]
 }

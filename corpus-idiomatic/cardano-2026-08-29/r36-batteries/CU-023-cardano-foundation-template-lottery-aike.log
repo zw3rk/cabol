@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-023-cardano-foundation-template-lottery-aike.log
 unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
 oracle: {"blob_sha": "4d5e08f480d8a2e3da86a3766db4b368578aed45", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Timeout1 claim path; converted form refuses instead of shipping the guard-free Timeout1 claim path", "path": "lottery/onchain/aiken/validators/lottery.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 301 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 271 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 521 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 479 backend warnings [BE-UPLC-STRUCT-W]
 row SRC/reveal1-accept  expect=accept artifact=accept
   why: player1 reveals the preimage of commit1 with the state UTxO continuing; lottery.ak:81-84
   arg-sha: efbc60d3224e823df2c69fc2ffa11002f748cb9de2574476f253e14986a2aa52
@@ -271,20 +271,20 @@ row SRC/minting-purpose  expect=reject artifact=reject
   arg-sha: df55f056b166d6921dc1f6633d8ae695bc67d8c7048931f4a3abc5e692de306d
   default=reject o1=reject OK
   encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
-row DIFF/datumless-scriptinfo  expect=accept artifact=reject
+row DIFF/datumless-scriptinfo  expect=accept artifact=accept
   why: the source ignores the ScriptInfo datum (_datum_opt) and reads the inline datum of the own input; a spend whose ScriptInfo carries no datum accepts; lottery.ak:44-44; lottery.ak:54-54
   arg-sha: 8be5f6f768c874cb0b89532525d9e7eb3723d992c1089d65dd462358f04e0d54
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
-row DIFF/two-script-inputs  expect=accept artifact=reject
+row DIFF/two-script-inputs  expect=accept artifact=accept
   why: two inputs at the script hash: the source finds its own input by reference and accepts; lottery.ak:52-53
   arg-sha: 226b55265f03874d0bb56a9ccc89f210eed45af24de254a2d3146d33e6a7c05c
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
-row DIFF/settle-nine-digit-numeral  expect=accept artifact=reject
+row DIFF/settle-nine-digit-numeral  expect=accept artifact=accept
   why: int.from_utf8 parses a numeral of any length: 123456789 + 1 is even, player2 wins; lottery.ak:127-135
   arg-sha: fb0cdf151a141435a993e45b6e471ab2838c480db701f8405fd342dadefd93d2
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
 rows_tested=56 accepts_matched=12 rejects_matched=44
 

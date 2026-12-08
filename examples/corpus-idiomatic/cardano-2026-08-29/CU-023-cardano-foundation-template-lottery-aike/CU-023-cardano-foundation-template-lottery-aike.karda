@@ -7,36 +7,38 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ lane: w3d3d-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
 / Cardano Foundation commit-reveal two-player lottery (Aiken validator
 / lottery/spend, lottery.ak:42-150) on the open-world surface:
-/ PlutusV3.spending[`data; Act; lottery]. The validator parameter policy_id
+/ PlutusV3.spending[Act; lottery]. The validator parameter policy_id
 / (:42) is the instance literal lotPol, the unused _game_index is dropped. The
-/ source ignores the ScriptInfo datum (:44) and reads the inline LotteryDatum
-/ (Constr 0 [player1, player2, commit1, commit2, n1, n2, end_reveal, delta],
-/ :18-32) of its own input, which holds the lottery token (:52-65); the
-/ artifact does the same: the unique own-script input, its LOTTERY_TOKEN, its
-/ inline datum decoded with the user codec Lot. The redeemer Act is the five-arm
-/ LotteryRedeemer (:34-40).
+/ source ignores the ScriptInfo datum (`_datum_opt`, :44) and reads the inline
+/ LotteryDatum (Constr 0 [player1, player2, commit1, commit2, n1, n2,
+/ end_reveal, delta], :18-32) of its own input, which holds the lottery token
+/ (:52-65); the artifact does the same: the datum-unread spending form pins
+/ the spending purpose with no datum codec, the spent input is found by out
+/ ref (`tx.spent`, inputs_with_policy |> find_input(oref)), and its inline
+/ datum is decoded explicitly with the user codec Lot. The redeemer Act is
+/ the five-arm LotteryRedeemer (:34-40).
 / DECIDED: Reveal1 and Reveal2 (:81-92): signer, reveal-order sentinels
 / (empty bytes), non-empty reveal, blake2b256(reveal) = commit, and a
 / continuing output. Timeout1 and Timeout2 (:96-119): sentinels, the strict
 / validity fence valid_after (lower bound above end_reveal, respectively
 / end_reveal + delta), the signer, the closed-out UTxO and the burn. Settle
-/ (:124-143): both numerals, the parity winner of the decimal sum, the winner's
-/ signature, the closed-out UTxO and the burn. The closed-out test counts the
-/ outputs whose whole address equals the own input's (:71-76); the burn is the
-/ whole mint equal to {lottery policy: {LOTTERY_TOKEN: -1}} (:100-105).
-/ DISCLOSED DIFFS (all fail-closed): (1) a datum-less ScriptInfo rejects: the
-/ prelude binds the datum first, the source never reads it. (2) two inputs at
-/ the script reject: the artifact needs the unique own-script input, the source
-/ finds its input by reference. (3) a numeral longer than eight digits rejects:
-/ the artifact's decimal scan covers eight digits, int.from_utf8 any length.
-/ Signed numerals are not parsed (rejected); no row asserts the source's verdict.
-/ Claim: PARTIAL (56-row battery: 12 original accepts, 44 original rejects,
-/ 53 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ (:124-143): both revealed numerals parsed as decimal by the bounded scan
+/ numeral (at most 64 bytes, optional leading minus, digits only, mirroring
+/ int.from_utf8 :127-128 on the exercised shapes), the parity winner of the
+/ decimal sum (the parity of the sum is the parity of the last digits), the
+/ winner's signature, the closed-out UTxO and the burn. The closed-out test
+/ counts the outputs whose whole address equals the own input's (:71-76); the
+/ burn is the whole mint equal to {lottery policy: {LOTTERY_TOKEN: -1}}
+/ (:100-105). DISCLOSED BOUND (fail-closed, no row diverges): a numeral
+/ longer than 64 bytes rejects; int.from_utf8 takes any length. No row uses a
+/ longer numeral.
+/ Claim: FAITHFUL (56-row battery: 12 original accepts, 44 original rejects,
+/ 56 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 lotPol:  0x6c6f74746572796c6c6f74746572796c6c6f74746572796c6c6f7474;
 tokName: 0x4c4f54544552595f544f4b454e;
@@ -51,14 +53,14 @@ Act: PlutusV3.variant[`Reveal1`Reveal2`Timeout1`Timeout2`Settle ! (
        PlutusV3.constr[4; ()!()])];
 hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
 dig:     {[s;i] $[i < PlutusV3.len[s]; (PlutusV3.at[s;i] >= 48) & (PlutusV3.at[s;i] <= 57); 1b]};
-numeral: {[s] (0 < PlutusV3.len[s]) & (PlutusV3.len[s] <= 8)
-               & dig[s;0] & dig[s;1] & dig[s;2] & dig[s;3] & dig[s;4] & dig[s;5] & dig[s;6] & dig[s;7]};
+d0:      {[s] dig[s;0] | ((PlutusV3.at[s;0] = 45) & (1 < PlutusV3.len[s]))};
+numeral: {[s] (0 < PlutusV3.len[s]) & (PlutusV3.len[s] <= 64) & d0[s] & dig[s;1] & dig[s;2] & dig[s;3] & dig[s;4] & dig[s;5] & dig[s;6] & dig[s;7] & dig[s;8] & dig[s;9] & dig[s;10] & dig[s;11] & dig[s;12] & dig[s;13] & dig[s;14] & dig[s;15] & dig[s;16] & dig[s;17] & dig[s;18] & dig[s;19] & dig[s;20] & dig[s;21] & dig[s;22] & dig[s;23] & dig[s;24] & dig[s;25] & dig[s;26] & dig[s;27] & dig[s;28] & dig[s;29] & dig[s;30] & dig[s;31] & dig[s;32] & dig[s;33] & dig[s;34] & dig[s;35] & dig[s;36] & dig[s;37] & dig[s;38] & dig[s;39] & dig[s;40] & dig[s;41] & dig[s;42] & dig[s;43] & dig[s;44] & dig[s;45] & dig[s;46] & dig[s;47] & dig[s;48] & dig[s;49] & dig[s;50] & dig[s;51] & dig[s;52] & dig[s;53] & dig[s;54] & dig[s;55] & dig[s;56] & dig[s;57] & dig[s;58] & dig[s;59] & dig[s;60] & dig[s;61] & dig[s;62] & dig[s;63]};
 lastDig: {[s] PlutusV3.at[s; PlutusV3.len[s] - 1]};
 burned:  {[tx] ((#tx.mint.pol) = 1) & ((+/ tx.mint.qty * (tx.mint.pol = lotPol) * tx.mint.tok = tokName) = (0 - 1))};
-lottery: {[tx;d;act;own]
-  cidx: & tx.in.script = own;
-  $[1 = #cidx;
-    [ ci: *cidx;
+lottery: {[tx;act;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ ci: *sidx;
       held: ((tx.in.asset . (lotPol; tokName)) @ ci) >= 1;
       $[(tx.in.hasdatum @ ci) & held;
         [ dd: Lot $ tx.in.datum @ ci;
@@ -93,5 +95,5 @@ lottery: {[tx;d;act;own]
         0b]];
     0b]
  };
-validator: PlutusV3.spending[`data; Act; lottery];
+validator: PlutusV3.spending[Act; lottery];
 PlutusV3.export[`validator; validator];

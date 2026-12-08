@@ -80,6 +80,18 @@ type col =
   | C_mint_qty
   | C_t0  (** First tuple component ([tx.wdrl.cred]). *)
   | C_t1
+  | C_dh  (** Output datum hash ([tx.out.dh], [THash32]). *)
+  | C_val  (** Output raw Value map ([tx.out.val], nested asset map). *)
+  | C_dkind
+      (** Output datum variant ([tx.out.dkind]): 0 none, 1 hash, 2 inline.
+          Never aborts. *)
+  | C_dhb
+      (** Output datum hash as bytes ([tx.out.dhb]): the hash when the
+          output carries one, the empty byte string otherwise. Never aborts
+          (unlike the strict [tx.out.dh]). *)
+  | C_rscript
+      (** Output reference-script hash as bytes ([tx.out.rscript]): the
+          script hash when present, the empty byte string otherwise. *)
 
 type velem =
   | VCol of col
@@ -177,6 +189,13 @@ let elem_ty_of = function
   | IR.UserList _ -> IR.TOpaqueData
   | c -> IR.collection_elem_ty c
 
+(** The canonical multi-asset Value shape ([CurrencySymbol, [TokenName,
+    Integer]]); mirrors [Cardano_ir.value_ty] without touching the
+    shared backend. *)
+let value_ty =
+  IR.TMap
+    { key = IR.TBytes; value = IR.TMap { key = IR.TBytes; value = IR.TInt } }
+
 let col_ty coll c =
   match (c, elem_ty_of coll) with
   | C_lovelace, _ | C_mint_qty, _ -> IR.TInt
@@ -192,6 +211,10 @@ let col_ty coll c =
   | C_t1, IR.TTuple (_ :: b :: _) -> b
   | (C_t0 | C_t1), t -> t
   | C_elem, t -> t
+  | C_dh, _ -> IR.THash32
+  | C_dkind, _ -> IR.TInt
+  | (C_dhb | C_rscript), _ -> IR.TBytes
+  | C_val, _ -> value_ty
 
 let rec velem_ty coll = function
   | VCol c -> col_ty coll c
@@ -229,6 +252,22 @@ let t_outref =
     { name = "TxOutRef"; constr_tag = 0; arity = IR.Exact_arity;
       fields = [ ("txid", IR.THash32); ("ix", IR.TInt) ] }
 
+(** A [TxOut] as four opaque fields (address, value, datum, reference
+    script), for the non-aborting datum and reference-script views. *)
+let t_txout4 =
+  IR.TRecord
+    { name = "TxOut"; constr_tag = 0; arity = IR.Exact_arity;
+      fields =
+        [ ("addr", IR.TOpaqueData); ("value", IR.TOpaqueData);
+          ("datum", IR.TOpaqueData); ("rscript", IR.TOpaqueData) ] }
+
+(** [DatumHash h] ([Constr 1 [B h]]) and [Just h] ([Constr 0 [B h]]) as
+    one-bytes-field records; decoded only under a tag test. *)
+let t_hash_box tag =
+  IR.TRecord
+    { name = "HashBox"; constr_tag = tag; arity = IR.Exact_arity;
+      fields = [ ("h", IR.TBytes) ] }
+
 let txout_of coll e sp =
   match coll with
   | IR.TxInputs | IR.TxRefInputs ->
@@ -247,6 +286,37 @@ let rec lower_velem coll ve (e : IR.expr) : IR.expr =
   | VCol C_script -> out IR.OutScriptHash
   | VCol C_datum -> out IR.OutInlineDatum
   | VCol C_hasdatum -> out IR.OutHasInlineDatum
+  | VCol C_dh -> out IR.OutDatumHash
+  | VCol C_val -> out IR.OutValueData
+  | VCol C_dkind ->
+      (* The tag of the datum field: 0 NoOutputDatum, 1 OutputDatumHash,
+         2 OutputDatum. *)
+      IR.EUnop
+        ( IR.UnConstrTag,
+          IR.EProject (IR.EUnop (IR.DecodeData t_txout4, txout_of coll e sp, sp), 2, sp),
+          sp )
+  | VCol C_dhb ->
+      let o = IR.EVar ("kd_o", sp) in
+      let d = IR.EProject (o, 2, sp) in
+      IR.ELet
+        ( "kd_o", t_txout4,
+          IR.EUnop (IR.DecodeData t_txout4, txout_of coll e sp, sp),
+          IR.EIf
+            ( IR.EBinop (IR.Eq, IR.EUnop (IR.UnConstrTag, d, sp), mk_int sp 1, sp),
+              IR.EProject (IR.EUnop (IR.DecodeData (t_hash_box 1), d, sp), 0, sp),
+              IR.EBytes (Bytes.empty, sp), sp ),
+          sp )
+  | VCol C_rscript ->
+      let o = IR.EVar ("kd_o", sp) in
+      let r = IR.EProject (o, 3, sp) in
+      IR.ELet
+        ( "kd_o", t_txout4,
+          IR.EUnop (IR.DecodeData t_txout4, txout_of coll e sp, sp),
+          IR.EIf
+            ( IR.EBinop (IR.Eq, IR.EUnop (IR.UnConstrTag, r, sp), mk_int sp 0, sp),
+              IR.EProject (IR.EUnop (IR.DecodeData (t_hash_box 0), r, sp), 0, sp),
+              IR.EBytes (Bytes.empty, sp), sp ),
+          sp )
   | VCol C_addr -> out IR.OutAddressData
   | VCol C_ref -> IR.EProject (IR.EUnop (IR.DecodeData t_txin, e, sp), 0, sp)
   | VCol C_out -> IR.ETxInProj (IR.InOutput, e, sp)
@@ -356,12 +426,7 @@ let fold_user cx sp e ty ~kind : IR.expr =
         err "KARD-E1053" sp
           "a user fold needs a decoded list or map: decode raw Data first (`Codec $ xs`)"
   in
-  let need_int what =
-    if not (is_int valv_ty) then
-      err "KARD-E1053" sp
-        (Printf.sprintf "`%s` over a list/map needs integer elements, got %s" what
-           (show_ty valv_ty))
-  and need_bool what =
+  let need_bool what =
     if valv_ty <> IR.TBool then
       err "KARD-E1053" sp
         (Printf.sprintf "`%s` over a list/map needs Boolean elements, got %s" what
@@ -369,22 +434,32 @@ let fold_user cx sp e ty ~kind : IR.expr =
   in
   let acc = fresh cx "a" and el = fresh cx "e" and ix = fresh cx "i" in
   let ev = IR.EVar (el, sp) in
+  (* A fold over raw Data decodes each element with [UnIData] first, so
+     Merkle/MPF-style tallies sum dynamic Data lists and vote/map-value
+     shapes directly; Boolean folds still need real Booleans. *)
+  let over_data = IR.equal_ty valv_ty IR.TOpaqueData in
   let valv =
-    match ty with
-    | IR.TMap _ -> IR.EProject (ev, 1, sp)
-    | _ -> ev
+    let raw =
+      match ty with
+      | IR.TMap _ -> IR.EProject (ev, 1, sp)
+      | _ -> ev
+    in
+    if over_data then IR.EUnop (IR.UnIData, raw, sp) else raw
+  in
+  let need_num what =
+    if (not (is_int valv_ty)) && not over_data then
+      err "KARD-E1053" sp
+        (Printf.sprintf "`%s` over a list/map needs integer elements, got %s" what
+           (show_ty valv_ty))
   in
   let acc_ty, init, body =
     match kind with
     | `Sum ->
-        need_int "+/";
+        need_num "+/";
         ( IR.TInt, mk_int sp 0,
           fun ~acc ~elem -> IR.EBinop (IR.Add, acc, elem, sp) )
     | `Prod ->
-        if (not (is_int valv_ty)) && valv_ty <> IR.TBool then
-          err "KARD-E1053" sp
-            (Printf.sprintf "`*/` over a list/map needs integer elements, got %s"
-               (show_ty valv_ty));
+        if valv_ty <> IR.TBool then need_num "*/";
         ( IR.TInt, mk_int sp 1,
           fun ~acc ~elem -> IR.EBinop (IR.Mul, acc, as_int sp elem valv_ty, sp) )
     | `All all ->
@@ -431,6 +506,60 @@ let atomize cx sp (e : IR.expr) ty : IR.expr =
     cx.frame := (x, ty, e) :: !(cx.frame);
     IR.EVar (x, sp)
 
+(** Value algebra over raw [Value] maps (policy -> token -> quantity),
+    built from the generic map lookup and structural folds. *)
+let value_of_ir _cx sp (v : IR.expr) (pol : IR.expr) (tok : IR.expr) : IR.expr =
+  let inner_m = "vo_m" and inner_q = "vo_q" in
+  IR.EMatchVariant
+    ( IR.EMapLookup (v, pol, sp),
+      [ { IR.arm_tag = 0;
+          binders = [ (inner_m, IR.TMap { key = IR.TBytes; value = IR.TInt }) ];
+          arm_body =
+            IR.EMatchVariant
+              ( IR.EMapLookup (IR.EVar (inner_m, sp), tok, sp),
+                [ { IR.arm_tag = 0; binders = [ (inner_q, IR.TInt) ];
+                    arm_body = IR.EVar (inner_q, sp) };
+                  { IR.arm_tag = 1; binders = []; arm_body = mk_int sp 0 } ],
+                sp ) };
+        { IR.arm_tag = 1; binders = []; arm_body = mk_int sp 0 } ],
+      sp )
+
+(** [a >= b] over the union of entries, in two passes: every entry of [a]
+    covers [b]'s amount, and every entry of [b] is covered by [a]'s. *)
+let value_geq_ir cx sp (a : IR.expr) (b : IR.expr) : IR.expr =
+  let pass (x : IR.expr) (y : IR.expr) (cmp : IR.expr -> IR.expr -> IR.expr) =
+    (* all (p,t,q) in x: cmp q (y(p,t)) *)
+    let e1 = fresh cx "ge" and i1 = fresh cx "gi" and a1 = fresh cx "ga" in
+    let e2 = fresh cx "gf" and i2 = fresh cx "gj" and a2 = fresh cx "gb" in
+    let inner =
+      IR.EFold
+        ( { fold_coll = IR.UserList (IR.EProject (IR.EVar (e1, sp), 1, sp));
+            fold_acc_ty = IR.TBool; fold_acc_init = IR.EBool (true, sp);
+            fold_acc = a2; fold_elem = e2; fold_index = i2; fold_pred = None;
+            fold_body =
+              IR.EBinop
+                ( IR.And, IR.EVar (a2, sp),
+                  cmp
+                    (IR.EProject (IR.EVar (e2, sp), 1, sp))
+                    (value_of_ir cx sp y
+                       (IR.EProject (IR.EVar (e1, sp), 0, sp))
+                       (IR.EProject (IR.EVar (e2, sp), 0, sp))),
+                  sp ) },
+          sp )
+    in
+    IR.EFold
+      ( { fold_coll = IR.UserList x; fold_acc_ty = IR.TBool;
+          fold_acc_init = IR.EBool (true, sp); fold_acc = a1; fold_elem = e1;
+          fold_index = i1; fold_pred = None;
+          fold_body = IR.EBinop (IR.And, IR.EVar (a1, sp), inner, sp) },
+        sp )
+  in
+  IR.EBinop
+    ( IR.And,
+      pass a b (fun q o -> IR.EBinop (IR.Gte, q, o, sp)),
+      pass b a (fun q o -> IR.EBinop (IR.Lte, q, o, sp)),
+      sp )
+
 (* ------------------------------------------------------------------ *)
 (* Environment helpers                                                 *)
 (* ------------------------------------------------------------------ *)
@@ -442,11 +571,12 @@ let path_key segs = String.concat "." segs
 let q_words = [ "first"; "count"; "last"; "sum"; "max"; "min"; "distinct" ]
 
 let tx_columns =
-  [ "tx.sigs"; "tx.out.{pkh,script,lovelace,datum,hasdatum,addr,asset}";
-    "tx.in.{...,ref,txid,ix,out}"; "tx.ref.{...}"; "tx.mint.{pol,tok,qty}";
-    "tx.wdrl.{cred,lovelace}"; "tx.votes.{voter,ballots}"; "tx.certs";
-    "tx.proposals"; "tx.valid.{from,before}"; "tx.fee"; "tx.id";
-    "tx.spent" ]
+  [ "tx.sigs"; "tx.out.{pkh,script,lovelace,datum,hasdatum,addr,asset,dh,datum_hash,val,dkind,dhb,rscript}";
+    "tx.in.{...,ref,txid,ix,out,dh,datum_hash,val}"; "tx.ref.{...}";
+    "tx.mint.{pol,tok,qty}"; "tx.mintdata"; "tx.wdrl.{cred,lovelace}";
+    "tx.votes.{voter,ballots}"; "tx.certs"; "tx.proposals";
+    "tx.datums @ hash"; "tx.redeemers @ purpose"; "tx.valid.{from,before}";
+    "tx.validity"; "tx.fee"; "tx.id"; "tx.spent" ]
 
 let tx_path sp (rest : string list) : kv =
   let v coll ve key = KV { vc = coll; ve; vpreds = []; vkey = key } in
@@ -460,6 +590,11 @@ let tx_path sp (rest : string list) : kv =
     | "hasdatum" -> v coll (VCol C_hasdatum) (name ^ ".hasdatum")
     | "addr" -> v coll (VCol C_addr) (name ^ ".addr")
     | "asset" -> KAssetCol coll
+    | "dh" | "datum_hash" -> v coll (VCol C_dh) (name ^ ".dh")
+    | "val" -> v coll (VCol C_val) (name ^ ".val")
+    | "dkind" -> v coll (VCol C_dkind) (name ^ ".dkind")
+    | "dhb" -> v coll (VCol C_dhb) (name ^ ".dhb")
+    | "rscript" -> v coll (VCol C_rscript) (name ^ ".rscript")
     | "ref" when coll <> IR.TxOutputs -> v coll (VCol C_ref) (name ^ ".ref")
     | "txid" when coll <> IR.TxOutputs -> v coll (VCol C_txid) (name ^ ".txid")
     | "ix" when coll <> IR.TxOutputs -> v coll (VCol C_ix) (name ^ ".ix")
@@ -492,8 +627,12 @@ let tx_path sp (rest : string list) : kv =
   | [ "votes"; "ballots" ] -> v IR.TxVotes (VCol C_t1) "votes.ballots"
   | [ "certs" ] -> v IR.TxCerts (VCol C_elem) "certs"
   | [ "proposals" ] -> v IR.TxProposals (VCol C_elem) "proposals"
+  | [ "datums" ] -> KTxPath [ "datums" ]
+  | [ "redeemers" ] -> KTxPath [ "redeemers" ]
+  | [ "mintdata" ] -> KS (IR.ETxMintData sp, value_ty)
   | [ "valid"; "from" ] -> KBound Lo
   | [ "valid"; "before" ] -> KBound Hi
+  | [ "validity" ] -> KS (IR.EValidTime sp, IR.TOpaqueData)
   | ("out" | "in" | "ref" | "mint" | "wdrl" | "votes" | "valid") :: [] ->
       KTxPath rest
   | _ ->
@@ -538,7 +677,11 @@ let scalar_binop sp op (a, ta) (b, tb) : IR.expr * IR.ty =
           (Printf.sprintf "comparison needs integers, got %s and %s"
              (show_ty ta) (show_ty tb));
       (IR.EBinop (op, a, b, sp), IR.TBool)
-  | IR.Eq | Neq -> (IR.EBinop (op, a, b, sp), IR.TBool)
+  | IR.Eq | Neq ->
+      if ta = IR.TBlsMlResult || tb = IR.TBlsMlResult then
+        err "KARD-E1020" sp
+          "`=` over pairing results is rejected: compare pairings with PlutusV3.blsFinalVerify";
+      (IR.EBinop (op, a, b, sp), IR.TBool)
   | IR.And | Or ->
       if IR.is_bytes_like ta && IR.is_bytes_like tb then
         (IR.EBinop ((if op = IR.And then IR.BitAnd else IR.BitOr), a, b, sp), IR.TBytes)
@@ -588,6 +731,9 @@ let kv_name = function
   | KIdx _ -> "an index set"
   | KUniq _ -> "a unique index"
   | KTx -> "the transaction view"
+  | KTxPath [ "datums" ] -> "a datum lookup (use `tx.datums @ hash`)"
+  | KTxPath [ "redeemers" ] -> "a redeemer lookup (use `tx.redeemers @ purpose`)"
+  | KTxPath [ "votes" ] -> "a votes-map lookup (use `tx.votes @ voter`)"
   | KTxPath _ -> "a partial ledger path"
   | KArm _ -> "a dispatch arm (use it inside `PlutusV3.dispatch[...]`)"
   | KDispatch _ -> "a multi-purpose dispatch (a validator: export it)"
@@ -636,9 +782,13 @@ and ctx_path sp (rest : string list) : kv =
   match rest with
   | [ "cert" ] -> KS (IR.EScriptInfoArg (IR.SICert, sp), IR.TOpaqueData)
   | [ "proposal" ] -> KS (IR.EScriptInfoArg (IR.SIProposal, sp), IR.TOpaqueData)
+  | [ "voter" ] -> KS (IR.EScriptInfoArg (IR.SIVoter, sp), IR.TOpaqueData)
+  | [ "reward_cred" ] -> KS (IR.EScriptInfoArg (IR.SIRewardCred, sp), IR.TOpaqueData)
+  | [ "cert_idx" ] -> KS (IR.EScriptInfoArg (IR.SICertIndex, sp), IR.TInt)
+  | [ "proposal_idx" ] -> KS (IR.EScriptInfoArg (IR.SIProposalIndex, sp), IR.TInt)
   | _ ->
       err "KARD-E1012" sp
-        (Printf.sprintf "unknown ScriptInfo view `ctx.%s` (available: ctx.cert, ctx.proposal)"
+        (Printf.sprintf "unknown ScriptInfo view `ctx.%s` (available: ctx.cert, ctx.proposal, ctx.voter, ctx.reward_cred, ctx.cert_idx, ctx.proposal_idx)"
            (path_key rest))
 
 and elab_path cx segs sp : kv =
@@ -713,6 +863,11 @@ and project cx key (e, ty) rest sp : kv =
               | None ->
                   err "KARD-E1041" sp
                     (Printf.sprintf "the `Some` arm binds only `v`, not `%s`" f)))
+      | IR.TTuple [ kt; vt ] when f = "k" || f = "v" ->
+          (* A map entry (`?m` entries, a fold over a decoded map): `.k`
+             is the key, `.v` the value. *)
+          let i, ft = if f = "k" then (0, kt) else (1, vt) in
+          project cx (key ^ "." ^ f) (IR.EProject (e, i, sp), ft) more sp
       | _ ->
           err "KARD-E1040" sp
             (Printf.sprintf "`%s` of type %s has no field `%s`" key
@@ -1052,6 +1207,36 @@ and elab_monad cx v x sp : kv =
           KListCount { lc_expr = e; lc_ty = t; lc_name = name }
       | KListCount _ as c -> c
       | v -> err "KARD-E1024" sp (Printf.sprintf "`#` (count) needs a ledger vector, a byte string or a list, got %s" (kv_name v)))
+  | "*", _ when (match x with Monad ("&", _, _) -> true | _ -> false) -> (
+      (* [*& mask]: the least index of the ones in a (possibly non-unique)
+         mask, as an Integer scalar; an empty match fails the script, as
+         the source's [list.find]/[head] does. Feeds [col @ *& mask]. *)
+      match elab cx x with
+      | KIdx i ->
+          let ev = fresh cx "o" and iv = fresh cx "i" and acc = fresh cx "a"
+          and r = fresh cx "f" in
+          let pred = lower_velem i.ic i.ipred (IR.EVar (ev, sp)) in
+          let first =
+            IR.EFold
+              ( { fold_coll = i.ic; fold_acc_ty = IR.TInt;
+                  fold_acc_init = mk_int sp (-1); fold_acc = acc;
+                  fold_elem = ev; fold_index = iv; fold_pred = Some pred;
+                  fold_body =
+                    IR.EIf
+                      ( IR.EBinop (IR.Lt, IR.EVar (acc, sp), mk_int sp 0, sp),
+                        IR.EVar (iv, sp), IR.EVar (acc, sp), sp ) },
+                sp )
+          in
+          KS
+            ( IR.ELet
+                ( r, IR.TInt, first,
+                  IR.EIf
+                    ( IR.EBinop (IR.Lt, IR.EVar (r, sp), mk_int sp 0, sp),
+                      IR.EReject (IR.TInt, "karda: first of an empty match", sp),
+                      IR.EVar (r, sp), sp ),
+                  sp ),
+              IR.TInt )
+      | v -> err "KARD-E1024" sp (Printf.sprintf "`*&` (first match) needs a Boolean ledger vector, got %s" (kv_name v)))
   | "*", _ -> (
       match elab cx x with
       | KIdx i -> (
@@ -1077,6 +1262,23 @@ and elab_monad cx v x sp : kv =
           KV { vc with ve = VNot (vc.ve, sp) }
       | v -> err "KARD-E1020" sp (Printf.sprintf "`~` (not) needs a Boolean or a byte string, got %s" (kv_name v)))
   | ",", _ -> KAst (Monad (",", x, sp))
+  | "!", _ -> (
+      match elab cx x with
+      | KS (e, (IR.TMap { key = kt; _ })) ->
+          (* [!m]: the keys of a map (reverse map order; commuting
+             folds — sums, counts, membership — are unaffected). *)
+          KS (IR.EMapKeys (e, sp), IR.TList kt)
+      | v ->
+          err "KARD-E1010" sp
+            (Printf.sprintf "`!` (map keys) needs a map, got %s" (kv_name v)))
+  | "?", _ -> (
+      match elab cx x with
+      | KS (e, (IR.TMap { key = kt; value = vt })) ->
+          (* [?m]: the entries of a map as (key; value) pairs. *)
+          KS (IR.EMapEntries (e, sp), IR.TList (IR.TTuple [ kt; vt ]))
+      | v ->
+          err "KARD-E1010" sp
+            (Printf.sprintf "`?` (map entries) needs a map, got %s" (kv_name v)))
   | v, _ ->
       err "KARD-E1010" sp
         (Printf.sprintf "monadic `%s` is not in the statically-terminating subset" v)
@@ -1117,11 +1319,70 @@ and elab_each cx f x sp : kv =
   | KFn ([ p ], body, lsp), KV vc ->
       let var = fresh cx p in
       let et = velem_ty vc.vc vc.ve in
-      let cx' = { (lambda_cx cx) with env = [ (p, KS (IR.EVar (var, lsp), et)) ] } in
+      (* The lambda closes over the surrounding names (datum, redeemer,
+         an enclosing each's element): a per-element body may read them. *)
+      let cx' = { cx with env = (p, KS (IR.EVar (var, lsp), et)) :: cx.env } in
       let res, rt = scalar_closed cx' (Block (body, lsp)) in
       KV { vc with ve = VMap (vc.ve, var, et, res, rt) }
-  | KFn _, KV _ -> err "KARD-E1010" sp "an each lambda takes exactly one parameter"
-  | _ -> err "KARD-E1010" sp "`f' xs` needs a unary lambda and a ledger vector"
+  | KFn ([ p ], body, lsp), KS (le, ((IR.TList _ | IR.TMap _ | IR.TOpaqueData) as lt)) ->
+      (* [{[e] ..}' xs] over a decoded list or map (entries are
+         key/value pairs; `e.k`, `e.v`) or a raw Data list. Unlike a
+         ledger-vector each, the lambda closes over the surrounding
+         names, so a per-element body can read the datum, the redeemer
+         and other bound scalars. The result is a vector over the user
+         collection that feeds the usual folds: `&/`, `|/`, `+/`, `#&`. *)
+      let le = atomize cx sp le lt in
+      let et =
+        match lt with
+        | IR.TList t -> t
+        | IR.TMap { key; value } -> IR.TTuple [ key; value ]
+        | _ -> IR.TOpaqueData
+      in
+      let var = fresh cx p in
+      let cx' = { cx with env = (p, KS (IR.EVar (var, lsp), et)) :: cx.env } in
+      let res, rt = scalar_closed cx' (Block (body, lsp)) in
+      KV { vc = IR.UserList le; ve = VMap (VCol C_elem, var, et, res, rt);
+           vpreds = []; vkey = "" }
+  | KFn ([ _ ], _, _), _ ->
+      err "KARD-E1010" sp "`f' xs` needs a ledger vector, a decoded list or a map on the right"
+  | KFn _, _ -> err "KARD-E1010" sp "an each lambda takes exactly one parameter"
+  | _ -> err "KARD-E1010" sp "`f' xs` needs a unary lambda and a ledger vector, list or map"
+
+(* -- TxInfo map views ------------------------------------------------ *)
+
+(** [tx.datums @ h]: the datum Data behind a datum hash (a hit binds
+    the datum Data; a miss is None). *)
+and datum_lookup _cx sp h ht : kv =
+  if not (IR.is_bytes_like ht) then
+    err "KARD-E1020" sp
+      (Printf.sprintf "`tx.datums @ hash` needs a hash, got %s" (show_ty ht));
+  KS
+    ( IR.ETxDatumLookup (h, sp),
+      IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } )
+
+(** [tx.redeemers @ p]: the redeemer behind a script-purpose Data
+    value (unblocks withdraw-zero and delegated-redeemer contracts; a
+    miss is None). *)
+and redeemer_lookup _cx sp p pt : kv =
+  if not (IR.is_data_ty pt) then
+    err "KARD-E1020" sp
+      (Printf.sprintf "`tx.redeemers @ purpose` needs a script-purpose Data value, got %s"
+         (show_ty pt));
+  KS
+    ( IR.ETxRedeemerLookup (p, sp),
+      IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } )
+
+(** [tx.votes @ voter]: the ballots map behind a voter (the TxInfo
+    votes-map view; a miss is None). The guarded vector idiom proves
+    the same row; this is the direct spelling. *)
+and votes_lookup _cx sp ke kty : kv =
+  if not (IR.is_data_ty kty) then
+    err "KARD-E1053" sp
+      (Printf.sprintf "`tx.votes @ voter` needs a voter Data value, got %s"
+         (show_ty kty));
+  KS
+    ( IR.EMapLookup (IR.ETxVotes sp, ke, sp),
+      IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } )
 
 (* -- dyadic verbs --------------------------------------------------- *)
 
@@ -1201,6 +1462,43 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
           if vc.vpreds <> [] then
             err "KARD-E1026" sp "cannot point-index a masked vector";
           KS (lower_velem vc.vc vc.ve (IR.EVar (ev, sp)), velem_ty vc.vc vc.ve)
+      | KIdx i, KS (ke, kt) when is_int kt ->
+          (* [(& mask) @ k]: the index of the k-th (0-based) one of a
+             non-unique mask. The element at position [j] is the k-th when
+             it is a one and exactly k+1 ones lie at positions <= j; a
+             missing k-th match (or negative k) fails the script. *)
+          let ke = atomize cx sp ke kt in
+          let ev = fresh cx "o" and iv = fresh cx "i" in
+          let e2 = fresh cx "p" and i2 = fresh cx "j" and acc = fresh cx "a" in
+          let pred_at v = lower_velem i.ic i.ipred (IR.EVar (v, sp)) in
+          let upto =
+            IR.EFold
+              ( { fold_coll = i.ic; fold_acc_ty = IR.TInt;
+                  fold_acc_init = mk_int sp 0; fold_acc = acc; fold_elem = e2;
+                  fold_index = i2;
+                  fold_pred =
+                    Some
+                      (IR.EBinop
+                         ( IR.And, pred_at e2,
+                           IR.EBinop (IR.Lte, IR.EVar (i2, sp), IR.EVar (iv, sp), sp),
+                           sp ));
+                  fold_body =
+                    IR.EBinop (IR.Add, IR.EVar (acc, sp), mk_int sp 1, sp) },
+                sp )
+          in
+          KS
+            ( IR.EFindUnique
+                ( { find_coll = i.ic; find_elem = ev; find_index = iv;
+                    find_pred =
+                      IR.EBinop
+                        ( IR.And, pred_at ev,
+                          IR.EBinop
+                            ( IR.Eq, upto,
+                              IR.EBinop (IR.Add, ke, mk_int sp 1, sp), sp ),
+                          sp );
+                    find_ty = IR.TInt; find_body = IR.EVar (iv, sp) },
+                  sp ),
+              IR.TInt )
       | KV vc, KIdx i ->
           if i.ic <> vc.vc then
             err "KARD-E1026" sp "the mask belongs to a different ledger collection";
@@ -1232,6 +1530,15 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
       | KTxPath [ "wdrl" ], KS (_, t) ->
           err "KARD-E1020" sp
             (Printf.sprintf "`tx.wdrl @ cred` needs a credential Data value, got %s" (show_ty t))
+      | KTxPath [ "datums" ], KS (h, ht) -> datum_lookup cx sp h ht
+      | KTxPath [ "datums" ], _ ->
+          err "KARD-E1026" sp "`tx.datums` is indexed by a datum hash: `tx.datums @ hash`"
+      | KTxPath [ "redeemers" ], KS (p, pt) -> redeemer_lookup cx sp p pt
+      | KTxPath [ "redeemers" ], _ ->
+          err "KARD-E1026" sp "`tx.redeemers` is indexed by a script-purpose Data value: `tx.redeemers @ purpose`"
+      | KTxPath [ "votes" ], KS (ke, kty) -> votes_lookup cx sp ke kty
+      | KTxPath [ "votes" ], _ ->
+          err "KARD-E1026" sp "`tx.votes` is indexed by a voter: `tx.votes @ voter`"
       | KS (me, (IR.TMap { key = kt; value = vt } as mt)), KS (ke, kty) ->
           (* [m @ k]: first-match map lookup; a miss is None. *)
           if not (eq_compatible kty kt) then
@@ -1241,6 +1548,40 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
           KS
             ( IR.EMapLookup (me, ke, sp),
               IR.TOption { some_tag = 0; none_tag = 1; elem = vt } )
+      | KV vc, KS (ie, it) when is_int it ->
+          (* [xs @ i] (also [tx.out @ i], [tx.in.lovelace @ i], ...): the
+             element at 0-based position [i]. A statically bounded find
+             over the ledger collection whose predicate is the position
+             test, so an out-of-range (or negative) index fails the whole
+             script, as the source's partial indexing does. *)
+          if vc.vpreds <> [] then
+            err "KARD-E1026" sp "cannot point-index a masked vector";
+          let ie = atomize cx sp ie it in
+          let ev = fresh cx "o" and iv = fresh cx "i" in
+          let ety = velem_ty vc.vc vc.ve in
+          KS
+            ( IR.EFindUnique
+                ( { find_coll = vc.vc; find_elem = ev; find_index = iv;
+                    find_pred = IR.EBinop (IR.Eq, IR.EVar (iv, sp), ie, sp);
+                    find_ty = ety;
+                    find_body = lower_velem vc.vc vc.ve (IR.EVar (ev, sp)) },
+                  sp ),
+              ety )
+      | KS (le, ((IR.TList _ | IR.TOpaqueData) as lt)), KS (ie, it)
+        when is_int it ->
+          (* [xs @ i] on a decoded or raw-Data list: the element at
+             0-based position [i]; out of range fails the script. *)
+          let ie = atomize cx sp ie it in
+          let le = atomize cx sp le lt in
+          let ev = fresh cx "o" and iv = fresh cx "i" in
+          let ety = match lt with IR.TList t -> t | _ -> IR.TOpaqueData in
+          KS
+            ( IR.EFindUnique
+                ( { find_coll = IR.UserList le; find_elem = ev; find_index = iv;
+                    find_pred = IR.EBinop (IR.Eq, IR.EVar (iv, sp), ie, sp);
+                    find_ty = ety; find_body = IR.EVar (ev, sp) },
+                  sp ),
+              ety )
       | KS (be, bt), KS (ie, it)
         when IR.is_bytes_like bt && is_int it ->
           (* [bs @ i]: the i-th byte. *)
@@ -1273,6 +1614,15 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
       | v, _ -> err "KARD-E1010" sp (Printf.sprintf "dyadic `.` needs the asset column or `tx.mint`, got %s" (kv_name v)))
   | "?" -> (
       match (elab cx a, elab cx b) with
+      | KTxPath [ "datums" ], KS (h, ht) -> datum_lookup cx sp h ht
+      | KTxPath [ "datums" ], _ ->
+          err "KARD-E1026" sp "`tx.datums` is indexed by a datum hash: `tx.datums ? hash`"
+      | KTxPath [ "redeemers" ], KS (p, pt) -> redeemer_lookup cx sp p pt
+      | KTxPath [ "redeemers" ], _ ->
+          err "KARD-E1026" sp "`tx.redeemers` is indexed by a script-purpose Data value: `tx.redeemers ? purpose`"
+      | KTxPath [ "votes" ], KS (ke, kty) -> votes_lookup cx sp ke kty
+      | KTxPath [ "votes" ], _ ->
+          err "KARD-E1026" sp "`tx.votes` is indexed by a voter: `tx.votes ? voter`"
       | KV vc, KS (y, ty) ->
           if not (IR.is_bytes_like ty || is_int ty || IR.is_data_ty ty) then
             err "KARD-E1020" sp "find needs a comparable scalar";
@@ -1540,6 +1890,34 @@ and elab_builtin cx path args sp : kv =
       err "KARD-E1020" sp (Printf.sprintf "%s needs an integer, got %s" what (show_ty t));
     e
   in
+  let value_arg (e, t) what =
+    if not (IR.equal_ty t value_ty) then
+      err "KARD-E1020" sp
+        (Printf.sprintf "%s needs a raw Value map, got %s" what (show_ty t));
+    e
+  in
+  let bool_arg (e, t) what =
+    if t <> IR.TBool then
+      err "KARD-E1020" sp (Printf.sprintf "%s needs a Boolean, got %s" what (show_ty t));
+    e
+  in
+  (* A Data value for the generic [BuiltinData] operators: opaque Data
+     passes through; any other Data-encoded value (a decoded record,
+     variant, list or map) is re-encoded first. *)
+  let data_arg (e, t) what =
+    if IR.equal_ty t IR.TOpaqueData then e
+    else if IR.is_data_ty t then IR.EUnop (IR.EncodeData t, e, sp)
+    else
+      err "KARD-E1020" sp (Printf.sprintf "%s needs a Data value, got %s" what (show_ty t))
+  in
+  let bls_arg want (e, t) what =
+    if not (IR.equal_ty t want) then
+      err "KARD-E1020" sp
+        (Printf.sprintf "%s needs %s, got %s" what (show_ty want) (show_ty t));
+    e
+  in
+  let g1_arg = bls_arg IR.TBlsG1 and g2_arg = bls_arg IR.TBlsG2
+  and ml_arg = bls_arg IR.TBlsMlResult in
   let unary name op =
     match args with
     | [ a ] -> KS (IR.EUnop (op, bytes_like (sc a) name, sp), IR.TBytes)
@@ -1646,11 +2024,133 @@ and elab_builtin cx path args sp : kv =
                   int_like (sc c) "mulDiv", sp ),
               IR.TInt )
       | _ -> err "KARD-E1014" sp "mulDiv takes three integers")
+  | [ "intToBytes" ] -> (
+      match args with
+      | [ be; w; n ] ->
+          KS
+            ( IR.ETernop
+                ( IR.IntegerToByteString, bool_arg (sc be) "intToBytes",
+                  int_like (sc w) "intToBytes", int_like (sc n) "intToBytes",
+                  sp ),
+              IR.TBytes )
+      | _ -> err "KARD-E1014" sp "intToBytes takes (big-endian; width; value)")
+  | [ "bytesToInt" ] -> (
+      match args with
+      | [ be; bs ] ->
+          KS
+            ( IR.EBinop
+                ( IR.ByteStringToInteger, bool_arg (sc be) "bytesToInt",
+                  bytes_like (sc bs) "bytesToInt", sp ),
+              IR.TInt )
+      | _ -> err "KARD-E1014" sp "bytesToInt takes (big-endian; bytes)")
+  | [ "shift" ] -> (
+      match args with
+      | [ bs; n ] ->
+          KS
+            ( IR.EBinop
+                ( IR.ShiftBytes, bytes_like (sc bs) "shift",
+                  int_like (sc n) "shift", sp ),
+              IR.TBytes )
+      | _ -> err "KARD-E1014" sp "shift takes (bytes; places)")
+  | [ "rotate" ] -> (
+      match args with
+      | [ bs; n ] ->
+          KS
+            ( IR.EBinop
+                ( IR.RotateBytes, bytes_like (sc bs) "rotate",
+                  int_like (sc n) "rotate", sp ),
+              IR.TBytes )
+      | _ -> err "KARD-E1014" sp "rotate takes (bytes; places)")
+  | [ "bit" ] -> (
+      match args with
+      | [ bs; i ] ->
+          KS
+            ( IR.EBinop
+                ( IR.ReadBit, bytes_like (sc bs) "bit", int_like (sc i) "bit",
+                  sp ),
+              IR.TBool )
+      | _ -> err "KARD-E1014" sp "bit takes (bytes; index)")
+  | [ "setBits" ] -> (
+      match args with
+      | [ bs; idxs; b ] ->
+          let ie, it = sc idxs in
+          if not (IR.equal_ty it (IR.TList IR.TInt)) then
+            err "KARD-E1020" sp
+              (Printf.sprintf
+                 "setBits takes (bytes; integer list; Boolean): decode an index list first (`PlutusV3.list[`int] $ xs`), got %s"
+                 (show_ty it));
+          KS
+            ( IR.ETernop
+                ( IR.WriteBits, bytes_like (sc bs) "setBits", ie,
+                  bool_arg (sc b) "setBits", sp ),
+              IR.TBytes )
+      | _ -> err "KARD-E1014" sp "setBits takes (bytes; indices; Boolean)")
+  | [ "popcnt" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.CountSetBits, bytes_like (sc a) "popcnt", sp), IR.TInt)
+      | _ -> err "KARD-E1014" sp "popcnt takes one byte string")
+  | [ "ffs" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.FindFirstSetBit, bytes_like (sc a) "ffs", sp), IR.TInt)
+      | _ -> err "KARD-E1014" sp "ffs takes one byte string")
+  | [ "ripemd160" ] | [ "ripemd_160" ] -> unary "ripemd160" IR.Ripemd160
+  | [ "expMod" ] -> (
+      match args with
+      | [ b; e; m ] ->
+          KS
+            ( IR.ETernop
+                ( IR.ExpModInteger, int_like (sc b) "expMod",
+                  int_like (sc e) "expMod", int_like (sc m) "expMod", sp ),
+              IR.TInt )
+      | _ -> err "KARD-E1014" sp "expMod takes (base; exponent; modulus)")
+  | [ "valueOf" ] -> (
+      (* [PlutusV3.valueOf[v; pol; tok]]: the quantity of one asset in a
+         raw Value map; an absent policy or token is 0. *)
+      match args with
+      | [ v; pol; tok ] ->
+          let ve = value_arg (sc v) "valueOf" in
+          KS
+            ( value_of_ir cx sp ve
+                (bytes_like (sc pol) "valueOf") (bytes_like (sc tok) "valueOf"),
+              IR.TInt )
+      | _ -> err "KARD-E1014" sp "valueOf takes (value; policy; token)")
+  | [ "valueGeq" ] -> (
+      (* [PlutusV3.valueGeq[a; b]]: Plutus [geq]: every (policy, token)
+         of the union has [a >= b] (an absent entry is 0). *)
+      match args with
+      | [ a; b ] ->
+          let ae = atomize cx sp (value_arg (sc a) "valueGeq") value_ty
+          and be = atomize cx sp (value_arg (sc b) "valueGeq") value_ty in
+          KS (value_geq_ir cx sp ae be, IR.TBool)
+      | _ -> err "KARD-E1014" sp "valueGeq takes two Values")
+  | [ "valueEq" ] -> (
+      (* [PlutusV3.valueEq[a; b]]: the Values are equal as multi-asset
+         amounts, whatever their map order or zero entries. *)
+      match args with
+      | [ a; b ] ->
+          let ae = atomize cx sp (value_arg (sc a) "valueEq") value_ty
+          and be = atomize cx sp (value_arg (sc b) "valueEq") value_ty in
+          KS
+            ( IR.EBinop
+                (IR.And, value_geq_ir cx sp ae be, value_geq_ir cx sp be ae, sp),
+              IR.TBool )
+      | _ -> err "KARD-E1014" sp "valueEq takes two Values")
   | [ "verifyEd25519" ] | [ "ed25519" ] -> verify "verifyEd25519" IR.VerifyEd25519
   | [ "verifyEcdsa" ] | [ "ecdsa_secp256k1" ] -> verify "verifyEcdsa" IR.VerifyEcdsaSecp256k1
   | [ "verifySchnorr" ] | [ "schnorr_secp256k1" ] ->
       verify "verifySchnorr" IR.VerifySchnorrSecp256k1
-  | [ "spending" ] -> arm_of "spending" Cabol_kernel.Script_context.Spending true
+  | [ "spending" ] -> (
+      (* Datum-read arms take [Datum; Redeemer; fn]; datum-unread arms
+         take [Redeemer; fn], mirroring the top-level spending forms. *)
+      match args with
+      | [ _; _; _ ] ->
+          arm_of "spending" Cabol_kernel.Script_context.Spending true
+      | [ _; _ ] -> arm_of "spending" Cabol_kernel.Script_context.Spending false
+      | _ ->
+          err "KARD-E1014" sp
+            "PlutusV3.spending takes a datum codec, a redeemer codec and a lambda, or (datum unread) a redeemer codec and a lambda")
   | [ "minting" ] -> arm_of "minting" Cabol_kernel.Script_context.Minting false
   | [ "rewarding" ] -> arm_of "rewarding" Cabol_kernel.Script_context.Rewarding false
   | [ "certifying" ] -> arm_of "certifying" Cabol_kernel.Script_context.Certifying false
@@ -1682,9 +2182,220 @@ and elab_builtin cx path args sp : kv =
       KDispatch arms)
   | [ "constr" ] -> (
       match args with
-      | [ Int (tag, _); fields ] ->
+      | [ Int (tag, _); fields ]
+        when (match fields with Dyad ("!", _, _, _) | Empty _ -> true | _ -> false) ->
           KConstr { c_tag = Z.to_int tag; c_fields = fields_of_ast cx sp fields }
-      | _ -> err "KARD-E1035" sp "PlutusV3.constr[tag; `field ! type ...] takes an integer tag and a dictionary")
+      | [ Int (tag, _); xs ] ->
+          (* A Data field list builds a fresh Constr Data value (the
+             fields usually come from [unConstrFields] or a decoded
+             [`data] list). *)
+          let xe, xt = sc xs in
+          if not (IR.equal_ty xt (IR.TList IR.TOpaqueData)) then
+            err "KARD-E1035" sp
+              (Printf.sprintf
+                 "PlutusV3.constr[tag; fields] takes a Data field list, got %s"
+                 (show_ty xt));
+          KS (IR.EBinop (IR.ConstrData, IR.EInt (tag, sp), xe, sp), IR.TOpaqueData)
+      | [ te; xs ] ->
+          (* A computed tag over a Data field list. *)
+          let xe, xt = sc xs in
+          if not (IR.equal_ty xt (IR.TList IR.TOpaqueData)) then
+            err "KARD-E1035" sp
+              (Printf.sprintf
+                 "PlutusV3.constr[tag; fields] takes a Data field list, got %s"
+                 (show_ty xt));
+          KS
+            ( IR.EBinop (IR.ConstrData, int_like (sc te) "constr", xe, sp),
+              IR.TOpaqueData )
+      | _ -> err "KARD-E1035" sp "PlutusV3.constr[tag; `field ! type ...] takes an integer tag and a dictionary, or PlutusV3.constr[tag; fields] a Data field list")
+  | [ "iData" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.IData, int_like (sc a) "iData", sp), IR.TOpaqueData)
+      | _ -> err "KARD-E1014" sp "iData takes one integer")
+  | [ "bData" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.BData, bytes_like (sc a) "bData", sp), IR.TOpaqueData)
+      | _ -> err "KARD-E1014" sp "bData takes one byte string")
+  | [ "listData" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          if not (IR.equal_ty xt (IR.TList IR.TOpaqueData)) then
+            err "KARD-E1020" sp
+              (Printf.sprintf "listData takes a Data list, got %s" (show_ty xt));
+          KS (IR.EUnop (IR.ListData, xe, sp), IR.TOpaqueData)
+      | _ -> err "KARD-E1014" sp "listData takes one Data list")
+  | [ "mapData" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          if
+            not
+              (IR.equal_ty xt
+                 (IR.TList (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ])))
+          then
+            err "KARD-E1020" sp
+              (Printf.sprintf "mapData takes a Data pair list, got %s" (show_ty xt));
+          KS (IR.EUnop (IR.MapData, xe, sp), IR.TOpaqueData)
+      | _ -> err "KARD-E1014" sp "mapData takes one Data pair list")
+  | [ "unConstrTag" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          KS (IR.EUnop (IR.UnConstrTag, data_arg (xe, xt) "unConstrTag", sp), IR.TInt)
+      | _ -> err "KARD-E1014" sp "unConstrTag takes one Data value")
+  | [ "unConstrFields" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          KS
+            ( IR.EUnop (IR.UnConstrFields, data_arg (xe, xt) "unConstrFields", sp),
+              IR.TList IR.TOpaqueData )
+      | _ -> err "KARD-E1014" sp "unConstrFields takes one Data value")
+  | [ "unI" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          KS (IR.EUnop (IR.UnIData, data_arg (xe, xt) "unI", sp), IR.TInt)
+      | _ -> err "KARD-E1014" sp "unI takes one Data value")
+  | [ "unB" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          KS (IR.EUnop (IR.UnBData, data_arg (xe, xt) "unB", sp), IR.TBytes)
+      | _ -> err "KARD-E1014" sp "unB takes one Data value")
+  | [ "unList" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          KS
+            ( IR.EUnop (IR.UnListData, data_arg (xe, xt) "unList", sp),
+              IR.TList IR.TOpaqueData )
+      | _ -> err "KARD-E1014" sp "unList takes one Data value")
+  | [ "unMap" ] -> (
+      match args with
+      | [ a ] ->
+          let xe, xt = sc a in
+          KS
+            ( IR.EUnop
+                (IR.UnMapData, data_arg (xe, xt) "unMap", sp),
+              IR.TList (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ]) )
+      | _ -> err "KARD-E1014" sp "unMap takes one Data value")
+  | [ "blsG1Add" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop (IR.BlsG1Add, g1_arg (sc a) "blsG1Add", g1_arg (sc b) "blsG1Add", sp),
+              IR.TBlsG1 )
+      | _ -> err "KARD-E1014" sp "blsG1Add takes two G1 points")
+  | [ "blsG1Eq" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop (IR.BlsG1Equal, g1_arg (sc a) "blsG1Eq", g1_arg (sc b) "blsG1Eq", sp),
+              IR.TBool )
+      | _ -> err "KARD-E1014" sp "blsG1Eq takes two G1 points")
+  | [ "blsG1Mul" ] -> (
+      match args with
+      | [ n; p ] ->
+          KS
+            ( IR.EBinop (IR.BlsG1ScalarMul, int_like (sc n) "blsG1Mul", g1_arg (sc p) "blsG1Mul", sp),
+              IR.TBlsG1 )
+      | _ -> err "KARD-E1014" sp "blsG1Mul takes (scalar; point)")
+  | [ "blsG1Hash" ] -> (
+      match args with
+      | [ dst; msg ] ->
+          KS
+            ( IR.EBinop
+                ( IR.BlsG1HashToGroup, bytes_like (sc dst) "blsG1Hash",
+                  bytes_like (sc msg) "blsG1Hash", sp ),
+              IR.TBlsG1 )
+      | _ -> err "KARD-E1014" sp "blsG1Hash takes (domain-tag; message)")
+  | [ "blsG1Neg" ] -> (
+      match args with
+      | [ a ] -> KS (IR.EUnop (IR.BlsG1Neg, g1_arg (sc a) "blsG1Neg", sp), IR.TBlsG1)
+      | _ -> err "KARD-E1014" sp "blsG1Neg takes one G1 point")
+  | [ "blsG1Compress" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.BlsG1Compress, g1_arg (sc a) "blsG1Compress", sp), IR.TBytes)
+      | _ -> err "KARD-E1014" sp "blsG1Compress takes one G1 point")
+  | [ "blsG1Uncompress" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.BlsG1Uncompress, bytes_like (sc a) "blsG1Uncompress", sp), IR.TBlsG1)
+      | _ -> err "KARD-E1014" sp "blsG1Uncompress takes bytes")
+  | [ "blsG2Add" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop (IR.BlsG2Add, g2_arg (sc a) "blsG2Add", g2_arg (sc b) "blsG2Add", sp),
+              IR.TBlsG2 )
+      | _ -> err "KARD-E1014" sp "blsG2Add takes two G2 points")
+  | [ "blsG2Eq" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop (IR.BlsG2Equal, g2_arg (sc a) "blsG2Eq", g2_arg (sc b) "blsG2Eq", sp),
+              IR.TBool )
+      | _ -> err "KARD-E1014" sp "blsG2Eq takes two G2 points")
+  | [ "blsG2Mul" ] -> (
+      match args with
+      | [ n; p ] ->
+          KS
+            ( IR.EBinop (IR.BlsG2ScalarMul, int_like (sc n) "blsG2Mul", g2_arg (sc p) "blsG2Mul", sp),
+              IR.TBlsG2 )
+      | _ -> err "KARD-E1014" sp "blsG2Mul takes (scalar; point)")
+  | [ "blsG2Hash" ] -> (
+      match args with
+      | [ dst; msg ] ->
+          KS
+            ( IR.EBinop
+                ( IR.BlsG2HashToGroup, bytes_like (sc dst) "blsG2Hash",
+                  bytes_like (sc msg) "blsG2Hash", sp ),
+              IR.TBlsG2 )
+      | _ -> err "KARD-E1014" sp "blsG2Hash takes (domain-tag; message)")
+  | [ "blsG2Neg" ] -> (
+      match args with
+      | [ a ] -> KS (IR.EUnop (IR.BlsG2Neg, g2_arg (sc a) "blsG2Neg", sp), IR.TBlsG2)
+      | _ -> err "KARD-E1014" sp "blsG2Neg takes one G2 point")
+  | [ "blsG2Compress" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.BlsG2Compress, g2_arg (sc a) "blsG2Compress", sp), IR.TBytes)
+      | _ -> err "KARD-E1014" sp "blsG2Compress takes one G2 point")
+  | [ "blsG2Uncompress" ] -> (
+      match args with
+      | [ a ] ->
+          KS (IR.EUnop (IR.BlsG2Uncompress, bytes_like (sc a) "blsG2Uncompress", sp), IR.TBlsG2)
+      | _ -> err "KARD-E1014" sp "blsG2Uncompress takes bytes")
+  | [ "blsMillerLoop" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop
+                ( IR.BlsMillerLoop, g1_arg (sc a) "blsMillerLoop",
+                  g2_arg (sc b) "blsMillerLoop", sp ),
+              IR.TBlsMlResult )
+      | _ -> err "KARD-E1014" sp "blsMillerLoop takes (G1; G2)")
+  | [ "blsMulMl" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop (IR.BlsMulMlResult, ml_arg (sc a) "blsMulMl", ml_arg (sc b) "blsMulMl", sp),
+              IR.TBlsMlResult )
+      | _ -> err "KARD-E1014" sp "blsMulMl takes two Miller-loop results")
+  | [ "blsFinalVerify" ] -> (
+      match args with
+      | [ a; b ] ->
+          KS
+            ( IR.EBinop
+                ( IR.BlsFinalVerify, ml_arg (sc a) "blsFinalVerify",
+                  ml_arg (sc b) "blsFinalVerify", sp ),
+              IR.TBool )
+      | _ -> err "KARD-E1014" sp "blsFinalVerify takes two Miller-loop results")
   | [ "variant" ] -> (
       match args with
       | [ Dyad ("!", Sym (names, _), rhs, _) ] ->
@@ -1794,6 +2505,14 @@ let check_module (m : module_) : checked =
                 { v_name = n; v_purpose = purpose; v_datum = Some (ty d);
                   v_redeemer = Some (ty r); v_logic = lambda_of cx csp l;
                   v_arms = []; v_span = asp }
+            | "spending", [ r; l ] ->
+                (* Datum-unread spending: the script pins the spending
+                   purpose but never decodes the datum, so datum-less
+                   spends stay admissible (the datum prelude is skipped
+                   exactly like the minting family). *)
+                { v_name = n; v_purpose = purpose; v_datum = None;
+                  v_redeemer = Some (ty r); v_logic = lambda_of cx csp l;
+                  v_arms = []; v_span = asp }
             | "validator", [ l ] ->
                 { v_name = n; v_purpose = None; v_datum = None;
                   v_redeemer = None; v_logic = lambda_of cx csp l; v_arms = [];
@@ -1806,7 +2525,7 @@ let check_module (m : module_) : checked =
             | _ ->
                 err "KARD-E1038" csp
                   (match comb with
-                  | "spending" -> "PlutusV3.spending[Datum; Redeemer; {[tx;d;r;own] ...}]"
+                  | "spending" -> "PlutusV3.spending[Datum; Redeemer; {[tx;d;r;own] ...}] or PlutusV3.spending[Redeemer; {[tx;r;own] ...}] (datum unread)"
                   | "validator" -> "PlutusV3.validator[{[tx] ...}]"
                   | c -> Printf.sprintf "PlutusV3.%s[Redeemer; {[tx;r;own] ...}]" c)
           in
@@ -1928,9 +2647,11 @@ let elab_arm (c : checked) (s : arm_spec) :
         err "KARD-E1014" sp
           "a dispatch arm lambda names every bound value ([tx;d;r;own] for spending, [tx;r;own] otherwise)"
   in
+  let has_datum_arm = Option.is_some s.a_datum in
   let tx_p, r_p, own_p =
-    match s.a_purpose with
-    | Spending -> (take 0, take 2, take 3)
+    match (s.a_purpose, has_datum_arm) with
+    | Spending, true -> (take 0, take 2, take 3)
+    | Spending, false -> (take 0, take 1, take 2)
     | _ -> (take 0, take 1, take 2)
   in
   let kvs = ref [] and binds = ref [] in
@@ -1966,10 +2687,14 @@ let elab_arm (c : checked) (s : arm_spec) :
       if subject_wanted then bind own_n IR.TOpaqueData (IR.EScriptSubject sp);
       push (scalar_arg own_n IR.TOpaqueData sp));
   let args =
-    match s.a_purpose with
-    | Spending -> (
+    match (s.a_purpose, has_datum_arm) with
+    | Spending, true -> (
         match !kvs with
         | [ d; r; own ] -> [ KTx; d; r; own ]
+        | _ -> assert false)
+    | Spending, false -> (
+        match !kvs with
+        | [ r; own ] -> [ KTx; r; own ]
         | _ -> assert false)
     | _ -> (
         match !kvs with
@@ -1977,8 +2702,9 @@ let elab_arm (c : checked) (s : arm_spec) :
         | _ -> assert false)
   in
   let names =
-    match s.a_purpose with
-    | Spending -> [ tx_p; take 1; r_p; own_p ]
+    match (s.a_purpose, has_datum_arm) with
+    | Spending, true -> [ tx_p; take 1; r_p; own_p ]
+    | Spending, false -> [ tx_p; r_p; own_p ]
     | _ -> [ tx_p; r_p; own_p ]
   in
   let bound = List.map2 (fun p a -> (p, a)) names args in

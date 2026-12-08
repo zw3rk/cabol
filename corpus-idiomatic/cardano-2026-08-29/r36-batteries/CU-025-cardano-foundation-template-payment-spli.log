@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-025-cardano-foundation-template-payment-spli.log
 unit: CU-025-cardano-foundation-template-payment-spli  corpus-row: CC-0025
 oracle: {"blob_sha": "4f624d46df98f62f8a92479c20fc574fdb840769", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend split_payment (payment-splitter.ak); closed payee set (38-41) plus equal fee-corrected nets (43-94) inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-025-cardano-foundation-template-payment-spli.prefail.karda", "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 800 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 738 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 1260 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1148 backend warnings [BE-UPLC-STRUCT-W]
 row SRC/test-should-split-equally  expect=accept artifact=accept
   why: the source's own test vector: the fee payer p1 holds 41961442, fee 846025, every payee nets 3000000; payment-splitter.ak:47-94
   arg-sha: 4ca4e5e8a54ab2f59997c71432fd650b990cbbbc7639e9745a46128dba97f077
@@ -91,30 +91,30 @@ row SRC/reject-minting-purpose  expect=reject artifact=reject
   arg-sha: 64298d8e65419bddb198de207593cc838b604f3124955e30fdbf0d3993d8c79b
   default=reject o1=reject OK
   encode: Datum {owner} Constr 0 [owner key], payment-splitter.ak:15-17; Redeemer {message} Constr 0 [message bytes], payment-splitter.ak:19-21; def: pub type Datum { owner: VerificationKeyHash } (payment-splitter.ak:15-17)
-row SRC/accept-datum-less-spend  expect=accept artifact=reject
+row SRC/accept-datum-less-spend  expect=accept artifact=accept
   why: a datum-less spend: the handler takes Option<Datum> and never reads it, so None accepts; payment-splitter.ak:24-29
   arg-sha: bdb8a2566bcd3341dc2b08154410f1332a9886b4d22b8ffeb7ded349a91e7023
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum {owner} Constr 0 [owner key], payment-splitter.ak:15-17; Redeemer {message} Constr 0 [message bytes], payment-splitter.ak:19-21; def: pub type Datum { owner: VerificationKeyHash } (payment-splitter.ak:15-17)
-row DIFF/accept-with-treasury-donation  expect=accept artifact=reject
+row DIFF/accept-with-treasury-donation  expect=accept artifact=accept
   why: a valid transaction donating 100000 to the treasury: the fee field excludes the donation, so the payees' nets are equal and the source accepts; payment-splitter.ak:33-33; payment-splitter.ak:77-84
   arg-sha: 6e0ea4658e88da72b23dc6484470974aeb32fe6c8fb1afd1b281b7b8d99f134b
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum {owner} Constr 0 [owner key], payment-splitter.ak:15-17; Redeemer {message} Constr 0 [message bytes], payment-splitter.ak:19-21; def: pub type Datum { owner: VerificationKeyHash } (payment-splitter.ak:15-17)
-row DIFF/reject-treasury-donation-shifts-fee-payer  expect=reject artifact=accept
+row DIFF/reject-treasury-donation-shifts-fee-payer  expect=reject artifact=reject
   why: the donation is paid from the fee payer's pocket: its net falls 100000 below the share, the source rejects; payment-splitter.ak:77-84
   arg-sha: 9a1618a243bbea8018627336abe7ced33aacc9f3e6bc86794216e7b76a3e73fe
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: Datum {owner} Constr 0 [owner key], payment-splitter.ak:15-17; Redeemer {message} Constr 0 [message bytes], payment-splitter.ak:19-21; def: pub type Datum { owner: VerificationKeyHash } (payment-splitter.ak:15-17)
-row DIFF/reject-fee-field-off-balance  expect=reject artifact=accept
+row DIFF/reject-fee-field-off-balance  expect=reject artifact=reject
   why: the source's test vector with the fee field raised to 900000 so the transaction no longer balances (not ledger-valid): p1's net becomes 3053975 and the source rejects; the artifact reads the fee as the balance residual 846025; payment-splitter.ak:33-33; payment-splitter.ak:77-84
   arg-sha: 123de464554a0f8f45a238d9f342a3f021c981848ce2a6a14d8598a2262ea295
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: Datum {owner} Constr 0 [owner key], payment-splitter.ak:15-17; Redeemer {message} Constr 0 [message bytes], payment-splitter.ak:19-21; def: pub type Datum { owner: VerificationKeyHash } (payment-splitter.ak:15-17)
-row DIFF/accept-with-stake-registration-deposit  expect=accept artifact=reject
+row DIFF/accept-with-stake-registration-deposit  expect=accept artifact=accept
   why: a valid transaction registering a stake key with a 2000000 deposit: the fee field excludes the deposit, the nets are equal and the source accepts; payment-splitter.ak:33-33; payment-splitter.ak:77-84
   arg-sha: 44fcb3847c23c4328a61720c2dd2470eeff9713e057b877d97f336f44c4a87a7
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum {owner} Constr 0 [owner key], payment-splitter.ak:15-17; Redeemer {message} Constr 0 [message bytes], payment-splitter.ak:19-21; def: pub type Datum { owner: VerificationKeyHash } (payment-splitter.ak:15-17)
 rows_tested=22 accepts_matched=11 rejects_matched=11
 

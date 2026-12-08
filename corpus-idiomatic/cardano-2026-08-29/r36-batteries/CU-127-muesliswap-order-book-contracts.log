@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-127-muesliswap-order-book-contracts.log
 unit: CU-127-muesliswap-order-book-contracts  corpus-row: CC-0127
-oracle: {"blob_sha": "65167e2bc03af6337d05ff6e61fd7840b9fc7441", "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9", "note": "spend CancelOrder/FullMatch; datum is nested OrderDatum{odOrder::Order} (OrderValidator.hs:72-76); flat datum source-rejects (OrderValidator.hs:76,160-165); PRE-GAP form battery", "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs", "repo": "MuesliSwapTeam/muesliswap-cardano-contracts", "sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748", "source_lines": {"OrderValidator.hs": 182}}
+oracle: {"blob_sha": "65167e2bc03af6337d05ff6e61fd7840b9fc7441", "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9", "note": "spend CancelOrder/FullMatch; datum is nested OrderDatum{odOrder::Order} (OrderValidator.hs:72-76); flat datum source-rejects (OrderValidator.hs:76,160-165); Wave 3d-3 form battery", "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs", "repo": "MuesliSwapTeam/muesliswap-cardano-contracts", "sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748", "source_lines": {"OrderValidator.hs": 182}}
 claim: PARTIAL
 compile default exit=0
-  diag: 18 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 473 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 33 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 799 backend warnings [BE-UPLC-STRUCT-W]
 row nested-cancel-creator-signs  expect=accept artifact=accept
   why: CancelOrder with creator signature: txSignedBy info (oCreator order) (OrderValidator.hs:88,148-149)
   arg-sha: 9871be3a9b27d590c42eabe065db53a70a0b656bee450f949c8de629c983b2b5
@@ -82,20 +82,15 @@ row nested-creator-int  expect=reject artifact=reject
   arg-sha: 9af42bead3bfc549d26224bcfd1704f7707fa0a77332cad3f0b5fd9a7a24e6e1
   default=reject o1=reject OK
   encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; Int creator (OrderValidator.hs:48-53); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
-row nested-amount-bytes-unread  expect=reject artifact=accept
-  why: amount Integer decode fails on bytes (strict record, OrderValidator.hs:52); kind-forced artifact rejects
+row nested-amount-bytes-unread  expect=reject artifact=reject
+  why: amount Integer decode fails on bytes (strict record, OrderValidator.hs:52); kind-forced artifact rejects; Wave 3d-3: the artifact reads every Order field (strict record decode, OrderValidator.hs:48-64) and rejects too
   arg-sha: 69a17810e3f1350498749308ba9b0d0b42156bbd72199fcb0c0f244f136b93d2
-  default=accept o1=accept OK
-  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; bytes amount (OrderValidator.hs:48-53); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
-row nested-fullmatch-proper  expect=accept artifact=reject
-  why: FullMatch proper: correctFull + twoParties accept V1-reasoned (OrderValidator.hs:89-91,141-156; own input inline datum read as Just, OrderValidator.hs:124-129); artifact states only the CancelOrder leg (KRD-15(5),(6)) — disclosed liveness loss
-  arg-sha: eee1b72feace94ed7387d5b9a57b86c80b95aa549e53397b6746ea2014f3b020
   default=reject o1=reject OK
-  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; FullMatch proper (OrderValidator.hs:89-91,141-156); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
-row nested-cancel-currency-int-unread  expect=reject artifact=accept
-  why: buyCurrency CurrencySymbol decode unBData fails on Int (OrderValidator.hs:50); kind-forced artifact rejects
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; bytes amount (OrderValidator.hs:48-53); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row nested-cancel-currency-int-unread  expect=reject artifact=reject
+  why: buyCurrency CurrencySymbol decode unBData fails on Int (OrderValidator.hs:50); kind-forced artifact rejects; Wave 3d-3: the artifact reads every Order field (strict record decode, OrderValidator.hs:48-64) and rejects too
   arg-sha: 8de3f823272005ec8cda3aee6948d4e1ab9d4ed1aec552dd4ac76eae797882b7
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; Int buyCurrency (OrderValidator.hs:48-53); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
 row nested-cancel-creator-27B  expect=reject artifact=reject
   why: 27-byte creator never equals a 28-byte signatory (OrderValidator.hs:149); both sides reject
@@ -112,6 +107,292 @@ row flat-cancel-other-signs  expect=reject artifact=reject
   arg-sha: 4b905a95a2cc563140aca6639404421cf417102ef486c000dedbec8b0e28efb0
   default=reject o1=reject OK
   encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
-rows_tested=21 accepts_matched=7 rejects_matched=14
+row fm-cancel-creator-signs  expect=accept artifact=accept
+  why: txSignedBy creator (OrderValidator.hs:87-88,148-149)
+  arg-sha: bc253a0322815d70085227655f75700c7becf3ff50257a9dde092b330f46009a
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-among-other-signers  expect=accept artifact=accept
+  why: txSignedBy is list membership (OrderValidator.hs:149)
+  arg-sha: 88b3685c64600bc8f6eae136cc8387bfe925800b3142f72fee0321bdec653fab
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-signs-ada-priced-order  expect=accept artifact=accept
+  why: cancel reads only the creator (OrderValidator.hs:148-149)
+  arg-sha: 55f250de2ad3429c37a57f075e35a208bcd05d65811fcb605a4c1b98578d2879
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-signs-zero-amount-order  expect=accept artifact=accept
+  why: amount is not read by cancel (OrderValidator.hs:52,148-149)
+  arg-sha: acd17d9c93b41fcce9064d85bb9607c07489322dcdde505f12fa655310b23439
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-signs-no-own-input-in-the-tx  expect=accept artifact=accept
+  why: cancel does not look at inputs (OrderValidator.hs:87-88)
+  arg-sha: 8a7814c24be0a26d35cba2373533ec72a72422a146fb6ed9e6fb2d5afcc73f92
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-signs-short-creator-bytes  expect=accept artifact=accept
+  why: PubKeyHash is plain bytes, no width (OrderValidator.hs:49)
+  arg-sha: 4d26069d9d05e4c61bb350c67da83e1e1543a43e34dee47d9fed593c2532d17f
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-other-party-signs  expect=reject artifact=reject
+  why: signature must be the creator's (OrderValidator.hs:88,149)
+  arg-sha: 064bf484d46bd5ba3d6b20faf9500e1d65306ba0cd629d889d0cfe054544f17b
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-unsigned  expect=reject artifact=reject
+  why: no signatory (OrderValidator.hs:88,149)
+  arg-sha: 548e90336f0aa76678beccec212b0139239e79c34df15f429011665b8a901821
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-buyer-and-seller-sign-not-creator  expect=reject artifact=reject
+  why: creator must be among signers (OrderValidator.hs:149)
+  arg-sha: 39f7a8c68836ee046e6f35f7294c26f421b44bdcb9d3965299bd25e3c1547824
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-is-a-prefix-of-the-signer  expect=reject artifact=reject
+  why: bytes equality, not prefix (OrderValidator.hs:149)
+  arg-sha: 9b388403346e52d12a84a55aefee271e69bc284f9e4bcc296c9c07ab42fd3709
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-order-too-short-3-fields-creator-signs  expect=reject artifact=reject
+  why: four fields needed (OrderValidator.hs:48-53)
+  arg-sha: 16ad466cf8bce2527eed89796e73820498c7624d2089a9066e31177fd26fdd30
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-creator-is-an-integer  expect=reject artifact=reject
+  why: strict PubKeyHash field decodes bytes (OrderValidator.hs:49,64)
+  arg-sha: 2a495abc9da798f614ef63f76f94eca39381bc0feaf1be70909cf21ded74dba7
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-buyamount-is-bytes-creator-signs  expect=reject artifact=reject
+  why: strict Integer field decodes an integer (OrderValidator.hs:52,64)
+  arg-sha: d840a252954e02ccbe1c0d73338dfe5be88736a215eba634cedaf9416191528b
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-cancel-buycurrency-is-an-integer-creator-signs  expect=reject artifact=reject
+  why: strict CurrencySymbol field decodes bytes (OrderValidator.hs:50,64)
+  arg-sha: c8cb2f531852b6b9ec9347449b77bd96151fb8319ff54ef1a9894fa17d37646b
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-redeemer-constr-2-creator-signs  expect=reject artifact=reject
+  why: only constructors 0 and 1 (OrderValidator.hs:67-70)
+  arg-sha: 3a101653830ff195752686104ca296e2cd92f9fdf0a313f68100dd96de931dab
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-redeemer-integer-creator-signs  expect=reject artifact=reject
+  why: redeemer must be a Constr (OrderValidator.hs:67-70)
+  arg-sha: 09faccc5a33abae2655d605019daafc788427a2647cf9b8b8bd9dfe820e3ebff
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-canonical-pair  expect=accept artifact=accept
+  why: every leg holds (OrderValidator.hs:89-91,141-156)
+  arg-sha: 76e69a2c6843bbd54a83eab1e281b7bd3a234d82215d8fa3a6d5e636e47bcc62
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-no-signature-needed  expect=accept artifact=accept
+  why: FullMatch checks no signature (OrderValidator.hs:89-91)
+  arg-sha: 1638ae60bf3035d35f2f854a42b04ab5b77aa8146072380be0080a22f794d91b
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-counterparty-input-listed-first  expect=accept artifact=accept
+  why: input order is irrelevant (OrderValidator.hs:131-136,153)
+  arg-sha: 5182bac376ee71d1d5e30b60ed4818c671ea5eebff27ed840dc7734c0e54ffda
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-paid-more-than-ordered  expect=accept artifact=accept
+  why: geq, not equality (OrderValidator.hs:139,143-144)
+  arg-sha: e0947fb55c0017a8899f23c6b6d6be36dc1dbe5629f020b7708a768ed07afb53
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-payout-split-over-two-outputs  expect=accept artifact=accept
+  why: getsValue sums every creator output (OrderValidator.hs:113-118,143-144)
+  arg-sha: b21e9c65f122e1d640a061c4283a4c757797f9669d96fe3061f38f9e8d6eb0f9
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-output-with-a-staking-part  expect=accept artifact=accept
+  why: toPubKeyHash ignores the staking credential (OrderValidator.hs:117)
+  arg-sha: 7998a4df6ad677384d49bae6859e2d62fd0fd1220ce92462efe51287fa278126
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-extra-output-to-another-key  expect=accept artifact=accept
+  why: other key outputs are skipped (OrderValidator.hs:113-118)
+  arg-sha: e2c888877ccb3c171a7acb14b0d22a97bc5454cbf4c2eefaadbed9dca5d4a8e9
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-exact-floors-counterparty-lovelace-1-5-ada  expect=accept artifact=accept
+  why: inputs cover exactly ordered + own + 1.5 ADA (OrderValidator.hs:145-146)
+  arg-sha: 2b84fbe4d3be4305d1757f9e658a6f22b28c44b2b4bb99001de7664966720991
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-third-input-at-another-script-address  expect=accept artifact=accept
+  why: only the own script address counts (OrderValidator.hs:129)
+  arg-sha: 5e5b1cfe07b7aedabac98ec061a9104f95c9dd222db86b5e60405de19130d106
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-third-input-at-the-order-address-without-datum  expect=accept artifact=accept
+  why: no datum hash: not an own-script input (OrderValidator.hs:127-128)
+  arg-sha: 06075932625b206703058f760f2c8d650d9e1165760b5e6ce2e74f0970091bad
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-third-input-at-the-order-credential-with-another-staking-part  expect=accept artifact=accept
+  why: whole address equality (OrderValidator.hs:129)
+  arg-sha: 47a113a0e8cb12fbef455419dbfeb368aad506a64bcd6f6b33f5d9323b2b7412
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-third-input-at-a-key-address  expect=accept artifact=accept
+  why: only the own script address counts (OrderValidator.hs:129)
+  arg-sha: c7a735ef2ce8031bbdc33fd4889643719c2fe585fa0ea711d010ee49cfa03030
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-zero-amount-order-creator-gets-the-floor  expect=accept artifact=accept
+  why: singleton 0 is covered by anything (OrderValidator.hs:101-102,139)
+  arg-sha: 8345a892849005f8567a570dab63d48c5459c525b8d8f8a02d8167179126c158
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-ada-priced-order  expect=accept artifact=accept
+  why: ADA ordered value sums with the floor (OrderValidator.hs:101-102,144)
+  arg-sha: d810518c57c6f38c85e4a7524fe2c2b4409ad10347d8a969f097f60a62b5862c
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-own-input-without-datum-other-asset-covered-by-counterparties  expect=accept artifact=accept
+  why: uncounted own input: its assets are covered by the two counted inputs (OrderValidator.hs:127-128,145-146)
+  arg-sha: 41a4a9220cac593ae9c4cf448112f41a3e65f54555d11130e06fc5184b0f5da6
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-short-by-one-token  expect=reject artifact=reject
+  why: creator must get the ordered amount (OrderValidator.hs:143-144)
+  arg-sha: b5bc1ea7f4d94bb0effae4cb1fc2802681f720c521c0fca9ca2dab33a8037466
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-short-by-one-lovelace  expect=reject artifact=reject
+  why: plus 1500000 lovelace (OrderValidator.hs:144)
+  arg-sha: afd27c1bfc9168930ac892d2128bb826f4a4a509c3db500e72c8ca89e00d8952
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-gets-no-token  expect=reject artifact=reject
+  why: token leg (OrderValidator.hs:143-144)
+  arg-sha: 71c885b6a6147ba5f618e17f070605c5f3ae683e3fbd2be1262b80d0a0ed136c
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-gets-only-the-token  expect=reject artifact=reject
+  why: lovelace floor leg (OrderValidator.hs:144)
+  arg-sha: 3eda5d5004a9ba151ee54b862822bf3a131e718dc06e11ad9f00dde5214b8851
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-no-output-to-the-creator  expect=reject artifact=reject
+  why: empty sum (OrderValidator.hs:113-118,143)
+  arg-sha: 20c360b6d9beba88d8962a7fdeb7680717ec3db65ae5943c656a6a88e48aafd0
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-a-different-asset-instead-of-the-ordered-one  expect=reject artifact=reject
+  why: policy must match (OrderValidator.hs:102)
+  arg-sha: 7bbf6b3dfdc0f4ed710d9dd63aa08a5e1d44ea47eabe11d0d0a9820e49fb631f
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-same-policy-different-token-name  expect=reject artifact=reject
+  why: token name must match (OrderValidator.hs:102)
+  arg-sha: 7a39da2de2388fb6e3bbb8393c1a1a6a9e87712eede783fccaf77db2ed28764c
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-payout-to-another-key-only  expect=reject artifact=reject
+  why: creator key (OrderValidator.hs:117)
+  arg-sha: 33a5f42d9a726fa43a0b7873c28910e9fc519e586a728761bc093538b20db692
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-valid-payout-plus-a-script-address-output  expect=reject artifact=reject
+  why: traceError on any non-key output (OrderValidator.hs:108-118)
+  arg-sha: 8484d846bf1f5b38ec48f8f3deb2124776000a8525b3862a78e20e43d5de6875
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-script-output-at-the-order-address  expect=reject artifact=reject
+  why: script output errors the whole sum (OrderValidator.hs:111,117)
+  arg-sha: ff62204cb61bf9eb1db08a2865f2150210d1d0d2552cbe1b3eca7ba91e058185
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-creator-hash-used-as-a-script-credential  expect=reject artifact=reject
+  why: script credential is not a pubkey hash (OrderValidator.hs:109-111)
+  arg-sha: e2f0d2b1b3dcf5f7bdab371b42362bb4fbec8db7e0713a6e9c0b05ab9603790b
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-only-the-own-order-input  expect=reject artifact=reject
+  why: exactly two parties (OrderValidator.hs:151-156)
+  arg-sha: e7a01040bfda67cb7860fcd12e8ae2b7acff2304f7ea8b6e8fbe9c16494c49ab
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-three-own-script-inputs  expect=reject artifact=reject
+  why: [_,_] only (OrderValidator.hs:155-156)
+  arg-sha: 9512717ec1576722c95668078da30bd71e33f65b512851f2d5d1c46bb85a8c04
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-counterparty-holds-99-tokens  expect=reject artifact=reject
+  why: inputs must carry the ordered amount (OrderValidator.hs:145-146)
+  arg-sha: 118f646514e807525227dfc30f0ced7949ad6bc180036e8e6a9bd24140408b69
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-counterparty-holds-no-tokens  expect=reject artifact=reject
+  why: inputs must carry the ordered amount (OrderValidator.hs:145-146)
+  arg-sha: ce7020486c28601fad5855cc10636570b12d7086db375a30b63fda9f838db1fc
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-lovelace-short-by-one-in-the-inputs  expect=reject artifact=reject
+  why: inputs cover ordered + own + 1.5 ADA (OrderValidator.hs:145-146)
+  arg-sha: 0fc9385efa1fada4c70e51f284a20885a24738c84bdcfba71c841f05c587d505
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-own-offer-covered-by-the-own-input-alone-one-output  expect=accept artifact=accept
+  why: own offer 10 OFFER is covered by the own input itself (OrderValidator.hs:145-146)
+  arg-sha: 36b891d6c01611aff47233e0fb10e3f879deaf06415849810af060cfec789d09
+  default=accept o1=accept OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-own-input-missing-from-the-tx  expect=reject artifact=reject
+  why: findOwnInput is Nothing: pattern failure (OrderValidator.hs:105-106,121-122)
+  arg-sha: fc906d05a7b7e805b31828095c62fe140f5da9d04cd1d9720dc6726b3353c889
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-spent-ref-index-differs-from-the-own-input  expect=reject artifact=reject
+  why: findOwnInput matches the whole out-ref (OrderValidator.hs:105,121)
+  arg-sha: 42a9759845d0ee709ba3d0436c447de1ba09de49a3e68ad533685b5a074e042b
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-own-input-without-datum-other-asset-not-covered  expect=reject artifact=reject
+  why: own offer 10 OFFER is not covered by the counted inputs (OrderValidator.hs:127-128,145-146)
+  arg-sha: 5258638c85ec58e8220197e3d41da6e6af9584e573232b35de3a301e4bc445d7
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-payout-to-the-old-creator-while-the-datum-names-another-creator  expect=reject artifact=reject
+  why: payout goes to oCreator of the datum (OrderValidator.hs:143)
+  arg-sha: 53202a185da7694a9968da3b18531d5b9650b10ff9e4faadeeb29ca980d87fc0
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-ada-priced-creator-short-by-one-lovelace  expect=reject artifact=reject
+  why: ADA amount and floor are one lovelace entry (OrderValidator.hs:101-102,144)
+  arg-sha: b56f90bc3199ad93bbcaef4c3000d9f1e2014748a5ea42a64d3f0ca50f895fd4
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-ada-priced-inputs-short-by-one-lovelace  expect=reject artifact=reject
+  why: inputs cover amount + own + floor in lovelace (OrderValidator.hs:145-146)
+  arg-sha: edeaeda88fab04e28bc145dd88271ced6156d12e2c1aa1ac9a5152b84d55b576
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-ada-priced-creator-gets-the-amount-without-the-floor  expect=reject artifact=reject
+  why: floor on top of the ordered lovelace (OrderValidator.hs:144)
+  arg-sha: 2c5a2d8bba0272b606aa0c1fa23461fcf1f56263928f57f59b26638bdd6959ff
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-buyamount-is-bytes  expect=reject artifact=reject
+  why: strict Integer field (OrderValidator.hs:52,64)
+  arg-sha: eea3db8aa2ae2237a93ee506a9f3133671a2c8f3bd9c80bbf14e181176138346
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+row fm-match-redeemer-constr-2  expect=reject artifact=reject
+  why: only constructors 0 and 1 (OrderValidator.hs:67-70)
+  arg-sha: 938f6d4b634035b4cd423265ae882df08699696cf1b3f0748e790364ffeba399
+  default=reject o1=reject OK
+  encode: OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; CancelOrder tag 0 (OrderValidator.hs:67-70); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)
+rows_tested=77 accepts_matched=28 rejects_matched=49
 
 RESULT: CLAIM-VERIFIED

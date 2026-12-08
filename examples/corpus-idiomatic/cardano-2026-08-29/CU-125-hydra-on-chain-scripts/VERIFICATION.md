@@ -45,10 +45,10 @@ Round-2 binaries, used for every command in the round-2 section:
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (prebuilt karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-125-hydra-on-chain-scripts`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-125-hydra-on-chain-scripts.json: 53 rows, every artifact verdict equals the pluc verdict at default and -O1 (41 MATCH + 12 disclosed fail-closed DIFFs, the Recover accept rows), claim PARTIAL.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, wire cite deposit.ak:19-23, cites, counts) via the unit verifier: PASS.
 
 ## cardalog
 
