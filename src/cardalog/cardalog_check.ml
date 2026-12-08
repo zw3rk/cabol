@@ -47,6 +47,8 @@ type entry = {
   e_own_ref : string option;
   e_raw_datum : string option;
   e_subject : (string * IR.ty) option;
+  e_cid : int;
+  e_clause : A.clause;
 }
 
 type analysis = {
@@ -55,6 +57,7 @@ type analysis = {
   schema : (string * ctor) list;
   preds : pred list;
   entry : entry;
+  entries : entry list;
   script_params : (string * IR.ty) list;
   clause_vars : (int, (string, rty) Hashtbl.t) Hashtbl.t;
   warnings : D.t list;
@@ -161,7 +164,7 @@ let const_functors =
 (* Builtin vocabulary (use_module(cardano_plutus_v3)).                  *)
 (* ------------------------------------------------------------------ *)
 
-type barg =
+type barg = Cardalog_vocab.barg =
   | B_tx
   | B_in
   | B_out of IR.ty
@@ -170,43 +173,13 @@ type barg =
   | B_raw
   | B_pattern
 
-type builtin = { b_args : barg list; b_semidet : bool; b_generator : bool }
+type builtin = Cardalog_vocab.builtin = {
+  b_args : barg list;
+  b_semidet : bool;
+  b_generator : bool;
+}
 
-let bi ?(semidet = false) ?(generator = false) args =
-  Some { b_args = args; b_semidet = semidet; b_generator = generator }
-
-let builtin name arity =
-  match (name, arity) with
-  | "tx_signed_by", 2 -> bi ~semidet:true [ B_tx; B_in ]
-  | ( ( "validity_ends_before" | "validity_ends_at_or_before"
-      | "validity_starts_at_or_after" | "validity_starts_after" ),
-      2 ) ->
-      bi ~semidet:true [ B_tx; B_in ]
-  | "out_lovelace", 2 -> bi [ B_in; B_either IR.TInt ]
-  | "out_asset", 4 -> bi [ B_in; B_in; B_in; B_either IR.TInt ]
-  | "out_pkh", 2 -> bi [ B_in; B_either IR.THash28 ]
-  | "out_script_hash", 2 -> bi [ B_in; B_either IR.THash28 ]
-  | "out_inline_datum", 2 -> bi [ B_in; B_out IR.TOpaqueData ]
-  | "out_address", 2 -> bi [ B_in; B_out IR.TOpaqueData ]
-  | "out_has_inline_datum", 1 -> bi ~semidet:true [ B_in ]
-  | "own_script_hash", 3 -> bi [ B_tx; B_ownref; B_either IR.THash28 ]
-  | "decode_data", 2 -> bi [ B_raw; B_pattern ]
-  | "tx_output", 3 ->
-      bi ~generator:true [ B_tx; B_either IR.TInt; B_either IR.TOpaqueData ]
-  | "tx_signer", 3 ->
-      bi ~generator:true [ B_tx; B_either IR.TInt; B_either IR.TBytes ]
-  | "tx_withdrawal", 4 ->
-      bi ~generator:true
-        [ B_tx; B_either IR.TInt; B_either IR.TOpaqueData; B_either IR.TInt ]
-  | "tx_input", 4 ->
-      bi ~generator:true
-        [ B_tx; B_either IR.TInt; B_either IR.THash32; B_either IR.TInt ]
-  | "tx_mint", 5 ->
-      bi ~generator:true
-        [ B_tx; B_either IR.TInt; B_either IR.THash28; B_either IR.TAssetName;
-          B_either IR.TInt ]
-  | "sha2_256", 2 -> bi [ B_in; B_either IR.TBytes ]
-  | _ -> None
+let builtin = Cardalog_vocab.builtin
 
 
 (* ------------------------------------------------------------------ *)
@@ -238,6 +211,36 @@ let type_of_name d name =
   | Some t -> Some t
   | None -> List.assoc_opt name d.types
 
+(* Wave 3c-2: compositional field schemas over user Data.
+   [option(T)] is Some Constr 0 [T] / None Constr 1 [] (matching the
+   just/nothing wire shape); [list(T)] is a Plutus list of [T];
+   [map(K,V)] is a Plutus map. Nesting is allowed. *)
+let rec field_ty d (f : A.term) : IR.ty option =
+  match f.A.t with
+  | A.Atom tn -> (
+      match type_of_name d tn with
+      | Some t -> Some t
+      | None ->
+          err "CLOG-E2011" f.A.tloc
+            (Printf.sprintf "unknown field type `%s` (declare it with :- data first)" tn);
+          None)
+  | A.Cmp ("option", [ e ]) -> (
+      match field_ty d e with
+      | Some t -> Some (IR.TOption { some_tag = 0; none_tag = 1; elem = t })
+      | None -> None)
+  | A.Cmp ("list", [ e ]) -> (
+      match field_ty d e with
+      | Some t -> Some (IR.TList t)
+      | None -> None)
+  | A.Cmp ("map", [ k; v ]) -> (
+      match (field_ty d k, field_ty d v) with
+      | Some kk, Some vv -> Some (IR.TMap { key = kk; value = vv })
+      | _ -> None)
+  | _ ->
+      err "CLOG-E2011" f.A.tloc
+        "a field type is a plain type name or option(T) / list(T) / map(K, V)";
+      None
+
 (* [:- data type/N = [ctor(T1, ..) -> constr(K), ...].] *)
 let process_data d (dir : A.directive) =
   let loc = dir.A.dloc in
@@ -261,24 +264,7 @@ let process_data d (dir : A.directive) =
                   fail "malformed constructor; expected `ctor(type, ...) -> constr(K)`";
                   None
               | Some name ->
-                  let tys =
-                    List.map
-                      (fun (f : A.term) ->
-                        match f.A.t with
-                        | A.Atom tn -> (
-                            match type_of_name d tn with
-                            | Some t -> Some t
-                            | None ->
-                                err "CLOG-E2011" f.A.tloc
-                                  (Printf.sprintf
-                                     "unknown field type `%s` (declare it with :- data first)"
-                                     tn);
-                                None)
-                        | _ ->
-                            err "CLOG-E2011" f.A.tloc
-                              "a field type is a plain type name";
-                            None)
-                      fields
+                  let tys = List.map (field_ty d) fields
                   in
                   if List.exists (( = ) None) tys then None
                   else Some (name, Z.to_int k, List.map Option.get tys))
@@ -363,13 +349,13 @@ let process_directive d (dir : A.directive) =
         (Printf.sprintf "unknown module `%s`; only cardano_plutus_v3 is available"
            (match m.A.t with A.Atom a | A.Cmp (a, _) -> a | _ -> "?"))
   | "data", _ -> process_data d dir
-  | "param", [ { A.t = A.Atom n; _ }; { A.t = A.Atom tn; _ } ] -> (
-      match type_of_name d tn with
-      | Some t ->
+  | "param", [ { A.t = A.Atom n; _ }; t ] -> (
+      match field_ty d t with
+      | Some ty ->
           if List.mem_assoc n d.params then
             err "CLOG-E2012" loc (Printf.sprintf "parameter `%s` is declared twice" n)
-          else d.params <- d.params @ [ (n, t) ]
-      | None -> err "CLOG-E2011" loc (Printf.sprintf "unknown parameter type `%s`" tn))
+          else d.params <- d.params @ [ (n, ty) ]
+      | None -> ())
   | "mode", [ spec; { A.t = A.Atom det; _ } ] -> (
       match spec.A.t with
       | A.Cmp (p, args) ->
@@ -774,10 +760,11 @@ let tarjan nodes edges =
 (* Entry clause.                                                        *)
 (* ------------------------------------------------------------------ *)
 
-let entry_info cx (p : pred) (c : A.clause) =
+let entry_info cx cid (p : pred) (c : A.clause) =
   let loc = c.A.cloc in
   let none = { e_pred = p; e_purpose = SC.Spending; e_tx = None; e_redeemer = None;
-               e_own_ref = None; e_raw_datum = None; e_subject = None } in
+               e_own_ref = None; e_raw_datum = None; e_subject = None;
+               e_cid = cid; e_clause = c } in
   match c.A.head.A.t with
   | A.Cmp (_, [ { A.t = A.Cmp ("script_context", [ tx; red; info ]); _ } ]) -> (
       let var_of what (t : A.term) =
@@ -975,7 +962,7 @@ let analyze (program : A.program) =
     sccs;
   let clause_vars = Hashtbl.create 16 in
   let warnings = ref [] in
-  let entry = ref None in
+  let entries = ref [] in
   (match entry_key with
   | Some ek when not !cyclic ->
       (* Reachability + callers-first topological order (DAG). *)
@@ -988,13 +975,8 @@ let analyze (program : A.program) =
       in
       dfs ek;
       let topo = !post in
-      let entry_pred = Hashtbl.find g.preds ek in
-      (match entry_pred.p_clauses with
-      | [ _ ] -> ()
-      | _ :: (_, c2) :: _ ->
-          err "CLOG-E2007" c2.A.cloc
-            "the entry predicate has exactly one clause (one purpose, one validator)"
-      | [] -> ());
+      let _entry_pred = Hashtbl.find g.preds ek in
+      (* Wave 3c-2: the entry may have several clauses, one per purpose. *)
       List.iter
         (fun k ->
           let p = Hashtbl.find g.preds k in
@@ -1013,8 +995,8 @@ let analyze (program : A.program) =
               Hashtbl.replace clause_vars id cx.vars;
               let bound0, einfo =
                 if is_entry then (
-                  let ei = entry_info cx p c in
-                  entry := Some ei;
+                  let ei = entry_info cx id p c in
+                  entries := ei :: !entries;
                   let b = ref SS.empty in
                   List.iter
                     (Option.iter (fun v -> b := SS.add v !b))
@@ -1145,16 +1127,37 @@ let analyze (program : A.program) =
               err "CLOG-E3108" loc
                 (Printf.sprintf "%s/%d has an output argument, so it is det, not semidet" n a)))
     d.modes;
-  match (List.rev !errors, !entry) with
-  | [], Some e ->
+  let ordered = List.rev !entries in
+  (* Wave 3c-2: entry clauses must name distinct purposes. *)
+  let _ =
+    let seen = Hashtbl.create 6 in
+    List.iter
+      (fun (e : entry) ->
+        let tag =
+          match e.e_purpose with
+          | SC.Spending -> 1
+          | SC.Minting -> 2
+          | SC.Rewarding -> 3
+          | SC.Certifying -> 4
+          | SC.Voting -> 5
+          | SC.Proposing -> 6
+        in
+        if Hashtbl.mem seen tag then
+          err "CLOG-E2007" (snd (List.hd e.e_pred.p_clauses)).A.cloc
+            "the entry has two clauses for the same purpose; write one clause per purpose"
+        else Hashtbl.add seen tag ())
+      ordered
+  in
+  match (List.rev !errors, ordered) with
+  | [], (e :: _ as full) ->
       Ok
         { program;
           module_name = Option.value d.module_name ~default:"";
           schema = List.rev d.schema;
           preds = List.map (fun k -> Hashtbl.find g.preds k) keys;
-          entry = e; script_params = d.params; clause_vars;
+          entry = e; entries = full; script_params = d.params; clause_vars;
           warnings = List.rev !warnings }
-  | [], None ->
+  | [], [] ->
       Error
         [ D.error ~code:"CLOG-E2006" ~message:"no entry predicate: export `name/1` from :- module"
             ~primary:first_loc ~origin:D.Typing ~language_id:"cardalog" () ]

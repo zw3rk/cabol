@@ -63,6 +63,8 @@ type entry = {
   e_own_ref : string option;
   e_raw_datum : string option;
   e_subject : (string * IR.ty) option;  (** Purpose payload variable. *)
+  e_cid : int;
+  e_clause : Cardalog_ast.clause;
 }
 
 type analysis = {
@@ -71,6 +73,7 @@ type analysis = {
   schema : (string * ctor) list;
   preds : pred list;
   entry : entry;
+  entries : entry list;
   script_params : (string * IR.ty) list;
   clause_vars : (int, (string, rty) Hashtbl.t) Hashtbl.t;
   warnings : Cabol_backend.Diagnostic.t list;
@@ -94,8 +97,10 @@ val analyze :
   Cardalog_ast.program ->
   (analysis, Cabol_backend.Diagnostic.t list) result
 
-(** Ledger vocabulary signatures ([:- use_module(cardano_plutus_v3).]). *)
-type barg =
+(** Ledger vocabulary signatures ([:- use_module(cardano_plutus_v3).]).
+    The table lives in {!Cardalog_vocab}; these aliases keep the checker
+    interface stable. *)
+type barg = Cardalog_vocab.barg =
   | B_tx  (** The [Tx] handle (bound). *)
   | B_in  (** A bound input. *)
   | B_out of IR.ty  (** Produced; an already-bound value becomes a test. *)
@@ -104,7 +109,7 @@ type barg =
   | B_raw
   | B_pattern  (** [decode_data/2]'s target pattern. *)
 
-type builtin = {
+type builtin = Cardalog_vocab.builtin = {
   b_args : barg list;
   b_semidet : bool;
   b_generator : bool;  (** Ledger generator over a bounded collection. *)

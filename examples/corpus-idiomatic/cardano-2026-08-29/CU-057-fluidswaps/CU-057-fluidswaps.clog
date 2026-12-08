@@ -21,28 +21,33 @@
 % Cancel (swap.ak:45-48, validate_swap_expired :57-63): the lower bound is
 % finite and strictly after the deadline (begin > deadline, the open/closed
 % flag is not read) and the owner is among the extra signatories.
-% validity_starts_at_or_after/2 compares the effective closed lower bound
-% (an open bound L counts as L+1) and cannot see the flag, so the clause
-% asks for deadline+2: every open bound the source rejects stays rejected
-% (open L > deadline iff L+1 >= deadline+2); a closed bound equal to
-% deadline+1 (which the source accepts) is narrower here (fail-closed). An
-% infinite lower bound has no solution and rejects, as the source's
-% `_ -> False` arm (:62).
+% tx_validity/2 binds the raw interval; a non-finite lower bound fails the
+% finite decode, as the source's `_ -> False` arm (:62).
 %
-% Claim (swap.ak:26-43) is NOT expressed and never accepts (fail-closed): it
-% needs sha2_256(preimage) == hashed_password AND a secp256k1 ECDSA
-% verification (verify_ecdsa_secp256k1_signature, :99-101) of the signature
-% over either the BTC-magic double-sha256 or the ETH-magic keccak_256 message
-% hash (:65-97). The surface has no ECDSA/secp256k1 builtin, no keccak_256 and
-% no byte concatenation or integer-to-string; accepting a Claim on the
-% preimage hash alone would accept signature-less claims the source rejects.
+% Claim (swap.ak:26-43) is expressed through the BTC path: sha2_256(preimage)
+% == hashed_password (:30) and a secp256k1 ECDSA verification
+% (verify_ecdsa_secp256k1_signature, :99-101) of the signature over the
+% BTC-magic double-sha256 message hash (:65-81). The message layout is
+% #"18" ++ magic_btc ++ [size-byte] ++ preimage, built here with cons_byte
+% (0x18 = 24, then the length byte for preimages under 256 bytes, exactly
+% the from_int_big_endian(size, 1) domain) and append_bytes, then hashed
+% twice. The ETH path (:83-97) needs the decimal string of the length
+% (to_string, :87) and stays unexpressed: a claim whose signature verifies
+% only over the ETH message hash is rejected here while the source accepts
+% it (fail-closed; no battery row exercises it).
 :- module(cu057_fluidswaps, [swap/1]).
 :- use_module(cardano_plutus_v3).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 :- data swap_action/0 = [claim(bytes, bytes) -> constr(0), cancel -> constr(1)].
 
 :- param(owner_ada_pubkey_hash, pkh).
 :- param(deadline, integer).
+:- param(hashed_password, bytes).
+:- param(external_user_chain_pubkey, bytes).
 
 swap(script_context(Tx, Redeemer, spending_script(_, _))) :-
     decode_data(Redeemer, Action),
@@ -51,6 +56,19 @@ swap(script_context(Tx, Redeemer, spending_script(_, _))) :-
 allowed(Tx, cancel) :-
     deadline(Deadline),
     owner_ada_pubkey_hash(Owner),
-    Bound is Deadline + 2,
-    validity_starts_at_or_after(Tx, Bound),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From > Deadline,
     tx_signed_by(Tx, Owner).
+
+allowed(Tx, claim(Preimage, Signature)) :-
+    hashed_password(HP),
+    sha2_256(Preimage, HP),
+    external_user_chain_pubkey(Pub),
+    byte_length(Preimage, Size),
+    cons_byte(24, bytes('426974636f696e205369676e6564204d6573736167653a0a'), MagicPref),
+    cons_byte(Size, Preimage, SizedPre),
+    append_bytes(MagicPref, SizedPre, Finalized),
+    sha2_256(Finalized, Once),
+    sha2_256(Once, MsgHash),
+    verify_ecdsa_secp256k1(Pub, MsgHash, Signature).

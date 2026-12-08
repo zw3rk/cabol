@@ -6,9 +6,9 @@
 #   source sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised (committer/receiver/image/timeout ride the
 # datum config, declared by the artifact's own `:- data` types).
-# SOURCE COPY: repo artifact (v0.2.0 open-world: Timeout leg via the
-# effective-bound validity_starts_after; Reveal leg fail-closed, sha3_256
-# absent; closed-at-timeout and unbounded-lower-sentinel rows disclosed).
+# SOURCE COPY: repo artifact (open-world: Timeout leg via tx_validity raw
+# lower bound, finite(0) sentinel; Reveal leg via raw finite upper bound
+# plus receiver signature plus sha3_256 preimage check).
 # WIRE SHAPE (verified row-by-row against the fetched original HtlcValidator.scala):
 # WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:14-19 | none @ HtlcValidator.scala:54
 #   (rows 10/11 negative controls: malformed Config-envelope datum
@@ -32,10 +32,14 @@
 #   row 3: HtlcValidator.scala:56-60 (timeout before deadline: both REJECT)
 #   row 4: HtlcValidator.scala:60 (receiver signs timeout: both REJECT)
 #   row 5: HtlcValidator.scala:55 to[Action] (payload redeemer: both REJECT)
-#   row 6: HtlcValidator.scala:61-66 (reveal valid: disclosed fail-closed)
+#   row 6: HtlcValidator.scala:61-66 (reveal valid: both ACCEPT)
+#   row 18: HtlcValidator.scala:61-66 (reveal, wrong preimage: both REJECT)
+#   row 19: HtlcValidator.scala:61 (reveal, closed upper past timeout: both REJECT)
 #   row 7: HtlcValidator.scala:65 (reveal committer signs: both REJECT)
 #   row 8: HtlcValidator.scala:57 finite(0) (infinite lower: both REJECT)
-#   row 9: HtlcValidator.scala:57 finite(0)=0 (sentinel timeout<=0: disclosed)
+#   row 9: HtlcValidator.scala:57 finite(0)=0 (sentinel timeout<=0: both ACCEPT)
+#   row 20: HtlcValidator.scala:64 (reveal, closed upper equal to timeout: both ACCEPT)
+#   row 21: HtlcValidator.scala:64 (reveal, open upper one past timeout: both REJECT)
 #   row 10: HtlcValidator.scala:54 (malformed datum content: both REJECT)
 #   row 11: HtlcValidator.scala:54 getOrFail (no datum: both REJECT)
 #   row 12: HtlcValidator.scala:40-43 (minting purpose: both REJECT)
@@ -44,22 +48,14 @@
 #   row 15: HtlcValidator.scala:55 (integer redeemer: both REJECT)
 #   row 16: HtlcValidator.scala:57 raw bound (open lower timeout-1: both REJECT)
 #   row 17: HtlcValidator.scala:57 raw bound (open lower at timeout: both ACCEPT)
-"""Battery CU-022-cardano-foundation-template-htlc-scalus (PARTIAL).
+"""Battery CU-022-cardano-foundation-template-htlc-scalus (FAITHFUL).
 
-Oracle: pinned original HtlcValidator.scala @ cbc86fc5. Timeout leg
-(:56-60) is expressed with the effective-bound relation validity_starts_after
-(strict), the only exact-or-fail-closed choice the open-world vocabulary
-offers for the source's raw inclusive lower-bound test (:57-59). Disclosed
-rows, all fail-closed (artifact narrower than the source, never wider):
-  row 1: a CLOSED lower bound exactly at the timeout. Source accepts
-    (timeout <= validFrom, :58); the artifact needs effective bound > timeout
-    and rejects, one tick too strict.
-  row 6: Reveal leg (:61-66). sha3_256 does not exist in the vocabulary, so
-    the preimage check cannot be written; the Reveal constructor is declared
-    but has no clause and always rejects.
-  row 9: unbounded lower bound with timeout <= 0. The source's finite(0)
-    sentinel accepts (:57); the artifact rejects.
-17 rows, dflt/-O1 agree.
+Oracle: pinned original HtlcValidator.scala @ cbc86fc5. Timeout
+(:56-60) reads tx.validRange.from.finite(0) and requires timeout <= that
+endpoint. Reveal (:61-66) reads tx.validRange.to.finiteOrFail and requires
+validTo <= timeout, the receiver signature, and sha3_256(preimage) == image.
+Both comparisons use the raw finite endpoint; the closure flag is unread.
+21 rows, dflt/-O1 agree, no disclosed difference.
 """
 import hashlib
 import os
@@ -102,6 +98,18 @@ def open_lower(t):
                      C.bound(C.pos_inf(), True)))
 
 
+def closed_both(lo, hi):
+    return C.Constr(C.INTERVAL_TAG,
+                    (C.bound(C.finite(lo), True),
+                     C.bound(C.finite(hi), True)))
+
+
+def open_upper(lo, hi):
+    return C.Constr(C.INTERVAL_TAG,
+                    (C.bound(C.finite(lo), True),
+                     C.bound(C.finite(hi), False)))
+
+
 def ctx(signers, datum, redeemer, validity=None, purpose=None):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, COM, 5_000_000)],
                      signatories=list(signers),
@@ -114,7 +122,7 @@ cases = [
     # (name, data, datum, redeemer, orig, art, cite)
     ("timeout at deadline, committer signs",
      ctx([COM], config(), TIMEOUT, validity=C.interval_closed_from(1000)), config(), TIMEOUT,
-     "accept", "reject", "HtlcValidator.scala:56-60"),
+     "accept", "accept", "HtlcValidator.scala:56-60"),
     ("timeout after deadline, committer signs",
      ctx([COM], config(), TIMEOUT, validity=C.interval_closed_from(1500)), config(), TIMEOUT,
      "accept", "accept", "HtlcValidator.scala:56-60"),
@@ -130,7 +138,15 @@ cases = [
     ("reveal valid (preimage+receiver+bound)",
      ctx([REC], config(to=300), REVEAL(PRE),
          validity=C.interval_half_open(100, 200)), config(to=300), REVEAL(PRE),
-     "accept", "reject", "HtlcValidator.scala:61-66"),
+     "accept", "accept", "HtlcValidator.scala:61-66"),
+    ("reveal wrong preimage",
+     ctx([REC], config(to=300), REVEAL(b"wrong-preimage"),
+         validity=C.interval_half_open(100, 200)), config(to=300), REVEAL(b"wrong-preimage"),
+     "reject", "reject", "HtlcValidator.scala:61-66 sha3_256"),
+    ("reveal upper bound past timeout",
+     ctx([REC], config(to=300), REVEAL(PRE),
+         validity=closed_both(100, 400)), config(to=300), REVEAL(PRE),
+     "reject", "reject", "HtlcValidator.scala:61 validTo"),
     ("reveal, committer signs only",
      ctx([COM], config(to=300), REVEAL(PRE),
          validity=C.interval_half_open(100, 200)), config(to=300), REVEAL(PRE),
@@ -140,7 +156,7 @@ cases = [
      "reject", "reject", "HtlcValidator.scala:57 finite(0)"),
     ("timeout, infinite lower, timeout<=0",
      ctx([COM], config(to=0), TIMEOUT, validity=inf_lower()), config(to=0), TIMEOUT,
-     "accept", "reject", "HtlcValidator.scala:57 finite(0)=0"),
+     "accept", "accept", "HtlcValidator.scala:57 finite(0)=0"),
     ("malformed datum content (Config envelope, int committer)",
      ctx([COM], C.Constr(0, (C.i(0), C.b(REC), C.b(IMG), C.i(1000))), TIMEOUT,
          validity=C.interval_closed_from(1500)),
@@ -169,6 +185,14 @@ cases = [
     ("open lower bound at timeout (source ACCEPT raw 1000 >= 1000)",
      ctx([COM], config(to=1000), TIMEOUT, validity=open_lower(1000)), config(to=1000), TIMEOUT,
      "accept", "accept", "HtlcValidator.scala:57 raw bound"),
+    ("reveal closed upper equal to timeout",
+     ctx([REC], config(to=300), REVEAL(PRE),
+         validity=closed_both(100, 300)), config(to=300), REVEAL(PRE),
+     "accept", "accept", "HtlcValidator.scala:64 validTo"),
+    ("reveal open upper one past timeout",
+     ctx([REC], config(to=300), REVEAL(PRE),
+         validity=open_upper(100, 301)), config(to=300), REVEAL(PRE),
+     "reject", "reject", "HtlcValidator.scala:64 validTo"),
 ]
 
 if __name__ == "__main__":

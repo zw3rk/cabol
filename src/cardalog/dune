@@ -13,7 +13,7 @@
  (name cabol_cardalog)
  (public_name cabol.cardalog)
  (libraries cabol.backend cabol.common cabol.kernel cabol.midnight zarith yojson)
- (modules cardalog_lex cardalog_ast cardalog_parse cardalog_check cardalog_lower cardalog
+ (modules cardalog_lex cardalog_ast cardalog_parse cardalog_vocab cardalog_check cardalog_lower cardalog
   midnight_syntax midnight_privacy_syntax midnight_privacy_check midnight_check
   midnight_map_syntax midnight_map_check midnight_vector_check
   syntax checked nongoal))

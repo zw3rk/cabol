@@ -6,7 +6,7 @@
 % source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
 % license: Apache-2.0
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3c-cardalog (open-world re-expression)
 %
 % HarmonicLabs/pebble two-party escrow (index.pebble). buyer, seller and price
 % are contract parameters (index.pebble:30-32), here `:- param` deployment
@@ -17,49 +17,88 @@
 %
 % EXPRESSED
 % - refund (:73-82): the buyer signed and the finite lower bound is strictly
-%   past the deadline, read on the RAW boundary (closure ignored). The live
-%   validity relations work on the effective bound (an open lower bound t
-%   counts as t+1), so the artifact demands effective start > deadline + 1:
-%   it accepts every range the source accepts except a closed lower bound of
-%   exactly deadline+1 (one tick narrower, fail-closed), and never accepts
-%   the open-at-deadline range the source rejects.
+%   past the deadline, read on the RAW boundary (closure ignored).
+%   tx_validity/2 binds the interval; a non-finite lower bound fails the
+%   finite decode. A closed lower bound of exactly deadline+1 accepts; an
+%   open lower bound at the deadline rejects.
 % - settle (:85-89): both parties signed, any time, datum still parsed.
-%
-% NOT EXPRESSED (fail-closed, no clause)
-% - accept (:41-70): needs "exactly one input at the own payment credential"
-%   (:54-56). The live tx_input/4 exposes only transaction id and index, not
-%   an input's address, so the count cannot be written; the rest of the leg
-%   (seller signs, raw upper bound <= deadline, a seller output >= price
-%   inline-tagged with the spent reference) without that count would accept a
-%   multi-escrow spend the source rejects (fail-open), so the whole leg is
-%   left out and every accept redeemer rejects.
+% - accept (:41-70): the seller signed (:45); the finite upper bound is at
+%   or below the deadline on the raw bound (:49-50), closure ignored.
+%   A closed or open upper bound at the deadline accepts; a non-finite upper
+%   bound fails the finite decode. Exactly one input carries the own
+%   payment credential (:54-56), counted with tx_input/3 + in_output/2 +
+%   out_script_hash/2, exactly as the source counts it (payment credential,
+%   stake ignored). The FIRST output paying the seller's key credential
+%   carries at least `price` (:61-64, first-match over the index-tagged
+%   tx_output/3 generator) with an inline datum tagging the spent outref
+%   (:66-69, resolved with in_out_ref_txid/2 and in_out_ref_idx/2 against
+%   the gated single script input).
 % - recover (:92-95): accepting an absent or malformed datum needs the datum
 %   position to branch on `nothing` or on a failed cast; the entry head only
-%   admits `just(Datum)` or `_` (CLOG-E3012), so absent and malformed datums
-%   reject.
+%   admits `just(Datum)` or `_` (CLOG-E3012), and a raw datum cannot be
+%   passed to a predicate for deferred decoding (CLOG-E3199), so absent and
+%   malformed datums reject.
+%
+% NOT EXPRESSED (fail-closed, disclosed)
+% - recover with a malformed datum. The datum cast happens in the
+%   entry; a failed cast fails the whole predicate, so the empty recover
+%   body is unreachable.
+% - recover with an absent datum (entry head, as above).
 :- module(cu212_two_party_escrow, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
 :- param(escrow_buyer, pkh).
 :- param(escrow_seller, pkh).
+:- param(escrow_price, integer).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 :- data escrow/1 = [escrow(integer) -> constr(0)].
 :- data escrow_action/0 = [accept -> constr(0), refund -> constr(1), settle -> constr(2)].
+:- data tag_ref/2 = [tag_ref(bytes, integer) -> constr(0)].
 
-spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+spend(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
     decode_data(RawDatum, Datum),
     decode_data(Redeemer, Action),
-    allowed(Tx, Datum, Action).
+    own_script_hash(Tx, Ref, Own),
+    allowed(Tx, Own, Datum, Action).
 
-% refund, index.pebble:73-82 (raw boundary > deadline; see header).
-allowed(Tx, escrow(Deadline), refund) :-
-    escrow_buyer(Buyer),
-    tx_signed_by(Tx, Buyer),
-    Limit is Deadline + 1,
-    validity_starts_after(Tx, Limit).
-% settle, index.pebble:85-89.
-allowed(Tx, escrow(_), settle) :-
-    escrow_buyer(Buyer),
-    tx_signed_by(Tx, Buyer),
+% accept, index.pebble:41-70. The spent outref comes from the gated single
+% script input (exactly one input at the own hash, as the source counts).
+allowed(Tx, Own, escrow(Deadline), accept) :-
     escrow_seller(Seller),
+    tx_signed_by(Tx, Seller),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(To), _))),
+    To =< Deadline,
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, Own)), 1),
+    tx_input(Tx, _, SpentIn),
+    in_output(SpentIn, SpentOut),
+    out_script_hash(SpentOut, Own),
+    in_out_ref_txid(SpentIn, SpentTxId),
+    in_out_ref_idx(SpentIn, SpentIdx),
+    escrow_price(Price),
+    tx_output(Tx, PayI, PayOut),
+    out_pkh(PayOut, Seller),
+    out_lovelace(PayOut, Paid), Paid >= Price,
+    count_all(K, (tx_output(Tx, K, Other), out_pkh(Other, Seller), K =< PayI), 1),
+    out_inline_datum(PayOut, TagRaw),
+    decode_data(TagRaw, tag_ref(TagTxId, TagIdx)),
+    TagTxId = SpentTxId,
+    TagIdx =:= SpentIdx.
+
+% refund, index.pebble:73-82 (raw finite lower bound > deadline).
+allowed(Tx, _Own, escrow(Deadline), refund) :-
+    escrow_buyer(Buyer),
+    tx_signed_by(Tx, Buyer),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From > Deadline.
+% settle, index.pebble:85-89.
+allowed(Tx, _Own, escrow(_Deadline), settle) :-
+    escrow_buyer(Buyer),
+    escrow_seller(Seller),
+    tx_signed_by(Tx, Buyer),
     tx_signed_by(Tx, Seller).

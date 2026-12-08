@@ -22,7 +22,12 @@
 #   row 1: contract.py:68-73 (update-owner-signs: both ACCEPT)
 #   row 2: contract.py:71 (update-owner-absent: both REJECT)
 #   row 3: contract.py:71 (update-nobody-signs: both REJECT)
-#   row 4: contract.py:75-116 (unlock-honest: disclosed fail-closed, no tag-0 clause)
+#   row 4: contract.py:75-116 (unlock-honest: both ACCEPT)
+#   row 12: contract.py:82-85 (unlock, model does not sign: both REJECT)
+#   row 13: contract.py:88 (unlock, paused datum: both REJECT)
+#   row 14: contract.py:90-92 (unlock, validity before paydate: both REJECT)
+#   row 15: contract.py:99-100 (unlock, output keeps only 400 of 1000-500: both REJECT)
+#   row 16: contract.py:78-79 (unlock, input index out of range: both REJECT)
 #   row 5: contract.py:118-146 (pause-honest: disclosed fail-closed, no tag-2 clause)
 #   row 6: contract.py:178-179 (bad tag3: both REJECT)
 #   row 7: contract.py:66 (minting purpose: both REJECT)
@@ -30,21 +35,18 @@
 #   row 9: contract.py:21-28 (update with a payload field: both REJECT)
 #   row 10: contract.py:71 (update, owner and model both sign: both ACCEPT)
 #   row 11: contract.py:45 (update, owner field an integer: both REJECT)
-"""Battery CU-118-smart-contracts-for-ai-inference-payments (PARTIAL:
-Update exact; Unlock/Pause fail-closed).
+"""Battery CU-118-smart-contracts-for-ai-inference-payments (PARTIAL: Update/Unlock exact; Pause fail-closed).
 
 Oracle: pinned original contract.py @ 85fd9d2b. The artifact is an open-world
 Prolog port: strict-cast SubscriptionDatum (tag, arity, key hashes, integer
 fields) and PaymentRedeemer; UpdateSubscription is exact (the owner signs,
-contract.py:68-73); UnlockPayment and PauseResumeSubscription have no clause
-because they read the spent input's resolved value (contract.py:95-97, 173),
-which the surface does not expose.
+contract.py:68-73); UnlockPayment is exact (model signs, not paused, matured date, indexed
+token floor). PauseResumeSubscription has no clause because it needs the raw
+validity lower bound as a value and datum construction/equality.
 
-Disclosed rows 4 and 5 (unlock-honest, pause-honest): the source accepts, the
-artifact rejects. Fail-closed: the artifact accepts a strict subset of the
-source; there is no fail-open row. The datum fields next_payment_date,
-payment_token, is_paused and pause_start_time are typed opaque data in the
-artifact (read only by the rejecting legs), so their kinds are not checked.
+Disclosed row 5 (pause-honest): the source accepts, the artifact rejects.
+Fail-closed: the artifact accepts a strict subset of the source; there is no
+fail-open row. Rows 12-16 pin the Unlock reject legs.
 """
 import os
 import sys
@@ -71,7 +73,10 @@ DAT = "Constr 0 [B #%s, B #%s, I %d, I 100, I 500, %s, %s, %s]" % (OWNER, MODEL,
 DAT_BADOWNER = "Constr 0 [I 7, B #%s, I %d, I 100, I 500, %s, %s, %s]" % (MODEL, PAYDATE, TOKEN, NOTPAUSED, PSTART)
 UPDATE = "Constr 1 []"
 UNLOCK = "Constr 0 [I 0, I 0]"
+UNLOCK_BADIDX = "Constr 0 [I 5, I 0]"
 PAUSE = "Constr 2 [Constr 1 []]"
+DAT_PAUSED = "Constr 0 [B #%s, B #%s, I %d, I 100, I 500, %s, Constr 1 [], %s]" % (OWNER, MODEL, PAYDATE, TOKEN, PSTART)
+UNLOCK_DRAIN = txout(SH, 5_000_000, {(POL, "abcd"): 400}, script=True)
 SPENT = txin(OWN, 0, txout(SH, 5_000_000, {(POL, "abcd"): 1000}, script=True))
 UNLOCK_OUT = txout(SH, 5_000_000, {(POL, "abcd"): 900}, script=True)
 
@@ -90,7 +95,12 @@ rows = [
   ("update-owner-signs", "Accept", "Accept", c(UPDATE, (OWNER,)), ORIG + ":68-73"),
   ("update-owner-absent", "Reject", "Reject", c(UPDATE, (MODEL,)), ORIG + ":71"),
   ("update-nobody-signs", "Reject", "Reject", c(UPDATE, ()), ORIG + ":71"),
-  ("unlock-honest", "Accept", "Reject", c(UNLOCK, (MODEL,), validity=rngv(fin(PAYDATE + 1), True), outputs=[UNLOCK_OUT]), ORIG + ":75-116 no tag-0 clause"),
+  ("unlock-honest", "Accept", "Accept", c(UNLOCK, (MODEL,), validity=rngv(fin(PAYDATE + 1), True), outputs=[UNLOCK_OUT]), ORIG + ":75-116"),
+  ("unlock-model-nosig", "Reject", "Reject", c(UNLOCK, (), validity=rngv(fin(PAYDATE + 1), True), outputs=[UNLOCK_OUT]), ORIG + ":82-85"),
+  ("unlock-paused", "Reject", "Reject", c(UNLOCK, (MODEL,), validity=rngv(fin(PAYDATE + 1), True), outputs=[UNLOCK_OUT], datum=DAT_PAUSED), ORIG + ":88"),
+  ("unlock-early", "Reject", "Reject", c(UNLOCK, (MODEL,), validity=rngv(fin(500), True), outputs=[UNLOCK_OUT]), ORIG + ":90-92"),
+  ("unlock-overdrain", "Reject", "Reject", c(UNLOCK, (MODEL,), validity=rngv(fin(PAYDATE + 1), True), outputs=[UNLOCK_DRAIN]), ORIG + ":99-100"),
+  ("unlock-bad-input-index", "Reject", "Reject", c(UNLOCK_BADIDX, (MODEL,), validity=rngv(fin(PAYDATE + 1), True), outputs=[UNLOCK_OUT]), ORIG + ":78-79"),
   ("pause-honest", "Accept", "Reject", c(PAUSE, (MODEL,), outputs=[UNLOCK_OUT]), ORIG + ":118-146 no tag-2 clause"),
   ("bad-redeemer-tag3", "Reject", "Reject", c("Constr 3 []", (OWNER, MODEL)), ORIG + ":178-179"),
   ("minting-purpose", "Reject", "Reject", c(UPDATE, (OWNER,), purp="Constr 0 [B #%s]" % ("cc" * 28)), ORIG + ":66"),

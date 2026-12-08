@@ -27,22 +27,17 @@
 #   row 8: vesting.py:19-20 (infinite lower bound)
 #   row 9: vesting.py:35 (no datum)
 #   row 10: vesting.py:5-8 (non-bytes beneficiary)
-#   row 11: vesting.py:19-20 (ledger-unreachable open lower bound (LD-A3): open at deadline-1, disclosed)
+#   row 11: vesting.py:19-20 (open lower bound at deadline-1: both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-112-opshin-example-vesting (PARTIAL: one ledger-unreachable disclosed row).
+"""Battery CU-112-opshin-example-vesting (FAITHFUL).
 
 Oracle: pinned examples/smart_contracts/vesting.py @ 87081774. The
 validator asserts Spending purpose, resolves VestingParams from the own
 input datum, and requires beneficiary signature plus whole-range-after
-deadline. The artifact (open-world port) strict-casts the datum to
-vesting_params(pkh, posix_time) and checks the same two conjuncts.
-
-Disclosed row 11 (ledger-unreachable open lower bound (LD-A3)): an OPEN lower bound at
-deadline-1 is accepted by the artifact where the source's contains(make_from(deadline),
-range) rejects it. validity_starts_at_or_after/2 reads the effective lower bound (t+1
-for an open bound), so this is fail-open by 1 ms, and only for an open lower bound,
-which the V3 ledger cannot produce. Closed bounds, the open bound at the deadline and
-the infinite bound match the source (rows 1-2, 7-8).
+deadline. The artifact strict-casts the datum to vesting_params(pkh, integer)
+and compares the raw finite lower bound (tx_validity/2) with >= deadline.
+An open lower bound at deadline-1 rejects, matching contains(make_from(deadline)).
+11 rows, dflt/-O1 agree, no disclosed difference.
 """
 import os
 import sys
@@ -98,7 +93,7 @@ cases = [
     ("infinite lower bound (source REJECT)", ctx([BEN], interval(None)), vesting_datum(BEN), UNIT_DATA, "reject", "reject"),  # vesting.py:19-20
     ("no datum attached (source REJECT resolve_datum_unsafe)", ctx([BEN], 5000, spend_datum=False), None, UNIT_DATA, "reject", "reject"),  # vesting.py:35
     ("datum non-bytes beneficiary Constr 0 [I, I] (source REJECT)", ctx([BEN], 5000, datum=C.Constr(0, (C.i(1), C.i(DEADLINE)))), C.Constr(0, (C.i(1), C.i(DEADLINE))), UNIT_DATA, "reject", "reject"),  # vesting.py:5-8
-    ("ledger-unreachable open lower bound (LD-A3): open at deadline-1 (source REJECT)", ctx([BEN], interval(DEADLINE - 1, False)), vesting_datum(BEN), UNIT_DATA, "reject", "accept"),  # vesting.py:19-20 (disclosed row 12)
+    ("open lower bound at deadline-1 (source REJECT)", ctx([BEN], interval(DEADLINE - 1, False)), vesting_datum(BEN), UNIT_DATA, "reject", "reject"),  # vesting.py:19-20
 ]
 
 if __name__ == "__main__":

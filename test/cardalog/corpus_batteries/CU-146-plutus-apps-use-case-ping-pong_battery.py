@@ -8,7 +8,7 @@
 # ping_pong_state (pinged = 0, ponged = 1, stopped = 2) and ping_pong_input
 # (ping = 0, pong = 1, stop = 2) per PingPong.hs:53 and :62 (declaration
 # order), strict decode_data casts, and one Stop clause per state (the wildcard arm of PingPong.hs:91).
-# Ping/Pong have no clause (the continuation value is not expressible).
+# Ping/Pong are expressed: the S5 value half as a lovelace sum over the outputs at the spent input address (greater-or-equal) and the datum half as an existential next-state inline datum.
 # WIRE SHAPE (verified row-by-row against the fetched original PingPong.hs):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: PingPongState = Pinged = Constr 0 [] | Ponged = Constr 1 [] | Stopped = Constr 2 [] (PingPong.hs:53-60, state-machine states)
@@ -19,12 +19,16 @@
 #   row 1: PingPong.hs:90-91 (Stop from Pinged: both ACCEPT)
 #   row 2: PingPong.hs:90-91 (Stop from Ponged: both ACCEPT)
 #   row 3: PingPong.hs:90-91 (Stop from Stopped: source ACCEPTS wildcard; artifact third Stop clause ACCEPTS)
-#   row 4: PingPong.hs:93 (Ping from Ponged with preserved-value continuation: source ACCEPTS; artifact REJECTS: disclosed)
+#   row 4: PingPong.hs:93 (Ping from Ponged with preserved-value continuation: both ACCEPT)
 #   row 5: PingPong.hs:94 (Ping from Pinged: no transition: both REJECT)
 #   row 6: PingPong.hs:89-94 (minting purpose: no transition: both REJECT)
-#   row 7: PingPong.hs:92 (Pong from Pinged with continuation: source ACCEPTS; artifact REJECTS: disclosed)
+#   row 7: PingPong.hs:92 (Pong from Pinged with continuation: both ACCEPT)
+#   row 8: PingPong.hs:93 (Ping, continuation 1M < 2M spent: both REJECT, leq)
+#   row 9: PingPong.hs:93 (Ping, continuation carries Ponged: both REJECT)
+#   row 10: PingPong.hs:92 (Pong, no continuation: both REJECT)
+#   row 11: PingPong.hs:92 (Pong, continuation 3M > 2M spent: both ACCEPT, leq)
 #!/usr/bin/env python3
-"""Battery CU-146-plutus-apps-use-case-ping-pong (PARTIAL).
+"""Battery CU-146-plutus-apps-use-case-ping-pong (FAITHFUL: 11/11 match).
 
 Oracle: pinned original plutus-use-cases/src/Plutus/Contracts/PingPong.hs
 @ dbafa0f (fetched 8e4dc219... bytes). Stop accepts from any state
@@ -35,12 +39,10 @@ exposed by the live surface, so value preservation cannot be checked and the
 transitions fail closed).
 
 Rows 1-3 are honored accepts (the three Stop clauses spell the source
-wildcard arm). Row 4 is the DISCLOSED narrowing: a Ping the transition
-function accepts given a well-formed continuation at the machine address
-(own script address, next state inline, value preserved). Row 7 is the
-same narrowing for Pong from Pinged. Both disclosed rows are fail-closed
-(source ACCEPT, artifact REJECT); the artifact accepts nothing the
-source rejects.
+wildcard arm). Rows 4 and 7 are the Ping/Pong transitions with well-formed
+continuations (value covered, next state inline). Rows 8-10 pin the S5
+reject legs (underfunded, wrong-state datum, missing continuation); row 11
+pins the greater-or-equal value reading with an overfunded continuation.
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -91,10 +93,14 @@ cases = [
     ("stop from pinged (source ACCEPT)", ctx(PINGED, STOP), PINGED, STOP, "accept", "accept"),  # PingPong.hs:90-91
     ("stop from ponged (source ACCEPT)", ctx(PONGED, STOP), PONGED, STOP, "accept", "accept"),  # PingPong.hs:90-91
     ("stop from stopped (source ACCEPT wildcard)", ctx(STOPPED, STOP), STOPPED, STOP, "accept", "accept"),  # PingPong.hs:90-91
-    ("ping from ponged w/ continuation (source ACCEPT; artifact REJECT: disclosed)", ctx(PONGED, PING, outputs=[script_out(PINGED)]), PONGED, PING, "accept", "reject"),  # PingPong.hs:93
+    ("ping from ponged w/ continuation (source ACCEPT)", ctx(PONGED, PING, outputs=[script_out(PINGED)]), PONGED, PING, "accept", "accept"),  # PingPong.hs:93
     ("ping from pinged (source REJECT no-transition)", ctx(PINGED, PING), PINGED, PING, "reject", "reject"),  # PingPong.hs:94
     ("minting purpose stop (source REJECT)", ctx(PINGED, STOP, purpose=MINT), PINGED, STOP, "reject", "reject"),  # PingPong.hs:89-94
-    ("pong from pinged w/ continuation (source ACCEPT; artifact REJECT: disclosed)", ctx(PINGED, PONG, outputs=[script_out(PONGED)]), PINGED, PONG, "accept", "reject"),  # PingPong.hs:92
+    ("pong from pinged w/ continuation (source ACCEPT)", ctx(PINGED, PONG, outputs=[script_out(PONGED)]), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92
+    ("ping from ponged underfunded continuation 1M (source REJECT S5)", ctx(PONGED, PING, outputs=[script_out(PINGED, 1_000_000)]), PONGED, PING, "reject", "reject"),  # PingPong.hs:93
+    ("ping from ponged wrong-state continuation (source REJECT S5)", ctx(PONGED, PING, outputs=[script_out(PONGED)]), PONGED, PING, "reject", "reject"),  # PingPong.hs:93
+    ("pong from pinged no continuation (source REJECT S5)", ctx(PINGED, PONG), PINGED, PONG, "reject", "reject"),  # PingPong.hs:92
+    ("pong from pinged overfunded continuation 3M (source ACCEPT leq)", ctx(PINGED, PONG, outputs=[script_out(PONGED, 3_000_000)]), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92
 ]
 
 if __name__ == "__main__":

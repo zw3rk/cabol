@@ -7,10 +7,11 @@
 #     (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised. State schema comes from the sibling
 # listing_datum_v1 datum module (stdlib).
-# SOURCE COPY: repo artifact (v0.2.0 open-world re-expression: strict Listing and
+# SOURCE COPY: repo artifact (open-world re-expression: strict Listing and
 # ListingAction casts; Buy = whole-address Data equality + lovelace >= price over
 # tx_output/3; Unlist = tx_signed_by owner; the single-own-UTxO gate :39-48 is
-# approximated by exactly one transaction input, a fail-closed subset).
+# expressed exactly by counting resolved inputs at the own script hash
+# (tx_input/3 + in_output/2 + out_script_hash/2)).
 # WIRE SHAPE (verified row-by-row against the fetched original marketplace.py):
 # ENCODER (original type definitions fixing tag/arity/field order): Listing(price, vendor, owner) (marketplace.py:4-12); Buy/Unlist tags (marketplace.py:14-26); validator (marketplace.py:55-69)
 #   datum: Listing (price int, vendor Address, owner PubKeyHash), Constr 0
@@ -20,12 +21,11 @@
 #     (check_single_utxo_spent :39-48, applied :61)
 #   unlist: datum.owner in signatories (:51-52, applied :64-65)
 #   other purpose / other redeemer: assert False (:66-69)
-#   disclosed approximation (v0.2.0): the live vocabulary cannot read the resolved
-#     address of a spent input, so check_single_utxo_spent (:39-48) is
-#     approximated by exactly one transaction input (fail-closed): the
-#     source-accepted rows with an extra key-address fee input (rows 19-23)
-#     reject here. Rows 1-18 feed only the own-script input; rows 4 and 11 feed
-#     two own-script inputs.
+#   check_single_utxo_spent is expressed exactly: count_all over the
+#     index-tagged tx_input/3 generator, resolving each input with
+#     in_output/2 and testing out_script_hash/2 against the own script
+#     hash. Rows 19-23 feed an extra key-address fee input and both sides
+#     accept; rows 4 and 11 feed two own-script inputs and both sides reject.
 #   open question: M3 feeds vendor = I 0 on the unlist path (which reads
 #     only datum.owner); both sides accept under the lazy-decode reading.
 #     The strict-decode alternative (hebi dataclass decode rejects a
@@ -53,23 +53,22 @@
 #   row 16: marketplace.py:29-36 (buy Z1, datum vendor script addr+stake, paid to script hash w/o stake: source REJECT whole-address ==; artifact REJECT)
 #   row 17: marketplace.py:29-36 (buy Z2, datum vendor script addr+stake, paid to same whole address: source ACCEPT; artifact ACCEPT)
 #   row 18: marketplace.py:31-35 (buy Z3, price split over two script outputs: source REJECT any single output; artifact REJECT)
-#   row 19: marketplace.py:39-48,55-63 (buy, pubkey vendor paid = price, plus a key-address fee input: source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)
-#   row 20: marketplace.py:39-48,51-52,64-65 (unlist, owner signs, plus a key-address fee input: source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)
-#   row 21: marketplace.py:39-48,65 (unlist M3 vendor I 0, plus a key-address fee input: source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)
-#   row 22: marketplace.py:39-48,33 (buy, script vendor paid whole address, plus a key-address fee input: source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)
-#   row 23: marketplace.py:39-48,29-36 (buy Z2 whole address with stake, plus a key-address fee input: source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)
-"""Battery CU-234-hebi-example-contracts (PARTIAL: rows 19-23 disclosed fail-closed under-accepts).
+#   row 19: marketplace.py:39-48,55-63 (buy, pubkey vendor paid = price, plus a key-address fee input: both ACCEPT)
+#   row 20: marketplace.py:39-48,51-52,64-65 (unlist, owner signs, plus a key-address fee input: both ACCEPT)
+#   row 21: marketplace.py:39-48,65 (unlist M3 vendor I 0, plus a key-address fee input: both ACCEPT)
+#   row 22: marketplace.py:39-48,33 (buy, script vendor paid whole address, plus a key-address fee input: both ACCEPT)
+#   row 23: marketplace.py:39-48,29-36 (buy Z2 whole address with stake, plus a key-address fee input: both ACCEPT)
+"""Battery CU-234-hebi-example-contracts (FAITHFUL: 23/23 match).
 
 Oracle: pinned original marketplace.py @ c598196f. Buy requires one output
 carrying >= price lovelace to the whole vendor Address (:29-36); Unlist
 requires the datum owner among the signatories (:51-52); both require exactly
 one own-address input (:39-48). The artifact reads the whole output Address as
-Data and checks lovelace for Buy, and tx_signed_by for Unlist. The own-address
-input count needs resolved input addresses, which the live vocabulary lacks, so
-it is approximated by exactly one transaction input (fail-closed): rows 19-23
-feed an extra key-address fee input, which the source accepts and the artifact
-rejects. Rows 1-18 feed only the own-script input (the key-address fee input is
-irrelevant to the original's verdicts) except the two-own-script-input rows 4 and 11.
+Data and checks lovelace for Buy, tx_signed_by for Unlist, and counts the
+resolved inputs at the own script hash (tx_input/3 + in_output/2 +
+out_script_hash/2) for the single-own-UTxO gate. Rows 19-23 feed an extra
+key-address fee input, which both sides accept; rows 4 and 11 feed two
+own-script inputs, which both sides reject.
 Zero over-accepts.
 """
 import os
@@ -144,11 +143,11 @@ rows = [
   ("Z1 buy: datum vendor script addr+stake, paid to script hash w/o stake (source REJECT whole-address ==)", "Reject", "Reject", c(BUY, outputs=[out_at(saddr_plain(VEND), PRICE)], datum=DAT_S), ORIG + ":29-36"),
   ("Z2 buy: datum vendor script addr+stake, paid to same whole address (source ACCEPT)", "Accept", "Accept", c(BUY, outputs=[out_at(saddr_staked(VEND), PRICE)], datum=DAT_S), ORIG + ":29-36"),
   ("Z3 buy: datum vendor script addr (no stake), price split over two script outputs (source REJECT any single output)", "Reject", "Reject", c(BUY, outputs=[out_at(saddr_plain(VEND), PRICE // 2), out_at(saddr_plain(VEND), PRICE // 2)], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, saddr_plain(VEND), OWNR)), ORIG + ":31-35"),
-  ("F1 buy: pubkey vendor paid = price, plus key-address fee input (source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)", "Accept", "Reject", c(BUY, inputs=[OWNIN, FEEIN]), ORIG + ":39-48,55-63"),
-  ("F2 unlist: owner signs, plus key-address fee input (source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)", "Accept", "Reject", c(UNL, sigs=[OWNR], outputs=[], inputs=[OWNIN, FEEIN]), ORIG + ":39-48,51-52,64-65"),
-  ("F3 unlist: vendor I 0, plus key-address fee input (source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)", "Accept", "Reject", c(UNL, sigs=[OWNR], inputs=[OWNIN, FEEIN], datum="Constr 0 [I %d, I 0, B #%s]" % (PRICE, OWNR)), ORIG + ":39-48,65"),
-  ("F4 buy: script vendor paid whole address, plus key-address fee input (source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)", "Accept", "Reject", c(BUY, inputs=[OWNIN, FEEIN], outputs=["Constr 0 [%s, %s, Constr 0 [], Constr 1 []]" % (addr(VEND, script=True), value({("", ""): PRICE}))], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, addr(VEND, script=True), OWNR)), ORIG + ":39-48,33"),
-  ("F5 buy Z2: script vendor addr+stake paid whole address, plus key-address fee input (source ACCEPT; artifact REJECT: disclosed fail-closed single-input approximation)", "Accept", "Reject", c(BUY, inputs=[OWNIN, FEEIN], outputs=[out_at(saddr_staked(VEND), PRICE)], datum=DAT_S), ORIG + ":39-48,29-36"),
+  ("F1 buy: pubkey vendor paid = price, plus key-address fee input (both ACCEPT)", "Accept", "Accept", c(BUY, inputs=[OWNIN, FEEIN]), ORIG + ":39-48,55-63"),
+  ("F2 unlist: owner signs, plus key-address fee input (both ACCEPT)", "Accept", "Accept", c(UNL, sigs=[OWNR], outputs=[], inputs=[OWNIN, FEEIN]), ORIG + ":39-48,51-52,64-65"),
+  ("F3 unlist: vendor I 0, plus key-address fee input (both ACCEPT)", "Accept", "Accept", c(UNL, sigs=[OWNR], inputs=[OWNIN, FEEIN], datum="Constr 0 [I %d, I 0, B #%s]" % (PRICE, OWNR)), ORIG + ":39-48,65"),
+  ("F4 buy: script vendor paid whole address, plus key-address fee input (both ACCEPT)", "Accept", "Accept", c(BUY, inputs=[OWNIN, FEEIN], outputs=["Constr 0 [%s, %s, Constr 0 [], Constr 1 []]" % (addr(VEND, script=True), value({("", ""): PRICE}))], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, addr(VEND, script=True), OWNR)), ORIG + ":39-48,33"),
+  ("F5 buy Z2: script vendor addr+stake paid whole address, plus key-address fee input (both ACCEPT)", "Accept", "Accept", c(BUY, inputs=[OWNIN, FEEIN], outputs=[out_at(saddr_staked(VEND), PRICE)], datum=DAT_S), ORIG + ":39-48,29-36"),
 ]
 
 if __name__ == "__main__":

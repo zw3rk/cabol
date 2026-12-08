@@ -17,9 +17,9 @@
 % recoverExpired (:18-24), expressed:
 %   - :21  the raw finite validity lower bound is strictly greater than
 %          expiry. expiry is a `:- param` integer bound from the sidecar. A
-%          non-finite lower bound fails (the source aborts on `.finite()`).
-%          The artifact requires validity_starts_at_or_after(Tx, Expiry + 2)
-%          (see DIFF).
+%          non-finite lower bound fails the finite decode (the source aborts
+%          on `.finite()`). The closure flag is not read. tx_validity/2
+%          binds the interval.
 %   - :22  exactly one transaction output: count_all over the index-tagged
 %          tx_output/3 generator equals 1 (every output counts, scripts
 %          included).
@@ -27,16 +27,6 @@
 %          key or a script credential (`address.payment.hash()` takes
 %          either): out_pkh ; out_script_hash against the `owner_pkh` param.
 % The datum is not read by this endpoint (:19), so its position is `_`.
-%
-% DIFF (fail-closed, one tick): the source compares the RAW lower bound
-% (`.finite() > expiry`, :21) and ignores isInclusive; the live validity
-% fences compare the EFFECTIVE bound, which maps an OPEN lower bound L to
-% L+1. A closed lower E+1 and an open lower E are the same effective bound,
-% yet the source accepts the first and rejects the second. To never accept
-% what the source rejects, the artifact requires an effective lower bound of
-% at least Expiry+2: it rejects the source-accepted closed lower bound
-% exactly Expiry+1 (one millisecond of liveness lost) and accepts every
-% raw lower bound >= Expiry+2 as the source does.
 %
 % rewardVote (:8-16), NOT expressed (fail-closed): its only substantive
 % check (:14-15) is `tx.votes.lookup(expectedVoter)!.lookup(govActionId)`.
@@ -51,6 +41,10 @@
 :- param(expiry, integer).
 :- param(owner_pkh, pkh).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 :- data action/0 = [reward_vote -> constr(0), recover_expired -> constr(1)].
 
 spend(script_context(Tx, Redeemer, spending_script(_, _))) :-
@@ -61,8 +55,9 @@ spend(script_context(Tx, Redeemer, spending_script(_, _))) :-
 allowed(Tx, recover_expired) :-
     expiry(Expiry),
     owner_pkh(Owner),
-    Earliest is Expiry + 2,
-    validity_starts_at_or_after(Tx, Earliest),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From > Expiry,
     count_all(Idx, tx_output(Tx, Idx, _), 1),
     tx_output(Tx, _, Out),
     pays_credential(Out, Owner).

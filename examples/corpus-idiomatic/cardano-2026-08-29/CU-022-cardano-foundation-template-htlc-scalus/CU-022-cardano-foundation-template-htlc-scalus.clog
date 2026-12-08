@@ -20,27 +20,28 @@
 % head (:40-43).
 %
 % Timeout leg (:56-60): timeout <= validFrom and the committer signed.
-% EXPRESSED here as validity_starts_after(Tx, Timeout) + tx_signed_by. The
-% source compares the RAW lower bound (finite(0), inclusive: "10 <= 10 is
-% correct", :58). The vocabulary exposes only the effective bound (an open
-% bound L reads as L+1, a closed bound t as t), so the raw test cannot be
-% written exactly: the strict relation is exact for an open lower bound
-% (L+1 > T iff L >= T) and one tick too strict for a closed bound at exactly
-% T (source accepts, artifact rejects: fail-closed). The non-strict relation
-% would over-accept an open bound at T-1 (fail-open), so the strict one is
-% used. An unbounded lower bound rejects (the source's finite(0) sentinel
-% accepts only when timeout <= 0; fail-closed).
-% Reveal leg (:61-66): validTo <= timeout, the receiver signed and
-% sha3_256(preimage) == image. NOT EXPRESSED: the open-world vocabulary has no
-% sha3_256 (only sha2_256), so the preimage check cannot be written, and
-% accepting without it would release funds unchecked. The Reveal constructor
-% is declared (it fixes the wire shape) but no clause selects it, so a Reveal
-% redeemer always rejects (fail-closed; narrower than the source).
+% validFrom is tx.validRange.from.finite(0) (:57): the raw finite endpoint,
+% or 0 when the endpoint is not finite. The closure flag is not read
+% ("10 <= 10 is correct", :58). tx_validity/2 binds that interval; from_ext/2
+% is the finite(0) sentinel.
+% Reveal leg (:61-66): validTo = tx.validRange.to.finiteOrFail (:62), then
+% validTo <= timeout, the receiver signed, and sha3_256(preimage) == image.
+% A non-finite upper bound fails the finite decode, as finiteOrFail does.
+% The closure flag is not read on either leg.
 :- module(htlc_scalus, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data htlc_config/4 = [htlc_config(pkh, pkh, bytes, posix_time) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data htlc_config/4 = [htlc_config(pkh, pkh, bytes, integer) -> constr(0)].
 :- data htlc_action/0 = [timeout -> constr(0), reveal(bytes) -> constr(1)].
+
+% Scalus Extended.finite(0): Finite(t) is t; anything else is 0.
+from_ext(finite(T), T).
+from_ext(neg_inf, 0).
+from_ext(pos_inf, 0).
 
 spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
     decode_data(RawDatum, Config),
@@ -48,5 +49,15 @@ spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
     allowed(Tx, Config, Action).
 
 allowed(Tx, htlc_config(Committer, _, _, Timeout), timeout) :-
-    validity_starts_after(Tx, Timeout),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(Ext, _), _)),
+    from_ext(Ext, From),
+    Timeout =< From,
     tx_signed_by(Tx, Committer).
+
+allowed(Tx, htlc_config(_, Receiver, Image, Timeout), reveal(Preimage)) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(To), _))),
+    To =< Timeout,
+    tx_signed_by(Tx, Receiver),
+    sha3_256(Preimage, Image).

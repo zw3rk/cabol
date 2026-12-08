@@ -19,27 +19,33 @@
 %
 % UpdateSubscription (:68-73) is exact: the subscription owner signed.
 %
-% UnlockPayment (:75-116) and PauseResumeSubscription (:118-175) are
-% fail-closed: they have NO clause, so they always reject. Each reads the
-% spent input's resolved value (own_input.resolved, :95-97, :173) and the
-% token amount held there; this surface exposes no input value (tx_input/4
-% yields only the out-ref), so the funds floor (:99-100) and the
-% funds-unchanged equality (:175) cannot be stated. Pause/resume also needs
-% the raw validity lower bound as a value (:131, :145, :152) and datum
-% construction/equality; only comparisons against the bound exist. Accepting
-% on the signature (:82-85, :121-124) and the matured-date fence (:90-92)
-% alone would release funds the source protects, so these legs reject
-% everything. The artifact accepts a strict subset of the source.
+% UnlockPayment (:75-116) is expressed: the model owner signed (:85), the
+% subscription is not paused (:88), the validity lower bound is strictly
+% after the next payment date (:92), and the indexed output keeps more than
+% the indexed input's token amount minus the payment amount (:99-100). The
+% redeemer-indexed reads (inputs[input_index], outputs[output_index],
+% :78-79) are the index-tagged tx_input/3 and tx_output/3 generators, and
+% the token amounts come from out_asset/4 on the resolved outputs. The
+% computed new datum (new_payment_date, :103-115) is never asserted by the
+% source (the output_datum binding at :116 is a dead store), so no datum
+% construction is needed.
+%
+% PauseResumeSubscription (:118-175) is fail-closed: it has NO clause. It
+% needs the raw validity lower bound as a value (:131, :145, :152) and datum
+% construction/equality (:169-170, :175); only comparisons against the bound
+% exist. Row 5 is disclosed.
 %
 % Datum field kinds: the cast checks the tag and the arity of the datum, the
-% integer fields and the two key hashes; next_payment_date, payment_token,
-% is_paused and pause_start_time are read only by the rejecting legs and are
-% typed `data` (any value accepted there).
+% integer fields, the two key hashes, the payment token pair and the paused
+% flag; pause_start_time is read only by the rejecting pause leg and stays
+% `data`.
 :- module(cu118_smart_contracts_for_ai_inference_payments, [subscription_spend/1]).
 :- use_module(cardano_plutus_v3).
 
+:- data pay_token/2 = [pay_token(policy_id, asset_name) -> constr(0)].
+:- data paused_flag/0 = [not_paused -> constr(0), paused -> constr(1)].
 :- data subscription/8 = [
-     subscription(pkh, pkh, data, integer, integer, data, data, data) -> constr(0)
+     subscription(pkh, pkh, posix_time, integer, integer, pay_token, paused_flag, data) -> constr(0)
    ].
 :- data payment_redeemer/0 = [
      unlock_payment(integer, integer) -> constr(0),
@@ -54,3 +60,15 @@ subscription_spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum
 
 allowed(Tx, subscription(Owner, _, _, _, _, _, _, _), update_subscription) :-
     tx_signed_by(Tx, Owner).
+
+allowed(Tx, subscription(_Owner, Model, Paydate, _, PayAmt, Token, not_paused, _), unlock_payment(InputIndex, OutputIndex)) :-
+    tx_signed_by(Tx, Model),
+    validity_starts_after(Tx, Paydate),
+    Token = pay_token(Policy, Name),
+    tx_input(Tx, InputIndex, In),
+    in_output(In, InOut),
+    out_asset(InOut, Policy, Name, InputAmt),
+    tx_output(Tx, OutputIndex, Out),
+    out_asset(Out, Policy, Name, OutputAmt),
+    Min is InputAmt - PayAmt,
+    OutputAmt > Min.

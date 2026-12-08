@@ -6,12 +6,12 @@
 # DEPLOYMENT (w3a open-world re-expression): the source validator is parameterised over
 # hashed_password, owner_ada_pubkey_hash, _owner_external_chain_pubkey, deadline,
 # external_user_chain_pubkey (swap.ak:12-18, baked into the script hash). The artifact
-# binds owner_ada_pubkey_hash (0d*28) and deadline (100) as `:- param` values from
-# CU-057-fluidswaps.params.json (sha256 bound by the checker); the Claim leg is not
-# expressed, so hashed_password and the external keys are not bound. The oracle
+# binds owner_ada_pubkey_hash (0d*28), deadline (100), hashed_password and
+# external_user_chain_pubkey as `:- param` values from
+# CU-057-fluidswaps.params.json (sha256 bound by the checker). The oracle
 # (source) is read with hashed_password = sha256(b"swap-secret") and the external user
-# key derived from a fixed test private key (a real secp256k1 signature is computed
-# below for the valid-Claim row).
+# key derived from a fixed test private key (real secp256k1 signatures are computed
+# below for the Claim rows).
 # WIRE SHAPE (verified row-by-row against the fetched original swap.ak):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Option<Data>, IGNORED by the source (swap.ak:20 `_datum: Option<Data>`)
@@ -20,21 +20,22 @@
 # WIRE-DATUM: none | int @ swap.ak:20
 #   (the source ignores Option<Data>; the battery feeds none and int 0)
 # WIRE-REDEEMER: Constr(tags=1;arity=0) | Constr(tags=0;arity=2) @ lib/redeemer.ak:14-17
-#   row 1: swap.ak:45-48 (Cancel, owner signs, closed lower 101 = deadline+1: source ACCEPT, artifact rejects)
+#   row 1: swap.ak:45-48 (Cancel, owner signs, closed lower 101 = deadline+1: both ACCEPT)
 #   row 2: swap.ak:45-48 (Cancel, stranger signs: both REJECT)
 #   row 3: swap.ak:45-48 + validate_swap_expired (Cancel, From=100==deadline, strict: both REJECT)
 #   row 4: swap.ak:20 (datum-less Cancel, closed lower 150: both ACCEPT)
 #   row 5: swap.ak:26-29 (Claim, wrong preimage: both REJECT)
 #   row 6: swap.ak:31-42 (Claim, right preimage but garbage signature: both REJECT)
 #   row 7: swap.ak:52-54 (else fail: minting purpose: both REJECT)
-#   row 8: swap.ak:26-43 (Claim, right preimage and valid BTC-hash secp256k1 signature: source ACCEPT, artifact rejects)
+#   row 8: swap.ak:26-43 (Claim, right preimage and valid BTC-hash secp256k1 signature: both ACCEPT)
+#   row 14: swap.ak:31-42 (Claim, signature over another message: both REJECT)
 #   row 9: swap.ak:60 (Cancel, open lower bound 100: raw begin 100 > 100 fails, both REJECT)
 #   row 10: swap.ak:60 (Cancel, open lower bound 101: raw begin 101 > 100, source ACCEPT, artifact accepts)
 #   row 11: swap.ak:47 (Cancel, nobody signs: both REJECT)
 #   row 12: swap.ak:62 (Cancel, lower bound -inf: both REJECT)
 #   row 13: swap.ak:20 (Cancel, int datum, closed lower 150: both ACCEPT)
 #!/usr/bin/env python3
-"""Battery CU-057-fluidswaps (PARTIAL: Cancel leg exact modulo the closed lower bound deadline+1; Claim not expressed).
+"""Battery CU-057-fluidswaps (PARTIAL: every battery row matches; ETH claim path unwitnessed).
 
 Oracle: pinned original validators/swap.ak @ cf50edf (fetched 3cb668dd...
 bytes) with lib/redeemer.ak from the same commit. Claim demands the
@@ -43,19 +44,15 @@ sha2_256 preimage plus a valid BTC-or-ETH external secp256k1 signature
 flag is not read, :60) plus the owner's signature (:45-48). The source
 ignores Option<Data> (:20).
 
-The artifact carries only the Cancel leg and ignores the datum as the source
-does. Disclosed differences, all fail-closed:
-- row 1 (Cancel, closed lower bound 101 = deadline+1, owner signs): the source
-  accepts; the validity relation cannot see the open flag and normalises an
-  open lower bound L to L+1, so the clause asks for deadline+2 to keep every
-  open bound the source rejects out (row 9). Closed lower bounds >= 102 accept
-  on both sides (rows 4 and 13), open 101 accepts on both sides (row 10).
-- row 8 (Claim with the right preimage and a valid secp256k1 signature over
-  the BTC message hash): the source accepts; the artifact has no ECDSA,
-  keccak or byte-concat relation, so Claim never accepts. The signature in
-  this row is a real signature computed in this file (pure Python
-  secp256k1, deterministic nonce) and checked by the same Python verifier
-  that serves as the source oracle for the BTC branch.
+The artifact carries the Cancel leg on the raw finite lower bound and the
+BTC Claim leg, and ignores the datum as the source does. The Claim signatures
+in rows 8 and 14 are real signatures computed in this file (pure Python
+secp256k1, deterministic nonce) and checked by the same Python verifier that
+serves as the source oracle for the BTC branch. Every row in this battery
+matches the source at both optimisation levels. The ETH Claim path (:83-97,
+decimal-string length) is not expressed: a claim whose signature verifies
+only over the ETH message hash would reject here while the source accepts it.
+No row in this battery exercises that path.
 Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import hashlib
@@ -139,6 +136,8 @@ def btc_hash(preimage):
 SECRET = b"swap-secret"
 GOOD_SIG = _sign(PRIV, btc_hash(SECRET), 0xABCDEF1234567)
 assert _verify(EXT_PUB, btc_hash(SECRET), GOOD_SIG)
+OTHER_SIG = _sign(PRIV, btc_hash(b"other-secret"), 0x123456789ABCDEF)
+assert _verify(EXT_PUB, btc_hash(b"other-secret"), OTHER_SIG)
 
 OWNER = bytes.fromhex("0d" * 28)
 STRANGER = bytes.fromhex("0e" * 28)
@@ -150,6 +149,7 @@ CANCEL = C.Constr(1, ())
 CLAIM_BAD = C.Constr(0, (C.b(b"nope"), C.b(b"sig")))
 CLAIM_NOSIG = C.Constr(0, (C.b(SECRET), C.b(b"sig")))
 CLAIM_GOOD = C.Constr(0, (C.b(SECRET), C.b(GOOD_SIG)))
+CLAIM_CROSS = C.Constr(0, (C.b(SECRET), C.b(OTHER_SIG)))
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 
@@ -167,14 +167,15 @@ def ctx(signers, validity, redeemer, datum_obj=None, purpose=None):
 
 
 cases = [
-    ("cancel owner closed lower 101 (source ACCEPT; artifact REJECT: disclosed)", ctx([OWNER], interval(101, True, 200), CANCEL), None, CANCEL, "accept", "reject"),  # swap.ak:45-48
+    ("cancel owner closed lower 101 (source ACCEPT)", ctx([OWNER], interval(101, True, 200), CANCEL), None, CANCEL, "accept", "accept"),  # swap.ak:45-48
     ("cancel stranger signs (source REJECT)", ctx([STRANGER], interval(150, True, 200), CANCEL), None, CANCEL, "reject", "reject"),  # swap.ak:45-48
     ("cancel at deadline (source REJECT strict)", ctx([OWNER], interval(100, True, 200), CANCEL), None, CANCEL, "reject", "reject"),  # swap.ak:45-48
     ("datum-less cancel closed lower 150 (source ACCEPT no datum)", ctx([OWNER], interval(150, True, 200), CANCEL), None, CANCEL, "accept", "accept"),  # swap.ak:20
     ("claim wrong preimage (source REJECT)", ctx([], interval(150, True, 200), CLAIM_BAD), None, CLAIM_BAD, "reject", "reject"),  # swap.ak:26-29
     ("claim right preimage garbage sig (source REJECT)", ctx([], interval(150, True, 200), CLAIM_NOSIG), None, CLAIM_NOSIG, "reject", "reject"),  # swap.ak:31-42
     ("minting purpose (source REJECT else-fail)", ctx([OWNER], interval(150, True, 200), CANCEL, purpose=MINT), None, CANCEL, "reject", "reject"),  # swap.ak:52-54
-    ("claim right preimage valid BTC secp256k1 signature (source ACCEPT; artifact REJECT: disclosed)", ctx([], interval(150, True, 200), CLAIM_GOOD), None, CLAIM_GOOD, "accept", "reject"),  # swap.ak:26-43
+    ("claim right preimage valid BTC secp256k1 signature (source ACCEPT)", ctx([], interval(150, True, 200), CLAIM_GOOD), None, CLAIM_GOOD, "accept", "accept"),  # swap.ak:26-43
+    ("claim right preimage signature for another message (source REJECT)", ctx([], interval(150, True, 200), CLAIM_CROSS), None, CLAIM_CROSS, "reject", "reject"),  # swap.ak:31-42 message binding
     ("cancel open lower 100 (source REJECT raw begin 100 > 100)", ctx([OWNER], interval(100, False, 200), CANCEL), None, CANCEL, "reject", "reject"),  # swap.ak:60
     ("cancel open lower 101 (source ACCEPT raw begin 101 > 100)", ctx([OWNER], interval(101, False, 200), CANCEL), None, CANCEL, "accept", "accept"),  # swap.ak:60
     ("cancel nobody signs (source REJECT)", ctx([], interval(150, True, 200), CANCEL), None, CANCEL, "reject", "reject"),  # swap.ak:47

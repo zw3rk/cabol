@@ -33,7 +33,7 @@
 #   row 3: index.pebble:14 (vote on other action: source REJECT; artifact REJECT, leg dropped)
 #   row 4: index.pebble:14 (other voter voted: source REJECT; artifact REJECT, leg dropped)
 #   row 5: index.pebble:11 (absent datum: source REJECT Some-destructure; artifact REJECT)
-#   row 6: index.pebble:18-23 (finite closed lower expiry+1, one owner output: source ACCEPT; artifact REJECT: disclosed fail-closed one-tick under-accept)
+#   row 6: index.pebble:18-23 (finite closed lower expiry+1, one owner output: both ACCEPT)
 #   row 7: index.pebble:21 (lower == expiry: source REJECT strict >; artifact REJECT)
 #   row 8: index.pebble:21 (open lower at expiry: source REJECT raw; artifact REJECT: effective lower bound L+1 equals closed expiry+1, which the artifact rejects)
 #   row 9: index.pebble:21 (non-finite lower: source REJECT .finite(); artifact REJECT)
@@ -58,7 +58,7 @@
 #   row 9: index.pebble:21 (non-finite lower: source REJECT .finite(); artifact REJECT no-sentinel)
 #   row 10: header purpose table (minting purpose: not this spending script; both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-214-reward-governance-votes (PARTIAL: votes leg not expressed, recover exact from expiry+2).
+"""Battery CU-214-reward-governance-votes (PARTIAL: votes leg not expressed; recover uses the raw finite lower bound).
 
 Oracle: pinned src/index.pebble @ 84b7c677 (fetched 6871382b... bytes).
 rewardVote (Constr 0, index.pebble:8-16) pays whoever submits a tx in which
@@ -68,20 +68,14 @@ lines 14-15); no signature is required. recoverExpired (Constr 1, lines
 (line 21), exactly one output (line 22) paying ownerPkh (line 23).
 
 The artifact renders the recover leg with expiry/owner_pkh from the
-deployment sidecar: validity_starts_after(Tx, Expiry), exactly one output
-(count_all over tx_output/3), whose payment credential (key or script) is the
-owner. It has no clause for the reward leg (the votes-present check, lines
-14-15, is inexpressible: the live vocabulary has no tx votes relation): tag 0
-has no clause, so row 1 (source ACCEPT) is a disclosed under-accept (fail-closed)
-and rows 2-5 (source REJECT) reject on both sides.
-Row 6 (closed lower bound exactly expiry+1) is a disclosed fail-closed
-under-accept: the source compares the raw lower bound (line 21, isInclusive
-ignored) while the validity fences compare the effective bound (open L maps to
-L+1), so closed expiry+1 and open expiry are indistinguishable. To never accept
-the open-at-expiry case the source rejects (row 8), the artifact requires an
-effective lower bound >= expiry+2 and so also rejects closed expiry+1. Rows 19
-and 20 honor the accept path at expiry+2 (closed) and open expiry+1.
-Dual-verdict rows: (name, data, datum, redeemer, orig, art).
+deployment sidecar: the raw finite lower bound (tx_validity/2) is greater
+than expiry, exactly one output (count_all over tx_output/3), whose payment
+credential (key or script) is the owner. A closed lower bound exactly
+expiry+1 accepts. It has no clause for the reward leg (the votes-present
+check, lines 14-15, is inexpressible: the live vocabulary has no tx votes
+relation): tag 0 has no clause, so row 1 (source ACCEPT) is a disclosed
+under-accept (fail-closed). An open lower bound exactly at expiry rejects,
+matching the raw comparison. Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -180,7 +174,7 @@ cases = [
     ("reward voter voted on other action (source REJECT; leg dropped)", ctx(REWARD, vts=votes([(VOTER, GA2)])), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
     ("reward other voter voted (source REJECT; leg dropped)", ctx(REWARD, vts=votes([(VOTER2, GA)])), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
     ("reward absent datum (source REJECT Some destructure)", ctx(REWARD, vts=votes([(VOTER, GA)]), datum=None), None, REWARD, "reject", "reject"),  # index.pebble:11
-    ("recover closed lower exp+1 one owner output (source ACCEPT; artifact REJECT: disclosed fail-closed one-tick under-accept)", ctx(RECOVER, validity=E1), VOTER, RECOVER, "accept", "reject"),  # index.pebble:18-23
+    ("recover closed lower exp+1 one owner output (source ACCEPT)", ctx(RECOVER, validity=E1), VOTER, RECOVER, "accept", "accept"),  # index.pebble:18-23
     ("recover closed lower exp (source REJECT)", ctx(RECOVER, validity=closed_from(EXPIRY, True)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
     ("recover open lower exp (source REJECT raw boundary; artifact REJECT)", ctx(RECOVER, validity=closed_from(EXPIRY, False)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
     ("recover -inf lower (source REJECT finite())", ctx(RECOVER, validity=closed_from()), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21

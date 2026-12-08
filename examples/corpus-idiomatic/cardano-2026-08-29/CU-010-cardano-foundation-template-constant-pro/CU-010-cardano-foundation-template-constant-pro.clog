@@ -15,14 +15,24 @@
 % decode_data is a strict cast, as the source's .to[...] casts.
 %
 % Spend leg expressed (AmmValidator.scala:87-124): the pool output is the
-% unique output at the pool's own script hash (findPoolOutput :57-63, via
-% count_all + the continuing-output generator) carrying an inline AmmDatum
-% (:51-54); the datum transition per action (handleRedeem :154-176,
-% handleSwap :178-208, handleDeposit :126-152 for a funded pool) is compared
-% with the new datum by structural equality; and the new reserves are bound to
-% the continuing output's real token quantities (:116-123).
+% unique output at the pool's whole address (findPoolOutput :57-63, via
+% count_all + the continuing-output generator), resolved from the gated
+% single script input exactly as the source reads it (ownInput :88-89);
+% the address stake part is compared, not reconstructed. The output carries
+% an inline AmmDatum (:51-54); the datum transition per action (handleRedeem
+% :154-176, handleSwap :178-208, handleDeposit :126-152 for a funded pool)
+% is compared with the new datum by structural equality; and the new
+% reserves are bound to the continuing output's real token quantities
+% (:116-123).
 % Truncating integer division `//` matches Scalus BigInt `/` on the
 % non-negative values these checks are defined for.
+%
+% The LP minting endpoint (mint, :66-86) is the second entry clause of this
+% module (multi-purpose EDispatch): minting_script(Policy) binds the minting
+% policy from the ScriptInfo. The pool input is the first input whose
+% payment credential is the policy; the continuation is the unique output
+% at the pool input's whole address with an inline AmmDatum; and the summed
+% minted quantities under the policy equal the lpSupply delta (:83-85).
 %
 % Deployment (AmmParams, :14-20): the token pair and fee rate are `:- param`
 % values from the sidecar (SUB-PARAM-1), never literals.
@@ -31,13 +41,9 @@
 %  - Deposit into an EMPTY pool (lpSupply = 0) mints Math.sqrt(x0 * x1)
 %    (:136): there is no square-root relation, so that branch has no clause
 %    and rejects (fail-closed).
-%  - The LP minting endpoint (mint, :66-86): one entry predicate per program
-%    and the pool input's datum is not readable by tx_input, so the endpoint
-%    has no clause (every minting purpose rejects; fail-closed).
-%  - The pool address is the pool's script hash WITHOUT a stake credential
-%    (the source matches the input's whole Address, :58, but the input's
-%    stake credential is not readable): a pool whose address carries a stake
-%    credential is rejected (fail-closed), never accepted on the hash alone.
+% Corners: several inputs at the pool script hash (the gate rejects; every
+% battery row feeds exactly one) and several pool inputs with different
+% datums (the first match counts; every battery row feeds exactly one).
 :- module(amm, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -63,9 +69,14 @@ spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
     decode_data(Redeemer, Action),
     own_script_hash(Tx, OwnRef, PoolHash),
     decode_data(RawDatum, Datum),
-    count_all(Idx, (tx_output(Tx, Idx, Cand), pool_address(Cand, PoolHash)), 1),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, PoolHash)), 1),
+    tx_input(Tx, _, SpentIn),
+    in_output(SpentIn, SpentOut),
+    out_script_hash(SpentOut, PoolHash),
+    out_address(SpentOut, PoolAddr),
+    count_all(Idx, (tx_output(Tx, Idx, Cand), out_address(Cand, PoolAddr)), 1),
     tx_output(Tx, _PoolIdx, PoolOut),
-    pool_address(PoolOut, PoolHash),
+    out_address(PoolOut, PoolAddr),
     out_inline_datum(PoolOut, NewRaw),
     decode_data(NewRaw, NewDatum),
     transition(Action, Datum, NewDatum),
@@ -75,10 +86,25 @@ spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
     amm_t1_policy(P1), amm_t1_name(N1),
     out_asset(PoolOut, P1, N1, Held1), Held1 =:= NewR1.
 
-% The pool address: the script credential, no stake credential.
-pool_address(Out, Hash) :-
-    out_address(Out, Raw),
-    decode_data(Raw, address(script_cred(Hash), no_stake)).
+% The LP minting endpoint (AmmValidator.scala:66-86): the minting policy
+% comes from the ScriptInfo; the pool input is the first input at that
+% payment credential; the continuation is unique at its whole address.
+spend(script_context(Tx, _Redeemer, minting_script(Policy))) :-
+    tx_input(Tx, I, PoolIn),
+    in_output(PoolIn, PoolOut0),
+    out_script_hash(PoolOut0, Policy),
+    count_all(K, (tx_input(Tx, K, In2), in_output(In2, O2), out_script_hash(O2, Policy), K =< I), 1),
+    out_address(PoolOut0, PoolAddr),
+    out_inline_datum(PoolOut0, PoolRaw),
+    decode_data(PoolRaw, pool(_, _, Lp)),
+    count_all(J, (tx_output(Tx, J, Cand), out_address(Cand, PoolAddr)), 1),
+    tx_output(Tx, _, ContOut),
+    out_address(ContOut, PoolAddr),
+    out_inline_datum(ContOut, ContRaw),
+    decode_data(ContRaw, pool(_, _, Lp2)),
+    Delta is Lp2 - Lp,
+    sum_all(Q, (tx_mint(Tx, _, Policy, _, Q)), Actual),
+    Actual =:= Delta.
 
 % Deposit (:126-152), funded pool: positive amounts, ratio match, the smaller
 % pro-rata LP share is minted and must be positive (two clauses, one per
