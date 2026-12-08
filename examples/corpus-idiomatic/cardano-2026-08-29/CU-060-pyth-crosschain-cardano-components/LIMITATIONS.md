@@ -153,7 +153,7 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   REQUIRE predicate over reference inputs (e.g.
   `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
   Sc_fixture unblocking as pascard applies.
-- cardalog — RESOLVED (Wave 3d-3 pass 3, tx_ref_input/3); the historical note on the reference-input relation
+- cardalog — RECORDED: the missing form is the reference-input relation
   family on the XR/ML reserved-relation idiom
   (`tx_reference_input(script_hash::out)` semidet +
   `reference_input_count(integer::out)` det) with the
