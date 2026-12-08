@@ -6,58 +6,25 @@
 / source-sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3
 / license: MIT
 / purpose: spending
-/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-033-karda
-/ reviewer: queued
-
-/ Append-only audit registry (Cardano Foundation Aiken template,
-/ validator storage/spend), translated onto the locked Karda surface.
-/ The source's whole design is a hard-coded failure: the spend handler
-/ ignores its datum, redeemer, output reference, and transaction and
-/ fails with "Storage UTxOs are immutable and cannot be spent", so no
-/ UTxO created at the mint policy can ever leave the script and every
-/ published snapshot stays a permanent on-chain record. The datum's
-/ content is whatever the minting policy validated at creation; the
-/ storage side never inspects it. The else arm fails every
-/ non-spending purpose with "Invalid purpose for storage validator".
+/ base-commit: 641bdd5d33b37ba83f5463d12bb7cd94a5a21975
+/ lane: w3c
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ Unlike sibling rows where a rejection hides an inexpressible
-/ obligation, the source itself states no accept path, so the
-/ translation is exact on spending: the policy is a guard no
-/ admissible input satisfies -- the fail-closed posture of the
-/ campaign ladder -- and net acceptance matches the source (both
-/ accept nothing; neither weaker nor stronger on spending). Two
-/ boundaries differ, both recorded: the locked combinator always
-/ requires a Just datum of the stated type, where the source takes
-/ Option<RegistryDatum>, so a datum-less spend aborts at the boundary
-/ instead of at the policy -- still a rejection, so the net relation
-/ is unchanged; and no non-spending combinator is sanctioned, so the
-/ else arm's explicit failure has no counterpart -- this artifact
-/ registers only the spending entry. The surface cannot name a
-/ rejection message in the fail-closed posture, so both source
-/ messages are preserved verbatim in these comments.
-imports:`PlutusV3`RegistryDatumV1;
-
-/ Pure business logic receives checked TxInfo and RegistryDatum values.
-/ The source's spend handler admits no transaction: there is no
-/ signer, deadline, amount, or state condition to restate, and a
-/ surrogate condition would state a rule the source does not make.
-/ Fail closed, as the source does.
-storageLogic:{[tx;datum]
-  0b
- };
-
-/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
-/ The source's spend handler takes Option<RegistryDatum> and ignores it
-/ (_datum), but the locked combinator always requires a Just datum of
-/ the stated type -- a recorded deviation forced by the surface; since
-/ the policy rejects every input, the named type never changes an
-/ acceptance decision.
-compiledValidator:PlutusV3.spendingValidator[
-  RegistryDatumV1.RegistryDatum;
-  storageLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Append-only audit registry (Cardano Foundation Aiken template, validator
+/ storage/spend, storage.ak:8-18): the spend handler ignores its datum
+/ (Option<RegistryDatum>, storage.ak:11), redeemer, output reference and
+/ transaction and fails with "Storage UTxOs are immutable and cannot be
+/ spent" (storage.ak:11-12); the else arm fails every non-spending purpose
+/ (storage.ak:15-17). The datum content (RegistryDatum, Constr 0
+/ [ByteArray; SnapshotType; ByteArray; Int], lib/storage/types.ak:21-26) is
+/ whatever the minting policy validated at creation; the storage side never
+/ inspects it. The open-world re-expression is the constant-false spending
+/ policy: every spending input fails closed, and the spending purpose pin
+/ fails every non-spending ScriptInfo exactly as the else arm does.
+/ Claim: FAITHFUL (8-row reject battery: 0 original accepts, 8 original
+/ rejects, 8 MATCH + 0 disclosed DIFFs; expected verdicts are derived from
+/ reading storage.ak, no executed on-chain original).
+imports:`PlutusV3;
+deny: {[tx;d;r;own] 0b};
+validator: PlutusV3.spending[`data; `data; deny];
+PlutusV3.export[`validator; validator];

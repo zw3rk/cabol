@@ -1,18 +1,142 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0033",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "d095ad6e9c738ec54d85b5211eabff743eba76b8",
     "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "spend storage.ak + mint beacon policy; RegistryDatumV1 is name-resolvable but shape-unrecorded (KRD-14), locked check refuses located",
+    "note": "always-false spend (storage.ak:11-13); storage-side validity gates run at mint time, so the spend handler states no accept path; 8-row reject battery",
     "path": "storage/onchain/aiken/validators/storage.ak",
     "repo": "cardano-foundation/cardano-templates",
-    "sha256": "b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3"
+    "sha256": "b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3",
+    "source_lines": {
+      "storage.ak": 18,
+      "types.ak": 47
+    }
   },
-  "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-033-cardano-foundation-template-storage-aike"
+  "purpose": "spending",
+  "reason": "Wave 3c faithful route: constant-false spending policy; the source accepts nothing and the artifact accepts nothing; 8/8 rows match at default and -O1; expected verdicts are derived from reading storage.ak (no executed on-chain original).",
+  "unit": "CU-033-cardano-foundation-template-storage-aike",
+  "wire": {
+    "cite": "storage/onchain/aiken/lib/storage/types.ak:21-26",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "daily-spend",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 0))])), ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(B #323032352d31322d3139), (Constr 0 []), (B #4848484848484848484848484848484848484848484848484848484848484848), (I 1767225600)])])])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: spend ignores datum/redeemer/transaction and fails (storage.ak:11-12); artifact fails closed; well-formed daily RegistryDatum datum spends reject on both sides",
+      "encoder": "storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses well-formed daily Constr 0 [B; Constr 0 []; B; I] datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "monthly-spend",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 0))])), ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(B #323032352d3132), (Constr 1 []), (B #4848484848484848484848484848484848484848484848484848484848484848), (I 1767225600)])])])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: spend ignores datum and fails (storage.ak:11-12); artifact fails closed; Monthly-variant RegistryDatum datum (storage/onchain/aiken/lib/storage/types.ak:9-12) spends reject on both sides",
+      "encoder": "storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses well-formed monthly Constr 0 [B; Constr 1 []; B; I] datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "datumless-spend",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 0))])), ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 1 [])])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: a datum-less spend still reaches the spend handler and fails (storage.ak:11-12); artifact refuses with no datum present; rejects match",
+      "encoder": "storage.ak:11-17 spend always fails (storage.ak:11-12), else arm fails non-spending purposes (storage.ak:15-17); row carries no datum (Nothing) with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original"
+    },
+    {
+      "name": "wrong-tag-datum",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 0))])), ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 5 [(B #78)])])])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: Constr 5 is not a RegistryDatum (storage/onchain/aiken/lib/storage/types.ak:21-26), datum decode fails (storage.ak:11); artifact fails closed",
+      "encoder": "storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses off-wire Constr 5 [B] datum (tag-variant) datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original",
+      "datum_shape": {
+        "tag": 5,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "tag-variant; storage/onchain/aiken/lib/storage/types.ak:21-26"
+    },
+    {
+      "name": "short-datum",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 0))])), ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(B #323032352d31322d3139)])])])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: Constr 0 [B] is not a RegistryDatum (storage/onchain/aiken/lib/storage/types.ak:21-26, three fields missing); artifact fails closed",
+      "encoder": "storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses off-wire Constr 0 [B] datum (fewer-field) datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field; storage/onchain/aiken/lib/storage/types.ak:21-26"
+    },
+    {
+      "name": "other-redeemer",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 0))])), ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 [(I 9)]), (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454), (I 0)]), (Constr 0 [(Constr 0 [(B #323032352d31322d3139), (Constr 0 []), (B #4848484848484848484848484848484848484848484848484848484848484848), (I 1767225600)])])])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: the redeemer is never read (storage.ak:11); artifact ignores the redeemer and fails; well-formed daily datum spends reject on both sides",
+      "encoder": "storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses well-formed daily Constr 0 [B; Constr 0 []; B; I] datum with non-empty Constr 1 [I] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "minting-purpose",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: a minting ScriptInfo takes the else arm and fails (storage.ak:15-17); the spending-pinned artifact refuses the purpose mismatch",
+      "encoder": "storage.ak:11-17 spend always fails (storage.ak:11-12), else arm fails non-spending purposes (storage.ak:15-17); row is a minting ScriptInfo with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original"
+    },
+    {
+      "name": "rewarding-purpose",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List []), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #5454545454545454545454545454545454545454545454545454545454545454), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 2 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])]))",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source refuses: a rewarding ScriptInfo takes the else arm and fails (storage.ak:15-17); the spending-pinned artifact refuses the purpose mismatch",
+      "encoder": "storage.ak:11-17 spend always fails (storage.ak:11-12), else arm fails non-spending purposes (storage.ak:15-17); row is a rewarding ScriptInfo with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original"
+    }
+  ]
 }

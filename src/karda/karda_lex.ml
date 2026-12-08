@@ -176,6 +176,11 @@ let lex ~(path : string) (src : string) : token list =
         while !j < n && is_digit src.[!j] do incr j done;
         push ~operand:true (T_int (Z.of_string (String.sub src i (!j - i)))) i !j;
         go !j)
+      else if c = '_' && (i + 1 >= n || not (is_ident_char src.[i + 1])) then (
+        (* A bare `_` is the K verb (drop on byte strings); a leading `_`
+           followed by an identifier character still starts a name. *)
+        push (T_verb "_") i (i + 1);
+        go (i + 1))
       else if is_ident_start c then (
         let segs = ref [] in
         let rec seg j =

@@ -4,16 +4,16 @@
   "oracle": {
     "blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc",
     "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "Wave 3a open-world: EditableNftValidator spend handler (scala:114-173): edit-until-sealed with user-token and ref-token legs, Burn arm; minting endpoint (scala:51-112) is a separate purpose",
+    "note": "Wave 3c-3 open-world: EditableNftValidator spend handler (scala:118-173): edit-until-sealed with user-token and ref-token legs, Burn arm; plus the minting endpoint (scala:58-112): seed position and out-ref, unique script continuation with inline datum, exactly-one ref/user mint on Mint, no positive mint on Burn; matches the source on all 24 battery rows",
     "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
     "repo": "cardano-foundation/cardano-templates",
     "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"
   },
   "purpose": "spending",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.karda",
   "expect_compiles": true,
-  "reason": "Wave 3a open-world route: spending[Datum;Action]; redeemer indices tied to the unique token holders by prefix-sum position; 22/24 rows match, 2 disclosed fail-closed DIFFs.",
+  "reason": "Wave 3c-3 open-world route: PlutusV3.dispatch states the spending endpoint (own pool input by ScriptInfo out-ref via tx.spent, redeemer indices tied to the unique token holders by prefix-sum position, sealed/unsealed datum policy, burn leg) and the minting endpoint (seed input by instance out-ref with exact position, unique script continuation, LP pair minted exactly once on Mint, and no-positive-mint on Burn); 24/24 rows MATCH, 0 disclosed DIFFs, default and -O1 agree",
   "wire": {
     "cite": "EditableNftValidator.scala:13-17",
     "shapes": [
@@ -370,7 +370,7 @@
         ]
       },
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, I 1], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d74776f, I 1)])], Constr 2 [Constr 0 [B #6e66742d74776f, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
-      "artifact": "reject"
+      "artifact": "accept"
     },
     {
       "name": "mint-endpoint-accept",
@@ -378,7 +378,7 @@
       "why": "the minting endpoint (scala:58-112, instance seed 5e..5e#0) accepts a well-formed Mint; the spending-only artifact does not decode a minting ScriptInfo",
       "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1), (B #000de1406e66742d6f6e65, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e]]))",
-      "artifact": "reject"
+      "artifact": "accept"
     },
     {
       "name": "datum-bare-int-off-wire",

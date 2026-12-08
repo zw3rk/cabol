@@ -8,9 +8,9 @@
 
 (tests
  (names test_karda_cu005 test_karda_purposes test_karda_family test_w0_guardrails
-  test_karda_lang test_karda_cli test_karda_midnight)
+  test_karda_lang test_karda_cli test_karda_midnight test_karda_unlocks)
  (modules test_karda_cu005 test_karda_purposes test_karda_family test_w0_guardrails
-  test_karda_lang test_karda_cli test_karda_midnight)
+  test_karda_lang test_karda_cli test_karda_midnight test_karda_unlocks)
  (libraries karda_test_support cabol.karda cabol.backend cabol.kernel
    cabol.common cabol.uplc ounit2 str unix)
  (deps

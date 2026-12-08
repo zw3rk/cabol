@@ -50,15 +50,14 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 
 ## karda
 
-- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[Datum; Action; edit]`. The source declares a minting policy (:51-112) and a spending validator (:114-173); one Karda script has one purpose, so the artifact states the spending endpoint only. The v0.1.0 route (E2905 refusal) no longer exists; this artifact replaces it.
-- Spend (:130-160): the unique input holding the user NFT (own policy, 000de140 ++ tokenId) sits at userNftInputIndex, the unique output holding the ref NFT (000643b0 ++ tokenId) sits at refNftOutputIndex, that output is at the spent input's full address with an inline datum, and the datum is deep-equal when sealed or keeps only the tokenId when unsealed. Burn (:162-171): ref and user NFT are both burned. The surface cannot index a vector by a runtime integer, so each redeemer index is compared to the position of the unique token holder (prefix sum over the vector).
-- Net acceptance relation: 24-row original-shaped battery, 8 original accepts, 16 original rejects, 22 MATCH + 2 disclosed DIFFs. Claim: PARTIAL.
-
-Disclosed DIFFs (both fail-closed): two-own-inputs-edit is accepted by the source (the spent input is located by its reference) and rejected by the artifact (it needs exactly one own-script input). mint-endpoint-accept is accepted by the source's minting endpoint and rejected by the spending-only artifact.
+- Wave 3c-3 (open-world re-expression): the unit is `PlutusV3.dispatch[PlutusV3.spending[Datum; Action; edit]; PlutusV3.minting[MintAction; mintNft]]`. The source declares a minting endpoint (:58-112) and a spending validator (:118-173); this artifact states both, selected by the ScriptInfo purpose tag. The v0.1.0 route (E2905 refusal) no longer exists; this artifact replaces it.
+- Spend (:136-161): the unique input holding the user NFT (own policy, 000de140 ++ tokenId) sits at userNftInputIndex, the unique output holding the ref NFT (000643b0 ++ tokenId) sits at refNftOutputIndex, that output is at the spent input's full address with an inline datum, and the datum is deep-equal when sealed or keeps only the tokenId when unsealed. Burn (:162-170): ref and user NFT are both burned; the source never reads the Burn index. The surface cannot index a vector by a runtime integer, so each redeemer index is compared to the position of the unique token holder (prefix sum over the vector). The spent input is located by the ScriptInfo's spent out-ref (new Wave 3c-3 column `tx.spent` over the frozen `EOwnTxOutRef` backend), exactly the source's findOwnInputOrFail (:126); any number of companion inputs at the script is accepted.
+- Mint Mint (:62-100): the input at seedIndex is the instance seed UTxO (out-ref equality with the seed literal plus the exact position, which is inputs.at(seedIndex).outRef === seed (:67) stated without approximation), the output at refNftOutputIndex sits at the script address with an inline ReferenceNftDatum holding exactly one ref NFT, and exactly one ref NFT plus exactly one user NFT are minted under the own policy (:91-100). Mint Burn (:101-110): no token under the own policy is minted positive.
+- Net acceptance relation: 24-row original-shaped battery, 8 original accepts, 16 original rejects, 24 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree. Claim: FAITHFUL.
 
 Matching off-wire datum shapes: the bare `I 7` datum is rejected on both sides (verdicts match).
 
-- Not exercised by the battery: several inputs or outputs holding the same NFT, where the artifact rejects.
+- Not exercised by the battery: several inputs or outputs holding the same NFT, where the artifact rejects; mint rows beyond the single well-formed Mint (a second pool input on the mint arm would reject where the source takes the first match).
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## cardalog

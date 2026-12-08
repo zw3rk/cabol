@@ -145,7 +145,7 @@ let test_refusals _ =
   refuses ~code:"KARD-E1021" ~contains:"upper bound" "validity-direction"
     (src "tx.valid.before >= 5");
   refuses ~code:"KARD-E1010" "verb-outside-subset"
-    (src "1 ^ 2");
+    (src "% 5");
   refuses ~code:"KARD-E1014" ~line:7 "lambda-arity"
     (prelude ^ "f: {[a;b] a > 0};\np: {[tx;d;r;own]\n  f[1] };\n"
      ^ "validator: PlutusV3.spending[`data; `data; p];\n"

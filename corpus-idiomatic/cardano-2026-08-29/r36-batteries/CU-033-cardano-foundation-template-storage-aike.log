@@ -1,14 +1,51 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-033-cardano-foundation-template-storage-aike.log
 unit: CU-033-cardano-foundation-template-storage-aike  corpus-row: CC-0033
-oracle: {"blob_sha": "d095ad6e9c738ec54d85b5211eabff743eba76b8", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend storage.ak + mint beacon policy; RegistryDatumV1 is name-resolvable but shape-unrecorded (KRD-14), locked check refuses located", "path": "storage/onchain/aiken/validators/storage.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 57, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 57, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "d095ad6e9c738ec54d85b5211eabff743eba76b8", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "always-false spend (storage.ak:11-13); storage-side validity gates run at mint time, so the spend handler states no accept path; 8-row reject battery", "path": "storage/onchain/aiken/validators/storage.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3", "source_lines": {"storage.ak": 18, "types.ak": 47}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 9 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 12 backend warnings [BE-UPLC-STRUCT-W]
+row daily-spend  expect=reject artifact=reject
+  why: source refuses: spend ignores datum/redeemer/transaction and fails (storage.ak:11-12); artifact fails closed; well-formed daily RegistryDatum datum spends reject on both sides
+  arg-sha: 8768197878725a2bac33d894e00468a94d1745c0199e2eba7b5540408278e6ac
+  default=reject o1=reject OK
+  encode: storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses well-formed daily Constr 0 [B; Constr 0 []; B; I] datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row monthly-spend  expect=reject artifact=reject
+  why: source refuses: spend ignores datum and fails (storage.ak:11-12); artifact fails closed; Monthly-variant RegistryDatum datum (storage/onchain/aiken/lib/storage/types.ak:9-12) spends reject on both sides
+  arg-sha: d686954c3887b9708d9d7966cdaa7f106510ef312571daf2581efdc0aeada683
+  default=reject o1=reject OK
+  encode: storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses well-formed monthly Constr 0 [B; Constr 1 []; B; I] datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row datumless-spend  expect=reject artifact=reject
+  why: source refuses: a datum-less spend still reaches the spend handler and fails (storage.ak:11-12); artifact refuses with no datum present; rejects match
+  arg-sha: 414bc147a95d4c4d8c68d9e3be7406f9ce60af5b4721a14c15420a13c75bb5d3
+  default=reject o1=reject OK
+  encode: storage.ak:11-17 spend always fails (storage.ak:11-12), else arm fails non-spending purposes (storage.ak:15-17); row carries no datum (Nothing) with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row wrong-tag-datum  expect=reject artifact=reject
+  why: source refuses: Constr 5 is not a RegistryDatum (storage/onchain/aiken/lib/storage/types.ak:21-26), datum decode fails (storage.ak:11); artifact fails closed
+  arg-sha: f15291da926af97917d75713aee9d2fbf7230dbdd4f842450a8ee0e27b8f3021
+  default=reject o1=reject OK
+  encode: storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses off-wire Constr 5 [B] datum (tag-variant) datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row short-datum  expect=reject artifact=reject
+  why: source refuses: Constr 0 [B] is not a RegistryDatum (storage/onchain/aiken/lib/storage/types.ak:21-26, three fields missing); artifact fails closed
+  arg-sha: 14c5d9de965153cdb7e044c63e701926990d87af3387182092882cb81b0f11f1
+  default=reject o1=reject OK
+  encode: storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses off-wire Constr 0 [B] datum (fewer-field) datum with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row other-redeemer  expect=reject artifact=reject
+  why: source refuses: the redeemer is never read (storage.ak:11); artifact ignores the redeemer and fails; well-formed daily datum spends reject on both sides
+  arg-sha: e88c4f79e73a557d478cb6ce2759fc10271a3f3be6d3ea328cfa7c07ce791cfd
+  default=reject o1=reject OK
+  encode: storage.ak:11-12 spend datum ascription (_datum: Option<RegistryDatum>) always fails + storage/onchain/aiken/lib/storage/types.ak:21-26 RegistryDatum (Constr 0 [ByteArray snapshot_id; SnapshotType snapshot_type; ByteArray commitment_hash; Int published_at]); row uses well-formed daily Constr 0 [B; Constr 0 []; B; I] datum with non-empty Constr 1 [I] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row minting-purpose  expect=reject artifact=reject
+  why: source refuses: a minting ScriptInfo takes the else arm and fails (storage.ak:15-17); the spending-pinned artifact refuses the purpose mismatch
+  arg-sha: 90ee61c894295b57cc7f2a4f9667c2db2a341985bd5acb30da9f15c6f6a8de48
+  default=reject o1=reject OK
+  encode: storage.ak:11-17 spend always fails (storage.ak:11-12), else arm fails non-spending purposes (storage.ak:15-17); row is a minting ScriptInfo with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+row rewarding-purpose  expect=reject artifact=reject
+  why: source refuses: a rewarding ScriptInfo takes the else arm and fails (storage.ak:15-17); the spending-pinned artifact refuses the purpose mismatch
+  arg-sha: a28e933bf33cc487950752f60044d52613f4dbe9a96605b29a9b0b9c1e954b2c
+  default=reject o1=reject OK
+  encode: storage.ak:11-17 spend always fails (storage.ak:11-12), else arm fails non-spending purposes (storage.ak:15-17); row is a rewarding ScriptInfo with empty Constr 0 [] redeemer; def: always-false spend validator (storage.ak:11-12); no executed on-chain original
+rows_tested=8 accepts_matched=0 rejects_matched=8
 
 RESULT: CLAIM-VERIFIED

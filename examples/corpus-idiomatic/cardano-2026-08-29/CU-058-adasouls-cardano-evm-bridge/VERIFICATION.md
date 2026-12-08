@@ -37,10 +37,11 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 103, column 5-line 103, column 29: unknown function `RedeemerEchoMatchesOwner`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`) via `_build/default/src/karda/karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- mechanical state: compiled-clean
+- diagnostic: clean (the open-world route replaces the v0.1.0 refusal gap)
+- battery: 12-row original-shaped battery via the pinned pluc, 2 original accepts, 10 original rejects, 12 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-058-adasouls-cardano-evm-bridge.log). Claim: FAITHFUL.
 
 ## cardalog
 

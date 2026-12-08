@@ -1,17 +1,17 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0010",
   "expect_compiles": true,
   "oracle": {
     "blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea",
     "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; converted form refuses instead of shipping the reject-all policy",
+    "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:87-124) plus the LP minting endpoint (AmmValidator.scala:65-86): own input by ScriptInfo out-ref, unique continuation, datum transition and reserve binding on spending; pool-input/continuation datums and LP delta on minting; decision-exact on the battery",
     "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
     "repo": "cardano-foundation/cardano-templates",
     "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"
   },
-  "reason": "Wave 3a open-world route: spending endpoint stated (unique pool input/output, strict datum+redeemer, Deposit/Redeem/Swap arithmetic via mulDiv, first-deposit floor sqrt by its defining inequality, reserve binding); LP minting endpoint not stated; 28/31 rows MATCH, 3 disclosed fail-closed DIFFs, default and -O1 agree",
+  "reason": "Wave 3c-3 open-world route: PlutusV3.dispatch states the spending endpoint (own pool input by ScriptInfo out-ref via tx.spent, unique pool output, strict datum+redeemer, Deposit/Redeem/Swap arithmetic via mulDiv, first-deposit floor sqrt by its defining inequality, reserve binding) and the LP minting endpoint (unique pool input, unique continuation, LP delta equals the datum lpSupply transition); 31/31 rows MATCH, 0 disclosed DIFFs, default and -O1 agree",
   "rows": [
     {
       "name": "SRC/swap-t0-in",
@@ -200,7 +200,7 @@
     {
       "name": "SRC/swap-two-pool-inputs",
       "expect": "accept",
-      "artifact": "reject",
+      "artifact": "accept",
       "why": "a second input at the pool script does not matter: the source finds its own input by out ref (findOwnInputOrFail, AmmValidator.scala:97); accepts",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]], Constr 0 [Constr 0 [B #7676767676767676767676767676767676767676767676767676767676767676, I 3], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [I 10, I 10, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
       "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
@@ -440,7 +440,7 @@
     {
       "name": "SRC/mint-lp-delta-match",
       "expect": "accept",
-      "artifact": "reject",
+      "artifact": "accept",
       "why": "LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100000]], Constr 1 []]], I 0, Map [(B #73737373737373737373737373737373737373737373737373737373, Map [(B #4c50, I 100000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
       "encoder": "LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)"
@@ -456,7 +456,7 @@
     {
       "name": "SRC/mint-lp-burn-delta-match",
       "expect": "accept",
-      "artifact": "reject",
+      "artifact": "accept",
       "why": "LP burn: the negative minted delta equals the datum lpSupply decrease; AmmValidator.scala:80-85",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 858579)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1717158)])], Constr 2 [Constr 0 [I 858579, I 1717158, I 1214213]], Constr 1 []]], I 0, Map [(B #73737373737373737373737373737373737373737373737373737373, Map [(B #4c50, I -200000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
       "encoder": "LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)"

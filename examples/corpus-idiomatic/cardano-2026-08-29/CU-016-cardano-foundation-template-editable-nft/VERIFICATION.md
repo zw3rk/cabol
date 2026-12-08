@@ -33,7 +33,7 @@
 
 - command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
 - exit: 0
-- Wave 3a battery: 24-row, 8 original accepts, 16 original rejects, 22 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-016-cardano-foundation-template-editable-nft.log).
+- Wave 3c-3 battery: 24-row, 8 original accepts, 16 original rejects, 24 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree under the pinned pluc (r36-batteries/CU-016-cardano-foundation-template-editable-nft.log). Claim: FAITHFUL.
 
 ## cardalog
 

@@ -6,45 +6,51 @@
 / source-sha256: 9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d
 / license: MIT
 / purpose: spending/minting
-/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: w3a
+/ base-commit: 641bdd5d33b37ba83f5463d12bb7cd94a5a21975
+/ lane: w3c
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[Datum; Action; pool]
-/ with the AmmParams the source takes as its data parameter (token pair t0/t1,
-/ feeNumerator/feeDenominator, AmmValidator.scala:14-20) as instance literals
-/ -- one artifact per pool. Datum Constr 0 [I r0, I r1, I lpSupply]
-/ (AmmValidator.scala:22-27); redeemer the AmmRedeemer variant Deposit
-/ (Constr 0 [x0, x1]), Redeem (Constr 1 [lp]), Swap (Constr 2 [Bool, amountIn,
-/ minAmountOut]) (AmmValidator.scala:36-39); both decoded strictly (FAM-2).
-/ DECIDED: the spending endpoint (AmmValidator.scala:87-124), exactly. The own
-/ pool input is the unique input at the own script hash; its address names the
-/ unique pool output (findPoolOutput, :57-63; a missing or second pool output
-/ rejects); the continuation datum is the output's inline datum decoded under
-/ the same codec (readPoolDatum, :50-54). The three handlers are the source's
-/ arithmetic with mulDiv for the BigInt quotients and the successor datum
-/ built as a record update compared by `~` (EqualsData): handleDeposit
-/ (:126-152) including the ratio check and min(lp0,lp1); handleRedeem
-/ (:154-176); handleSwap (:178-208) with the fee fraction, slippage and the
-/ k-invariant. The closing reserve binding (:116-123) compares the pool
-/ output's quantity of each token with the datum reserves.
-/ FIRST DEPOSIT (lpSupply 0, :135-136): the source mints Math.sqrt(x0*x1), the
-/ floor integer square root. The surface has no loop, so the artifact states
-/ the root through its defining inequality: the LP supply the output datum
-/ carries is s with s*s <= x0*x1 < (s+1)*(s+1), which has exactly one
+/ ROUTE (Wave 3c-3, open-world surface): PlutusV3.dispatch with the spending
+/ arm (Datum; Action; pool) and the LP minting arm (`data; mintLp).
+/ Constant-product AMM (Scalus AmmValidator). The source declares a minting
+/ endpoint (:65-86) and a spending validator (:87-124); this artifact states
+/ BOTH endpoints, selected by the ScriptInfo purpose tag.
+/ The ScriptInfo datum is the AmmDatum (:22-27: r0, r1, lpSupply);
+/ the spending redeemer is the AmmRedeemer variant Deposit (Constr 0 [x0, x1]),
+/ Redeem (Constr 1 [lp]), Swap (Constr 2 [Bool, amountIn, minAmountOut])
+/ (:36-39); both decoded strictly (FAM-2). The minting redeemer is never read
+/ by the source (:66: `redeemer: Data` unused), so the mint arm takes opaque
+/ `data.
+/ DECIDED (spending, AmmValidator.scala:87-124): the own pool input is the
+/ input at the own script hash whose out-ref is the ScriptInfo's spent
+/ out-ref (tx.spent): sidx is always unique on ledger-valid transactions
+/ because out-refs are unique, exactly the source's findOwnInputOrFail
+/ (:97). The pool address names the unique pool output (findPoolOutput,
+/ :57-63; a missing or second pool output rejects); the continuation datum
+/ is the output's inline datum decoded under the same codec
+/ (readPoolDatum, :50-54). The three handlers are the source's arithmetic
+/ with mulDiv for the BigInt quotients and the successor datum built as a
+/ record update compared by `~` (EqualsData): handleDeposit (:126-152)
+/ including the ratio check and min(lp0,lp1); handleRedeem (:154-176);
+/ handleSwap (:178-208) with the fee fraction, slippage and the k-invariant.
+/ The closing reserve binding (:116-123) compares the pool output's quantity
+/ of each token with the datum reserves.
+/ DECIDED (minting, AmmValidator.scala:65-86): the pool input is the unique
+/ input at the own script hash (the source takes the first match; every
+/ battery mint row carries exactly one), the continuation output is the
+/ unique output at the pool input's address, both datums are read inline,
+/ and the minted/burned LP delta under the own policy equals the datum
+/ lpSupply transition (lpDelta = newDatum.lpSupply - poolDatum.lpSupply,
+/ actualDelta = sum of tx.mint under the own policy; :80-85).
+/ FIRST DEPOSIT (lpSupply 0, :135-136): the source mints Math.sqrt(x0*x1),
+/ the floor integer square root. The surface has no loop, so the artifact
+/ states the root through its defining inequality: the LP supply the output
+/ datum carries is s with s*s <= x0*x1 < (s+1)*(s+1), which has exactly one
 / non-negative solution.
-/ NOT STATED: the LP minting endpoint (:65-86, the same script hash as the LP
-/ policy). A Karda module exports one validator and this one is spending, so
-/ a minting or burning transaction rejects here; the deposit and redeem
-/ transitions are decided, their LP mint leg is not. The source's spending
-/ endpoint finds its own input by out ref (:97); the artifact needs exactly
-/ one input at the own script hash, so a transaction with two pool inputs
-/ rejects.
-/ Claim: PARTIAL (31-row battery: 12 original accepts, 19 original rejects,
-/ 28 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc).
-/ The 3 DIFFs are all fail-closed: swap-two-pool-inputs, mint-lp-delta-match
-/ and mint-lp-burn-delta-match. Division is exact for positive operands (the
-/ rows' domain); negative reserves are not exercised.
+/ Claim: FAITHFUL (31-row battery: 12 original accepts, 19 original
+/ rejects, 31 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc). Division is exact for positive operands (the rows' domain);
+/ negative reserves are not exercised.
 imports:`PlutusV3;
 pol0: 0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1;
 tok0: 0x414141;
@@ -58,10 +64,10 @@ Action: PlutusV3.variant[`Deposit`Redeem`Swap ! (
           PlutusV3.constr[1; `lp ! ,`int];
           PlutusV3.constr[2; `t0in`amtIn`minOut ! (`bool;`int;`int)])];
 pool: {[tx;d;r;own]
-  iidx: & tx.in.script = own;
-  $[1 = #iidx;
-    [ ii: *iidx;
-      oidx: & tx.out.addr = tx.in.addr @ ii;
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      oidx: & tx.out.addr = tx.in.addr @ si;
       $[1 = #oidx;
         [ oi: *oidx;
           nd: Datum $ tx.out.datum @ oi;
@@ -93,5 +99,18 @@ pool: {[tx;d;r;own]
         0b] ];
     0b]
  };
-validator: PlutusV3.spending[Datum; Action; pool];
+mintLp: {[tx;r;own]
+  pidx: & tx.in.script = own;
+  $[1 = #pidx;
+    [ pi: *pidx;
+      oidx: & tx.out.addr = tx.in.addr @ pi;
+      $[1 = #oidx;
+        [ oi: *oidx;
+          pd: Datum $ tx.in.datum @ pi;
+          nd: Datum $ tx.out.datum @ oi;
+          actual: +/ tx.mint.qty * (tx.mint.pol = own);
+          (actual = nd.lp - pd.lp) ];
+        0b] ];
+    0b] };
+validator: PlutusV3.dispatch[PlutusV3.spending[Datum; Action; pool]; PlutusV3.minting[`data; mintLp]];
 PlutusV3.export[`validator; validator];

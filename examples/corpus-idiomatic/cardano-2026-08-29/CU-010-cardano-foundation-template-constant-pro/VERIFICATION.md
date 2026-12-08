@@ -36,7 +36,7 @@
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
 - mechanical state: compiled-clean
 - diagnostic: clean (the open-world route replaces the v0.1.0 reject-all gap)
-- battery: 31-row original-shaped battery via the pinned pluc, 12 original accepts, 19 original rejects, 28 MATCH + 3 disclosed DIFFs (swap-two-pool-inputs, mint-lp-delta-match, mint-lp-burn-delta-match), 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-010-cardano-foundation-template-constant-pro.log)
+- battery: 31-row original-shaped battery via the pinned pluc, 12 original accepts, 19 original rejects, 31 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-010-cardano-foundation-template-constant-pro.log). Claim: FAITHFUL.
 
 ## cardalog
 

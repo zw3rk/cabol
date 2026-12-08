@@ -36,14 +36,13 @@ Lane uncertainties for the reviewer: Datum module name storage_datum_v1 follows 
 
 ## karda
 
-- else-arm `fail @"Invalid purpose for storage validator"` (every non-spending purpose fails) has no counterpart: no non-spending combinator is sanctioned (KRD-15(2)); the artifact registers only the spending entry, so non-spending behavior is unstated rather than an explicit failure.
-- Required-Just datum boundary (KRD-15(3)): source takes Option<RegistryDatum> so a datum-less spend reaches its handler and fails with the storage message; here a datum-less spend aborts at the combinator boundary ('Expected Just') — a rejection either way, message differs.
-- Source fail messages are not spellable as rejection text on the locked surface (bare-0b posture carries no message); preserved verbatim in header comments only.
-- RegistryDatum's field shape (snapshot_id: ByteArray, snapshot_type: Daily|Monthly, commitment_hash: ByteArray, published_at: Int; lib/storage/types.ak:21-26) is not restated in-artifact; datum-module contents are library-side per locked-fixture/sibling convention.
-- Net acceptance relation vs source: on spending neither weaker nor stronger (both accept nothing); on non-spending purposes the source fails explicitly while this artifact states no entry.
-- Syntax route not run (forbidden for this lane; base-commit route also rejects the locked surface per the style-guide verification note) — accepted-pending-route per A6; hash and text checks were run this session.
-
-Lane uncertainties for the reviewer: 1) Constant-Boolean policy: the bare-`0b` fail-closed lambda is the wave's reviewed idiom (CU-017/CU-019/CU-025/CU-026/CU-030) but appears in no locked fixture (KRD-15(8) asks review to confirm constant-result policies); reviewer should confirm the spelling. 2) Datum-module name `RegistryDatumV1` follows the sibling convention (EscrowDatumV1, FactoryDatumV1) though the source module is `storage/types`; module contents are library-side, not restated in-artifact (fixture/sibling practice) — a reviewer may prefer `StorageTypesV1` to mirror the source path. 3) Rejection-message fidelity: the fail-closed posture cannot carry the source's fail strings on-chain; they live in comments only. 4) How the integration route treats a policy ignoring both parameters is unverified until the controller's gate.
+- Wave 3c (open-world re-expression): `PlutusV3.spending[`data; `data; {[tx;d;r;own] 0b}]` — the source's spend handler ignores datum, redeemer, output reference and transaction and fails (storage.ak:11-12), so the constant-false policy states the source's own decision; the spending purpose pin fails every non-spending ScriptInfo exactly as the else arm does (storage.ak:15-17). The v0.1.0 locked-surface route no longer exists; this artifact replaces it.
+- Datum leg: the artifact decodes any datum shape (`data codec) and returns False; the source ignores the datum and fails. Datum shapes in the battery follow the RegistryDatum wire (Constr 0 [ByteArray; SnapshotType; ByteArray; Int], lib/storage/types.ak:21-26); off-wire datums (wrong tag, ill-typed field) reject on both sides (datum decode fails in the source, fail-closed here).
+- Redeemer leg: neither side reads the redeemer; any redeemer shape rejects on both sides.
+- Off-wire probe datums reject on both sides: Constr 5 [B] (tag-variant, a tag outside the RegistryDatum wire) and Constr 0 [B] (fewer-field, a kind-compatible prefix missing three fields) decode to no RegistryDatum in the source and fail closed in the artifact.
+- Source fail messages are not spellable as on-chain rejection text; preserved verbatim in header comments only.
+- Net acceptance relation: the source accepts nothing and the artifact accepts nothing — neither weaker nor stronger on spending or non-spending purposes. 8-row reject battery, 0 original accepts, 8 original rejects, 8 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL (expected verdicts are derived from reading storage.ak, no executed on-chain original).
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## pascard
 
