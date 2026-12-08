@@ -114,23 +114,8 @@ Lane uncertainties for the reviewer: License: the pinned snapshot carries no lic
 
 ## cardalog
 
-- Whole-policy posture: CLG-17 rung (b) reject-all - export_validator declared, no clause; net acceptance relation strictly stronger than the source (every conditionally-accepting context rejects, nothing accepted where the source rejects).
-- Redeemer payload Evolve{request_indices} (pool.ak:30) unreachable - redeemer-pattern clause heads unattested (CLG-15; fixture _Redeemer).
-- Index->input reads list.map/list.at over transaction.inputs (pool.ak:62-69) - no attested tx-input relation (CU-026/CU-097/CU-110/CU-113 no-inputs census; CU-083 list-at gap).
-- tail_list(outputs) + zip input/output pairing (pool.ak:71; utils.ak:80-91) - no output scan or list machinery (CU-110/CU-128; pre-lock tx_output/2 shape only).
-- contains_duplicate and its negation (pool.ak:60; utils.ak:119-133) - accumulator traversal plus negation, no locked spelling (CLG-15).
-- list.length(parsed_requests) > 0 (pool.ak:92) - count/2 rides helper relations, not an unconstructible list (CLG-11).
-- Request-datum inline-or-dict resolution (pool.ak:113, 222-238) - per-input output datums and the tx datums dict unexposed (CU-018/CU-050/CU-110 sweeps; CU-116 record).
-- Value algebra flat_assets_from_value/quantity_of/lovelace_of + oil-ada checks (pool.ak:114-135; utils.ak:15-63) - no value form (CU-050/CU-026/CU-110/CU-128).
-- script_hash_from_address / is_script_address (pool.ak:137,139-146,150-152; utils.ak:65-75) - address credentials unexposed (CU-018/CU-050).
-- Deadline leg tx_validity_end < deadline (pool.ak:169) - validity upper bound has no attested read (only tx_validity_start/2 attested; CLG-07/CLG-15; CLG-16's strict view is lower-bound), and the operand is a request-datum field.
-- share_class_asset_name sha3_256 derivation (pool.ak:49-55; utils.ak:150-171) - hash/byte-concatenation construction has no construct (CU-108 name-derivation gap).
-- Action authorization ExtractTreasury/AddStakingRewards incl. reward-token quantity==1 legs (pool.ak:148-163,197-220) - operands live in unreachable request datums and values.
-- PoolConfig parameters relocated nowhere: no deployment facts declared, no policy-id/hash literals fabricated (CLG-19.3, CLG-10; CU-128/CU-150/CU-142 trust-model decline), disclosed here.
-- Constants request_oil_ada/agent_fee_ada = 2_000_000 (constants.ak:2,5) recorded in header only - uses sit inside gapped legs, no facts fabricated (CU-116 convention).
-- No datum module imported - PoolDatum contract (types.ak:22-36) recorded in header (CU-104/CU-110/CU-113 skeleton precedent).
-- LD-D3 predicate/argument/determinism declarations used - authority-sanctioned supplemental forms, not fixture-attested (CLG-12).
-- A6 accepted-pending-route: locked-form artifact unverified against today's check route; this lane ran no builds/parsers/compilers (controller verifies).
-
-Lane uncertainties for the reviewer: 1. Evolve's tag id 0 is derived: sole constructor under Aiken's declaration-order Data indexing (the rule behind the family's Just=0/Nothing=1 envelope); the pinned plutus.json pins no explicit indices (verified: raw-Data $ref schemas), so the id rests on that disclosed inference. 2. License recorded exactly as instructed (Apache-2.0); CU-082 is a user-ruling W7 promotion row - controller should reconcile the corpus license record. 3. Siblings aiken/lib/{types,constants,utils}.ak were read from the same pinned-commit snapshot to ground contracts/helpers (CU-051/CU-116 disclosure convention); cited, never re-implemented. 4. The blueprint lists four validators (pool.pool.spend/.else, request.request.spend/.else); only pool.pool is this unit. 5. No builds/parsers/compilers were run (lane law); A6 accepted-pending-route applies - the controller verifies the route.
-- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. the Evolve request-indexing, output-tail, oil-floor, datums-dict, credential and validity-end legs need traversal the locked surface has no spelling for, so the artifact admitted nothing. Battery CU-082-wingriders-parsing-comparison.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-082-wingriders-parsing-comparison.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 EvolveAppliesIndexedRequestBatch).
+- FAITHFUL (Wave 3d-3 pass 3, ledger `test/cardalog/corpus_ledger_r29.jsonl`; 74-row battery, 19 accepts and 55 rejects, default and -O1 agree). The v0.1.0 reject-all form is retired; the artifact renders the whole evolve policy (pool.ak:27-94, :96-238): the strict PoolDatum and `Evolve { request_indices }` casts, the index/zip shell over the redeemer list (count_all/list_elem folds), the duplicate and non-empty guards, the nine conjuncts of :165-184, the request-datum resolution (inline or witness hash), the oil checks and the action gate with the share-class sha3_256 asset name.
+- PoolConfig (types.ak:11-20) is three `:- param` values from the sidecar (staking_rewards_policy, enforced_datum_hash, treasury_holder). validity_policy_id reaches only the unused flt_shares quantity (utils.ak:137) and is not declared.
+- The other flat-asset quantities (qty_b, qty_shares) never fail and feed only the unused ParsedRequest, so they are not rendered; the oil-ada failure of qty_a is.
+- Not battery-witnessed by an Aiken run: row verdicts are read off the source. Row C6 (no finite lower validity bound rejects) assumes Aiken evaluates the lower bound `let` at pool.ak:57-58 strictly, as utils.ak:243-256 forces both bounds.
+- Value quantities use the sum over map entries; ledger values hold unique keys, so this equals quantity_of.

@@ -22,9 +22,10 @@
 # WIRE-DATUM: bytes | Constr(tags=0;arity=1) @ Crowdfunding.hs:137
 #   (bytes is the original wire shape; the Constr alternative is the rejected
 #   non-original shape pinned by the wrapped-datum rows)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ Crowdfunding.hs:101-103 | Constr(tags=1;arity=0..1) @ Crowdfunding.hs:101-103 | Constr(tags=2;arity=0) @ Crowdfunding.hs:101-103
-#   (row 15 negative control: tag-2 redeemer: both REJECT; tag 1 with a payload
-#   field is fed by the tag-dispatch row 16; dispatch ignores fields)
+# WIRE-REDEEMER: Constr(tags=0;arity=0..2) @ Crowdfunding.hs:101-103 | Constr(tags=1;arity=0..2) @ Crowdfunding.hs:101-103 | Constr(tags=2;arity=0) @ Crowdfunding.hs:101-103
+#   (row 15 negative control: tag-2 redeemer: both REJECT; payload-carrying
+#   Collect/Refund are fed by rows 16, 20, 21: the derived FromData ignores the
+#   argument list of a nullary constructor)
 #   row 1: Crowdfunding.hs:146-152 (Refund, contributor signs, From=2000: both ACCEPT)
 #   row 2: Crowdfunding.hs:146-152 (Refund, contributor signs, From=2500, no upper bound: both ACCEPT)
 #   row 3: Crowdfunding.hs:146-152 (Refund, stranger signs: both REJECT)
@@ -40,12 +41,15 @@
 #   row 13: Crowdfunding.hs:137 (wrapped Constr datum, Refund: original decode fails: both REJECT)
 #   row 14: Crowdfunding.hs:137 (wrapped Constr datum, Collect: original decode fails: both REJECT)
 #   row 15: Crowdfunding.hs:101-103 (redeemer Constr 2: both REJECT)
-#   row 16: Crowdfunding.hs:101-103 (Refund redeemer with payload field: tag dispatch accepts, artifact strict cast rejects: disclosed)
+#   row 16: Crowdfunding.hs:101-103 (Refund redeemer with payload field: tag dispatch accepts: both ACCEPT)
 #   row 17: Crowdfunding.hs:139-143 (spending-parameterised validator, minting purpose: both REJECT)
 #   row 18: Crowdfunding.hs:131-132,146-152 (Refund, open lower at collectionDeadline-1: both REJECT)
 #   row 19: Crowdfunding.hs:126-127,154-160 (Collect, open lower at deadline-1: both REJECT)
+#   row 20: Crowdfunding.hs:101-103,154-160 (Collect redeemer with a payload field, owner in window: both ACCEPT)
+#   row 21: Crowdfunding.hs:101-103,146-152 (Refund redeemer with two payload fields, contributor signs: both ACCEPT)
+#   row 22: Crowdfunding.hs:101-103,154-160 (Collect redeemer with a payload field, stranger signs: both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-136-plutus-apps-use-case-crowdfunding (PARTIAL: one fail-closed strict-cast row).
+"""Battery CU-136-plutus-apps-use-case-crowdfunding (FAITHFUL).
 
 Oracle: pinned original plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
 @ dbafa0f (fetched 1854906d... bytes). Refund accepts iff the validity range
@@ -57,9 +61,10 @@ The artifact compares the raw finite lower bound (tx_validity/2) on both legs
 and keeps the half-open upper fence on Collect. Open lower bounds one below
 the threshold reject, matching the source.
 
-Disclosed row 16 (Refund redeemer carrying a payload field): the source's generated
-tag dispatch (unstableMakeIsData) ACCEPTS it, the artifact's strict cast REJECTS it.
-Fail-closed: the artifact accepts a strict subset of the source.
+Row 16 (Refund redeemer carrying a payload field): the source's generated
+FromData (unstableMakeIsData; PlutusTx.IsData.TH matches the tag and ignores
+the argument list of a nullary constructor) ACCEPTS it; the artifact
+dispatches on un_constr_tag/2 alone and accepts it too (rows 20-22).
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -109,6 +114,8 @@ def inf_hi(lo):
 
 WRAPPED = C.Constr(0, (C.b(bytes.fromhex("61" * 28)),))
 REFUND_PAYLOAD = C.Constr(1, (C.i(5),))
+REFUND_PAYLOAD2 = C.Constr(1, (C.i(5), C.b(b'xy')))
+COLLECT_PAYLOAD = C.Constr(0, (C.i(7),))
 
 
 def ctx(signers, validity, redeemer, contributor, purpose=None, wrapped=False):
@@ -136,10 +143,13 @@ cases = [
     ("wrapped datum refund (source decode fails REJECT)", ctx([C1], half_open(2000, 3000), REFUND, C1, wrapped=True), WRAPPED, REFUND, "reject", "reject"),  # Crowdfunding.hs:137
     ("wrapped datum collect (source decode fails REJECT)", ctx([OWNER], half_open(1000, 2000), COLLECT, C1, wrapped=True), WRAPPED, COLLECT, "reject", "reject"),  # Crowdfunding.hs:137
     ("redeemer tag 2 (source REJECT)", ctx([C1], half_open(2000, 3000), C.Constr(2, ()), C1), C.b(C1), C.Constr(2, ()), "reject", "reject"),  # Crowdfunding.hs:101-103
-    ("refund redeemer with payload (source tag dispatch ACCEPT)", ctx([C1], half_open(2000, 3000), REFUND_PAYLOAD, C1), C.b(C1), REFUND_PAYLOAD, "accept", "reject"),  # Crowdfunding.hs:101-103
+    ("refund redeemer with payload (source tag dispatch ACCEPT)", ctx([C1], half_open(2000, 3000), REFUND_PAYLOAD, C1), C.b(C1), REFUND_PAYLOAD, "accept", "accept"),  # Crowdfunding.hs:101-103
     ("minting purpose (source REJECT)", ctx([OWNER], half_open(1000, 2000), COLLECT, C1, purpose=MINT), C.b(C1), COLLECT, "reject", "reject"),  # Crowdfunding.hs:139-143
     ("refund, open lower at collection deadline-1 (source REJECT)", ctx([C1], open_lower(1999), REFUND, C1), C.b(C1), REFUND, "reject", "reject"),  # Crowdfunding.hs:131-132,146-152
     ("collect, open lower at deadline-1 (source REJECT)", ctx([OWNER], open_lower(999, 2000), COLLECT, C1), C.b(C1), COLLECT, "reject", "reject"),  # Crowdfunding.hs:126-127,154-160
+    ("collect redeemer with payload (source tag dispatch ACCEPT)", ctx([OWNER], half_open(1000, 2000), COLLECT_PAYLOAD, C1), C.b(C1), COLLECT_PAYLOAD, "accept", "accept"),  # Crowdfunding.hs:101-103,154-160
+    ("refund redeemer with two payload fields (source tag dispatch ACCEPT)", ctx([C1], half_open(2000, 3000), REFUND_PAYLOAD2, C1), C.b(C1), REFUND_PAYLOAD2, "accept", "accept"),  # Crowdfunding.hs:101-103,146-152
+    ("collect redeemer with payload, stranger (source REJECT)", ctx([STRANGER], half_open(1000, 2000), COLLECT_PAYLOAD, C1), C.b(C1), COLLECT_PAYLOAD, "reject", "reject"),  # Crowdfunding.hs:101-103,154-160
 ]
 
 if __name__ == "__main__":

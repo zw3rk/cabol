@@ -1,6 +1,4 @@
 % unit-id: CU-019-cardano-foundation-template-factory-aike
-% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
-% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0019
 % source-repo: cardano-foundation/cardano-templates
 % source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
@@ -8,102 +6,86 @@
 % source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
 % license: MIT
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: pilot-cu-019-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Stateful factory (source factory.ak, spend validator): the factory UTxO
-% holds a FACTORY_MARKER NFT under the factory_marker_policy parameter and
-% its FactoryDatum tracks the set of authorised product policy ids.
-% CreateProduct is the only transition: the owner signs, the marker
-% continues into exactly one output at the factory address, the product
-% token is minted once, and the continuing output's inline FactoryDatum
-% gains the product policy id. The source never reads the spent datum (its
-% _datum_opt is ignored) and states no validity-interval constraint; none is
-% added.
+% Stateful factory (factory.ak:10-15): the factory UTxO holds the
+% FACTORY_MARKER NFT and its inline FactoryDatum lists the authorised
+% product policies. CreateProduct is the only transition (factory.ak:17-19,
+% :30). The validator is applied per deployment to owner and
+% factory_marker_policy (factory.ak:21); both arrive in the --params
+% sidecar (:- param), never as source literals. The spent datum is ignored
+% (_datum_opt, factory.ak:23), so the entry head leaves it open.
 %
-% Validator parameters: the source is applied at script creation with
-% owner: VerificationKeyHash and factory_marker_policy: PolicyId. The locked
-% surface has no validator-parameter syntax, so the applied owner is the
-% extension of the deployment relation factory_owner/1 (CLG-10
-% constant-fact pattern; values fixed at deployment, no fabricated hex
-% literals). The marker policy parameter feeds only value-shape checks that
-% have no attested relation, so it has no cardalog call site here; both
-% parameters are recorded limitations of this unit.
+% Spent input (factory.ak:32): found by output reference over the whole
+% input list (own_out_ref/3 + tx_input/3), so any number of other inputs
+% is fine. It must pass has_nft_strict (factory.ak:37-42): besides Ada,
+% exactly one policy (the marker policy) holding exactly one asset name
+% (FACTORY_MARKER) at quantity one.
 %
-% Locked-surface expressibility (CLG-15): every policy leg of the
-% CreateProduct transition is inexpressible beyond the redeemer tag. The
-% own-input lookup (find_input) and marker check (has_nft_strict), the
-% exactly-one continuing output at the factory address carrying the marker
-% (outputs_at |> outputs_with), the mint check (only_minted_token:
-% exactly one product_id token of quantity 1 under product_policy_id),
-% the continuing output's inline FactoryDatum decode, and the
-% products-list membership (list.has) have no attested relations; they
-% are recorded capability gaps, never silent drops. The redeemer payload
-% (product_policy_id, product_id) feeds only those gapped checks, so no
-% head pattern binds it (CLG-15 redeemer-payload gap). The owner-signs
-% check (key_signed over extra_signatories) is likewise gapped here: the
-% owner identity is a deployment-applied VerificationKeyHash with no
-% locked carrier (SUB-PARAM-1/FAM-2 identity bar), so no clause may
-% instantiate it — a tag-plus-signer shell would accept unsigned spends
-% in audit form and can never honor the owner-signed row faithfully.
-% Any other script purpose fails (source else(_) -> fail); here every
-% purpose fails, since the entry carries no clause (see posture).
-% The tag fact below follows the FC05/FC06 pre-lock idiom (CLG-08,
-% CLG-09) as this unit's redeemer-contract record; no clause consumes
-% it.
+% Marker continuity (factory.ak:46-49): outputs_at(spent address) then
+% outputs_with(marker, quantity one) must leave exactly one output; every
+% output counts, byte-identical outputs are never merged. That output's
+% inline datum must decode as FactoryDatum{products} (factory.ak:54-55) and
+% list the redeemer's product policy (list.has, factory.ak:60: no ordering
+% or de-duplication check). The whole mint must be exactly the one product
+% token at quantity one (only_minted_token, factory.ak:51-52), and the
+% owner must sign (key_signed, factory.ak:62). Non-spending purposes
+% reject (factory.ak:65-67) by head mismatch.
 %
-% Posture (CLG-17, whole-policy rung (b)): reject-all —
-% export_validator declares the entry and NO clause is given, so no
-% admissible context matches (a solution accepts, no solution rejects,
-% LD-D1; the CU-010/CU-016 whole-policy precedents). A tag-plus-signer
-% shell is refused exactly as CU-010/CU-016 refused theirs: it would
-% accept unsigned spends, minting-purpose contexts, and non-CreateProduct
-% tags — precisely the unverified state transitions the marker,
-% continuity, mint, datum, and owner checks exist to prevent — while
-% never honestly accepting the owner-signed row, whose owner identity
-% cannot be instantiated on this surface. Net acceptance relation
-% (CLG-17): strictly stronger than the source — every context rejects
-% where the source conditionally accepts an owner-signed CreateProduct,
-% and nothing is accepted where the source rejects. Fail-closed is the
-% faithful posture: accepting without the marker, continuity, mint,
-% datum-update, and owner checks would authorize unverified factory
-% state transitions. The r29 batch rewrite's clauseless
-% :- param(factory_owner/1) leg is withdrawn with the entry; the owner
-% parameter is recorded here, never instantiated.
-
-:- module(cu019_cardano_foundation_template_factory_aike, [factory_create_product/1]).
+% Decoding is strict: a redeemer that is not Constr 0 [bytes, bytes], or a
+% continuing datum that is not a FactoryDatum of byte strings, rejects.
+:- module(cu019_factory, [spend/1]).
 :- use_module(cardano_plutus_v3).
-% factory_datum_v1 carries the source FactoryDatum (products list); its
-% decode is only reachable through the gapped continuing-output checks, so
-% no head pattern uses it here.
-% REWRITE: dropped unresolvable factory_datum_v1 import (located CLOG-E3102).
-% No head pattern used it (the source ignores its spent datum).
 
-:- plutus(v3).
-:- export_validator(factory_create_product/1).
+:- param(owner, pkh).
+:- param(marker_policy, bytes).
 
-% CreateProduct is the sole constructor of FactoryRedeemer, hence Constr 0
-% (source factory.ak:17-19). Tag predicates are tests over a tag integer:
-% in and semidet (LD-D3). The fact is kept as this unit's
-% redeemer-contract record; no clause selects the leg, so no
-% selected_create_product/1 relation is declared (the CU-016 spend_tag
-% precedent). The LD-D3 directives below declare the one kept relation;
-% no traversal_bound is declared because no clause enumerates
-% signatories, and unused bounds are located errors (LD-D2, CLG-13).
-:- predicate(create_product_tag/1).
-:- argument(create_product_tag/1, 1, integer, in).
-:- determinism(create_product_tag/1, semidet).
+:- data create_product/2 = [create_product(bytes, bytes) -> constr(0)].
+:- data factory_datum/1 = [factory_datum(list(bytes)) -> constr(0)].
 
-create_product_tag(0).
+spend(script_context(Tx, Redeemer, spending_script(Ref, _))) :-
+    decode_data(Redeemer, create_product(ProductPolicy, ProductId)),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnR),
+    OwnR = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, Addr),
+    out_value_data(OwnOut, OwnValue),
+    marker_policy(MarkerPolicy),
+    holds_only_marker(OwnValue, MarkerPolicy),
+    count_all(K, (tx_output(Tx, K, O),
+        out_address(O, A), A = Addr,
+        carries_marker(O, MarkerPolicy)), 1),
+    tx_output(Tx, _, Cont),
+    out_address(Cont, ContAddr),
+    ContAddr = Addr,
+    carries_marker(Cont, MarkerPolicy),
+    out_inline_datum(Cont, RawDatum),
+    decode_data(RawDatum, factory_datum(Products)),
+    list_elem(Products, _, ProductPolicy),
+    only_minted(Tx, ProductPolicy, ProductId),
+    owner(Owner),
+    tx_signed_by(Tx, Owner).
 
-% No clause is given for factory_create_product/1: the CreateProduct leg
-% is fail-closed (see header) — every one of its obligations needs the
-% unexposed inputs, outputs, output-datum, mint, or value-shape fields,
-% or the uninstallable owner identity — so the entry must have no
-% solution for any context (LD-D1: no solution rejects). A clause here
-% would be a policy change: even a tag-dispatch head alone
-% (selected_create_product(Action)) would accept the unsigned spends and
-% mistagged redeemers the source's marker and signer checks forbid, and
-% instantiating the owner would fabricate identity (SUB-PARAM-1).
+% has_nft_strict: besides Ada, exactly one policy with exactly one asset
+% name, the marker, at quantity one.
+holds_only_marker(V, Policy) :-
+    count_all(I, (map_entry(V, I, P, _), \+ P = bytes('')), 1),
+    map_entry(V, _, Policy, Inner),
+    count_all(J, (map_entry(Inner, J, _, _)), 1),
+    map_lookup(Inner, bytes('464143544f52595f4d41524b4552'), Q),
+    Q = 1.
+
+% outputs_with: the output holds the marker at quantity one.
+carries_marker(O, Policy) :-
+    out_value_data(O, V),
+    map_entry(V, _, Policy, Inner),
+    map_lookup(Inner, bytes('464143544f52595f4d41524b4552'), Q),
+    Q = 1.
+
+% only_minted_token: the whole mint is the single product token, quantity one.
+only_minted(Tx, Policy, Name) :-
+    count_all(I, (tx_mint(Tx, I, _, _, _)), 1),
+    tx_mint(Tx, _, Policy, Name, 1).

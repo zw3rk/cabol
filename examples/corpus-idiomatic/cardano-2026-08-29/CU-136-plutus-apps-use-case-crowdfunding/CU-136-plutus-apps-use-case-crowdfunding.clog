@@ -27,9 +27,11 @@
 % at the collection deadline rejects, open upper at it accepts, infinite
 % upper rejects).
 %
-% The redeemer decode is a strict cast: tag, arity; the source's generated
-% tag dispatch (unstableMakeIsData) also accepts a payload-carrying
-% Refund/Collect, which the artifact rejects (fail-closed).
+% The redeemer is dispatched on its Constr tag alone (un_constr_tag/2): the
+% source's generated FromData (unstableMakeIsData, :101) matches the tag and
+% ignores the argument list of the nullary Collect/Refund, so a
+% payload-carrying redeemer is accepted by both; a tag other than 0 or 1,
+% or a non-Constr redeemer, fails the decode in both.
 :- module(cu136_crowdfunding, [campaign_spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -41,7 +43,6 @@
 :- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
 :- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
 :- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
-:- data campaign_action/0 = [collect -> constr(0), refund -> constr(1)].
 
 % The bare-bytes datum is typed as bytes by its comparison with the signer
 % keys: Signed counts the signers equal to the contributor (txSignedBy,
@@ -49,17 +50,22 @@
 % typed validator decodes the datum before it dispatches (:170).
 campaign_spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
     decode_data(RawDatum, Contributor),
-    decode_data(Redeemer, Action),
+    decode_data(Redeemer, Whole),
+    un_constr_tag(Whole, Tag),
     count_all(I, (tx_signer(Tx, I, Key), Key = Contributor), Signed),
-    allowed(Tx, Signed, Action).
+    allowed(Tx, Signed, Tag).
 
-allowed(Tx, Signed, refund) :-
+% Refund = Constr 1 (:100).
+allowed(Tx, Signed, Tag) :-
+    Tag =:= 1,
     campaign_collection_deadline(CollectionDeadline),
     tx_validity(Tx, Raw),
     decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
     From >= CollectionDeadline,
     Signed >= 1.
-allowed(Tx, _Signed, collect) :-
+% Collect = Constr 0 (:100).
+allowed(Tx, _Signed, Tag) :-
+    Tag =:= 0,
     campaign_deadline(Deadline),
     campaign_collection_deadline(CollectionDeadline),
     campaign_owner(Owner),

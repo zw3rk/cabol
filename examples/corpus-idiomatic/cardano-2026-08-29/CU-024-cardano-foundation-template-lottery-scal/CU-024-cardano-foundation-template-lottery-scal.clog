@@ -6,99 +6,176 @@
 % source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
 % license: MIT
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-024-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Commit-reveal-punish two-player lottery (source LotteryValidator.scala,
-% spend validator, source lines 70-75): both players commit sha2_256
-% secrets, reveal in turn, and the pot goes to the parity winner -
-% (len(preimage1) + len(preimage2)) mod 2 == 0 crowns player one on the
-% second reveal (scheme note, source lines 39-42; checks at lines 200-201
-% and 256-257). Unlike the Aiken sibling (CU-023) this Scalus template is
-% tokenless: it stakes and pays plain lovelace.
+% Commit-reveal-punish lottery (LotteryValidator.scala, spend :70-296). Datum
+% State = Constr 0 [playerOneSecret, playerTwoSecret, revealDeadline,
+% lotteryState] (:15-21); LotteryState = Empty Constr 0 | PlayerOneRevealed
+% (length, pkh) Constr 1 | PlayerTwoRevealed (length, pkh) Constr 2 (:23-26);
+% Action = RevealPlayerOne(preimage) 0 | RevealPlayerTwo(preimage) 1 |
+% Lose(preimage, winnerOutputIdx) 2 | Timeout(preimage) 3 (:29-33). The
+% script-info datum is required (getOrFail, :80); both decodes are strict casts
+% (:79-80). The spent input is the purpose outref (:76), bound with
+% own_out_ref/3 against tx_input/3; the pot is its lovelace (:77, in_output/2 +
+% out_lovelace/2).
 %
-% Datum: State[playerOneSecret, playerTwoSecret, revealDeadline,
-% lotteryState] (source lines 15-21), required via datum.getOrFail (line
-% 80), so a Nothing datum fails the just(...) head family. The nested enum
-% LotteryState (source lines 23-26) encodes Empty = Constr 0,
-% PlayerOneRevealed(length, pubKeyHash) = Constr 1, PlayerTwoRevealed =
-% Constr 2; the redeemer Action (source lines 29-33) encodes
-% RevealPlayerOne(preimage) = Constr 0, RevealPlayerTwo(preimage) = Constr
-% 1, Lose(preimage, winnerOutputIdx) = Constr 2, Timeout(preimage) = Constr
-% 3 - Scalus derives Data encodings in declaration order (the CU-022
-% precedent). The sibling datum module cu024_lottery_state_v1 carries
-% State's four fields in source order as lottery_state/4 (the CU-040
-% vault_datum/6 pattern for a source State class): the two secrets as
-% byte strings, revealDeadline as a POSIX time, and the nested enum as
-% lottery_empty/0, player_one_revealed/2(Length, Pkh) and
-% player_two_revealed/2(Length, Pkh) (Length an integer, Pkh a payment
-% key hash). Sibling <name>.clog modules resolve before the stdlib
-% (locked_schema.ml:776-784).
-%
-% r31 REWRITE (lane 94 r31, B6): the PlayerOneRevealed + Timeout leg
-% (source lines 221-237) is now rendered; the datum schema rides in the
-% sibling cu024_lottery_state_v1 module (nested lottery_status with
-% player_one_revealed/2). The r30 per-leg gap analysis is SUPERSEDED for
-% Timeout and STANDS for the rest:
-%   - Timeout: redeemer tag 3 + preimage bytes hashed against the stored
-%     secret (sha256_eq/2 over redeemer_field_bytes/3), strict
-%     isEntirelyAfter via tx_validity_start From > Deadline, and the
-%     anti-theft pin - the pot read off the spent input's own lovelace
-%     (input_at_ref + output_value + currency/token_entry over the empty
-%     symbol) with some output paying the revealer P1 at least the pot
-%     (output_pubkey/2 + output_value_at/4 per-key existential).
-%     Exact on its 10 rows.
-%   - Reveal legs (source lines 86-172): continuation-output filtering,
-%     inline datum decode, length === preimage.length, new-datum signer -
-%     still no output-enumeration/output-datum relation; fail-closed
-%     (row 1 disclosed under-accept).
-%   - Lose (source lines 203-219, 259-274): indexed winner output +
-%     credential match + payout bound; fail-closed (row 3 disclosed
-%     under-accept). The source requires no signature on this leg, so no
-%     signer goal is added.
-%   - PlayerTwo legs (source lines 243-293): mirror of the above, no
-%     clause; source-side rejections reproduce (LD-D1).
-% Net acceptance relation (CLG-17), r31: single-leg PARTIAL - exact on
-% Timeout, strictly narrower elsewhere (fail-closed). Battery
-% CU-024-cardano-foundation-template-lottery-scal_battery.py: 10/12 match
-% + 2 disclosed under-accepts (rows 1, 3), default and -O1. The r30
-% reject-all posture is SUPERSEDED; CAP-DATUM-PKH-BIND retired.
-% Posture notes kept: no deployment parameters (lines 70-75, no CLG-19.3
-% relocation, no fabricated pkh/1); the 32-byte preimage recommendation
-% (lines 62-65) unenforced documentation; error strings have no message
-% channel.
-
-:- module(cu024_cardano_foundation_template_lottery_scal, [lottery_spend/1]).
+% Empty (:84-176): RevealPlayerOne/Two - sha2_256(preimage) equals that player's
+% secret (:88, :132), exactly one output at the whole own address (:91-96,
+% :136-141) with an inline datum decoding to State (:100-103), whose
+% lotteryState is the matching Revealed constructor with length ==
+% byte_length(preimage) and its pkh among the signatories (:106-114, :150-158),
+% and both secrets and the deadline unchanged (:117-128, :161-172). Every
+% other action fails (:174).
+% PlayerOneRevealed(len, pkh) (:186-238): RevealPlayerOne fails; RevealPlayerTwo
+% needs sha2_256 = secret two, the interval entirely BEFORE the deadline
+% (isEntirelyBefore on the upper bound, :196-199) and (len + length) mod 2 == 0
+% (:200-201); Lose needs sha2_256 = secret two and the output at index
+% winnerOutputIdx at the pkh pubkey credential with lovelace >= pot (:205-218);
+% Timeout needs sha2_256 = secret one, the interval entirely AFTER the deadline
+% (:227-230) and some output at the pkh pubkey credential with lovelace >= pot
+% (paysAtLeast, :234-237, :299-305). PlayerTwoRevealed (:241-294) mirrors it.
+% Time: a finite closed lower bound L is entirely after t iff t < L, an open one
+% iff t <= L; a finite closed upper bound U is entirely before t iff U < t, an
+% open one iff U <= t; a non-finite bound fails (corpus-pinned Scalus Contexts).
+% Scalus's derived decoders ignore the case-class tag and trailing fields; the
+% artifact decodes exactly (tag and arity), strictly narrower on those corners.
+:- module(cu024_lottery_scalus, [lottery/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(cu024_lottery_state_v1).
 
-:- plutus(v3).
-:- export_validator(lottery_spend/1).
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data credential/0 = [pubkey(bytes) -> constr(0), script(bytes) -> constr(1)].
+:- data address/2 = [address(credential, data) -> constr(0)].
+:- data lstate/0 = [empty -> constr(0), p1_revealed(integer, bytes) -> constr(1),
+                    p2_revealed(integer, bytes) -> constr(2)].
+:- data state/4 = [state(bytes, bytes, integer, lstate) -> constr(0)].
+:- data action/0 = [reveal_p1(bytes) -> constr(0), reveal_p2(bytes) -> constr(1),
+                    lose(bytes, integer) -> constr(2), timeout(bytes) -> constr(3)].
 
-% Timeout leg (PlayerOneRevealed + Timeout(preimage), source lines
-% 221-237): tag 3, sha256(preimage) == stored secret, validity strictly
-% after the deadline, some output pays the revealer at least the pot
-% read off the spent input's own lovelace (anti-theft pin, source
-% comment lines 231-233).
-lottery_spend(script_context(TxInfo, Redeemer,
-        spending_script(Ref, just(lottery_state(S1, _S2, Deadline, player_one_revealed(_Len, P1)))))) :-
-    redeemer_constr_tag(Redeemer, 3),
-    redeemer_field_bytes(Redeemer, 0, Pre),
-    sha256_eq(Pre, S1),
-    tx_validity_start(TxInfo, From),
-    From > Deadline,
-    tx_info_inputs(TxInfo, Ins),
-    inputs_member(Ins, In),
-    input_at_ref(In, Ref, OwnOut),
-    output_value(OwnOut, OwnVal),
-    currency_entry(OwnVal, Ada, OwnAdaMap),
-    empty_currency_symbol(Ada),
-    token_entry(OwnAdaMap, "", Pot),
-    tx_info_outputs(TxInfo, Outs),
-    outputs_member(Outs, Out),
-    output_pubkey(Out, P1),
-    output_value_at(Out, P1, Cs, "", Paid),
-    empty_currency_symbol(Cs),
-    Paid >= Pot.
+lottery(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Redeemer, Action),
+    decode_data(Raw, Datum),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnR),
+    OwnR = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, Pot),
+    out_address(OwnOut, OwnAddr),
+    step(Tx, OwnAddr, Pot, Datum, Action).
+
+% ---- LotteryState.Empty (:84-176) ----
+step(Tx, OwnAddr, _, state(S1, S2, Dead, empty), reveal_p1(Pre)) :-
+    sha2_256(Pre, H),
+    H = S1,
+    byte_length(Pre, Len),
+    count_all(K, (tx_output(Tx, K, O), at_address(O, OwnAddr)), 1),
+    tx_output(Tx, _, Cont),
+    at_address(Cont, OwnAddr),
+    out_inline_datum(Cont, RawN),
+    decode_data(RawN, state(NS1, NS2, NDead, p1_revealed(NLen, Pkh))),
+    NLen =:= Len,
+    tx_signed_by(Tx, Pkh),
+    NS1 = S1,
+    NS2 = S2,
+    NDead =:= Dead.
+step(Tx, OwnAddr, _, state(S1, S2, Dead, empty), reveal_p2(Pre)) :-
+    sha2_256(Pre, H),
+    H = S2,
+    byte_length(Pre, Len),
+    count_all(K, (tx_output(Tx, K, O), at_address(O, OwnAddr)), 1),
+    tx_output(Tx, _, Cont),
+    at_address(Cont, OwnAddr),
+    out_inline_datum(Cont, RawN),
+    decode_data(RawN, state(NS1, NS2, NDead, p2_revealed(NLen, Pkh))),
+    NLen =:= Len,
+    tx_signed_by(Tx, Pkh),
+    NS1 = S1,
+    NS2 = S2,
+    NDead =:= Dead.
+
+% ---- LotteryState.PlayerOneRevealed (:186-238) ----
+step(Tx, _, _, state(_, S2, Dead, p1_revealed(PLen, _)), reveal_p2(Pre)) :-
+    sha2_256(Pre, H),
+    H = S2,
+    entirely_before(Tx, Dead),
+    byte_length(Pre, Len),
+    Total is PLen + Len,
+    Total mod 2 =:= 0.
+step(Tx, _, Pot, state(_, S2, _, p1_revealed(_, Pkh)), lose(Pre, Idx)) :-
+    sha2_256(Pre, H),
+    H = S2,
+    winner_output(Tx, Idx, Pkh, Pot).
+step(Tx, _, Pot, state(S1, _, Dead, p1_revealed(_, Pkh)), timeout(Pre)) :-
+    sha2_256(Pre, H),
+    H = S1,
+    entirely_after(Tx, Dead),
+    pays_at_least(Tx, Pkh, Pot).
+
+% ---- LotteryState.PlayerTwoRevealed (:241-294) ----
+step(Tx, _, _, state(S1, _, Dead, p2_revealed(PLen, _)), reveal_p1(Pre)) :-
+    sha2_256(Pre, H),
+    H = S1,
+    entirely_before(Tx, Dead),
+    byte_length(Pre, Len),
+    Total is PLen + Len,
+    Total mod 2 =:= 0.
+step(Tx, _, Pot, state(S1, _, _, p2_revealed(_, Pkh)), lose(Pre, Idx)) :-
+    sha2_256(Pre, H),
+    H = S1,
+    winner_output(Tx, Idx, Pkh, Pot).
+step(Tx, _, Pot, state(_, S2, Dead, p2_revealed(_, Pkh)), timeout(Pre)) :-
+    sha2_256(Pre, H),
+    H = S2,
+    entirely_after(Tx, Dead),
+    pays_at_least(Tx, Pkh, Pot).
+
+at_address(O, Addr) :-
+    out_address(O, A),
+    A = Addr.
+
+% tx.outputs.at(idx): the output at that index pays Pkh a pubkey credential at
+% least the pot (:210-218).
+winner_output(Tx, Idx, Pkh, Pot) :-
+    tx_output(Tx, Idx, O),
+    out_address(O, A),
+    decode_data(A, address(pubkey(Key), _)),
+    Key = Pkh,
+    out_lovelace(O, L),
+    L >= Pot.
+
+% paysAtLeast (:299-305): some output pays at least the pot to the pubkey.
+pays_at_least(Tx, Pkh, Pot) :-
+    tx_output(Tx, _, O),
+    out_address(O, A),
+    decode_data(A, address(pubkey(Key), _)),
+    Key = Pkh,
+    out_lovelace(O, L),
+    L >= Pot.
+
+% isEntirelyAfter(deadline): the finite lower bound L, closed deadline < L, open
+% deadline <= L.
+entirely_after(Tx, Dead) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(L), Closure), _)),
+    after_bound(Dead, L, Closure).
+
+after_bound(Dead, L, closed_b) :-
+    Dead < L.
+after_bound(Dead, L, open_b) :-
+    Dead =< L.
+
+% isEntirelyBefore(deadline): the finite upper bound U, closed U < deadline, open
+% U <= deadline.
+entirely_before(Tx, Dead) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(U), Closure))),
+    before_bound(Dead, U, Closure).
+
+before_bound(Dead, U, closed_b) :-
+    U < Dead.
+before_bound(Dead, U, open_b) :-
+    U =< Dead.

@@ -71,23 +71,9 @@ Lane uncertainties for the reviewer: License GPL-3.0 is recorded verbatim as the
 
 ## cardalog
 
-- Whole policy inexpressible; rejected-shell refused per CU-103(:90-95)/CU-110: a bare spending head would accept every spend at the bank address (CLG-17(b) drainage harm).
-- Reference-input config scan + ConfigDatum inline decode (bank.ak:23-24, utils.ak:12-26) - no reference-input or output-datum relation on the surface.
-- Own-input re-find by output reference and Script payment-credential expect (bank.ak:25-27) - no tx-input or address-internals relation (CU-152 recorded grep; CU-088 reading).
-- find_script_outputs exactly-one bank input/output scans by script credential (bank.ak:29-35, 40-58) - no script-output relation; pre-lock tx_output/2 exposes only pkh payee + lovelace (CU-110 leg 2).
-- lovelace_of reads and fund_difference subtraction (bank.ak:37-38, 63) - no value algebra; arithmetic construction beyond ground comparisons unattested (CU-110 legs 4/7).
-- Mint read under the account policy and no-mint legs (bank.ak:65-66, 82, 117) - tx mint field unexposed (CU-084/CU-104/CU-108/CU-113 recorded disposition).
-- Minted-token name/quantity equalities (bank.ak:141-142) - ride the unexposed mint field.
-- quantity_of token-presence checks (bank.ak:84-104, 119-129, 144-148) - no value-quantity predicate (CU-050/CU-026 value census).
-- Account balance equations (bank.ak:106, 131, 151, 160) - combine the gapped value algebra and the gapped other-output datum decodes.
-- List-shape dispatch over 2/1/0 account inputs and the >2 fail (bank.ak:71-154) - no list-pattern/length dispatch; dispatch is transaction-shape-driven and the redeemer is Void, so no redeemer tag facts exist to carry.
-- config_policy_id validator parameter has no locked construct - recorded per CLG-19.3/CU-152: no call site, no fabricated policy-id literal; datum relocation refused because the source ignores its own Option<Data> datum (bank.ak:16).
-- Source constants account_token_name "A" and config_token_name "CONFIG" (types.ak:22,25) feed only gapped checks - recorded in the header, not fabricated into checks.
-- Fail diagnostics (bank.ak:154, 165) are message-less ordinary failure here - presentation deviation only (CU-033 reading).
-- Net acceptance relation: strictly stronger than the source - every deposit/withdrawal/transfer/account-opening context rejects; recorded in the header per CLG-17.
-- Accepted-pending-route per A6: locked forms not checkable by today's pre-lock route; route not exercised in-lane (prohibited by the work order; controller verifies).
-
-Lane uncertainties for the reviewer: License recorded verbatim as GPL-3.0 per the work order's user-ruling promotion caveat; independently grounded: the pinned checkout's LICENSE file is GNU GPL v3, so the value matches upstream, but the promotion ruling is disclosed as instructed. Posture divergence inside the unit: the pascard sibling rendered the spending shell as a fail-open accept (weaker than source) under PAS law, while cardalog law CLG-17(b) with the CU-103/CU-110 whole-policy precedent directs reject-all (strictly stronger); both disclosed in the artifact header for controller reconciliation. The check route was NOT exercised in-lane (work order prohibits running the compiler); A6 accepted-pending-route applies and the controller verifies. Sibling-language artifacts appeared in the unit directory from concurrent lanes during this session; this lane wrote only the .clog.
+- Wave 3d-3 (w3d3 pass 3): FAITHFUL open-world re-expression, 68 battery rows (20 accept / 48 reject), zero disclosed rows; the v0.1.0 reject-all posture and the gap list that stood here are retired (see git history / tag v0.1.0).
+- Library files lib/types.ak and lib/utils.ak (not part of the pinned blob) and stdlib find_script_outputs/tokens were read at the pinned commit / aiken-lang/stdlib v2.
+- Out-of-battery corners: ConfigDatum/AccountDatum decode as exact two-field records (decode_data does not validate unread field types beyond the constructor shape); a duplicated own output reference (ledger-unreachable) takes the first match like list.find; the Aiken fail diagnostics (bank.ak:154, :165) are message-less rejection.
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

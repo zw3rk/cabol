@@ -6,101 +6,135 @@
 % source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
 % license: Apache-2.0
 % purpose: minting
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-27
-% lane: w3-cu-0095-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Mesh plutus-NFT minting machine (source plutus_nft.ak): a pure minting
-% policy parameterized by collection_name (ByteArray) and oracle_nft
-% (PolicyId) with one mint handler and else(_) { fail } (source lines
-% 18-19, 38-40) - any non-minting purpose fails. RMint arm (source lines
-% 21-32): the transaction must carry EXACTLY ONE input holding an asset
-% under the oracle_nft policy (expect [auth_input] =
-% inputs_with_policy(inputs, oracle_nft), source line 23); that input's
-% output datum must be inline (expect InlineDatum(input_datum), source
-% line 24) and decode as the oracle's OracleDatum (count, lovelace_price,
-% fee_address - oracle.ak:21-25, same workspace), taking its count (source
-% line 25); the minted asset name is the parameter collection_name
-% concatenated with " (", the decimal bytes of count, and ")" (source
-% lines 26-30, vodka_converter.convert_int_to_bytes); and the tx mint must
-% be exactly that single token at quantity 1 (only_minted_token(mint,
-% policy_id, asset_name, 1), source line 31) - fail_mint_with_mix (source
-% lines 89-111) pins that one extra mint under a DIFFERENT policy also
-% fails, so the helper constrains the whole mint field, not just this
-% policy. RBurn arm (source line 34): check_policy_only_burn(tx.mint,
-% policy_id) - the source's burn tests pin that every asset quantity under
-% the policy must be negative (success_burn lines 113-123,
-% success_burn_with_other_minting lines 125-135 - which mints the same
-% mock policy twice, both -1 - fail_burn_with_mint lines 137-147,
-% fail_burn_with_mix lines 149-160); no test in this file pins the
-% cross-policy behavior, so none is claimed here. The helper semantics
-% above are reconstructed from the pinned tests inside the hashed source:
-% the vodka/mocktail helper modules ride in the sidan-lab/vodka 0.1.1-beta
-% dependency (aiken.toml/aiken.lock) and are not vendored in the corpus
-% body.
+% Mesh NFT minting machine (MeshJS plutus_nft.ak, mint handler :18-41),
+% parameterised over collection_name and the oracle NFT policy oracle_nft
+% (:18); both are `:- param` deployment values bound from the sidecar
+% (SUB-PARAM-1). The redeemer MintPolarity = RMint Constr 0 | RBurn Constr 1
+% (:13-16). Any other purpose has no entry clause (else(_) { fail },
+% :38-40).
 %
-% purpose is minting and is preserved. The locked head schema attests only
-% spending_script (fixture family_vesting_claim.clog:14); a minting-purpose
-% constructor (a would-be minting_script/1) is unattested in every
-% canonical .clog (the CU-005/CU-084/CU-016/CU-050/CU-201/CU-052 recorded
-% disposition), and giving the entry a spending_script head would swap the
-% purpose and fail-open under a purpose this validator never runs - so the
-% entry declares no purpose-bearing head at all: no clause exists, hence
-% no ScriptInfo position appears; the purpose is preserved in this header
-% and never swapped to spending_script (the CU-052 disposition).
+% Library semantics (sidan-lab/vodka, outside the pinned bytes; the same
+% definitions in 0.1.0-beta and main): inputs_with_policy keeps the inputs
+% whose flattened value has a token of that policy; only_minted_token holds
+% when the whole flattened mint is exactly the one (policy, name, quantity);
+% check_policy_only_burn holds when every own-policy mint entry is
+% negative; convert_int_to_bytes writes the decimal digits (get_number_digit
+% counts by powers of ten, a single digit below ten, one byte i + 48 even
+% for a negative i).
 %
-% Locked-surface expressibility (CLG-15): the whole mint body rides on
-% context relations with no attested locked form - the tx-input value scan
-% for the single oracle-policy asset, the inline-datum read of another
-% input's output, the foreign-input OracleDatum decode, the byte-array
-% concatenation and int-to-decimal-bytes conversion that builds the asset
-% name, and the tx mint field itself (unexposed - the CU-084/CU-201
-% recorded gap). No leg of either arm is expressible, so the posture is
-% the CLG-17 whole-policy rung (b): reject-all - export_validator declares
-% the entry, both redeemer tag facts are kept, and NO clause selects
-% either (the CU-017 inexpressible-leg pattern; CU-052 whole-policy
-% precedent); a solution accepts, no solution rejects (LD-D1). Net
-% acceptance relation (CLG-17): strictly stronger than the source - every
-% context rejects where the source conditionally accepts (the
-% oracle-authenticated one-token mint and the policy-scoped pure burn),
-% and nothing is accepted where the source rejects. Fail-closed is the
-% faithful posture: accepting without the gapped oracle-authentication,
-% exact-name and exact-mint checks would authorize unverified NFT
-% issuance.
+% RMint (:21-32): exactly one input holds the oracle NFT policy (:23); its
+% datum is inline (:24) and an OracleDatum Constr 0 [count, lovelace_price,
+% fee_address] (:25, test shapes :54-58); the minted name is
+% collection_name ++ " (" ++ decimal(count) ++ ")" (:26-30) and the whole
+% mint is exactly that one token with quantity 1 under the own policy
+% (:31). RBurn (:34): no own-policy mint entry is positive or zero.
 %
-% Parameters (CLG-19.3): collection_name (ByteArray) and oracle_nft
-% (PolicyId) are deployment-applied validator parameters; every leg that
-% would consume them is a recorded gap, so they have no cardalog call site
-% here - values are fixed at deployment and no literal is fabricated
-% (CLG-10, CLG-19.3).
-%
-% Skeleton notes (CLG-02): no datum module is imported because the policy
-% reads a foreign input's datum, not a spent datum, and no clause consumes
-% a datum schema (CU-084/CU-052 precedent); no traversal_bound is declared
-% because no clause enumerates signatories - unused bounds are located
-% errors (LD-D2, CLG-13); the source has no signer or validity-interval
-% constraint and none is added. The redeemer tags carry LD-D3 directive
-% declarations (CLG-12 authority-sanctioned supplemental forms, unattested
-% in the canonical .clog sources - noted). Locked-form artifact:
-% accepted-pending-route per A6 (the locked fixture itself fails today's
-% check route; HARNESS.md baseline 2026-09-22).
-
-:- module(cu095_mesh_nft_minting_machine, [plutus_nft_mint/1]).
+% The count is written by a statically bounded digit chain (no recursion)
+% over 29 decimal digits: a count of 30 or more digits names a token over
+% the 32-byte ledger bound that no mint can carry, so rejecting it is exact
+% on every ledger-valid transaction.
+:- module(cu095_plutus_nft, [plutus_nft/1]).
 :- use_module(cardano_plutus_v3).
 
-:- plutus(v3).
-:- export_validator(plutus_nft_mint/1).
+:- param(collection_name, bytes).
+:- param(oracle_nft, bytes).
 
-% MintPolarity constructor tags follow declaration order (source lines
-% 13-16): RMint = Constr 0, RBurn = Constr 1. The tag facts are kept per
-% the CLG-17 reject-all posture; no clause selects either.
-:- predicate(rmint_tag/1).
-:- argument(rmint_tag/1, 1, integer, in).
-:- determinism(rmint_tag/1, semidet).
-:- predicate(rburn_tag/1).
-:- argument(rburn_tag/1, 1, integer, in).
-:- determinism(rburn_tag/1, semidet).
+:- data mint_polarity/0 = [r_mint -> constr(0), r_burn -> constr(1)].
+:- data oracle_datum/3 = [oracle_datum(integer, data, data) -> constr(0)].
 
-rmint_tag(0).
-rburn_tag(1).
+plutus_nft(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    leg(Tx, Action, Policy).
+
+% RMint (:21-32).
+leg(Tx, r_mint, Policy) :-
+    oracle_nft(Oracle),
+    collection_name(Collection),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), holds_policy(O, Oracle)), 1),
+    tx_input(Tx, _, AuthIn),
+    in_output(AuthIn, AuthOut),
+    holds_policy(AuthOut, Oracle),
+    out_inline_datum(AuthOut, Raw),
+    decode_data(Raw, oracle_datum(Count, _, _)),
+    count_all(M, tx_mint(Tx, M, _, _, _), 1),
+    tx_mint(Tx, _, Policy, AssetName, 1),
+    named(Collection, Count, AssetName).
+% RBurn (:34).
+leg(Tx, r_burn, Policy) :-
+    count_all(I, (tx_mint(Tx, I, Policy, _, Q), Q >= 0), 0).
+
+% inputs_with_policy: the flattened value has a token of the policy.
+holds_policy(O, Policy) :-
+    out_value_data(O, V),
+    map_entry(V, _, P, _),
+    P = Policy.
+
+% asset_name = collection_name ++ " (" ++ convert_int_to_bytes(count) ++ ")"
+% (:26-30), checked against the minted name. Below ten the digit is the
+% single byte i + 48 (a negative i is the byte i + 48; out of range is a
+% script error). From ten up the count is written once as 29 zero-padded
+% decimal digits (a linear chain, no recursion); the minted name must carry
+% the last L of them, where L is its length minus collection_name and the
+% three bytes " ()", the 29 - L bytes before them must all be zeros and the
+% first of the L must not be (so L is exactly the digit count of the count).
+named(Collection, N, Name) :-
+    N < 10,
+    X is N + 48,
+    cons_byte(X, bytes(''), D),
+    full_name(Collection, D, Name).
+named(Collection, N, Name) :-
+    N >= 10,
+    padded(N, P),
+    byte_length(Name, NameLength),
+    byte_length(Collection, CollectionLength),
+    L is NameLength - CollectionLength - 3,
+    L >= 2, L =< 29,
+    Start is 29 - L,
+    slice_bytes(P, Start, L, D),
+    full_name(Collection, D, Name),
+    slice_bytes(P, 0, Start, Lead),
+    slice_bytes(bytes('303030303030303030303030303030303030303030303030303030303030'), 0, Start, Zeros),
+    Lead = Zeros,
+    index_byte(P, Start, First),
+    First =\= 48.
+
+full_name(Collection, D, Name) :-
+    append_bytes(Collection, bytes('2028'), Open),
+    append_bytes(Open, D, Numbered),
+    append_bytes(Numbered, bytes('29'), Full),
+    Full = Name.
+
+% The 29 decimal digits of a non-negative count, most significant first.
+padded(N, B29) :-
+    X0 is N mod 10 + 48, cons_byte(X0, bytes(''), B0),
+    X1 is N // 10 mod 10 + 48, cons_byte(X1, B0, B1),
+    X2 is N // 100 mod 10 + 48, cons_byte(X2, B1, B2),
+    X3 is N // 1000 mod 10 + 48, cons_byte(X3, B2, B3),
+    X4 is N // 10000 mod 10 + 48, cons_byte(X4, B3, B4),
+    X5 is N // 100000 mod 10 + 48, cons_byte(X5, B4, B5),
+    X6 is N // 1000000 mod 10 + 48, cons_byte(X6, B5, B6),
+    X7 is N // 10000000 mod 10 + 48, cons_byte(X7, B6, B7),
+    X8 is N // 100000000 mod 10 + 48, cons_byte(X8, B7, B8),
+    X9 is N // 1000000000 mod 10 + 48, cons_byte(X9, B8, B9),
+    X10 is N // 10000000000 mod 10 + 48, cons_byte(X10, B9, B10),
+    X11 is N // 100000000000 mod 10 + 48, cons_byte(X11, B10, B11),
+    X12 is N // 1000000000000 mod 10 + 48, cons_byte(X12, B11, B12),
+    X13 is N // 10000000000000 mod 10 + 48, cons_byte(X13, B12, B13),
+    X14 is N // 100000000000000 mod 10 + 48, cons_byte(X14, B13, B14),
+    X15 is N // 1000000000000000 mod 10 + 48, cons_byte(X15, B14, B15),
+    X16 is N // 10000000000000000 mod 10 + 48, cons_byte(X16, B15, B16),
+    X17 is N // 100000000000000000 mod 10 + 48, cons_byte(X17, B16, B17),
+    X18 is N // 1000000000000000000 mod 10 + 48, cons_byte(X18, B17, B18),
+    X19 is N // 1000000000000000000 // 10 mod 10 + 48, cons_byte(X19, B18, B19),
+    X20 is N // 1000000000000000000 // 100 mod 10 + 48, cons_byte(X20, B19, B20),
+    X21 is N // 1000000000000000000 // 1000 mod 10 + 48, cons_byte(X21, B20, B21),
+    X22 is N // 1000000000000000000 // 10000 mod 10 + 48, cons_byte(X22, B21, B22),
+    X23 is N // 1000000000000000000 // 100000 mod 10 + 48, cons_byte(X23, B22, B23),
+    X24 is N // 1000000000000000000 // 1000000 mod 10 + 48, cons_byte(X24, B23, B24),
+    X25 is N // 1000000000000000000 // 10000000 mod 10 + 48, cons_byte(X25, B24, B25),
+    X26 is N // 1000000000000000000 // 100000000 mod 10 + 48, cons_byte(X26, B25, B26),
+    X27 is N // 1000000000000000000 // 1000000000 mod 10 + 48, cons_byte(X27, B26, B27),
+    X28 is N // 1000000000000000000 // 10000000000 mod 10 + 48, cons_byte(X28, B27, B29).

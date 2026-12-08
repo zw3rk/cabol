@@ -27,15 +27,16 @@ Lane uncertainties for the reviewer: Parser not run — the ask forbids parser/b
 
 ## cardalog
 
-- Mint leg unrenderable: no minting-purpose constructor in the locked head schema (would-be minting_script/1); exported entry covers the spending purpose only (mirrors accepted pilot CU-084).
-- token_minted qty-1 mint check unexpressible: no locked relation exposes the tx mint field (CU-201 gap 2).
-- Output-carries-asset qty-1 check (list.find + quantity_of) unexpressible: no locked per-asset output/value relation.
-- InlineDatum presence-only check on the commit output unexpressible: no output-datum relation.
-- Reveal equality blake2b_256(pkh||nonce)==committed_id unexpressible: no hash or byte-concat construct (even sha256_eq/2 is pre-lock FC06-only, pending-route).
-- Own-input one-token decomposition (find_input + value_tokens expect) unexpressible: no locked tx-inputs/output-value relation.
-- Reveal reduced to signer existence (tx_signer/2): spending-branch acceptance strictly weaker than source; net relation vs the whole validator neither weaker nor stronger (stated in header per CLG-17).
-- Nonce redeemer payload not pattern-matchable: redeemer-pattern clause heads unattested (CLG-15); rides as _Redeemer named ignore.
-- Accepted-pending-route (A6): locked forms fail today's pre-lock check route (HARNESS.md baseline 2026-09-22, cardalog check exit 1 CLOG-LC2-E-PARSE 1:33); not compiler-verified - controller owns verification, and the ask forbade running parsers/builds in this lane.
+- Wave 3d-2 re-expression (ADDENDUM 13(3)): the locked-surface recorded gap below is retired. The commit (mint) leg is expressed with one minting entry clause: the redeemer is the id ByteArray, the own policy rides the minting purpose subject (no sidecar), `count_all` over `tx_mint/5` pins exactly one own-policy entry and `tx_mint(Tx, _, Policy, Id, 1)` pins it to (id, 1) (token_minted, :20), and some output carries quantity 1 of it with an inline datum (`out_asset/4` + `out_has_inline_datum/1`, data_stored :22-35). The reveal (spend) leg is not expressed: recovering the committed id needs a full enumeration of the spent input's token entries (value_tokens, :53) plus a per-signatory blake2b_256 check (:56-59), and no value-entry/map-iteration relation exists on the surface (`blake2b_256/2` and `append_bytes/3` themselves now exist). Every spend rejects (fail-closed); battery row 9 is the disclosed honest reveal. Class: PARTIAL.
+- Superseded locked-surface record: mint leg unrenderable: no minting-purpose constructor in the locked head schema (would-be minting_script/1); exported entry covers the spending purpose only (mirrors accepted pilot CU-084).
+- Superseded: token_minted qty-1 mint check unexpressible: no locked relation exposes the tx mint field (CU-201 gap 2).
+- Superseded: output-carries-asset qty-1 check (list.find + quantity_of) unexpressible: no locked per-asset output/value relation.
+- Superseded: InlineDatum presence-only check on the commit output unexpressible: no output-datum relation.
+- Superseded: reveal equality blake2b_256(pkh||nonce)==committed_id unexpressible: no hash or byte-concat construct (even sha256_eq/2 is pre-lock FC06-only, pending-route).
+- Superseded: own-input one-token decomposition (find_input + value_tokens expect) unexpressible: no locked tx-inputs/output-value relation.
+- Superseded: reveal reduced to signer existence (tx_signer/2): spending-branch acceptance strictly weaker than source; net relation vs the whole validator neither weaker nor stronger (stated in header per CLG-17).
+- Superseded: nonce redeemer payload not pattern-matchable: redeemer-pattern clause heads unattested (CLG-15); rides as _Redeemer named ignore.
+- Superseded: accepted-pending-route (A6): locked forms fail today's pre-lock check route (HARNESS.md baseline 2026-09-22, cardalog check exit 1 CLOG-LC2-E-PARSE 1:33); not compiler-verified - controller owns verification, and the ask forbade running parsers/builds in this lane.
 - Header tokens date 2026-09-22 and lane w1-cc-0001-cardalog written verbatim per the ask's mandated values, not today's date / not the CLG-19.2 unit-based idiom.
 
 Lane uncertainties for the reviewer: tx_signer/2's exact collection (source extra_signatories = the required-signers field per the template's own tests) is fixed by the cardano_plutus_v3 product module, unresolvable at the campaign base commit - the signer-existence conjunct's faithfulness rides on that module (A6 pending-route caveat). The cocktail/vodka helper sources (vodka_mints, vodka_value) are absent from the pinned snapshot; their semantics were grounded from the validator's usage plus the template's own test file validators/tests/anonymous-data-test.ak, read this session. Header tokens date 2026-09-22 and lane w1-cc-0001-cardalog were written verbatim as the ask mandates (today is 2026-09-23; CLG-19.2 prefers unit-based lane ids) - flagged in case the controller normalizes. Reviewer stays queued; never self-accepted.

@@ -73,19 +73,11 @@ Lane uncertainties for the reviewer: FaucetDatumV1 module resolution follows the
 
 ## cardalog
 
-- inputHasAccessToken (FaucetValidator.hs:122-126, symbols/valueSpent/elem) inexpressible: no tx-inputs relation and no value algebra on the locked surface (CLG-15); carried by the clauseless carrier (fail-closed).
-- outputHasAccessToken (:128-132, valuePaidTo/valueOf >= 1) inexpressible: redeemer payload senderPkh/accessTokenName cannot be bound (no redeemer-pattern head, CLG-15) and payee token-quantity has no attested relation (pre-lock tx_output/2 is lovelace-shaped).
-- outputHasFaucetToken (:134-135) inexpressible: same payee/token-quantity gap even though the datum fields bind in the head.
-- ownOutput exactly-one-continuing-output (:143-146) inexpressible: no continuing-outputs enumeration relation exists.
-- faucetContractGetsRemainingTokens (:148-157) inexpressible: input-minus-output token-balance arithmetic is beyond ground comparisons (wave census; CU-164 sweep).
-- checkDatum output-datum equality (:159-169) inexpressible: no output inline-datum read relation (CU-107 gap).
-- ownInput findOwnInput (:137-140) not separately spelled: the spending head's schema-checked _TxOutRef carries the purpose reference; the source's 'faucet input missing' path is unreachable for spending contexts.
-- Parameters accessTokenSymbol/faucetTokenSymbol have no call site (CLG-19.3 deployment-fixed; datum relocation refused as policy-changing; no hex literal fabricated).
-- traceIfFalse/traceError message strings (:139, :146, :171-175, :186) dropped as off-chain diagnostics; rejection preserved via head mismatch/carrier failure.
-- Accepted-pending-route per A6: locked forms not verifiable by today's check route; the lane ran no builds/parsers/compilers (controller verifies).
-- Datum module faucet_datum_v1 named per the sibling convention; not a resolvable product library at the base commit.
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): authentic Prolog Horn clauses over the Phase 3d-1 surface; the retired v0.1.0 clauseless fail-closed carrier is gone. All five conjuncts of faucetTypedValidator are spelled (FaucetValidator.hs:117-175); no leg is dropped or weakened.
+- The two CurrencySymbol parameters ride the params sidecar (:82-85, :194-197). Payee totals use sum_all over tx_output with out_pkh (staking part ignored, as valuePaidTo); the continuing-output census is count_all over tx_output with the spent input's full address, so byte-identical outputs count separately; the own input is bound by own_out_ref + tx_input.
+- Datum and redeemer decode failures, an absent datum and a datum-hash or malformed continuing datum reject, as the source's unsafeFromBuiltinData / traceError paths do.
+- FAITHFUL on the 30-row original-shaped battery at -O3 and -O1 (9 accept/accept, 21 reject/reject, 0 disclosed).
 
-Lane uncertainties for the reviewer: Posture choice: CU-164 (clause + clauseless carrier) vs CU-113 (no clause at all) - both reject-all. I took CU-164, the closest structural sibling (Plinth spending validator, gapped value legs), because CU-124's purpose and datum-presence gate ARE faithfully expressible, preserving more source structure than a clauseless file; net acceptance relation (CLG-17): stronger than the source - every context rejected. faucet_datum_v1 follows the sibling <datum>_v1 convention but is not a resolvable product at the base commit (accepted-pending-route, A6). Per the work order this lane ran no builds, parsers, or compilers - the controller verifies; the A6 route check was not run by this lane. Static self-checks run: header token order, foreign-syntax scan (none), paren balance 18/18.
 
 ## karda r34 battery (CU-124)
 

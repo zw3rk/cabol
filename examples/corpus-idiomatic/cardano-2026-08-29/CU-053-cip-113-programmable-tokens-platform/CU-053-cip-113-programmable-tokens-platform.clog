@@ -6,47 +6,52 @@
 % source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
 % license: Apache-2.0
 % purpose: minting
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% CIP-113 blacklist minting policy (blacklist_mint.ak, mint handler :22-141):
-% manages the linked list of sanctioned addresses as node UTxOs. The
-% deployment parameter utxo_ref: OutputReference (:21) is a `:- param` bound
-% from the sidecar in its original wire shape (Constr 0 [tx id, index],
-% SUB-PARAM-1). The redeemer is BlacklistRedeemer (types.ak:99-105):
-% BlacklistInit = Constr 0, BlacklistInsert{key} = Constr 1,
-% BlacklistRemove{key} = Constr 2, all declared below; decode_data is a
-% strict cast. Node datum BlacklistNode{key, next} (types.ak) = Constr 0
-% [bytes, bytes].
+% CIP-113 blacklist minting policy (blacklist_mint.ak, mint handler
+% :22-141): manages the linked list of sanctioned addresses as node UTxOs.
+% The deployment parameters utxo_ref (a TxOutRef, its original Constr 0
+% [tx id, index] wire shape) and manager_pkh (:21) are `:- param` values
+% bound from the sidecar (SUB-PARAM-1). The redeemer BlacklistRedeemer =
+% BlacklistInit Constr 0 | BlacklistInsert{key} Constr 1 [key] |
+% BlacklistRemove{key} Constr 2 [key] (types.ak:99-105); the node datum
+% BlacklistNode{key, next} is Constr 0 [bytes, bytes] (types.ak:36-41).
+% Both are strict decode_data casts. Any other purpose has no entry clause
+% (else(_) { fail }, :143-145).
 %
-% Expressed: the BlacklistInit leg (blacklist_mint.ak:27-35 with
-% linked_list.ak validate_blacklist_init / validate_blacklist_node_output).
-%   - the one-shot input utxo_ref is spent (:28-32);
-%   - exactly one mint pair under this policy, the origin token (empty asset
-%     name, types.ak origin_node_tn), quantity 1 (assets.has_nft);
-%   - exactly one output carries the node token (the exactly-one node output,
-%     `expect [node_output] = node_outputs`), with quantity 1 and an inline
-%     BlacklistNode datum whose key is empty and next is the 30-byte all-ff
-%     bound.
-% Not expressed, so these arms never accept (fail-closed): BlacklistInsert
-% and BlacklistRemove (:37-139) read the inline datum of the covering and
-% removed node INPUTS and compare bytearrays with less_than_bytearray and
-% length; the surface exposes an input only as (tx id, index), never its
-% value or datum, and has no bytes ordering or length. The manager_pkh
-% parameter (:21) is only used by those two arms and is not bound.
-% RECORDED GAP: Init also needs the node output to hold exactly two unique
-% tokens (ada + node token, count_unique_tokens) and no node-token input to
-% be spent (list.is_empty(node_inputs)). The surface can count neither the
-% tokens of one value nor read input values, so an Init without those two
-% checks would accept what the source rejects (an origin node output that
-% also carries a foreign token), a fail-open that may not ship. The clause
-% below therefore calls the relation the source needs, out_token_count/2,
-% which does not exist: the unit refuses with a located unknown-predicate
-% diagnostic. Other purposes do not match the entry head and reject
-% (:143-145).
+% Helpers (src/substandards/freeze-and-seize/lib at the pinned commit,
+% outside the pinned file; aiken stdlib v3.0.0 per aiken.toml):
+% - collect_node_ios (linked_list.ak:77-108): node inputs/outputs are those
+%   whose value has the own policy key; when there is a node input, every
+%   node output must sit at the address of the FIRST node input. This runs
+%   before the redeemer dispatch (:24).
+% - validate_blacklist_node_output (linked_list.ak:47-74): an inline
+%   BlacklistNode datum; the value has exactly two unique (policy, name)
+%   tokens; the own policy holds exactly one token with quantity 1 whose
+%   name is the node key or the empty origin name; key < next by byte order.
+% - assets.has_nft is quantity_of == 1 (no exclusivity). bytearray_lt is
+%   less_than_bytearray: byte order is the zero-padded big-endian integer,
+%   shorter first on ties, for names up to the 32-byte ledger bound.
+%
+% Init (:27-35, linked_list.ak:136-155): utxo_ref is spent; exactly one node
+% output, valid, with empty key and the 30-byte all-ff next; no node input;
+% the mint holds exactly one origin token (empty name) of this policy.
+% Insert (:37-88): manager signed; exactly one node input (the covering
+% node, inline datum); one new key token minted; every node output valid and
+% exactly two of them; key is 28 bytes with covering.key < key <
+% covering.next; one output is (covering.key -> key) and one is (key ->
+% covering.next). Remove (:90-139): manager signed; every node input has an
+% inline node datum and there are exactly two (A before B in input order);
+% exactly one valid node output; the key token burned (-1); the removed
+% node (the first of A, B whose key is the redeemer key) merges into its
+% cover: out.key = cover.key, out.next = removed.next, cover.next = key.
 :- module(cu053_blacklist_mint, [blacklist_mint/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data out_ref/2 = [out_ref(tx_id, integer) -> constr(0)].
+:- param(utxo_ref, data).
+:- param(manager_pkh, bytes).
+
 :- data blacklist_node/2 = [node(bytes, bytes) -> constr(0)].
 :- data blacklist_action/0 = [
      blacklist_init -> constr(0),
@@ -54,20 +59,122 @@
      blacklist_remove(bytes) -> constr(2)
    ].
 
-:- param(utxo_ref, out_ref).
-
 blacklist_mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
     decode_data(Redeemer, Action),
-    allowed(Tx, Policy, Action).
+    node_ios_ok(Tx, Policy),
+    leg(Tx, Policy, Action).
 
-allowed(Tx, Policy, blacklist_init) :-
-    utxo_ref(out_ref(RefTx, RefIx)),
-    tx_input(Tx, _, RefTx, RefIx),
-    count_all(Idx, tx_mint(Tx, Idx, Policy, _, _), 1),
-    tx_mint(Tx, _, Policy, asset_name(''), 1),
-    count_all(Idx, (tx_output(Tx, Idx, Out), out_asset(Out, Policy, asset_name(''), Qty), Qty >= 1), 1),
-    tx_output(Tx, _, NodeOut),
-    out_asset(NodeOut, Policy, asset_name(''), 1),
-    out_token_count(NodeOut, 2),
+% collect_node_ios (linked_list.ak:94-107).
+node_ios_ok(Tx, Policy) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), holds_node(O, Policy)), 0).
+node_ios_ok(Tx, Policy) :-
+    tx_input(Tx, I, In), in_output(In, O), holds_node(O, Policy),
+    count_all(J, (tx_input(Tx, J, In2), in_output(In2, O2), holds_node(O2, Policy), J < I), 0),
+    out_address(O, Expected),
+    count_all(K, (tx_output(Tx, K, Out), holds_node(Out, Policy),
+                  out_address(Out, A), \+ A = Expected), 0).
+
+% BlacklistInit (:27-35).
+leg(Tx, Policy, blacklist_init) :-
+    utxo_ref(UtxoRef),
+    tx_input(Tx, _, RefIn), in_out_ref(RefIn, R), R = UtxoRef,
+    count_all(K, (tx_output(Tx, K, O), holds_node(O, Policy)), 1),
+    tx_output(Tx, _, NodeOut), holds_node(NodeOut, Policy),
+    valid_node(NodeOut, Policy),
     out_inline_datum(NodeOut, Raw),
-    decode_data(Raw, node(bytes(''), bytes('ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'))).
+    decode_data(Raw, node(bytes(''), bytes('ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'))),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InO), holds_node(InO, Policy)), 0),
+    tx_mint_qty(Tx, Policy, bytes(''), 1).
+
+% BlacklistInsert{key} (:37-88).
+leg(Tx, Policy, blacklist_insert(Key)) :-
+    manager_pkh(Manager),
+    tx_signed_by(Tx, Manager),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), holds_node(O, Policy)), 1),
+    tx_input(Tx, _, CoverIn), in_output(CoverIn, CoverOut), holds_node(CoverOut, Policy),
+    out_inline_datum(CoverOut, CoverRaw),
+    decode_data(CoverRaw, node(CoverKey, CoverNext)),
+    tx_mint_qty(Tx, Policy, Key, 1),
+    count_all(K, (tx_output(Tx, K, NO), holds_node(NO, Policy), \+ valid_node(NO, Policy)), 0),
+    count_all(L, (tx_output(Tx, L, NO2), holds_node(NO2, Policy)), 2),
+    byte_length(Key, 28),
+    key_lt(CoverKey, Key),
+    key_lt(Key, CoverNext),
+    tx_output(Tx, _, Updated), holds_node(Updated, Policy),
+    out_inline_datum(Updated, UpdRaw),
+    decode_data(UpdRaw, node(CoverKey, Key)),
+    tx_output(Tx, _, Inserted), holds_node(Inserted, Policy),
+    out_inline_datum(Inserted, InsRaw),
+    decode_data(InsRaw, node(Key, CoverNext)).
+
+% BlacklistRemove{key} (:90-139).
+leg(Tx, Policy, blacklist_remove(Key)) :-
+    manager_pkh(Manager),
+    tx_signed_by(Tx, Manager),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), holds_node(O, Policy),
+                  \+ node_datum(O)), 0),
+    count_all(J, (tx_input(Tx, J, In2), in_output(In2, O2), holds_node(O2, Policy)), 2),
+    tx_input(Tx, IA, InA), in_output(InA, OutA), holds_node(OutA, Policy),
+    tx_input(Tx, IB, InB), in_output(InB, OutB), holds_node(OutB, Policy),
+    IB > IA,
+    out_inline_datum(OutA, RawA), decode_data(RawA, node(KeyA, NextA)),
+    out_inline_datum(OutB, RawB), decode_data(RawB, node(KeyB, NextB)),
+    count_all(K, (tx_output(Tx, K, NO), holds_node(NO, Policy)), 1),
+    tx_output(Tx, _, NodeOut), holds_node(NodeOut, Policy),
+    valid_node(NodeOut, Policy),
+    out_inline_datum(NodeOut, OutRaw), decode_data(OutRaw, node(OutKey, OutNext)),
+    tx_mint_qty(Tx, Policy, Key, -1),
+    merge_ok(Key, KeyA, NextA, KeyB, NextB, OutKey, OutNext).
+
+% The removed node is the first whose key is the redeemer key (:120-130).
+merge_ok(Key, KeyA, NextA, KeyB, NextB, OutKey, OutNext) :-
+    KeyA = Key,
+    OutKey = KeyB, OutNext = NextA, NextB = Key.
+merge_ok(Key, KeyA, NextA, KeyB, NextB, OutKey, OutNext) :-
+    \+ KeyA = Key,
+    KeyB = Key,
+    OutKey = KeyA, OutNext = NextB, NextA = Key.
+
+% has_currency_symbol: the output value has the policy key.
+holds_node(O, Policy) :-
+    out_value_data(O, V),
+    map_entry(V, _, P, _),
+    P = Policy.
+
+% An inline datum that is a BlacklistNode.
+node_datum(O) :-
+    out_inline_datum(O, D),
+    decode_data(D, node(_, _)).
+
+% validate_blacklist_node_output (linked_list.ak:47-74).
+valid_node(O, Policy) :-
+    out_inline_datum(O, D),
+    decode_data(D, node(Key, Next)),
+    out_value_data(O, V),
+    sum_all(N, (map_entry(V, _, _, Inner), inner_size(Inner, N)), Unique),
+    Unique =:= 2,
+    sum_all(M, (map_entry(V, _, PC, Inner2), PC = Policy, inner_size(Inner2, M)), OwnTokens),
+    OwnTokens =:= 1,
+    map_entry(V, _, PC2, Inner3), PC2 = Policy,
+    map_entry(Inner3, _, TokenName, Qty),
+    Qty =:= 1,
+    key_lt(Key, Next),
+    ( TokenName = Key ; TokenName = bytes('') ).
+
+% The number of tokens under one policy entry.
+inner_size(Inner, N) :-
+    count_all(T, (map_entry(Inner, T, _, _)), N).
+
+% bytearray_lt on names within the 32-byte ledger bound: zero-padded
+% big-endian integer order, shorter first on ties.
+key_lt(A, B) :-
+    byte_length(A, LA), LA =< 32,
+    byte_length(B, LB), LB =< 32,
+    pad_key(A, PA), pad_key(B, PB),
+    ( PA < PB
+    ; PA =:= PB, LA < LB ).
+
+pad_key(K, P) :-
+    append_bytes(K, bytes('0000000000000000000000000000000000000000000000000000000000000000'), Wide),
+    slice_bytes(Wide, 0, 32, Cut),
+    bytestring_to_integer(true, Cut, P).

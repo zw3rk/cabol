@@ -121,6 +121,9 @@ let describe_rty t =
       | IR.THash32 -> "a 32-byte hash"
       | IR.TAssetName -> "asset_name"
       | IR.TPosixTime -> "posix_time"
+      | IR.TBlsG1 -> "a BLS12-381 G1 element"
+      | IR.TBlsG2 -> "a BLS12-381 G2 element"
+      | IR.TBlsMlResult -> "a BLS12-381 Miller-loop result"
       | IR.TRecord r -> r.name
       | IR.TVariant v -> v.name
       | IR.TOpaqueData -> "opaque data"
@@ -172,6 +175,7 @@ type barg = Cardalog_vocab.barg =
   | B_ownref
   | B_raw
   | B_pattern
+  | B_optdata
 
 type builtin = Cardalog_vocab.builtin = {
   b_args : barg list;
@@ -416,6 +420,8 @@ let rec check_term cx (t : A.term) expected =
           mismatch (Printf.sprintf "variable %s of type %s" v (describe_rty (var_ty cx v))))
   | A.Int _ -> if not (unify expected (Ir IR.TInt)) then mismatch "an integer"
   | A.Str _ -> if not (unify expected (Ir IR.TBytes)) then mismatch "a byte string"
+  | A.Atom b when (b = "true" || b = "false") && find_ctor cx b = None ->
+      if not (unify expected (Ir IR.TBool)) then mismatch "a boolean"
   | A.List _ -> err "CLOG-E3002" t.A.tloc "list terms are not admitted here"
   | A.Atom a -> check_ctor cx t a [] expected
   | A.Cmp (f, [ { A.t = A.Atom hex; _ } ]) when List.mem f const_functors -> (
@@ -595,7 +601,9 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
       | _ ->
           err "CLOG-E3120" goal.A.gloc
             "an aggregate goal must start with a ledger generator \
-             (tx_output/3, tx_signer/3, tx_withdrawal/4)");
+             (tx_output/3, tx_signer/3, tx_withdrawal/4, tx_input/4, \
+             tx_ref_input/3, tx_mint/5, tx_cert/3, tx_proposal/3, \
+             tx_vote/4, list_elem/3, map_entry/4)");
       (* The aggregate body is a local scope: its bindings do not escape. *)
       let sd0 = cx.sd in
       let inner = walk_goals g cx bound gs in
@@ -630,7 +638,8 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
               check_term cx a (Ir ty);
               if term_bound bound a then (cx.sd <- true; bound) else bind_term bound a
           | _ ->
-              if List.mem name [ "tx_output"; "tx_signer"; "tx_withdrawal"; "tx_input"; "tx_mint" ] then
+              if List.mem name [ "tx_output"; "tx_signer"; "tx_withdrawal"; "tx_input"; "tx_mint";
+                                 "tx_cert"; "tx_proposal"; "tx_vote"; "list_elem"; "map_entry" ] then
                 err "CLOG-E3122"
                   ~help:"the index argument keeps byte-identical outputs distinct"
                   goal.A.gloc
@@ -643,6 +652,11 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
                      | "tx_signer" -> "tx_signer(Tx, Idx, Key)"
                      | "tx_input" -> "tx_input(Tx, Idx, TxId, Index)"
                      | "tx_mint" -> "tx_mint(Tx, Idx, Policy, Token, Qty)"
+                     | "tx_cert" -> "tx_cert(Tx, Idx, Cert)"
+                     | "tx_proposal" -> "tx_proposal(Tx, Idx, Proposal)"
+                     | "tx_vote" -> "tx_vote(Tx, Idx, Voter, Votes)"
+                     | "list_elem" -> "list_elem(List, Idx, Elem)"
+                     | "map_entry" -> "map_entry(Map, Idx, Key, Value)"
                      | _ -> "tx_withdrawal(Tx, Idx, Credential, Lovelace)"))
               else
                 err "CLOG-E3004" goal.A.gloc
@@ -673,7 +687,174 @@ and walk_user_call g cx bound (goal : A.goal) p args =
   ignore goal;
   List.fold_left (fun b a -> bind_term b a) bound args
 
+(** The option type bound by [tx_datum_by_hash/3] and [tx_redeemer_lookup/3]. *)
+and opt_data_ty =
+  IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData }
+
+(** The statically known type of a variable, or [None] for handles and
+    unregistered names. *)
+and static_ty cx v =
+  match Hashtbl.find_opt cx.vars v with
+  | Some r -> ( try Some (resolve r) with Failure _ -> None)
+  | None -> None
+
+(** The statically known type of a term used as a map argument. *)
+and map_arg_ty cx (t : A.term) =
+  match t.A.t with
+  | A.Var v when not (is_anon v) -> (
+      match static_ty cx v with Some (IR.TMap _ as m) -> Some m | _ -> None)
+  | _ -> None
+
+(** The statically known type of a term used as a list argument. *)
+and list_arg_ty cx (t : A.term) =
+  match t.A.t with
+  | A.Var v when not (is_anon v) -> (
+      match static_ty cx v with
+      | Some ((IR.TList _ as l)) -> Some l
+      | Some IR.TOpaqueData -> Some IR.TOpaqueData
+      | _ -> None)
+  | _ -> None
+
+(** Bind-or-test [t] against [ty]: a bound term is a test, an unbound one
+    binds. Returns the extended bound set. *)
+and bind_or_test cx bound_ref tested (t : A.term) (ty : rty) =
+  check_term cx t ty;
+  if term_bound !bound_ref t then (
+    tested := true;
+    !bound_ref)
+  else (
+    bound_ref := bind_term !bound_ref t;
+    !bound_ref)
+
+and walk_optdata cx bound_ref tested (t : A.term) =
+  match t.A.t with
+  | A.Cmp ("just", [ inner ]) ->
+      check_term cx inner (Ir IR.TOpaqueData);
+      if term_bound !bound_ref inner then tested := true
+      else bound_ref := bind_term !bound_ref inner
+  | A.Atom "nothing" -> tested := true
+  | A.Var v when is_anon v -> ()
+  | A.Var _ ->
+      check_term cx t (Ir opt_data_ty);
+      if term_bound !bound_ref t then tested := true
+      else bound_ref := bind_term !bound_ref t
+  | _ ->
+      err "CLOG-E3004" t.A.tloc
+        "an option position takes just(Pattern), nothing or a variable"
+
+(** [map_keys/2]: the key list type follows the input map. *)
+and walk_map_keys cx bound (goal : A.goal) args =
+  match args with
+  | [ m; ks ] ->
+      require_bound cx bound m "an input argument";
+      check_term cx m (fresh_tv ());
+      (match map_arg_ty cx m with
+      | Some (IR.TMap { key; _ }) ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore (bind_or_test cx bound_ref tested ks (Ir (IR.TList key)));
+          if !tested then cx.sd <- true;
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "map_keys/2 needs a statically known map value (a TMap)";
+          bound)
+  | _ -> bound
+
+(** [map_entries/2]: the entry list carries the input map's key/value types. *)
+and walk_map_entries cx bound (goal : A.goal) args =
+  match args with
+  | [ m; es ] ->
+      require_bound cx bound m "an input argument";
+      check_term cx m (fresh_tv ());
+      (match map_arg_ty cx m with
+      | Some (IR.TMap { key; value }) ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore
+            (bind_or_test cx bound_ref tested es
+               (Ir (IR.TList (IR.TTuple [ key; value ]))));
+          if !tested then cx.sd <- true;
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "map_entries/2 needs a statically known map value (a TMap)";
+          bound)
+  | _ -> bound
+
+(** [list_elem/3]: the element type follows the input list. *)
+and walk_list_elem cx bound (goal : A.goal) args =
+  match args with
+  | [ lst; idx; elem ] ->
+      require_bound cx bound lst "an input argument";
+      check_term cx lst (fresh_tv ());
+      check_term cx idx (Ir IR.TInt);
+      let bound_ref = ref bound in
+      if term_bound !bound_ref idx then cx.sd <- true
+      else bound_ref := bind_term !bound_ref idx;
+      (match list_arg_ty cx lst with
+      | Some (IR.TList t) | Some ((IR.TOpaqueData as t)) ->
+          let tested = ref false in
+          ignore (bind_or_test cx bound_ref tested elem (Ir t));
+          if !tested then cx.sd <- true;
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "list_elem/3 needs a list value (a TList or opaque Data list); \
+             for maps use map_entry/4";
+          !bound_ref)
+  | _ -> bound
+
+(** [map_entry/4]: the key/value types follow the input map. *)
+and walk_map_entry cx bound (goal : A.goal) args =
+  match args with
+  | [ mp; idx; k; v ] ->
+      require_bound cx bound mp "an input argument";
+      check_term cx mp (fresh_tv ());
+      check_term cx idx (Ir IR.TInt);
+      let bound_ref = ref bound in
+      if term_bound !bound_ref idx then cx.sd <- true
+      else bound_ref := bind_term !bound_ref idx;
+      (match map_arg_ty cx mp with
+      | Some (IR.TMap { key; value }) ->
+          let tested = ref false in
+          ignore (bind_or_test cx bound_ref tested k (Ir key));
+          ignore (bind_or_test cx bound_ref tested v (Ir value));
+          if !tested then cx.sd <- true;
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "map_entry/4 needs a statically known map value (a TMap); for \
+             lists use list_elem/3";
+          !bound_ref)
+  | _ -> bound
+
+(** [map_lookup/3]: the value type follows the input map, so a nested
+    map stays statically known. *)
+and walk_map_lookup cx bound (_goal : A.goal) args =
+  match args with
+  | [ m; k; v ] ->
+      require_bound cx bound m "an input argument";
+      check_term cx m (fresh_tv ());
+      require_bound cx bound k "an input argument";
+      check_term cx k (fresh_tv ());
+      let vty =
+        match map_arg_ty cx m with
+        | Some (IR.TMap { value; _ }) -> Ir value
+        | _ -> fresh_tv ()
+      in
+      let bound_ref = ref bound and tested = ref false in
+      ignore (bind_or_test cx bound_ref tested v vty);
+      if !tested then cx.sd <- true;
+      !bound_ref
+  | _ -> bound
+
 and walk_builtin _g cx bound (goal : A.goal) name b args =
+  match name with
+  | "map_keys" -> walk_map_keys cx bound goal args
+  | "map_entries" -> walk_map_entries cx bound goal args
+  | "list_elem" -> walk_list_elem cx bound goal args
+  | "map_entry" -> walk_map_entry cx bound goal args
+  | "map_lookup" -> walk_map_lookup cx bound goal args
+  | _ ->
   let bound = ref bound in
   let tested = ref b.b_semidet in
   List.iter2
@@ -686,6 +867,7 @@ and walk_builtin _g cx bound (goal : A.goal) name b args =
                 err "CLOG-E3001" a.A.tloc (Printf.sprintf "%s is not the transaction handle" v)
           | _ -> err "CLOG-E3102" a.A.tloc "the first argument must be the bound Tx variable")
       | B_in -> require_bound cx !bound a "an input argument"; check_term cx a (fresh_tv ())
+      | B_optdata -> walk_optdata cx bound tested a
       | B_ownref ->
           (match a.A.t with
           | A.Var v when (not (is_anon v)) && SS.mem v !bound ->

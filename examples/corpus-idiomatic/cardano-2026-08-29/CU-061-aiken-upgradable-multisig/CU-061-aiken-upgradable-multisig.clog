@@ -6,125 +6,231 @@
 % source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
 % license: Apache-2.0
 % purpose: minting/spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: w1-cu-061-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Upgradable multisig (source validators/multisig.ak plus its library
-% modules lib/upgradable-multisig/types.ak, lib/upgradable-multisig/multisig/
-% validation.ak, lib/upgradable-multisig/multisig/utils.ak; cites below use
-% the short names): an NFT-authenticated multisig state machine serving two
-% purposes from one validator. mint (multisig.ak:12-19) drives InitMultiSig
-% (validation.ak:14-50): the transaction mints exactly one governance token
-% under the script's own policy, named blake2b_256 over the cbor serialise
-% of the output reference at the redeemer's input_index (utils.ak:90-98),
-% and locks it at the script address in the output at output_index next to
-% an inline MultisigDatum whose signers/threshold pass
-% validate_multisig_datum against the tx's required signatories
-% (validation.ak:32-49; utils.ak:23-54: length(signers) >= threshold,
-% threshold > 0, and every datum signer signed); EndMultiSig
-% (validation.ak:52-57) burns every token the tx mints under the policy
-% (each amount == -1). spend (multisig.ak:21-36) requires a present spent
-% datum (multisig.ak:27 expect Some) and drives Sign (validation.ak:59-116)
-% - threshold-many datum signers among the tx's required signatories
-% (signed_within_threshold, utils.ak:76-81 over has_enough_signers,
-% utils.ak:56-74), spent and receiving addresses share the script
-% credential, the inline datum byte-identical, one governance token on both
-% sides, and the fund-asset decrease within datum.spending_limit; Update
-% (validation.ak:118-187) - the threshold signature, fund policy/asset
-% preserved, the new output datum re-validated by validate_multisig_datum,
-% one governance token, every non-ada asset unchanged, ada non-decreasing;
-% Remove (validation.ak:189-223) - the threshold signature, the spent input
-% is the script's own UTxO holding exactly one governance token, and the tx
-% burns one. Any other shape fails (multisig.ak:38-40 else(_) -> fail).
+% Upgradable m-of-n multisig (validators/multisig.ak:11-41): one
+% validator with a mint handler (the state-token lifecycle) and a spend
+% handler (Sign / Update / Remove); every other purpose hits
+% else(_) { fail } (multisig.ak:38-40), which is the absence of a clause.
+% The datum MultisigDatum { signers, threshold, fund_policy_id,
+% fund_asset_name, spending_limit } is Constr 0 [list bytes, int, bytes,
+% bytes, int] (lib/upgradable-multisig/types.ak:7-13); a typed Aiken
+% argument is converted with expect, so every field is bound and forced.
 %
-% Purpose coverage: the source is genuinely dual-purpose (mint at
-% multisig.ak:12-19, spend at multisig.ak:21-36), so the header keeps
-% minting+spending (A9, never swapped). export_validator/1 selects one
-% entry and the locked head schema attests only spending_script (fixture
-% family_vesting_claim.clog:14), so the mint legs have no attested purpose
-% constructor (a would-be minting_script/1, unattested in every canonical
-% .clog; CU-005/CU-037 precedent) and no clause accepts any minting-purpose
-% context - fail-closed where the source conditionally accepts (CLG-17(b)).
+% Mint (multisig.ak:12-19, lib/.../validation.ak:136-179). InitMultiSig
+% { input_index, output_index }: the indexed input names the state token
+% blake2b_256(serialise_data(output_reference)) (utils.ak:107-122); the
+% indexed output sits at Script(own_policy), carries an inline
+% MultisigDatum and exactly one such token; the mint holds exactly that
+% one token under the policy at +1 (validation.ak:158); the datum passes
+% validate_multisig_datum against the transaction's extra signatories
+% (utils.ak:47-78): threshold > 0, threshold <= signer count, and every
+% datum signer signed in non-decreasing order. Aiken sweeps the sorted
+% extra_signatories with drop_while/head_list; on the ledger-sorted list
+% this equals "member, and the datum order follows the signatory order",
+% which the artifact renders through tx_signer positions.
+% EndMultiSig burns: every token under the policy is minted at -1.
 %
-% Expressibility ruling (CLG-17): all three spend legs hinge on
-% signed_within_threshold (utils.ak:76-81) - at least datum.threshold of
-% the datum-carried signers list among the tx's required signatories. The
-% locked surface has no construct for it: membership or enumeration over a
-% datum-carried list has no imported relation (member/2 is the pre-lock
-% FC01/FC07 spelling that CLG-06 replaces with tx_signer/2 for the
-% tx-signatory case; self-defined recursive membership is unrestricted
-% recursion, a CLG-15 gap; the LD-D3 argument vocabulary attests no list
-% type), and the remaining guard of each leg (index-based own-input/
-% own-output lookup, address credential equality, datum equality or
-% fund-class preservation against the unexposed output datum, governance-
-% token quantities, the unexposed tx mint field behind every init/burn
-% check, and the value-delta/ada comparisons) likewise has no attested
-% relation (CLG-15, recorded gaps, never silenced). A clause carrying only
-% the datum shape and the redeemer tag would accept unsigned spends, datum
-% rotations, and token burns - exactly the transitions the threshold rule
-% exists to prevent (CU-025 reasoning; CU-037 SPEND-leg ruling) - so each
-% leg takes ladder rung (b) fail-closed: its tag fact is kept but no
-% clause selects it, and the exported entry multisig_spend/1 carries no
-% satisfying clause at all (zero solutions reject every admissible
-% context, LD-D1; CU-025 structure).
-%
-% Net acceptance relation (CLG-17): strictly STRONGER than the source -
-% every context the source conditionally accepts (either mint leg; each
-% Sign/Update/Remove spend meeting its guards) is rejected here, and
-% nothing the source rejects is accepted.
-%
-% Redeemer dispatch: MultisigRedeemer is tag-only (types.ak:20-24), tags
-% follow declaration order (Sign = Constr 0, Update = 1, Remove = 2); the
-% payload (input_index, output_index) feeds only the gapped index lookups,
-% so no head pattern binds it (CLG-15 redeemer-payload gap; CU-019
-% precedent). No traversal_bound/2 is declared: no clause calls
-% tx_signer/2 and an unused bound is a located error (LD-D2, CLG-13). The
-% source states no validity-interval constraint; none is added.
-%
-% Datum note: the source spends an inline MultisigDatum (types.ak:7-13:
-% signers, threshold, fund_policy_id, fund_asset_name, spending_limit, in
-% source field order); its decode is reachable only through the gapped
-% threshold/value checks, so the datum module is imported but no head
-% pattern uses it (CU-019/CU-025 datum-module treatment). Datum schema
-% modules are named locked-surface imports but not yet resolvable products
-% at the base commit (CLG-15 last row).
-%
-% Locked-form artifact: accepted-pending-route per A6 - today's check
-% route still rejects the locked fixture surface (style guide read-first
-% item 1, HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
-
-:- module(cu061_aiken_upgradable_multisig, [multisig_spend/1]).
+% Spend (multisig.ak:21-36). The datum is required (expect Some). The own
+% input is the purpose output reference (own_out_ref/3 against
+% tx_input/3); Sign and Update delegate to
+% aiken_design_patterns/singular_utxo_indexer.spend (not vendored in the
+% pinned snapshot), modelled as: inputs[input_index] is the spent
+% reference and outputs[output_index] is the continuing output, then the
+% pinned validation_logic runs; Remove carries the same explicit
+% own_ref == inputs[input_index] check (validation.ak:328).
+%   Sign (validation.ak:181-238): the input is at Script(own_policy); the
+%   output stays at that credential, has an inline datum equal to the
+%   input datum, holds exactly one own-policy token at 1 that the input
+%   also holds at 1, enough signers (has_enough_signers, utils.ak:80-98:
+%   at least max(threshold,1) datum signer positions signed), and
+%   in_funds - out_funds <= spending_limit for the datum's fund asset.
+%   Update (validation.ak:240-309): same signers, credential, token
+%   checks; the new inline datum keeps fund_policy_id/fund_asset_name and
+%   passes validate_multisig_datum; the non-first Value entries are
+%   unchanged and the first entry's first amount does not drop.
+%   Remove (validation.ak:311-345): input_index input is own_ref at
+%   Script(own_policy), enough signers, the input holds exactly one
+%   own-policy token at 1 and the mint holds exactly one at -1.
+:- module(cu061_multisig, [multisig/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(multisig_datum_v1).
 
-:- plutus(v3).
-:- export_validator(multisig_spend/1).
+:- data multisig_datum/5 = [multisig_datum(list(bytes), integer, bytes, bytes, integer) -> constr(0)].
+:- data mint_action/0 = [init(integer, integer) -> constr(0), end_multisig -> constr(1)].
+:- data spend_action/0 = [sign(integer, integer) -> constr(0),
+                          update(integer, integer) -> constr(1),
+                          remove(integer) -> constr(2)].
 
-% Tag predicates are tests over a tag integer: in and semidet (LD-D3), the
-% CU-037 spelling. The facts are kept as the CLG-17 tag-fact ladder; no
-% clause selects them (see the expressibility ruling above).
-:- predicate(sign_tag/1).
-:- argument(sign_tag/1, 1, integer, in).
-:- determinism(sign_tag/1, semidet).
-:- predicate(update_tag/1).
-:- argument(update_tag/1, 1, integer, in).
-:- determinism(update_tag/1, semidet).
-:- predicate(remove_tag/1).
-:- argument(remove_tag/1, 1, integer, in).
-:- determinism(remove_tag/1, semidet).
+multisig(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    mint_leg(Tx, Policy, Action).
+multisig(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Raw, Whole),
+    decode_data(Whole, multisig_datum(Signers, Threshold, FundPolicy, FundName, Limit)),
+    T0 is Threshold + 0,
+    L0 is Limit + 0,
+    count_all(K, (list_elem(Signers, K, S), S = S), _),
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    spend_leg(Tx, OwnRef, Whole, Signers, Threshold, FundPolicy, FundName, Limit, Action).
 
-sign_tag(0).
-update_tag(1).
-remove_tag(2).
+% ---- mint ----------------------------------------------------------
 
-% No clause is given for multisig_spend/1 (CLG-17(b) fail-closed, header
-% ruling above): with zero solutions every context - spending or minting -
-% rejects (LD-D1: no solution rejects; semidet holds trivially), matching
-% the source only in its else(_) -> fail arm (multisig.ak:38-40). The
-% would-be spending head for the expressible shape is
-% spending_script(_TxOutRef, just(multisig_datum(Signers, Threshold,
-% FundPolicyId, FundAssetName, SpendingLimit))), with the threshold
-% signature gate unspellable (header). This locked-form artifact is
-% accepted-pending-route (A6).
+mint_leg(Tx, Policy, init(InIdx, OutIdx)) :-
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, Ref),
+    serialise_data(Ref, Cbor),
+    blake2b_256(Cbor, Name),
+    tx_output(Tx, OutIdx, Out),
+    out_script_hash(Out, Policy),
+    out_inline_datum(Out, RawOut),
+    decode_data(RawOut, OutWhole),
+    decode_data(OutWhole, multisig_datum(Signers, Threshold, FP0, FN0, Limit)),
+    L0 is Limit + 0,
+    tx_mint_data(Tx, Mint),
+    map_lookup(Mint, Policy, Minted),
+    count_all(K, (map_entry(Minted, K, _, _)), 1),
+    map_lookup(Minted, Name, 1),
+    out_value_data(Out, OutValue),
+    map_lookup(OutValue, Policy, Held),
+    map_lookup(Held, Name, 1),
+    valid_signers(Tx, Signers, Threshold).
+mint_leg(Tx, Policy, end_multisig) :-
+    count_all(K, (tx_mint(Tx, K, Policy, _, Q), Q =\= -1), 0).
+
+% ---- spend ---------------------------------------------------------
+
+% singular_utxo_indexer.spend (modelled): inputs[InIdx] is the spent
+% reference at a script credential, outputs[OutIdx] is the continuation.
+spend_leg(Tx, OwnRef, Raw, Signers, Threshold, FundPolicy, FundName, Limit, sign(InIdx, OutIdx)) :-
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, OwnPolicy),
+    out_value_data(InOut, InValue),
+    tx_output(Tx, OutIdx, Out),
+    signed_enough(Tx, Signers, Threshold),
+    out_script_hash(Out, OwnPolicy),
+    out_inline_datum(Out, OutRaw),
+    decode_data(OutRaw, OutWhole),
+    decode_data(OutWhole, multisig_datum(_, _, _, _, _)),
+    OutWhole = Raw,
+    out_value_data(Out, OutValue),
+    map_lookup(OutValue, OwnPolicy, OutHeld),
+    count_all(K, (map_entry(OutHeld, K, _, _)), 1),
+    map_entry(OutHeld, _, TokenName, 1),
+    map_lookup(InValue, OwnPolicy, InHeld),
+    map_lookup(InHeld, TokenName, 1),
+    funds_within(InValue, OutValue, FundPolicy, FundName, Limit).
+spend_leg(Tx, OwnRef, _, Signers, Threshold, FundPolicy, FundName, _, update(InIdx, OutIdx)) :-
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, OwnPolicy),
+    out_value_data(InOut, InValue),
+    tx_output(Tx, OutIdx, Out),
+    signed_enough(Tx, Signers, Threshold),
+    out_script_hash(Out, OwnPolicy),
+    out_inline_datum(Out, OutRaw),
+    decode_data(OutRaw, OutWhole),
+    decode_data(OutWhole, multisig_datum(NewSigners, NewThreshold, NewFundPolicy, NewFundName, NewLimit)),
+    NL0 is NewLimit + 0,
+    NewFundPolicy = FundPolicy,
+    NewFundName = FundName,
+    valid_signers(Tx, NewSigners, NewThreshold),
+    out_value_data(Out, OutValue),
+    map_lookup(OutValue, OwnPolicy, OutHeld),
+    count_all(K, (map_entry(OutHeld, K, _, _)), 1),
+    map_entry(OutHeld, _, TokenName, 1),
+    map_lookup(InValue, OwnPolicy, InHeld),
+    map_lookup(InHeld, TokenName, 1),
+    rest_unchanged(InValue, OutValue),
+    map_entry(InValue, 0, _, InFirst),
+    map_entry(InFirst, 0, _, InAda),
+    map_entry(OutValue, 0, _, OutFirst),
+    map_entry(OutFirst, 0, _, OutAda),
+    OutAda >= InAda.
+spend_leg(Tx, OwnRef, _, Signers, Threshold, _, _, _, remove(InIdx)) :-
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, OwnPolicy),
+    signed_enough(Tx, Signers, Threshold),
+    out_value_data(InOut, InValue),
+    map_lookup(InValue, OwnPolicy, InHeld),
+    count_all(K, (map_entry(InHeld, K, _, _)), 1),
+    map_entry(InHeld, _, _, 1),
+    tx_mint_data(Tx, Mint),
+    map_lookup(Mint, OwnPolicy, Burnt),
+    count_all(J, (map_entry(Burnt, J, _, _)), 1),
+    map_entry(Burnt, _, _, -1).
+
+% ---- signatures ----------------------------------------------------
+
+% has_enough_signers: at least max(threshold, 1) datum signer positions
+% (duplicates count once per position) are transaction signatories.
+signed_enough(Tx, Signers, Threshold) :-
+    count_all(K, (list_elem(Signers, K, S), tx_signed_by(Tx, S)), Signed),
+    Signed >= Threshold,
+    Signed >= 1.
+
+% validate_multisig_datum: threshold > 0, threshold <= signer count, every
+% datum signer signed, in non-decreasing signatory order.
+valid_signers(Tx, Signers, Threshold) :-
+    length(Signers, N),
+    N >= Threshold,
+    Threshold > 0,
+    count_all(K, (list_elem(Signers, K, S), tx_signed_by(Tx, S)), N),
+    count_all(I, (list_elem(Signers, I, _), out_of_order(Tx, Signers, I)), 0).
+
+% Signer I follows a later signatory position than signer I+1.
+out_of_order(Tx, Signers, I) :-
+    list_elem(Signers, I, A),
+    J is I + 1,
+    list_elem(Signers, J, B),
+    tx_signer(Tx, PA, A),
+    tx_signer(Tx, PB, B),
+    PA > PB.
+
+% ---- values --------------------------------------------------------
+
+% in_funds - out_funds <= spending_limit, absent quantities counting 0.
+funds_within(InV, OutV, FP, FN, Limit) :-
+    (   \+ missing(InV, FP, FN), \+ missing(OutV, FP, FN),
+        holds(InV, FP, FN, I), holds(OutV, FP, FN, O), D is I - O, D =< Limit
+    ;   \+ missing(InV, FP, FN), missing(OutV, FP, FN),
+        holds(InV, FP, FN, I2), I2 =< Limit
+    ;   missing(InV, FP, FN), \+ missing(OutV, FP, FN),
+        holds(OutV, FP, FN, O2), D2 is 0 - O2, D2 =< Limit
+    ;   missing(InV, FP, FN), missing(OutV, FP, FN), 0 =< Limit
+    ).
+
+holds(V, P, N, Q) :-
+    map_lookup(V, P, Inner),
+    map_lookup(Inner, N, Q).
+
+% No Value entry names the (policy, asset name) pair: quantity_of is 0.
+missing(V, P, N) :-
+    count_all(K, (map_entry(V, K, Pp, Inner), Pp = P, named(Inner, N)), 0).
+
+named(Inner, N) :-
+    map_entry(Inner, _, Nn, _),
+    Nn = N.
+
+% out_tl == in_tl: every Value entry after the first is identical, in order.
+rest_unchanged(InV, OutV) :-
+    count_all(K, (map_entry(InV, K, _, _)), N),
+    count_all(K2, (map_entry(OutV, K2, _, _)), N),
+    count_all(I, (map_entry(OutV, I, _, _), I > 0, same_entry(InV, OutV, I)), M),
+    M2 is M + 1,
+    M2 = N.
+
+same_entry(InV, OutV, I) :-
+    map_entry(OutV, I, P, T),
+    map_entry(InV, I, P2, T2),
+    P = P2,
+    T = T2.

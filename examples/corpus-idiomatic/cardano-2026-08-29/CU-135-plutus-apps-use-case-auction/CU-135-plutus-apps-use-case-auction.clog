@@ -6,188 +6,184 @@
 % source-sha256: 3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-26
-% lane: w2-cu-135-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued
 %
-% plutus-apps use-case auction (source Auction.hs): a first-price English
-% auction run as a thread-token state machine. AuctionParams (source lines
-% 57-66, lifted at deployment, 66) carries the owner address (apOwner, 59 -
-% where the auction proceeds are sent), the auctioned asset value (apAsset,
-% 60) and the bidding deadline (apEndTime, 61). The state datum (AuctionState,
-% 80-84; unstableMakeIsData, 108) is Ongoing HighestBid (declaration order:
-% Constr 0) or Finished HighestBid (Constr 1); HighestBid (69-77;
-% unstableMakeIsData, 77) is the highest bid in lovelace and its bidder
-% address. The redeemer (AuctionInput, 111-117; unstableMakeIsData, 117) is
-% Bid{newBid, newBidder} = Constr 0 or Payout = Constr 1. The whole on-chain
-% policy is the state-machine transition function auctionTransition (121-154)
-% compiled through SM.mkValidator (165-167, 169-177) into a V2 spending
-% validator over the single state UTXO (mkStateMachine (Just threadToken),
-% 160 - the thread token pins exactly one state thread).
+% Auction (Auction.hs) spending validator, the transition compiled through
+% SM.mkValidator (Auction.hs:165-167) over mkStateMachine (Just threadToken)
+% (Auction.hs:157-163). Only the spending head exists. The deployment tuple
+% the spend reads is the thread-token currency plus AuctionParams; ttOutRef
+% is read by the minting policy, not by this spend, so the sidecar datum is
+% Constr 0 [currency, owner address, asset value, end] (`:- param(machine,
+% data)`, SUB-PARAM-1).
 %
-% purpose: spending - the only on-chain script this file defines is the state
-% machine's mkValidator (165-167), which validates spending of the state UTXO
-% (V2.ValidatorType AuctionMachine); a repo grep of this session for
-% mint/mintingPolicy returned nothing, and the thread token's one-shot
-% minting policy is generated inside the state-machine library
-% (SM.getThreadToken, imported line 28, called off-chain at 220), not here.
-% Any other script purpose is ordinary clause failure of the spending_script
-% head (LD-D1, CLG-03).
+% Wire, from the pinned declarations and the Ada newtype (ToData of Ada is
+% the inner Integer, so HighestBid does not wrap the amount in Constr):
+%   HighestBid record Constr 0 [Integer, Address] (Auction.hs:69-73)
+%   AuctionState Ongoing Constr 0 [HighestBid] | Finished Constr 1
+%     [HighestBid] (Auction.hs:80-82)
+%   AuctionInput Bid Constr 0 [Integer, Address] | Payout Constr 1 []
+%     (Auction.hs:111-113)
+%   Address Constr 0 [Credential, Maybe StakingCredential]
 %
-% Bid leg (131-142): admissible only when the new bid is STRICTLY higher than
-% the current highest bid (131). When a previous bid exists (highestBid /=
-% 0, 132) the transaction must refund it to the previous bidder (133) and
-% must validate in the range Interval.lessThan (1 + apEndTime) (134) - the
-% whole validity range strictly before the deadline. The continuation value
-% keeps the asset, drops the refunded bid and locks the new bid (138-140).
-% Posture (CLG-17 b, the CU-123/CU-006 Bid-leg posture): fail-closed. The
-% redeemer payload (newBid, newBidder) is unreachable (no redeemer-pattern
-% clause head, CLG-15), so the strict > monotonicity against the datum's
-% current bid is inexpressible; the bid-side time fence is an UPPER-bound
-% read (Interval.lessThan) and the locked surface attests only
-% tx_validity_start/2 (CLG-07; the upper-bound gap recorded at CU-123's
-% NewBid and CU-005's BID); and the refund output, its highestBid == 0
-% conditional, and the continuation-value accounting have no attested
-% output/value relations. Head+tag-only acceptance would authorize spending
-% the escrowed bid and asset with none of those checks - a drain. bid_tag(0)
-% therefore keeps its tag fact with no selecting clause and no policy clause:
-% no solution rejects (LD-D1).
+% Family oracle for the state-machine wrapper (the transition file does not
+% inline it): the spent input is the one whose out-ref is the purpose ref;
+% its value must hold exactly one thread token named with that output's
+% script hash under the thread currency and no other token of that currency.
+% A non-final next state (Bid, which stays Ongoing) must pay the adjusted
+% value back to the spent input's whole address (geq, per asset) and some
+% output anywhere must carry the next state inline. Those two halves are
+% independent. A final next state (Payout, Finished, and the transition's
+% new value is mempty) checks only the transition constraints.
 %
-% Payout leg (144-150): the time fence (146) - `from (apEndTime)` contains
-% the validity range; Plutus `from` is a closed lower bound, so the whole
-% range lies at or after the end time - the inclusive family, spelled
-% tx_validity_start(TxInfo, From), From >= EndTime (CLG-16; the CU-112 opshin
-% contains(make_from(d), r) precedent, verified at that artifact's lines
-% 92-93 this session, applied to the same plutus Interval.from helper family
-% at CU-123's payout leg). The owner receives the highest bid (147) and the
-% highest bidder the asset (148); the state moves to Finished with an empty
-% value (149), ending the machine (isFinal, 162-163). Payout is admissible
-% only from Ongoing (144; the catch-all 152-154): the head matches the
-% ongoing constructor only, so a Finished-state payout fails the head match
-% (ordinary clause failure, LD-D1). Both settlement outputs are output-shape
-% checks with no attested relation (a partial spelling would not carry the
-% source's exact-amount semantics - the CU-123 declined-partial precedent),
-% so they are carried by payout_settlement_honoured/1, declared with no
-% defining clauses (the CU-123 fail-closed carrier, CLG-17 b).
-%
-% Validator parameters (CLG-19.3): the locked surface has no
-% validator-parameter syntax (the machine is parameterised over
-% (ThreadToken, AuctionParams), 158-167). Relocating apEndTime into the
-% datum would put the deadline under state control - a policy change - so it
-% is the deployment relation auction_end_time/1 (CLG-10 constant-fact
-% pattern; values fixed at deployment, no fabricated literal; clauseless
-% today, hence no solutions). apOwner and apAsset feed only the gapped
-% settlement checks and have no call site here (the CU-019 no-call-site
-% convention, as applied at CU-123), and the thread token's on-chain
-% presence check has no attested token/currency relation; all are recorded
-% limitations of this unit.
-%
-% Net acceptance relation against the source (CLG-17): stronger than the
-% source - every admissible context is rejected here, including every
-% context the source accepts (time-valid higher Bids and time-valid Payouts
-% alike).
-%
-% initialState (105-106) seeds the machine off-chain (runInitialise, 229)
-% with highestBid = 0 and highestBidder = the seller, so an unbidden auction
-% pays the owner nothing and returns the asset to them at Payout; that is a
-% datum-content property of the initialising transaction, not validator
-% logic, and reaches this translation only through the datum fields the head
-% exposes. The source's remaining clients - machineClient (181-188),
-% auctionSeller (217-238), currentState (241-253), waitForChange
-% (277-320), handleEvent (322-349), auctionBuyer (351-368) and covIdx
-% (370-371) - are off-chain PAB logic and coverage bookkeeping with no
-% on-chain locked-surface counterpart (the CU-148 convention); the clause
-% below is the complete on-chain translation.
-%
-% The imported datum module auction_state_v1 mirrors the source's nested
-% state type: auction_state_ongoing(highest_bid(Lovelace, Bidder)) = Constr 0
-% and auction_state_finished(highest_bid(Lovelace, Bidder)) = Constr 1
-% (unstableMakeIsData ''AuctionState, 108; ''HighestBid, 77), so the head's
-% nested compound matches the source's own AuctionState-over-HighestBid
-% nesting. The module shape is lane-declared pending resolvable schema
-% products (A6, CLG-15); its name is deliberately distinct from the sibling
-% CU-005 / CU-006 / CU-123 auction_datum_v1 modules (different datums: those
-% carry the templates' flat AuctionDatum, this the state-machine state). The
-% head binds the two HighestBid fields as named ignores (CLG-05): they are
-% schema-checked completely (LD-D1) but the settlement that would consume
-% them is the gapped carrier. The Finished constructor has no on-chain UTXO
-% representation (empty continuation value, 149) - declared for type
-% faithfulness, never matched by the head. The source checks no signature
-% anywhere (a grep of Auction.hs this session for signed/signator/mustBeSigned
-% returned nothing; the only Constraints uses are the five at 133, 134, 146,
-% 147, 148), so no tx_signer/2 goal exists and the fixture's traversal_bound/2
-% line is omitted - an unused bound is a located error (LD-D2; the CU-123/
-% CU-040 precedent). Redeemer tag dispatch over tx_redeemer_constr/1 is
-% pre-lock attested (FC05/FC06 dispatch.clog) and pending-route. Local helper
-% declarations use the LD-D3 Prolog-shaped directive forms (CLG-12:
-% authority-sanctioned supplemental, not fixture-attested). Locked-form
-% artifact: accepted-pending-route per A6 - today's check route still rejects
-% the locked fixture surface (style guide read-first item 1, HARNESS.md
-% baseline 2026-09-22); per the work order this lane ran no builds, parsers,
-% or compilers - the controller verifies.
-
-:- module(cu135_plutus_apps_use_case_auction, [auction_spend/1]).
+% Bid (Auction.hs:131-142), guard newBid > highestBid. The refund and the
+% Interval.lessThan (1 + apEndTime) fence are the else branch of
+% `if highestBid == 0 then mempty else payback <> time` (Auction.hs:132-134):
+% a zero previous bid has neither. The locked continuation lovelace is
+% input lovelace - previous bid + new bid, and every other asset of the
+% input (including the thread token) is locked again (Auction.hs:138-140).
+% Payout (Auction.hs:144-150) from Ongoing: Interval.from apEndTime, the
+% owner is paid the bid in lovelace, the highest bidder is paid apAsset.
+% Any other pair of state and input is Nothing (Auction.hs:152-154).
+:- module(cu135_auction, [auction/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(auction_state_v1).
 
-:- plutus(v3).
-:- export_validator(auction_spend/1).
+:- param(machine, data).
 
-% Bid = Constr 0, Payout = Constr 1 (unstableMakeIsData declaration order,
-% source line 117). Payout dispatch follows the FC05/FC06 tag idiom (CLG-08,
-% CLG-09); Bid is fail-closed and keeps only its tag fact (see header).
-% auction_end_time/1 is a deployment-parameter relation producing the
-% deployment-fixed end time: out and semidet (LD-D3; the CU-149 producer
-% convention). payout_settlement_honoured/1 consumes the tx info (LD-D3).
-% semidet is consistent with a relation that yields no solutions (the
-% CU-123 carrier).
-:- predicate(bid_tag/1).
-:- argument(bid_tag/1, 1, integer, in).
-:- determinism(bid_tag/1, semidet).
-:- predicate(payout_tag/1).
-:- argument(payout_tag/1, 1, integer, in).
-:- determinism(payout_tag/1, semidet).
-:- predicate(selected_payout/1).
-:- argument(selected_payout/1, 1, integer, out).
-:- determinism(selected_payout/1, semidet).
-:- param(auction_end_time/1).
-:- argument(auction_end_time/1, 1, integer, out).
-:- predicate(payout_settlement_honoured/1).
-:- argument(payout_settlement_honoured/1, 1, tx_info, in).
-:- determinism(payout_settlement_honoured/1, semidet).
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data stake_cred/0 = [stake_hash(cred) -> constr(0), stake_pointer(integer, integer, integer) -> constr(1)].
+:- data maybe_stake/0 = [some_stake(stake_cred) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(cred, maybe_stake) -> constr(0)].
+:- data highest_bid/2 = [highest_bid(integer, address) -> constr(0)].
+:- data auction_state/0 = [ongoing(highest_bid) -> constr(0), finished(highest_bid) -> constr(1)].
+:- data auction_input/0 = [bid(integer, address) -> constr(0), payout -> constr(1)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data auction_params/4 = [auction_params(bytes, address, map(bytes, map(bytes, integer)), integer) -> constr(0)].
 
-bid_tag(0).
-payout_tag(1).
+auction(script_context(Tx, Redeemer, spending_script(Ref, just(D)))) :-
+    decode_data(D, State),
+    decode_data(Redeemer, Input),
+    machine(Raw),
+    decode_data(Raw, auction_params(Policy, Owner, Asset, End)),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, In),
+    in_out_ref(In, Got),
+    Got = OwnRef,
+    in_output(In, OwnOut),
+    out_value_data(OwnOut, Val),
+    own_script_hash(Tx, Ref, Own),
+    thread_ok(Val, Policy, Own),
+    step(Tx, OwnOut, Val, State, Input, Owner, Asset, End).
 
-% Bid (Constr 0) has no selecting clause and no policy clause: fail-closed
-% (see header). Payout alone selects a policy clause.
-selected_payout(Action) :-
-    tx_redeemer_constr(Action),
-    payout_tag(Action).
+% Exactly one token under the thread currency, named with the spent
+% output's script hash, quantity one (Auction.hs:160, Just threadToken).
+thread_ok(Val, Policy, Own) :-
+    map_entry(Val, _, Policy, Inner),
+    count_all(J, map_entry(Inner, J, _, _), 1),
+    map_entry(Inner, _, Own, 1).
 
-% Payout (source lines 144-150), expressible subset: the validity range lies
-% at or after the deployment-fixed end time (CLG-16 inclusive family), gated
-% by the two declared carriers - the deployment end-time relation (no facts:
-% no fabricated literal, CLG-19.3) and the settlement carrier for the gapped
-% owner-payment / bidder-asset legs (no defining clauses, CLG-17 b). Both
-% carriers yield no solutions, so this clause matches no admissible context
-% and the validator rejects every transaction (LD-D1; net relation in the
-% header). The head exposes the complete outer V3 path used by this
-% validator: spending purpose, just-present inline datum, the ongoing state
-% (a Finished-state payout fails the head match, 152-154), and the nested
-% HighestBid whose fields stay named ignores (the schema still validates
-% those positions completely, LD-D1).
-auction_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(auction_state_ongoing(
-                                 highest_bid(_BidAmount, _Bidder)))))
-) :-
-    selected_payout(Action),
-    tx_validity_start(TxInfo, From),
-    auction_end_time(EndTime),
-    From >= EndTime,
-    payout_settlement_honoured(TxInfo).
+% Bid arm (Auction.hs:131-142). Non-final, so the continuation is required.
+step(Tx, OwnOut, Val, ongoing(highest_bid(Old, Prev)), bid(New, NewBidder), _Owner, _Asset, End) :-
+    New > Old,
+    bid_constraints(Tx, Old, Prev, End),
+    continued(Tx, OwnOut, Val, Old, New, ongoing(highest_bid(New, NewBidder))).
+
+% Payout arm (Auction.hs:144-150). Final: no continuation output.
+step(Tx, _OwnOut, _Val, ongoing(highest_bid(Bid, Bidder)), payout, Owner, Asset, End) :-
+    payout_window(Tx, End),
+    paid_lovelace(Tx, Owner, Bid),
+    covered(Tx, Bidder, Asset).
+
+% highestBid == 0 selects mempty; the refund and the time fence live only
+% in the other branch (Auction.hs:132-134).
+bid_constraints(_Tx, Old, _Prev, _End) :-
+    Old =:= 0.
+bid_constraints(Tx, Old, Prev, End) :-
+    Old =\= 0,
+    paid_lovelace(Tx, Prev, Old),
+    bid_window(Tx, End).
+
+% S5: geq of the adjusted value at the spent address, and the next state
+% inline on some output. The halves do not have to share an output.
+continued(Tx, OwnOut, Val, Old, New, Next) :-
+    out_address(OwnOut, Addr),
+    out_lovelace(OwnOut, InAda),
+    Need is InAda - Old + New,
+    \+ short_cont(Tx, Addr, Val, Need),
+    next_datum(Tx, Next).
+
+% Lovelace is adjusted; every other asset keeps its input quantity.
+short_cont(Tx, Addr, Val, NeedAda) :-
+    map_entry(Val, _, Policy, Inner),
+    map_entry(Inner, _, Token, _),
+    ada_token(Policy, Token),
+    underpaid(Tx, Addr, Policy, Token, NeedAda).
+short_cont(Tx, Addr, Val, _NeedAda) :-
+    map_entry(Val, _, Policy, Inner),
+    map_entry(Inner, _, Token, Qty),
+    \+ ada_token(Policy, Token),
+    underpaid(Tx, Addr, Policy, Token, Qty).
+
+ada_token(Policy, Token) :-
+    byte_length(Policy, Np),
+    Np =:= 0,
+    byte_length(Token, Nt),
+    Nt =:= 0.
+
+underpaid(Tx, Addr, Policy, Token, Need) :-
+    sum_all(X, (tx_output(Tx, _, Out), out_address(Out, A), A = Addr, out_asset(Out, Policy, Token, X)), Have),
+    Have < Need.
+
+next_datum(Tx, State) :-
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    decode_data(Raw, State).
+
+% mustPayToAddress: the sum of lovelace at the whole address is >= Min.
+paid_lovelace(Tx, Addr, Min) :-
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, Raw), decode_data(Raw, Addr), out_lovelace(O, X)), Have),
+    Have >= Min.
+
+% Every asset of the map is paid, geq, at the address. An empty map holds.
+covered(Tx, Addr, Asset) :-
+    \+ short_pay(Tx, Addr, Asset).
+
+short_pay(Tx, Addr, Asset) :-
+    map_entry(Asset, _, Policy, Inner),
+    map_entry(Inner, _, Token, Need),
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, Raw), decode_data(Raw, Addr), out_asset(O, Policy, Token, X)), Have),
+    Have < Need.
+
+% Interval.lessThan (1 + end): the upper bound is below end + 1, or equal
+% and open. The lower bound is unconstrained. A negative-infinity upper
+% bound is contained.
+bid_window(Tx, End) :-
+    S is End + 1,
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(Up, Closure))),
+    upper_before(Up, Closure, S).
+
+upper_before(neg_inf, _, _).
+upper_before(finite(V), _, S) :-
+    V < S.
+upper_before(finite(V), open_b, S) :-
+    V =:= S.
+
+% Interval.from end: the lower bound is past end, or equal and closed.
+% A positive-infinity lower bound is contained. The upper bound is not read.
+payout_window(Tx, End) :-
+    tx_validity(Tx, Raw),
+    from_end(Raw, End).
+
+from_end(Raw, _) :-
+    decode_data(Raw, time_interval(time_bound(pos_inf, _), _)).
+from_end(Raw, End) :-
+    decode_data(Raw, time_interval(time_bound(finite(E), _), _)),
+    E > End.
+from_end(Raw, End) :-
+    decode_data(Raw, time_interval(time_bound(finite(E), closed_b), _)),
+    E =:= End.

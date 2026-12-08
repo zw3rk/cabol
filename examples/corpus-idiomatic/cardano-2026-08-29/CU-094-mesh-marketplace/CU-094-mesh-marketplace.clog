@@ -6,120 +6,88 @@
 % source-sha256: b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-094-cardalog
-% reviewer: queued
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Mesh marketplace (source marketplace.ak, spend validator): a UTxO at the
-% script address carries a MarketplaceDatum (marketplace.ak:9-16) naming the
-% seller Address, the price in lovelace, and the sale's policy/tokenName
-% bytes (both present in the datum but never read on-chain). Buy
-% (marketplace.ak:32-52) enforces the sale: the script address funds exactly
-% one input, the seller receives at least the price plus the spent UTxO's
-% lovelace, and the deployment owner receives at least
-% price * fee_percentage_basis_point / 10000. Close (marketplace.ak:53-56)
-% lets the seller reclaim the UTxO by signature. Any other script purpose
-% fails (source else(_) -> fail, marketplace.ak:60-62); here that is the
-% ordinary clause failure of the spending_script head (LD-D1).
+% Mesh marketplace, marketplace(owner: Address, fee_percentage_basis_point:
+% Int) (marketplace.ak:23): a seller lists a UTxO with the datum
+% MarketplaceDatum { seller: Address, price, policy, tokenName } =
+% Constr 0 [Address, int, bytes, bytes] (:9-16); the redeemer is Buy
+% (Constr 0) or Close (Constr 1) (:18-21). owner and the fee basis points
+% are deployment parameters (sidecar, SUB-PARAM-1). The datum is required
+% (expect Some, :30) and is converted with expect, so every field,
+% including the nested seller Address, is bound and forced; policy and
+% tokenName are decoded and never read, as in the source. Every other
+% purpose reaches else(_) { fail } (:60-62): no clause.
 %
-% Redeemer: tag-only MarketplaceRedeemer, Buy = Constr 0, Close = Constr 1
-% (source declaration order, marketplace.ak:18-21). The two legs dispatch by
-% the FC05/FC06 tag idiom (CLG-08, CLG-09) over tx_redeemer_constr;
-% pending-route on the locked surface (CLG-15).
-%
-% Close is the expressible leg: address_pub_key(datum.seller)
-% (marketplace.ak:54) reduces the seller Address to its payment key
-% (expect-Some fails unless it is a plain pubkey address), so the datum
-% module types seller as a payment key hash (CU-017 precedent), and
-% key_signed(tx.extra_signatories, pub_key) (marketplace.ak:55) is the
-% imported tx_signer/2 relation (CLG-06).
-%
-% Buy carries only the expressible subset: the required present datum
-% (expect Some(datum) = datum_opt, marketplace.ak:30 -> the just(...) head;
-% Nothing, a malformed datum, or a foreign purpose is clause failure) and
-% the Buy tag. Its three conditions have no attested locked-surface
-% relations and are recorded capability gaps (CLG-15), never silent drops:
-% exactly one input at the script address (inputs_at matches [_],
-% marketplace.ak:35-39, over the find_input own-input lookup
-% marketplace.ak:33-34), the seller proceeds at least
-% price + lovelace_of(own_input.output.value) (get_all_value_to |>
-% value_geq(from_lovelace(...)), marketplace.ak:41-45), and the owner fee
-% at least price * fee_percentage_basis_point / 10000
-% (marketplace.ak:46-50). Output sums to an address, input enumeration and
-% lovelace arithmetic have no locked spelling (no tx_output-style relation
-% or aggregate is attested on the locked surface), so the clause binds no
-% policy field: Price feeds only the gapped arithmetic and Policy/TokenName
-% are never read (named ignores, CLG-05).
-%
-% Validator parameters owner: Address and fee_percentage_basis_point: Int
-% (marketplace.ak:23) are applied at script creation. The locked surface
-% has no validator-parameter syntax; both feed only the gapped
-% proceeds/fee checks, so neither has a cardalog call site here (CU-019
-% marker-policy precedent, CLG-19); datum relocation would change the
-% trust model, and no literal is fabricated. Both are recorded limitations.
-%
-% Net acceptance relation (CLG-17): weaker than the source on the Buy leg
-% - a Buy-tag spend over any present, well-formed datum is accepted with
-% none of the source's payment guarantees - and equal on Close; the
-% datum-schema typing of seller as a payment key hash additionally
-% fail-closes datums whose seller is not a plain pubkey address, which the
-% source checks only on the Close path (marketplace.ak:54).
-%
-% The head exposes the complete outer V3 path used by this validator; the
-% clauses dispatch on the Buy/Close redeemer tag.
-
-:- module(cu094_mesh_marketplace, [marketplace/1]).
+% Buy (:32-52). The own input is the purpose reference (own_out_ref/3
+% against tx_input/3, find_input :33). Exactly one transaction input sits
+% at the own input's full Address (inputs_at, :35-39): a count_all over
+% tx_input/3 equal to 1, an input with another stake part is a different
+% address. Proceeds: the lovelace of ALL outputs at the seller address,
+% summed (get_all_value_to + value_geq against from_lovelace, :41-45), is
+% at least price + the spent input's lovelace. Fee: the lovelace of all
+% outputs at the owner address is at least price * fee / 10000 (:46-50),
+% the Aiken `/` being divideInteger (div). vodka's value helpers are not
+% vendored in the pinned snapshot; they are modelled as their documented
+% meaning (address-equality filter, sum, quantity >=); only the lovelace
+% component is ever constrained because the requirement is from_lovelace.
+% Close (:53-56): the seller address must be a key credential
+% (address_pub_key) and that key must be an extra signatory (key_signed).
+:- module(cu094_marketplace, [marketplace/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(marketplace_datum_v1).
 
-:- plutus(v3).
-:- export_validator(marketplace/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- param(owner, data).
+:- param(fee_basis_points, integer).
 
-% Buy = Constr 0, Close = Constr 1 (source declaration order). Tag facts
-% are signer-style tests: in and semidet (LD-D3).
-:- predicate(buy_tag/1).
-:- argument(buy_tag/1, 1, integer, in).
-:- determinism(buy_tag/1, semidet).
-:- predicate(close_tag/1).
-:- argument(close_tag/1, 1, integer, in).
-:- determinism(close_tag/1, semidet).
-:- predicate(selected_buy/1).
-:- argument(selected_buy/1, 1, integer, out).
-:- determinism(selected_buy/1, semidet).
-:- predicate(selected_close/1).
-:- argument(selected_close/1, 1, integer, out).
-:- determinism(selected_close/1, semidet).
+:- data credential/0 = [vkey(bytes) -> constr(0), script(bytes) -> constr(1)].
+:- data referenced/0 = [inline(credential) -> constr(0),
+                        pointer(integer, integer, integer) -> constr(1)].
+:- data stake_ref/0 = [some_stake(referenced) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(credential, stake_ref) -> constr(0)].
+:- data marketplace_datum/4 = [marketplace_datum(address, integer, bytes, bytes) -> constr(0)].
+:- data action/0 = [buy -> constr(0), close -> constr(1)].
 
-buy_tag(0).
-close_tag(1).
+marketplace(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Raw, Whole),
+    decode_data(Whole, marketplace_datum(Seller, Price, Policy, TokenName)),
+    valid_address(Seller),
+    P0 is Price + 0,
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    leg(Tx, OwnRef, Whole, Seller, Price, Action).
 
-selected_buy(Action) :- tx_redeemer_constr(Action), buy_tag(Action).
-selected_close(Action) :- tx_redeemer_constr(Action), close_tag(Action).
+leg(Tx, OwnRef, Whole, _, Price, buy) :-
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, OwnAddr),
+    out_lovelace(OwnOut, OwnLovelace),
+    count_all(K, (tx_input(Tx, K, I), in_output(I, O), out_address(O, A), A = OwnAddr), 1),
+    un_constr_fields(Whole, Fields),
+    list_elem(Fields, 0, SellerData),
+    sum_all(L1, (tx_output(Tx, _, O1), out_address(O1, A1), A1 = SellerData,
+                 out_lovelace(O1, L1)), ToSeller),
+    Need is Price + OwnLovelace,
+    ToSeller >= Need,
+    owner(Owner),
+    fee_basis_points(Bp),
+    sum_all(L2, (tx_output(Tx, _, O2), out_address(O2, A2), A2 = Owner,
+                 out_lovelace(O2, L2)), ToOwner),
+    Fee is Price * Bp div 10000,
+    ToOwner >= Fee.
+leg(Tx, _, _, address(vkey(Pkh), _), _, close) :-
+    tx_signed_by(Tx, Pkh).
 
-% Buy (marketplace.ak:32-52): the present, well-formed datum and the tag
-% are the whole expressible subset; the payment conditions above are
-% recorded gaps, so the clause demands only what the source's expect
-% requires.
-marketplace(
-    script_context(
-        _TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(marketplace_datum(_Seller, _Price,
-                                               _Policy, _TokenName))))
-) :-
-    selected_buy(Action).
+% expect MarketplaceDatum validates the nested seller Address.
+valid_address(address(Cred, Stake)) :-
+    valid_credential(Cred),
+    valid_stake(Stake).
 
-% Close (marketplace.ak:53-56): the seller's payment key signs.
-marketplace(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(marketplace_datum(Seller, _Price,
-                                               _Policy, _TokenName))))
-) :-
-    selected_close(Action),
-    tx_signer(TxInfo, Seller).
+valid_credential(vkey(_)).
+valid_credential(script(_)).
+
+valid_stake(no_stake).
+valid_stake(some_stake(inline(Cred))) :- valid_credential(Cred).
+valid_stake(some_stake(pointer(_, _, _))).

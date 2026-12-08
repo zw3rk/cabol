@@ -74,23 +74,10 @@ Matching off-wire datum shapes: tag-1 (`Constr 1 [B, List]`) is rejected on both
 
 ## cardalog
 
-- identity.ak:57-63 exactly-one continuing same-address output untranslatable - no outputs/address relation on the locked surface; gapped on all three legs.
-- identity.ak:67-68 continuing output's inline IdentityDatum decode into new_state untranslatable - no output-shape relation; gapped on all three legs.
-- identity.ak:78,89,103 new_state.owner comparisons (rotation/preservation) untranslatable - new_state unreachable (previous gap).
-- identity.ak:79 new_state.delegates == delegates carry-over untranslatable - new_state unreachable.
-- identity.ak:80,95,107 input_value == output_value value preservation untranslatable - no value relation on the locked surface.
-- Redeemer payloads new_owner/delegate/expires unreadable - no redeemer-payload relation (CLG-15); TransferOwner's target key and AddDelegate's expiry consequently unverifiable.
-- identity.ak:90,104 has_delegate membership on the datum-carried list untranslatable - no relation enumerates a datum-carried list; identity.ak:90,105 additionally need negation (unattested, CLG-15).
-- identity.ak:92,106 delegate-list length deltas +1/-1 untranslatable - count/2 is pre-lock only and both lists are unreachable.
-- identity.ak:93 delegate != owner self-delegation refusal untranslatable - disequality unattested (CU-007 oracle != player1 precedent).
-- identity.ak:94 valid_before(validity_range, expires) untranslatable - no upper-bound validity relation (the CLG-16 vodka strict mirror has no spelling) and expires rides in the redeemer payload.
-- Net acceptance relation (CLG-17): weaker than the source - owner-signed tag-0/1/2 spends are accepted without the source's continuation, value, membership, length, disequality, and expiry checks; no leg is fail-closed (CU-037 UPDATE precedent: the owner signature is the expressible per-leg authorization).
-- Delegate sub-structure Delegate{key,expires} is never spelled - delegates stays an opaque schema-checked ignore; no delegate/2 constructor fact fabricated (no-dead-fact rule).
-- Source test blocks identity.ak:114-202 and their mocktail/cocktail test helpers (identity.ak:9-13) are not translated - off-chain test scaffolding, not policy.
-- Not machine-checked: no cardalog check/parse/compile was run (forbidden by this lane's ask); locked forms are accepted-pending-route per A6 (HARNESS.md baseline 2026-09-22).
-
-Lane uncertainties for the reviewer: No compiler/parser route was run: the ask forbids builds/parsers (controller verifies), and per the style guide the locked surface fails today's check route anyway, so the artifact is accepted-pending-route (A6). Tag numbering assumes Aiken constructor tags follow declaration order (standard Aiken encoding; consistent with every prior cardalog unit from this repo family, e.g. CU-007/CU-017). The locked just(...) head is taken to require the present, well-formed spent datum, matching the source's expect InlineDatum/IdentityDatum decodes (CU-037 accepted precedent); the guide does not spell out whether it also distinguishes inline vs by-hash datums. identity_datum_v1's exact list typing for delegates is a controller-owned product-library concern (schema modules are not yet resolvable products at the base commit, CLG-15).
-
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): authentic Prolog Horn clauses over the Phase 3d-1 surface; the retired v0.1.0 closed-world dialect and its `identity_datum_v1` schema module are gone. FAITHFUL on the 36-row original-shaped battery at -O3 and -O1 (8 accept/accept, 28 reject/reject, 0 disclosed).
+- Datum `IdentityDatum` Constr 0 [owner, List<Delegate{key, expires}>] (identity.ak:20-28) and redeemer TransferOwner/AddDelegate/RemoveDelegate Constr 0/1/2 (:30-34) are strict decode_data casts; decode_data checks only the constructor shape, so every delegate and redeemer field is projected (valid_delegates, valid_action) to match the source's full `expect` casts.
+- The spent input is `own_out_ref/3` matched against `tx_input/3` (find_input, :50); its inline datum is the state (:54-55), exactly one output sits at its full address (:57-63) with an inline IdentityDatum (:64-68), the owner signs (:70) and the spent and continuing Values are equal (:80, :95, :107). TransferOwner (:75-82), AddDelegate (:86-97) and RemoveDelegate (:100-109) are spelled in full over list_elem folds of the delegate list; the spending datum is never read, as in the source.
+- `valid_before` is the vodka helper (strict `upper < expires` on the raw upper bound); it is `validity_ends_before(expires - 1)`, exact for the ledger-built open upper bound U (effective closed bound U - 1). A closed upper bound is not ledger-built and is not probed.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

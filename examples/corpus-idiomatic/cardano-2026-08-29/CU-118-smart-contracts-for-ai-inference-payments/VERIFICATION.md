@@ -48,10 +48,13 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `_build/default/src/cardalog/cardalog_main.exe check <artifact>`
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: subscription_spend/1 | clauses: 5
+- mechanical state: parsed-clean, entry subscription_spend/1, 5 clauses (entry + update + unlock + pause + resume)
+- battery: test/cardalog/corpus_batteries/CU-118-smart-contracts-for-ai-inference-payments_battery.py
+- result: PASS rows=26 (5 accepts / 21 rejects), dflt_o1_agree=True, zero disclosed
+- levels: -O3 (dflt) and -O1 (o1) agree on every row
+- wire truth: FinitePOSIXTime(t) = Constr 1 [I t] verified against pinned opshin 0.27.2 (to_cbor_hex d87a9f1903e8ff); infinite lower `.time` raises AttributeError (source rejects, finite-only match rejects)
 
 ## R1 K3 provenance
 

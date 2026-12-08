@@ -39,20 +39,12 @@ Lane uncertainties for the reviewer: Vodka helper semantics (key_signed, has_nft
 
 ## cardalog
 
-- Validator parameters owner/factory_marker_policy have no locked-surface syntax: owner modeled as deployment relation factory_owner/1 (clauseless, values fixed at deployment, no fabricated literal); marker policy has no call site — it feeds only gapped value checks. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): the declaration is now spellable (`:- param(factory_owner/1).`), but the parameter's value is a key hash and SUB-PARAM-1 forbids identity literals in source AND sidecars, so the clauseless deployment relation remains factory_owner's honest home; this accepted artifact stays byte-frozen (goal §0.7).
-- Own-input identity + marker check (find_input + has_nft_strict "FACTORY_MARKER") has no attested value relation — recorded CLG-15 gap, not translated.
-- Exactly-one continuing output at the factory address carrying the marker (outputs_at |> outputs_with, expect singleton) — no attested output-enumeration relation — recorded gap.
-- Mint check only_minted_token(mint, product_policy_id, product_id, 1) — no attested mint relation — recorded gap.
-- Continuing-output InlineDatum + FactoryDatum{products} decode — recorded gap.
-- datum_updated = list.has(products, product_policy_id) unreachable (datum decode gapped; no list-membership relation) — recorded gap.
-- Redeemer payload (product_policy_id, product_id) not bindable (no redeemer-pattern head, CLG-15); only the Constr-0 tag is discriminated, via pre-lock tx_redeemer_constr (pending-route).
-- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact:64-72) used for the three local relations: authority-sanctioned supplemental forms that no canonical `.clog` uses yet (CLG-12); the `integer` type atom is taken from the pre-lock FC05 vocabulary — pending-route with the whole artifact.
-- factory_owner/1 is clauseless pending deployment facts: as shipped the signer leg fails closed, so the artifact accepts a subset of the source until deployment supplies the owner.
-- Ignored spent-datum slot _OwnDatum has no locked-fixture precedent (fixture binds just(...)); chosen because the source ignores its spent datum; schema still validates the position per LD-D1.
-- Non-Spending ScriptInfo (source else(_) { fail }, factory.ak:65-67) maps to ordinary head-match failure of spending_script/2 (artifact:86-92) — no separate rejection arm; behaviour documented in the artifact (:45-46).
-- Whole artifact accepted-pending-route: no check/compile run (prohibited for this lane; controller verifies); today's route rejects even the byte-locked fixture (style-guide HARNESS.md baseline 2026-09-22).
-
-Lane uncertainties for the reviewer: Helper semantics are inferred from call sites: cocktail/vodka_* (sidan-lab/vodka v0.1.23 per factory/onchain/aiken/aiken.toml + aiken.lock) and aiken-lang/stdlib v3.1.0 are not vendored in the corpus snapshot, so only_minted_token's exact semantics (whether it also forbids other mint entries) and has_nft_strict strictness (read as quantity == 1) are unverified locally. CreateProduct = Constr 0 assumes standard single-constructor Aiken enum numbering. Whether cardano_plutus_v3 refines the datum-option slot via factory_datum_v1 (type-checking _OwnDatum) is unresolvable at the campaign base commit — schema modules are named-but-unbuilt products (style guide CLG-15 table). No check/compile run (prohibited for this lane); artifact is accepted-pending-route like the locked fixture itself.
+- Wave 3d-3 open-world re-expression (FAITHFUL, 35 rows: 9 accept, 26 reject, 0 disclosed; default and -O1). The v0.1.0 recorded gap is retired.
+- owner and factory_marker_policy (factory.ak:21) are `:- param(owner, pkh)` and `:- param(marker_policy, bytes)` values in the `--params` sidecar, never source literals. The spent datum is ignored (factory.ak:23).
+- Spent input (factory.ak:32): `own_out_ref/3` plus a `tx_input/3` scan binds it among any number of inputs. has_nft_strict (:37-42) is a count of non-Ada policies (exactly one, the marker policy) and of asset names under it (exactly one, FACTORY_MARKER at quantity one).
+- Marker continuity (:46-49): `count_all` over `tx_output/3` at the spent address carrying the marker at quantity one must be exactly one; byte-identical outputs are not merged. The continuing inline datum is decoded as `factory_datum(list(bytes))` (:54-55) and must list the redeemer's product policy (:60, no ordering or de-duplication check).
+- Product mint (:51-52): the whole flat mint is exactly one entry, the product token at quantity one. Owner signature (:62) is `tx_signed_by/2`. Non-spending purposes have no clause (:65-67).
+- Decoding is strict where the source reads lazily: a non-Constr-0 two-bytes redeemer, a non-FactoryDatum continuing datum or a products list with non-byte entries rejects. The vodka (0.1.23) and stdlib (v3.1.0) helper semantics are not vendored; they were read from the call sites and the sibling lanes (only_minted_token flattens the whole mint; outputs_with tests quantity one).
 
 ## karda
 

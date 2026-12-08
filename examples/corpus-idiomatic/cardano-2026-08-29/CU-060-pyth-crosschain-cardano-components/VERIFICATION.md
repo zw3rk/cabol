@@ -40,10 +40,9 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: pyth_price/1 | clauses: 0
+- 2026-12-09 (Wave 3d-3 pass 3): FAITHFUL. `cardalog check` exit 0 (multi: Certifying+Rewarding, 24 predicates); battery test/cardalog/corpus_batteries/CU-060-pyth-crosschain-cardano-components_battery.py: 73 rows, 22 accept / 51 reject, disclosed=0, dflt_o1_agree=True with the pinned pluc.
+- Fixtures: the source's own test_signed_price and test_signer_pubkey (pyth_price.ak:81-85) plus PyNaCl ed25519 messages over deterministic seeds.
+- The earlier locked-surface reject-all record (route: locked-surface, clauses: 0) is superseded and lives in git history.
 
 ## R1 K1 provenance
 

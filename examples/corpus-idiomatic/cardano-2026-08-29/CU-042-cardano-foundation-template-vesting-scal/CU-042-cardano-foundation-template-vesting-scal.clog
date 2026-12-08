@@ -6,136 +6,126 @@
 % source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
 % license: MIT
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: w1-cu-042-cardalog
-% reviewer: queued (a senior review is pending)
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Vesting (source VestingValidator.scala): a Scalus linear-vesting spend
-% validator. Datum Config (source lines 14-20) = beneficiary PubKeyHash,
-% startTimestamp PosixTime, duration PosixTime, initialAmount Lovelace,
-% in source order; the redeemer Action (line 23) = requestedAmount
-% Lovelace. The spend succeeds when the beneficiary signs (lines 74-77)
-% and the requested amount is positive (line 51) and at most the
-% linearly vested remainder linearVesting(t) - released (lines 70-72,
-% 78-81), where released = initialAmount - contractAmount (line 70) and
-% contractAmount is the spent input's lovelace (line 64); a partial
-% withdrawal must further pin exactly one continuing output to the same
-% address, the whole remaining value, and the identical datum
-% (lines 101-121).
+% Linear vesting (VestingValidator.scala). Datum Config = Constr 0 [beneficiary,
+% startTimestamp, duration, initialAmount] (:14-20); redeemer Action =
+% Constr 0 [requestedAmount] (:23). Both decodes are strict casts (:48-49); an
+% absent datum fails the just(_) head (getOrFail, :47); other purposes have no
+% clause (spend-only validator).
 %
-% Expressible subset, in source order: the spending purpose (spend,
-% line 41) is the spending_script head; datum presence (getOrFail,
-% line 47) is the just(...) head, so a Nothing datum fails the head
-% match (CLG-03); the beneficiary signature (isSignedBy, lines 74-77)
-% is the imported tx_signer/2 relation (CLG-06).
+% The spent input is the purpose outref (findOwnInputOrFail, :53), bound with
+% own_out_ref/3 against tx_input/3. Its address carries the vesting
+% credential (:54); exactly one input may carry that credential (:59-62,
+% double-satisfaction guard) via count_all. contractAmount is the spent
+% input's lovelace (:64). The effective time is the raw finite lower bound
+% (getValidityStartTime, :68; closure unread, a non-finite lower bound fails
+% the finite decode). linearVesting (:124-131) is spelled as three mutually
+% exclusive clauses in source arm order: t < start is 0; t >= start+duration is
+% initialAmount; otherwise initialAmount*(t-start)/duration. released =
+% initialAmount - contractAmount, available = vested - released (:70-72).
 %
-% Derived strict time gate: for duration > 0, linearVesting (lines
-% 124-131) is 0 for t < startTimestamp (line 127) and still 0 at
-% t = startTimestamp (the final arm computes initialAmount * 0 /
-% duration, line 130), so with requestedAmount > 0 (line 51) and
-% released >= 0 - the invariant the source's own continuation-value leg
-% maintains (lines 113-116) - no positive withdrawal is available at or
-% before startTimestamp. For duration <= 0 the arm order differs:
-% max = startTimestamp + duration (line 126) is <= startTimestamp, so
-% at t = startTimestamp the second arm (timestamp >= max, line 128)
-% returns initialAmount and the line-130 arm is never reached - on a
-% normal released = 0 datum the source can accept a positive (up to
-% full) withdrawal at t = startTimestamp, and this artifact rejects
-% every From <= StartTimestamp, i.e. it is stronger on that corner
-% too. The clause therefore requires From > StartTimestamp, strict,
-% over tx_validity_start/2, which yields the finite effective lower
-% bound (closed t, open t + 1 ms; LD-D1); the strict spelling is
-% CU-041's precedent (CU-041 .clog:92-93). Caveat - two corners where
-% the source can accept and this artifact rejects every
-% t <= startTimestamp: the anomalous surplus corner (the UTxO holds
-% more than initialAmount, released < 0), where the source can accept
-% a withdrawal at t <= startTimestamp up to the surplus; and the
-% duration <= 0 corner above, where the source can accept a positive
-% (up to full) withdrawal at t = startTimestamp on a normal
-% released = 0 datum.
-%
-% Recorded capability gaps (the expressible subset is translated;
-% syntax is never invented, CLG-15): the redeemer payload decode
-% Action(requestedAmount) (line 49) has no locked-surface form - a
-% redeemer-pattern clause head is unattested (CLG-09, CLG-15) - so
-% _Redeemer is a named ignore whose position the schema still checks
-% completely (LD-D1); requestedAmount > 0 (line 51) and the cap
-% requestedAmount <= linearVesting(t) - released (lines 70-72, 78-81)
-% need that decode plus the spent input's lovelace (line 64) and
-% integer * - / arithmetic, none attested here; the double-satisfaction
-% guard of exactly one own-credential vesting input (lines 59-62) needs
-% input enumeration by credential and counting (count/2 is pre-lock
-% only, CLG-11); the beneficiary lovelace accounting
-% adaOut === requestedAmount + adaIn - fee (lines 83-97) needs
-% input/output enumeration by credential, value extraction, and fee
-% access; the partial-withdrawal legs (lines 101-121) - exactly one
-% contract output (line 101), continuing address equal to the own input
-% address including the staking credential (lines 105-108), whole-value
-% preservation including native tokens (lines 110-116), and inline
-% datum equality (lines 118-121) - need output scanning, value
-% operations, and whole-term equality. Also unspelled: own-input
-% location by txOutRef and its address read (findOwnInputOrFail/
-% contractAddress, lines 53-54) - no input-list scan or record
-% equality; own-output collection by credential
-% (findOwnOutputsByCredential, line 66) - no output enumeration;
-% full-vs-partial branch requestedAmount === contractAmount (line 99)
-% - both operands are recorded gaps; the partial legs are recorded
-% above. The datum's duration and
-% initialAmount feed only that inexpressible arithmetic and are named
-% ignores (_Duration, _InitialAmount, CLG-05); their schema positions
-% are still checked.
-%
-% Net acceptance relation vs the source: neither weaker nor stronger.
-% Weaker on the post-start class: any beneficiary-signed spend whose
-% validity start passes startTimestamp is accepted where the source
-% additionally caps the amount, guards single-input spends, pins the
-% beneficiary balance, and - for partial withdrawals - the continuing
-% output's address, value, and datum. Stronger on the pre-start class:
-% the source can accept at t <= startTimestamp only on the two corners
-% above (surplus released < 0 at t <= startTimestamp; duration <= 0 at
-% t = startTimestamp); this artifact rejects every
-% t <= startTimestamp. Every accepting path still requires the
-% beneficiary's signature and a present, well-shaped Config datum, so
-% unauthenticated parties cannot move funds.
-%
-% tx_validity_start/2 maps an open validity lower bound L to L + 1 ms
-% (LD-D1). For a closed bound the From > StartTimestamp comparison is
-% exact; a raw open bound at exactly startTimestamp would pass here
-% while the source's t = startTimestamp computes linearVesting 0 - the
-% same 1 ms boundary-slack class CU-112 records; the locked surface
-% exposes no closed/open distinction (CLG-07, CLG-15).
-%
-% The imported datum module vesting_config_v1 carries this contract's
-% Config in source field order (beneficiary, startTimestamp, duration,
-% initialAmount); the schema types the ByteArray beneficiary as a
-% payment key hash (it is only ever compared against signatories, as
-% CU-041 and CU-112 type their key-hash bytes) and keeps the two times
-% and the lovelace amount as integers. Datum schema modules are not yet
-% resolvable products at the base commit (accepted-pending-route, A6,
-% CLG-15). The source's error-message strings (inline vals, lines
-% 134-144) have no on-chain channel here; in both source and
-% translation the failing check rejects - there, a failed require,
-% here ordinary clause failure (LD-D1).
-
-:- module(cu042_cardano_foundation_template_vesting_scal, [vesting_withdraw/1]).
+% Legs: requestedAmount > 0 (:51); the beneficiary signs (:74-77);
+% requested <= available (:78-81); the beneficiary's accounting
+% adaOut == requested + adaIn - fee over every pubkey-credential input and
+% output of the beneficiary (:83-97, sum_all, so identical outputs both
+% count). A withdrawal of the whole contract amount ends there (:99);
+% otherwise there must be exactly one output at the vesting credential
+% (:101), at the identical address including the staking part (:108), whose
+% value is the input value minus the requested lovelace (:113-116: lovelace
+% input-requested and every native token unchanged both ways) and whose
+% inline datum is the identical datum (:118-121).
+:- module(cu042_vesting, [vesting/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(vesting_config_v1).
 
-:- plutus(v3).
-:- export_validator(vesting_withdraw/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data credential/0 = [pubkey(bytes) -> constr(0), script(bytes) -> constr(1)].
+:- data address/2 = [address(credential, data) -> constr(0)].
+:- data config/4 = [config(bytes, integer, integer, integer) -> constr(0)].
+:- data action/1 = [action(integer) -> constr(0)].
 
-% The head exposes the complete outer V3 path used by this validator
-% (locked fixture:10-17): Spending purpose, present Config datum.
-vesting_withdraw(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(vesting_config(Beneficiary, StartTimestamp,
-                                            _Duration, _InitialAmount))))
-) :-
-    tx_signer(TxInfo, Beneficiary),
-    tx_validity_start(TxInfo, From),
-    From > StartTimestamp.
+vesting(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Raw, Whole),
+    decode_data(Whole, config(Beneficiary, Start, Duration, Initial)),
+    decode_data(Redeemer, action(Requested)),
+    Requested > 0,
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnR),
+    OwnR = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, OwnAddr),
+    decode_data(OwnAddr, address(OwnCred, _)),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_cred(InOut, OwnCred)), 1),
+    out_lovelace(OwnOut, Contract),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(finite(T), _), _)),
+    Released is Initial - Contract,
+    tx_signed_by(Tx, Beneficiary),
+    within_cap(T, Start, Duration, Initial, Released, Requested),
+    sum_all(L, (tx_input(Tx, _, BIn), in_output(BIn, BO), out_pubkey(BO, Beneficiary), out_lovelace(BO, L)), AdaIn),
+    sum_all(M, (tx_output(Tx, _, XO), out_pubkey(XO, Beneficiary), out_lovelace(XO, M)), AdaOut),
+    tx_fee(Tx, Fee),
+    Expected is Requested + AdaIn - Fee,
+    AdaOut =:= Expected,
+    remainder(Tx, Requested, Contract, OwnCred, OwnAddr, OwnOut, Whole).
+
+% requested <= linearVesting(t) - released (:70-72, :78-81); linearVesting
+% (:124-131) arms in source order, made mutually exclusive.
+within_cap(T, Start, _, _, Released, Requested) :-
+    T < Start,
+    Requested =< 0 - Released.
+within_cap(T, Start, Duration, Initial, Released, Requested) :-
+    T >= Start,
+    Max is Start + Duration,
+    T >= Max,
+    Requested =< Initial - Released.
+within_cap(T, Start, Duration, Initial, Released, Requested) :-
+    T >= Start,
+    Max is Start + Duration,
+    T < Max,
+    Requested =< Initial * (T - Start) // Duration - Released.
+
+% A withdrawal of the whole contract amount needs nothing further (:99).
+remainder(_, Requested, Contract, _, _, _, _) :-
+    Requested =:= Contract.
+% Otherwise exactly one continuing output at the same address, with the
+% remaining value and the identical inline datum (:101-121).
+remainder(Tx, Requested, Contract, OwnCred, OwnAddr, OwnOut, Whole) :-
+    Requested =\= Contract,
+    count_all(K, (tx_output(Tx, K, O), out_cred(O, OwnCred)), 1),
+    tx_output(Tx, _, CO),
+    out_cred(CO, OwnCred),
+    out_address(CO, OwnAddr),
+    Remaining is Contract - Requested,
+    out_lovelace(CO, Remaining),
+    out_value_data(OwnOut, VIn),
+    out_value_data(CO, VOut),
+    count_all(J, (map_entry(VIn, J, P, Inner), token_lost(P, Inner, VOut)), 0),
+    count_all(J2, (map_entry(VOut, J2, P2, Inner2), token_lost(P2, Inner2, VIn)), 0),
+    out_inline_datum(CO, D),
+    D = Whole.
+
+% An output whose payment credential is Cred (script or pubkey).
+out_cred(O, Cred) :-
+    out_address(O, A),
+    decode_data(A, address(Cred, _)).
+
+% An output at a pubkey credential equal to Key (any key length).
+out_pubkey(O, Key) :-
+    out_address(O, A),
+    decode_data(A, address(pubkey(Key), _)).
+
+% A non-ada token (P, N, Q) of one value that the other value lacks.
+token_lost(P, Inner, Other) :-
+    \+ P = bytes(''),
+    map_entry(Inner, _, N, Q),
+    \+ holds(Other, P, N, Q).
+
+holds(V, P, N, Q) :-
+    map_lookup(V, P, Inner),
+    map_lookup(Inner, N, Q).

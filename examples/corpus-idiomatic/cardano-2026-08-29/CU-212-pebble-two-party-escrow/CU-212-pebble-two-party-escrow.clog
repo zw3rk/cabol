@@ -58,12 +58,52 @@
 :- data escrow/1 = [escrow(integer) -> constr(0)].
 :- data escrow_action/0 = [accept -> constr(0), refund -> constr(1), settle -> constr(2)].
 :- data tag_ref/2 = [tag_ref(bytes, integer) -> constr(0)].
+:- data out_datum/0 = [no_out_datum -> constr(0), hash_out_datum(bytes) -> constr(1), inline_out_datum(data) -> constr(2)].
+:- data tx_out/4 = [tx_out(data, data, out_datum, data) -> constr(0)].
 
-spend(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
-    decode_data(RawDatum, Datum),
+% The spent output (found by its out-ref, as the source finds its input) tells
+% which datum the ledger hands the script: none, a hash resolved through the
+% witness set, or inline. A state is a Constr 0 datum (d879 prefix of its
+% serialisation); anything else, or no datum, takes the recover fallback
+% (index.pebble:92-95, offchain/escrow.ts:16-17).
+spend(script_context(Tx, Redeemer, spending_script(Ref, _))) :-
     decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    decode_data(OwnOut, tx_out(_, _, Slot, _)),
     own_script_hash(Tx, Ref, Own),
+    by_slot(Tx, Own, Action, Slot).
+
+by_slot(Tx, Own, Action, inline_out_datum(Raw)) :-
+    with_datum(Tx, Own, Action, Raw).
+by_slot(Tx, Own, Action, hash_out_datum(Hash)) :-
+    tx_datum_by_hash(Tx, Hash, just(Raw)),
+    with_datum(Tx, Own, Action, Raw).
+by_slot(Tx, _, Action, hash_out_datum(Hash)) :-
+    tx_datum_by_hash(Tx, Hash, nothing),
+    recover(Action).
+by_slot(_, _, Action, no_out_datum) :-
+    recover(Action).
+
+with_datum(Tx, Own, Action, Raw) :-
+    is_state(Raw),
+    decode_data(Raw, Datum),
     allowed(Tx, Own, Datum, Action).
+with_datum(_, _, Action, Raw) :-
+    \+ is_state(Raw),
+    recover(Action).
+
+% recover, index.pebble:92-95: the empty fallback body under its Constr 0
+% endpoint, reached only when the datum does not parse as a state.
+recover(accept).
+
+is_state(Raw) :-
+    serialise_data(Raw, S),
+    slice_bytes(S, 0, 2, P),
+    bytestring_to_integer(true, P, 55417).
 
 % accept, index.pebble:41-70. The spent outref comes from the gated single
 % script input (exactly one input at the own hash, as the source counts).

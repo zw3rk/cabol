@@ -332,7 +332,8 @@ def scalus_constructors(src):
         params = [p for p in _split_top_commas(inner) if ":" in p]
         out.append((0, len(params), _line_of(src, m.start()),
                     _line_of(src, min(i + 1, n))))
-    for m in re.finditer(r"enum\s+(\w+)[^:]*:", src):
+    # Scala 3 enums open with ':' (indentation) or '{' (braces).
+    for m in re.finditer(r"enum\s+(\w+)[^:{]*[:{]", src):
         tail = src[m.end():m.end() + 2000]
         variants = re.findall(r"^\s*case\s+(\w+)\s*(\([^)]*\))?",
                               tail, re.M)[:16]
@@ -1209,14 +1210,38 @@ ROW_RE = re.compile(
 RESULT_RE = re.compile(
     r"^BATTERY-RESULT:\s+(\S+)\s+(PASS|FAIL)\s+rows=(\d+)\s+b=(\d+)\s+"
     r"d=(\d+)\s+disclosed=(\d+)\s+dflt_o1_agree=(\S+)\s*$")
+SPEC_PART_RE = re.compile(r"^\d+(?:\.\.\d+)?$")
+
+
+def spec_ok(spec):
+    """A tags=/arity= spec is a |-separated list of points or N..M ranges.
+
+    Anything else (empty parts, non-numeric text) is not in the wire-shape
+    grammar: callers fail the unit with a finding instead of matching.
+    """
+    parts = [p.strip() for p in str(spec).split("|")]
+    return bool(parts) and all(SPEC_PART_RE.match(p) for p in parts)
+
+
 def in_range(v, spec):
     # K1b: the value participates. A range spec binds v (lo <= v <= hi); a
     # point spec binds v exactly. The old body ignored v for ranges, so a
-    # forged Constr 9 sailed through a declared Constr 0..4.
-    if ".." in spec:
-        lo, hi = spec.split("..")
-        return int(lo) <= v <= int(hi)
-    return v == int(spec)
+    # forged Constr 9 sailed through a declared Constr 0..4. Specs may list
+    # |-separated alternatives (tags=0|1|2); anything unparsable fails
+    # closed (False, never a crash: malformed specs are grammar failures
+    # upstream, and fail() records without stopping).
+    for part in str(spec).split("|"):
+        part = part.strip()
+        try:
+            if ".." in part:
+                lo, hi = part.split("..")
+                if int(lo) <= v <= int(hi):
+                    return True
+            elif v == int(part):
+                return True
+        except ValueError:
+            return False
+    return False
 
 
 def split_top_level(s, sep=","):
@@ -1270,6 +1295,8 @@ def parse_shape_alt(alt):
 def try_shape_alt(alt):
     m = re.match(r"^Constr\(tags=(\S+?);arity=(\S+?)\)$", alt)
     if m:
+        if not spec_ok(m.group(1)) or not spec_ok(m.group(2)):
+            return None
         return ("constr", m.group(1), m.group(2))
     m = re.match(r"^Constr:(\d+):(\d+)$", alt)
     if m:

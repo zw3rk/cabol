@@ -38,10 +38,14 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: signed_spend/1 | clauses: 2
+- mechanical state: checked-clean
+- diagnostic: CU-232-purus-example-contracts.clog: ok (multi:Spending+Minting+Rewarding+Voting+Certifying+Proposing, 2 predicate(s))
+- command: `cardalog compile <artifact> [-O 1]` (default and -O1, same sidecar: none)
+- exit: 0 (both levels)
+- mechanical state: compiled-clean
+- battery: test/cardalog/corpus_batteries/CU-232-purus-example-contracts_battery.py, 13 rows (4 accept/accept, 9 reject/reject, 0 disclosed), approved pluc, default and -O1 agree
 
 ## R4-P2 R4P2C provenance
 

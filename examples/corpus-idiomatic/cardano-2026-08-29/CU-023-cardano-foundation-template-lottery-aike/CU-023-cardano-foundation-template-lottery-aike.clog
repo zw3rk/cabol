@@ -6,231 +6,164 @@
 % source-sha256: 06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a
 % license: MIT
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-023-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Commit-reveal two-player lottery (source lottery.ak, spend validator
-% lottery.ak:42-150; the companion lottery_creator mint script is a
-% different file, referenced only at lottery.ak:12). Lifecycle over the
-% LotteryRedeemer (Aiken enum, Constr tags in declaration order,
-% lottery.ak:34-40): Reveal1[n1] (Constr 0) and Reveal2[n2] (Constr 1)
-% publish each player's blake2b_256-committed number, P1 first, then P2 -
-% the anti-grinding ordering (lottery.ak:11-16,86-88); Timeout1 (Constr 2)
-% pays player2 when player1 never revealed by end_reveal (lottery.ak:96-105);
-% Timeout2 (Constr 3) pays player1 when player2 misses the end_reveal+delta
-% grace (lottery.ak:110-119; delta exists so a reorg/mempool race near the
-% fence does not penalise P2, lottery.ak:28-31); Settle (Constr 4) pays
-% (v1+v2) mod 2 parity to the winner and burns the LOTTERY_TOKEN to retire
-% the game (lottery.ak:124-143). Any other script purpose fails (source
-% else(_) -> fail, lottery.ak:147-149); here that is the ordinary clause
-% failure of the spending_script head (LD-D1).
+% Commit-reveal two-player lottery (lottery.ak, validator lottery(policy_id,
+% _game_index) :42). The policy id and the (unused) game index are deployment
+% parameters (:42; sidecar, SUB-PARAM-1). The spend handler ignores its
+% script-info datum (:44) and reads the state from its OWN INPUT: the spent
+% input (own_out_ref/3 against tx_input/3) must hold the policy
+% (inputs_with_policy, :52-53) and carry an INLINE datum (:54) strictly
+% decoding to LotteryDatum = Constr 0 [player1, player2, commit1, commit2, n1,
+% n2, end_reveal, delta] (:18-32, :56-65). Redeemer LotteryRedeemer = Reveal1
+% {n1} 0 | Reveal2 {n2} 1 | Timeout1 2 | Timeout2 3 | Settle 4 (:34-40).
+% script_utxo_consumed = no output at the own input's WHOLE address (:71-76).
+% Other purposes have no clause (else fail, :147-149).
 %
-% Datum: LotteryDatum[player1, player2, commit1, commit2, n1, n2,
-% end_reveal, delta] (lottery.ak:18-32), carried by lottery_datum_v1 as
-% lottery_datum/8 in source field order under the <contract>_datum_v1
-% sibling convention (CU-041/CU-021). n1/n2 use an empty-bytes "" sentinel
-% for "not yet revealed" (lottery.ak:23-25); both the sentinel tests and
-% their negations are inexpressible - no bytestring literal comparison
-% exists on the locked surface (CU-005 END / CU-007 player2 precedent).
-%
-% Boundary: expect Some(own_input) = inputs_with_policy(inputs, policy_id)
-% |> find_input(oref) (lottery.ak:52-53) resolves the own input by output
-% reference (the head's _TxOutRef) plus a policy-token filter on the input
-% value; value/mint fields are unexposed, so the token side of that
-% selection is a recorded gap (CU-031/CU-039 find_input precedent). expect
-% InlineDatum(datum) (lottery.ak:54) is the head's just-present datum;
-% Nothing and a malformed LotteryDatum fail the head match (CLG-03, CLG-04).
-% The script_utxo_consumed test (no output to the script address continues
-% the state UTxO, lottery.ak:71-76) is an output-shape check with no
-% attested relation (CU-005 no-continuing-output gap); the reveal legs need
-% it false, the three closing legs need it true - every occurrence is a
-% recorded gap.
-%
-% Reveal1/Reveal2 (lottery.ak:81-84,89-92) take the CLG-17(b) fail-closed
-% posture, the CU-021 GUESS / CU-007 JOIN pattern: their load-bearing
-% conditions are all inexpressible - the redeemer payload n1/n2 has no
-% binding form (CLG-15 redeemer-payload gap), blake2b_256(r) == commit has
-% no locked relation (hash equality: sha256_eq/2 is pre-lock FC06 surface
-% only, and this is blake2b), the reveal-order sentinels (n1 == "" /
-% n1 != "" / r != "") have no spelling, and the state continuation
-% (!script_utxo_consumed) is an output-shape gap. A tag-only reveal clause
-% would let a player advance the game without proving their number against
-% their commitment - an unverified state transition - so reveal1_tag(0) and
-% reveal2_tag(1) are kept and no clause selects them: the legs always
-% reject (no solution rejects, LD-D1). A consequence is disclosed in the
-% net relation below: the source's happy path (two reveals, then Settle)
-% is unreachable in this artifact.
-%
-% Timeout1/Timeout2 carry the expressible subset (CLG-17(a), the CU-007
-% ANNOUNCE_WINNER posture). key_signed(extra_signatories, player) is pure
-% list membership and becomes the imported tx_signer/2 relation (CLG-06;
-% lottery.ak:97-99,111-112). The clocks call
-% cocktail/vodka_validity_range.valid_after (lottery.ak:9,97,111), STRICT
-% on the effective lower bound under the sidan-lab/vodka 0.1.23 pin
-% (lottery/onchain/aiken/aiken.toml:19-20; CLG-16); tx_validity_start/2
-% yields the closed bound (LD-D1), so the faithful comparisons are
-% From > EndReveal (Timeout1) and From > EndReveal + Delta (Timeout2,
-% source lottery.ak:111) - as accepted in CU-041, CU-021, CU-039. The
-% infix sum extends the fixture-attested ground comparison (CLG-07) with
-% +; CU-039 (From > WaitTime + LockTime, CU-039:178) is the accepted
-% precedent and the form stays recorded pending-route. Inexpressible,
-% recorded: the reveal-state sentinels (n1 == "" at lottery.ak:97; n1 != ""
-% and n2 == "" at lottery.ak:111), the script_utxo_consumed closure
-% requirement, and the LOTTERY_TOKEN burn only_minted_token(tx.mint,
-% policy_id, "LOTTERY_TOKEN", -1) (lottery.ak:100-105,114-119; tx.mint is
-% unexposed, the CU-031 marker-burn precedent).
-%
-% Settle (lottery.ak:124-143): the winner is picked by (v1 + v2) mod 2
-% parity over the revealed numbers, where v1/v2 come from
-% int.from_utf8(n1)/int.from_utf8(n2) byte decodes (lottery.ak:127-128);
-% the byte-decode relation, the mod arithmetic, and the winner-conditional
-% signature are all inexpressible (CLG-15). Following the CU-005 END
-% collapse precedent, the clause requires BOTH player signatures - a
-% disclosed fail-closed tightening of key_signed(winner)
-% (lottery.ak:137): any both-signed spend is winner-signed, so the
-% authorization property is preserved, at the cost that the loser must
-% also co-sign settlement. The both_revealed sentinel (lottery.ak:125), the
-% closure, and the burn conditions stay recorded gaps.
-%
-% Validator parameters (lottery.ak:42): policy_id feeds only the
-% input-token selection and mint checks above - all gapped - so it has no
-% cardalog call site here (CU-031 wallet_script_hash pattern); _game_index
-% is unused in the source body. No CLG-19.3 relocation applies; both are
-% recorded limitations of this unit.
-%
-% Net acceptance relation (CLG-17): neither weaker nor stronger than the
-% source overall. Reveal1/Reveal2 always reject - strictly narrower (the
-% source's happy path is unreachable here). Timeout1/Timeout2 are strictly
-% wider (signer+clock passes accept regardless of reveal state, state-UTxO
-% closure, or the burn). Settle is neither weaker nor stronger (both
-% signatures tighten key_signed(winner); closure/burn are dropped).
-% Missing/malformed spent data and non-Spending purposes reject in both.
-%
-% Skeleton notes (CLG-02): the five tag facts follow source declaration
-% order; dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09) over
-% tx_redeemer_constr, pending-route on the locked surface (CLG-15); the
-% imported schema modules are not yet resolvable products at the base
-% commit (accepted-pending-route, A6, CLG-15). traversal_bound is declared
-% because the timeout/settle clauses test signatories (CLG-13). Locked-form
-% artifact: accepted-pending-route per A6 (the locked fixture itself fails
-% today's check route; HARNESS.md baseline 2026-09-22).
-
-:- module(cu023_cardano_foundation_template_lottery_aike, [lottery_spend/1]).
+% Reveal1 (:81-84): player1 signs, n1 empty, r1 non-empty, blake2b_256(r1) =
+% commit1, a continuing output. Reveal2 (:89-92): player2 signs, n1 set, n2
+% empty, r2 non-empty, blake2b_256(r2) = commit2, a continuing output.
+% Timeout1 (:96-105): n1 empty, valid_after(end_reveal) (vodka, pinned strict:
+% the effective lower bound exceeds the deadline, as CU-041), player2 signs, no
+% continuing output, the whole mint is the single entry (policy, LOTTERY_TOKEN,
+% -1). Timeout2 (:110-119): n1 set, n2 empty, valid_after(end_reveal + delta),
+% player1 signs, closed out, same burn. Settle (:124-143): both reveals
+% non-empty and valid int.from_utf8 numerals (an optional '-' then ASCII
+% digits, any length; checked in constant builtin steps over the whole byte
+% string), the winner is player1 iff (v1 + v2) mod 2 == 1 - the parity of the
+% last bytes, since '0' is even - the winner signs, closed out, same burn.
+% The vodka helper sources (inputs_with_policy, only_minted_token, valid_after)
+% are not vendored; readings follow the CU-041/CU-021 pins.
+:- module(cu023_lottery, [lottery/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(lottery_datum_v1).
 
-:- plutus(v3).
-:- export_validator(lottery_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- param(policy_id, policy_id).
+:- param(game_index, integer).
+:- data lottery_datum/8 = [lottery_datum(bytes, bytes, bytes, bytes, bytes, bytes, integer, integer) -> constr(0)].
+:- data lottery_redeemer/0 = [reveal1(bytes) -> constr(0), reveal2(bytes) -> constr(1),
+                              timeout1 -> constr(2), timeout2 -> constr(3), settle -> constr(4)].
 
-% Redeemer tag facts and dispatch (CLG-08, LD-D3). Tag tests consume a
-% tag: in and semidet; each selector produces the redeemer's constructor
-% tag: out and semidet. reveal1_tag/1 and reveal2_tag/1 are kept for the
-% fail-closed reveal legs - no clause selects them (CU-021 guess_tag /
-% CU-007 join_tag precedent).
-:- predicate(reveal1_tag/1).
-:- argument(reveal1_tag/1, 1, integer, in).
-:- determinism(reveal1_tag/1, semidet).
-:- predicate(reveal2_tag/1).
-:- argument(reveal2_tag/1, 1, integer, in).
-:- determinism(reveal2_tag/1, semidet).
-:- predicate(timeout1_tag/1).
-:- argument(timeout1_tag/1, 1, integer, in).
-:- determinism(timeout1_tag/1, semidet).
-:- predicate(timeout2_tag/1).
-:- argument(timeout2_tag/1, 1, integer, in).
-:- determinism(timeout2_tag/1, semidet).
-:- predicate(settle_tag/1).
-:- argument(settle_tag/1, 1, integer, in).
-:- determinism(settle_tag/1, semidet).
-:- predicate(selected_timeout1/1).
-:- argument(selected_timeout1/1, 1, integer, out).
-:- determinism(selected_timeout1/1, semidet).
-:- predicate(selected_timeout2/1).
-:- argument(selected_timeout2/1, 1, integer, out).
-:- determinism(selected_timeout2/1, semidet).
-:- predicate(selected_settle/1).
-:- argument(selected_settle/1, 1, integer, out).
-:- determinism(selected_settle/1, semidet).
+lottery(script_context(Tx, Redeemer, spending_script(Ref, _))) :-
+    policy_id(Policy),
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnR),
+    OwnR = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_value_data(OwnOut, V),
+    map_lookup(V, Policy, _),
+    out_inline_datum(OwnOut, RawD),
+    decode_data(RawD, Datum),
+    out_address(OwnOut, OwnAddr),
+    count_all(K, (tx_output(Tx, K, O), at_address(O, OwnAddr)), Continuing),
+    step(Tx, Policy, Continuing, Datum, Action).
 
-% LotteryRedeemer in declaration order (lottery.ak:34-40): Reveal1 = Constr
-% 0, Reveal2 = Constr 1, Timeout1 = Constr 2, Timeout2 = Constr 3, Settle =
-% Constr 4. The policy values are fixed at deployment and none are
-% fabricated (CLG-10, CLG-19.3).
-reveal1_tag(0).
-reveal2_tag(1).
-timeout1_tag(2).
-timeout2_tag(3).
-settle_tag(4).
+% Reveal1 (:81-84).
+step(Tx, _, Continuing, lottery_datum(P1, _, C1, _, N1, _, _, _), reveal1(R1)) :-
+    tx_signed_by(Tx, P1),
+    N1 = bytes(''),
+    \+ R1 = bytes(''),
+    blake2b_256(R1, H),
+    H = C1,
+    Continuing > 0.
+% Reveal2 (:89-92).
+step(Tx, _, Continuing, lottery_datum(_, P2, _, C2, N1, N2, _, _), reveal2(R2)) :-
+    tx_signed_by(Tx, P2),
+    \+ N1 = bytes(''),
+    N2 = bytes(''),
+    \+ R2 = bytes(''),
+    blake2b_256(R2, H),
+    H = C2,
+    Continuing > 0.
+% Timeout1 (:96-105).
+step(Tx, Policy, Continuing, lottery_datum(_, P2, _, _, N1, _, End, _), timeout1) :-
+    N1 = bytes(''),
+    validity_starts_after(Tx, End),
+    tx_signed_by(Tx, P2),
+    Continuing =:= 0,
+    burned(Tx, Policy).
+% Timeout2 (:110-119).
+step(Tx, Policy, Continuing, lottery_datum(P1, _, _, _, N1, N2, End, Delta), timeout2) :-
+    \+ N1 = bytes(''),
+    N2 = bytes(''),
+    Deadline is End + Delta,
+    validity_starts_after(Tx, Deadline),
+    tx_signed_by(Tx, P1),
+    Continuing =:= 0,
+    burned(Tx, Policy).
+% Settle (:124-143): both numerals parse, parity of the sum picks the winner.
+step(Tx, Policy, Continuing, lottery_datum(P1, P2, _, _, N1, N2, _, _), settle) :-
+    \+ N1 = bytes(''),
+    \+ N2 = bytes(''),
+    numeral(N1),
+    numeral(N2),
+    byte_length(N1, L1),
+    byte_length(N2, L2),
+    I1 is L1 - 1,
+    I2 is L2 - 1,
+    index_byte(N1, I1, B1),
+    index_byte(N2, I2, B2),
+    Parity is (B1 + B2) mod 2,
+    winner_signed(Tx, P1, P2, Parity),
+    Continuing =:= 0,
+    burned(Tx, Policy).
 
-selected_timeout1(Action) :-
-    tx_redeemer_constr(Action),
-    timeout1_tag(Action).
+% Odd sum: player1 wins; even sum: player2 wins (:130-135).
+winner_signed(Tx, P1, _, 1) :-
+    tx_signed_by(Tx, P1).
+winner_signed(Tx, _, P2, 0) :-
+    tx_signed_by(Tx, P2).
 
-selected_timeout2(Action) :-
-    tx_redeemer_constr(Action),
-    timeout2_tag(Action).
+at_address(O, Addr) :-
+    out_address(O, A),
+    A = Addr.
 
-selected_settle(Action) :-
-    tx_redeemer_constr(Action),
-    settle_tag(Action).
+% only_minted_token(mint, policy, "LOTTERY_TOKEN", -1): the whole mint is that
+% one entry (:100-105).
+burned(Tx, Policy) :-
+    count_all(M, tx_mint(Tx, M, _, _, _), 1),
+    Neg is 0 - 1,
+    tx_mint(Tx, _, Policy, bytes('4c4f54544552595f544f4b454e'), Neg).
 
-% Timeout1 (Constr 2) - player2 takes the pot when player1 never revealed,
-% strictly after end_reveal (lottery.ak:96-105). The head exposes the
-% complete outer V3 path used by this validator; the reveal sentinels,
-% closure, and burn conditions have no expressible check here and stay
-% named schema-checked ignores (CLG-04, CLG-05).
-lottery_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(lottery_datum(_Player1, Player2,
-                                           _Commit1, _Commit2,
-                                           _N1, _N2,
-                                           EndReveal, _Delta))))
-) :-
-    selected_timeout1(Action),
-    tx_signer(TxInfo, Player2),
-    tx_validity_start(TxInfo, From),
-    From > EndReveal.
+% int.from_utf8: an optional '-' followed by at least one ASCII digit.
+numeral(S) :-
+    byte_length(S, L),
+    L >= 1,
+    index_byte(S, 0, B0),
+    B0 =\= 45,
+    all_digits(S).
+numeral(S) :-
+    byte_length(S, L),
+    L >= 2,
+    index_byte(S, 0, 45),
+    L1 is L - 1,
+    slice_bytes(S, 1, L1, D),
+    all_digits(D).
 
-% Timeout2 (Constr 3) - player1 takes the pot after the end_reveal+delta
-% grace (lottery.ak:110-119). The clock reads strictly after the sum, the
-% vodka valid_after strict reading over the closed lower bound (CLG-16;
-% infix + per the accepted CU-039 precedent, pending-route).
-lottery_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(lottery_datum(Player1, _Player2,
-                                           _Commit1, _Commit2,
-                                           _N1, _N2,
-                                           EndReveal, Delta))))
-) :-
-    selected_timeout2(Action),
-    tx_signer(TxInfo, Player1),
-    tx_validity_start(TxInfo, From),
-    From > EndReveal + Delta.
-
-% Settle (Constr 4) - both players co-sign the closing settlement
-% (lottery.ak:124-143). The parity winner selection (byte decode + mod +
-% winner-conditional signature) is inexpressible; requiring both signatures
-% is the disclosed CU-005-collapse tightening of key_signed(winner): any
-% accepted settlement is winner-signed.
-lottery_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(lottery_datum(Player1, Player2,
-                                           _Commit1, _Commit2,
-                                           _N1, _N2,
-                                           _EndReveal, _Delta))))
-) :-
-    selected_settle(Action),
-    tx_signer(TxInfo, Player1),
-    tx_signer(TxInfo, Player2).
+% Every byte of D is in 0x30..0x39, in a fixed number of builtin steps over
+% the whole string. With Rep = 0x0101..01 (one 1 per byte): the high nibbles
+% all equal 3, and adding 6 to every low nibble never carries into bit 4 (a
+% nibble above 9 would).
+all_digits(D) :-
+    byte_length(D, W),
+    W >= 1,
+    bit_xor_bytes(D, D, Zero),
+    complement_bytes(Zero, Ones),
+    bytestring_to_integer(true, Ones, OnesI),
+    Rep is OnesI // 255,
+    HiI is Rep * 240,
+    integer_to_bytestring(true, 0, HiI, HiMask),
+    TgI is Rep * 48,
+    integer_to_bytestring(true, 0, TgI, Threes),
+    LoI is Rep * 15,
+    integer_to_bytestring(true, 0, LoI, LoMask),
+    bit_and_bytes(D, HiMask, High),
+    High = Threes,
+    bit_and_bytes(D, LoMask, Lo),
+    bytestring_to_integer(true, Lo, LoV),
+    SumI is LoV + Rep * 6,
+    integer_to_bytestring(true, 0, SumI, Sum),
+    bit_and_bytes(Sum, HiMask, Carry),
+    Carry = Zero.

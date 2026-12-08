@@ -5,234 +5,411 @@
 % source-path: validators/payment-multi-validator.ak
 % source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
 % license: Apache-2.0
-% purpose: minting/spending
+% purpose: minting+spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-30
-% lane: w7-cu-0062-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Payment subscription (source validators/payment-multi-validator.ak plus
-% its library modules lib/payment-subscription/common/types.ak,
-% lib/payment-subscription/common/utils.ak,
-% lib/payment-subscription/common/cip68.ak,
-% lib/payment-subscription/payment-multi-validator/validation.ak, and
-% lib/payment-subscription/payment-multi-validator/utils.ak; cites below
-% use the short names): a subscription payment state machine serving two
-% purposes from one validator parameterized by service_policy_id and
-% account_policy_id (payment-multi-validator.ak:13), with the payment
-% token name fixed as "subscription" (validation.ak:22). mint
-% (payment-multi-validator.ak:14-46) drives InitSubscripton (sic, the
-% source spelling; types.ak:56-63) to validate_initial_subscription
-% (validation.ak:96-211): the subscriber input holds the CIP-68
-% ref-to-user form of the datum's subscriber reference token name
-% (validation.ak:130-139 over common/utils.ak:4-6 and cip68.ak:3-9) with
-% quantity 1 under account_policy_id; the service reference input holds
-% the service token and an inline ServiceDatum (validation.ak:120-128);
-% the payment output at the redeemer's payment_output_index sits at the
-% script credential Script(own_policy) with an inline Payment datum
-% (validation.ak:112-118, :148-149) whose fields pass
-% validate_initial_payment_against_service (utils.ak:4-42: subscription
-% start >= the tx upper-bound time estimate, validation.ak:24-27; end -
-% start == num_intervals * interval_length; original end == end; the
-% installments chain backward by interval_length at service_fee each,
-% landing on subscription_start); the output value carries exactly the
-% service fee (num_intervals * service_fee of the fee asset), one
-% "subscription" token under own_policy, and ada, and nothing else
-% (validation.ak:167-197); and the tx mints exactly one "subscription"
-% token under own_policy (:199-200). TerminateSubscription
-% (payment-multi-validator.ak:44) to validate_terminate_subscription
-% (validation.ak:214-220) burns exactly one "subscription" token under
-% own_policy. spend (payment-multi-validator.ak:48-144) requires a
-% present spent datum (:54 expect Some) and drives Extend
-% (validation.ak:223-312): the spent input is the payment input at the
-% script credential, the service reference input is present and active,
-% the payment output stays at the same credential, and
-% validate_extension_datum (utils.ak:44-103) requires positive
-% additional amount and intervals, the datum unchanged except
-% subscription_end extended by additional_intervals * interval_length,
-% fee paid >= additional_intervals * service_fee, and the appended
-% installments chained backward from the new end; MerchantWithdraw
-% (validation.ak:315-480): the merchant input holds the service owner's
-% user token, installments_withdrawn > 0, the output datum equals the
-% old one with the withdrawn installments dropped, every withdrawn
-% installment is past the tx lower-bound time (validation.ak:29-32, :431)
-% and the fee decrease stays within the sum of withdrawn amounts
-% (:435-436); its Penalty arm instead requires the payment token burnt
-% (quantity -1 under own_policy in the tx mint, :467-468); Unsubscribe
-% (validation.ak:483-604): the subscriber holds the user token, and when
-% the original subscription end is past the tx lower bound or the
-% service is inactive the token is burnt (:551-559), else a penalty
-% output at the script credential carries an inline Penalty datum and at
-% least penalty_fee of the penalty asset (:569-590); SubscriberWithdraw
-% (validation.ak:607-686): the subscriber holds the user token, the
-% service is inactive (:673), and the payment token is burnt (:675-676).
-% Any other shape fails (payment-multi-validator.ak:146-148 else(_) ->
-% fail).
+% Payment subscription multi-validator (payment-multi-validator.ak:13-149),
+% parameterised over service_policy_id and account_policy_id (:13, the sidecar
+% params below). A mint handler (:14-46) and a spend handler (:48-144) are the
+% two entry clauses; every other purpose has no clause and rejects, as
+% `else(_) { fail }` does (:146-148). The checks live in the library
+% lib/payment-subscription/payment-multi-validator/validation.ak (V:) and
+% utils.ak (U:), the Data types in common/types.ak (T:), the token-name
+% conversion in common/utils.ak and the CIP-68 prefixes in common/cip68.ak.
 %
-% Purpose coverage: the source is genuinely dual-purpose (mint at
-% payment-multi-validator.ak:14-46, spend at :48-144), so the header
-% keeps minting+spending (A9, never swapped). export_validator/1 selects
-% one entry and the locked head schema attests only spending_script
-% (fixture family_vesting_claim.clog:14), so the mint legs have no
-% attested purpose constructor (a would-be minting_script/1, unattested
-% in every canonical .clog; CU-005/CU-037/CU-061 precedent) and no
-% clause accepts any minting-purpose context - fail-closed where the
-% source conditionally accepts (CLG-17(b)).
+% Data (T:30-90): PaymentDatum = Constr 0 [service_ref_tn, subscriber_ref_tn,
+% start, end, original_end, List<Installment>], Installment = Constr 0
+% [claimable_at, claimable_amount], PaymentValidatorDatum = Payment (Constr 0
+% [PaymentDatum]) | Penalty (Constr 1 [PenaltyDatum = Constr 0 [service_ref_tn,
+% subscriber_ref_tn]]). MintPayment = InitSubscripton (Constr 0, three indexes)
+% | TerminateSubscription (Constr 1). SpendPayment = Extend (Constr 0, four) |
+% MerchantWithdraw (Constr 1, five) | Unsubscribe (Constr 2, four) |
+% SubscriberWithdraw (Constr 3, three). ServiceDatum (T:94-104) = Constr 0
+% [fee_policy, fee_asset, fee, penalty_policy, penalty_asset, penalty_fee,
+% interval_length, num_intervals, is_active (Bool: False = Constr 0, True =
+% Constr 1)]. Every datum and redeemer is a strict typed cast, the installment
+% list elements included (forced/1).
 %
-% Locked-surface expressibility (CLG-15) - every body construct of all
-% six legs is gapped:
-% 1. Token and value checks have no attested relation: quantity_of
-%    over subscriber/service/owner/fee/penalty assets
-%    (validation.ak:134-146, :341-342, :371-385, :513-525, :585-590,
-%    :644-656, :675-676), the value-composition folds
-%    calculate_service_fee_in_value (validation.ak:50-93) and the init
-%    output fold (:167-197), and every mint/burn read of the tx mint
-%    field (:199, :218, :467-468, :556-559, :675-676) - the mint field
-%    is unexposed (the CU-061 record), and the corpus sweep attests only
-%    signer/validity/output/redeemer-tag relations in use (the CU-084
-%    record).
-% 2. Address credentials have no vocabulary: payment_credential ==
-%    Script(own_policy) (:148-149, :242-243, :337-339, :396-397,
-%    :520-522, :578-579) - no self-policy accessor exists (the CU-083
-%    record), and the policy ids are caller parameters (CLG-10, FAM-2).
-% 3. Positional list.at lookups with expect-Some binding over inputs,
-%    reference_inputs, and outputs (:109-127, :236-266, :330-351, :387-
-%    392, :507-541, :569-574, :640-665) have no Horn spelling (the
-%    CU-083 record); the own-input identity checks
-%    payment_input_reference == own_reference (:241, :337, :520, :651)
-%    have no relation tying a TxOutRef to an input entry.
-% 4. The ServiceDatum read (validation.ak:120-128, :259, :352, :541,
-%    :672) is unreachable: it lives behind the gapped index lookups, so
-%    is_active?, the fee/penalty fields, num_intervals, and
-%    interval_length are all unreachable with it; the negations
-%    !is_active (:555, :673) and the unsubscribe disjunction
-%    (:555) are unattested forms (CLG-15).
-% 5. Installment-list algebra has no construct: the foldr chains of
-%    validate_initial_payment_against_service (utils.ak:21-35) and
-%    validate_extension_datum (utils.ak:79-95), the
-%    take/drop/length algebra of merchant_withdraw (:415-423) and
-%    extend, and the per-installment time gate claimable_at <
-%    current_time (:424-434) - enumeration over a datum-carried list
-%    has no imported relation and self-defined recursion is excluded
-%    (the CU-061 ruling); the fee-delta arithmetic (:287-292, :399-411)
-%    and the subscription_end extension (:64-74) have no attested
-%    arithmetic relation.
-% 6. The source's time fences read the validity bounds directly
-%    (tx_time_upperbound/lowerbound with expect Finite, :24-32; a
-%    non-finite bound fails the helper) - the lower-bound fences would
-%    be tx_validity_start/2 comparisons, but each lives inside a gapped
-%    leg, so no fence is spelled here (CLG-16 maps pinned time helpers;
-%    this source reads raw bounds and no leg survives to carry one).
-% Those six classes are the whole body of all six legs, so no clause
-% carries any policy.
+% Indexed access `list.at(xs, i)` is tx_input/3, tx_ref_input/3 and
+% tx_output/3 with the redeemer index bound; an out-of-range or negative index
+% finds nothing and rejects, as `expect Some(..) = list.at(..)` traps. A
+% `quantity_of` is out_asset/4 (absent counts as 0).
 %
-% Posture (CLG-17): every leg of a real acceptance relation is
-% inexpressible and accepting its tag alone would authorize unverified
-% state transitions - token burns, datum rotations, and unsubscribes
-% with no subscriber, fee, or penalty check (the CU-061/CU-025
-% reasoning) - so each leg takes ladder rung (b) fail-closed: its tag
-% fact is kept but no clause selects it, and the exported entry
-% payment_spend/1 carries no satisfying clause at all (zero solutions
-% reject every admissible context, LD-D1; the CU-061 structure). Net
-% acceptance relation (CLG-17): strictly STRONGER than the source -
-% every context the source conditionally accepts (both mint legs; each
-% Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw spend meeting
-% its guards) is rejected here, and nothing the source rejects is
-% accepted.
+% Mint (:14-46). InitSubscripton (V:96-211): the subscriber input holds the
+% account-policy user token (the subscriber reference token name with the
+% CIP-68 prefix 000643b0 swapped for 000de140); the service reference input's
+% inline ServiceDatum is active and its value holds the service-policy
+% reference token named by the output datum; the payment output sits at
+% Script(own_policy) with an inline Payment datum; the validity upper bound is
+% finite (raw bound, closure unread) and the datum start is not before it; the
+% subscription length is num_intervals * interval_length, the original end
+% equals the end and the installments are the schedule ending at `end` in
+% steps of interval_length, each paying service_fee (U:21-35). The output
+% value has exactly the entries ada, own policy and (unless the fee is ada)
+% the fee policy: the fee policy holds one token, the fee asset, with exactly
+% num_intervals * service_fee, the own policy exactly one `subscription`, ada
+% unconstrained (V:167-197); the mint under own policy is exactly one
+% `subscription` at +1 (V:199-200). TerminateSubscription (V:214-220): the mint
+% under own policy is exactly one `subscription` at -1.
 %
-% Redeemer dispatch: MintPayment is InitSubscripton = Constr 0,
-% TerminateSubscription = 1 and SpendPayment is Extend = 0,
-% MerchantWithdraw = 1, Unsubscribe = 2, SubscriberWithdraw = 3
-% (declaration order, types.ak:56-63 and :65-90; the CU-061
-% convention). The spend tags ride as the tag-fact ladder below; the
-% mint tags belong to the purpose that has no constructor and get no
-% facts (the CU-061 treatment). The redeemer payloads (the input/
-% output indices, additional_intervals, installments_withdrawn) feed
-% only the gapped lookups, so no head pattern binds them (CLG-15
-% redeemer-payload gap; CU-019/CU-061 precedent). No traversal_bound/2
-% is declared: no clause calls tx_signer/2 - the source authorizes by
-% tokens, not signatories - and an unused bound is a located error
-% (LD-D2, CLG-13).
+% Spend (:48-144). The datum is required (:54). The spent input is the input
+% at the redeemer's payment_input_index and must be the own output reference
+% at a script credential (that credential is own_policy). A Penalty datum
+% rejects Extend and Unsubscribe (V:310, V:602).
+%   Extend (V:223-312): the service reference input holds the service token and
+%   an active ServiceDatum; the output at payment_output_index is at the same
+%   credential with an inline Payment datum that is the old datum with end
+%   moved by additional_intervals * interval_length (installments free); its
+%   value has the entry shape above (fee policy: one fee-asset token of any
+%   amount); the fee-asset gain over the input is positive, additional_intervals
+%   is positive, the gain is at least additional_intervals * service_fee, and
+%   the new installments beyond the old length are the schedule from the old end
+%   to the new end (U:44-103).
+%   MerchantWithdraw (V:315-480): the merchant input holds the service-owner
+%   token (service reference token name swapped to its 000de140 user name); the
+%   input holds one payment token; the service reference input is active. With
+%   a Payment datum: the service token is held, the output at
+%   payment_output_index is at the same credential with a Payment datum equal to
+%   the old one with the first installments_withdrawn installments dropped, the
+%   count is positive, every withdrawn installment is claimable strictly before
+%   the (raw) lower validity bound and the fee-asset decrease is at most their
+%   sum. With a Penalty datum: the service token is held and the payment token
+%   is burnt (mint -1).
+%   Unsubscribe (V:483-604): the subscriber input holds the user token and the
+%   payment input one payment token, the service token is held; with the
+%   original end at or before the raw lower bound, or an inactive service, the
+%   payment token is the only own-policy mint entry at -1; otherwise the output
+%   at penalty_output_index is at the same credential with a Penalty datum equal
+%   to (service_ref_tn, subscriber_ref_tn) and holds at least penalty_fee of the
+%   penalty asset.
+%   SubscriberWithdraw (V:607-686): either datum form; the subscriber input holds
+%   the user token, the payment input one payment token, the service token is
+%   held, the service is inactive and the payment token is burnt.
 %
-% Datum note: the source spends an inline PaymentValidatorDatum
-% (types.ak:51-54), Payment(PaymentDatum) (types.ak:37-44:
-% service_reference_tokenname, subscriber_reference_tokenname,
-% subscription_start, subscription_end, original_subscription_end,
-% installments) or Penalty(PenaltyDatum) (types.ak:46-49), and requires
-% it present (payment-multi-validator.ak:54 expect Some); each Installment
-% carries claimable_at and claimable_amount (types.ak:32-35). Its decode
-% is reachable only through the gapped guards, so the datum module is
-% imported but no head pattern uses it (the CU-019/CU-025/CU-061
-% datum-module treatment). Datum schema modules are named locked-surface
-% imports but not yet resolvable products at the base commit (CLG-15
-% last row).
-%
-% Parameters and constants (CLG-19.3): service_policy_id and
-% account_policy_id (payment-multi-validator.ak:13) are source
-% parameters with no locked construct and no expressible call site
-% (they feed only gapped token checks), so neither is relocated to a
-% datum and neither is fabricated as a literal (CLG-10; the CU-083
-% parameters treatment). The known constant "subscription"
-% (validation.ak:22) feeds only gapped quantity checks; keeping an
-% orphan fact with no consumer would state dead policy surface, so it
-% is recorded here in prose only. The CIP-68 prefixes (cip68.ak:3-9)
-% ride inside the gapped ref-to-user conversion the same way.
-%
-% Skeleton notes (CLG-02): the aiken/builtin, aiken/collection, and
-% cardano/* imports are library plumbing, not policy, and are not
-% translated (the CU-089/CU-083 note). Locked-form artifact:
-% accepted-pending-route per A6 - today's check route still rejects the
-% locked fixture surface (style guide read-first item 1, HARNESS.md
-% baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE); the controller
-% verifies the route.
-
-:- module(cu062_payment_subscription, [payment_spend/1]).
+% Fold residue: Aiken's installment fold (U:21-35, U:81-95) restarts from -1
+% after a mismatch and could in principle recover to the target. This artifact
+% decides the schedule in closed form (every element at its expected time with
+% the fee amount); it never accepts a mismatching schedule. The recovery needs
+% a negative interval_length and a negative start, outside any ledger-built
+% context.
+:- module(cu062_payment, [subscription/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(payment_validator_datum_v1).
 
-:- plutus(v3).
-:- export_validator(payment_spend/1).
+:- param(service_policy_id, bytes).
+:- param(account_policy_id, bytes).
 
-% Tag predicates are tests over a tag integer: in and semidet (LD-D3),
-% the CU-037/CU-061 spelling. The facts are kept as the CLG-17 tag-fact
-% ladder for the four SpendPayment legs; no clause selects any (see the
-% posture ruling above).
-:- predicate(extend_tag/1).
-:- argument(extend_tag/1, 1, integer, in).
-:- determinism(extend_tag/1, semidet).
-:- predicate(merchant_withdraw_tag/1).
-:- argument(merchant_withdraw_tag/1, 1, integer, in).
-:- determinism(merchant_withdraw_tag/1, semidet).
-:- predicate(unsubscribe_tag/1).
-:- argument(unsubscribe_tag/1, 1, integer, in).
-:- determinism(unsubscribe_tag/1, semidet).
-:- predicate(subscriber_withdraw_tag/1).
-:- argument(subscriber_withdraw_tag/1, 1, integer, in).
-:- determinism(subscriber_withdraw_tag/1, semidet).
+:- data installment/2 = [installment(integer, integer) -> constr(0)].
+:- data payment_datum/6 = [payment_datum(bytes, bytes, integer, integer, integer, list(installment)) -> constr(0)].
+:- data penalty_datum/2 = [penalty_datum(bytes, bytes) -> constr(0)].
+:- data validator_datum/0 = [pay(payment_datum) -> constr(0), penalty(penalty_datum) -> constr(1)].
+:- data activity/0 = [inactive -> constr(0), active -> constr(1)].
+:- data service_datum/9 = [service_datum(bytes, bytes, integer, bytes, bytes, integer, integer, integer, activity) -> constr(0)].
+:- data mint_action/0 = [init_subscription(integer, integer, integer) -> constr(0),
+                         terminate_subscription -> constr(1)].
+:- data spend_action/0 = [extend(integer, integer, integer, integer) -> constr(0),
+                          merchant_withdraw(integer, integer, integer, integer, integer) -> constr(1),
+                          unsubscribe(integer, integer, integer, integer) -> constr(2),
+                          subscriber_withdraw(integer, integer, integer) -> constr(3)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-extend_tag(0).
-merchant_withdraw_tag(1).
-unsubscribe_tag(2).
-subscriber_withdraw_tag(3).
+subscription(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    mint_leg(Tx, Policy, Action).
+subscription(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    service_policy_id(SP),
+    account_policy_id(AP),
+    spend_leg(Tx, OwnRef, Datum, Action, SP, AP).
 
-% No clause is given for payment_spend/1 (CLG-17(b) fail-closed, header
-% posture above): with zero solutions every context - spending or
-% minting - rejects (LD-D1: no solution rejects; semidet holds
-% trivially), matching the source only in its else(_) -> fail arm
-% (payment-multi-validator.ak:146-148). The would-be spending heads for
-% the expressible shape are
-% spending_script(_TxOutRef,
-%                 just(payment(payment_datum(ServiceRefTn,
-%                                           SubscriberRefTn,
-%                                           Start,
-%                                           End,
-%                                           OriginalEnd,
-%                                           Installments))))
-% and
-% spending_script(_TxOutRef,
-%                 just(penalty(penalty_datum(ServiceRefTn,
-%                                            SubscriberRefTn))))
-% - a Nothing datum fails the head, as the source's expect Some
-% requires (payment-multi-validator.ak:54) - with every body guard of
-% every leg unspellable (header expressibility ruling). This
-% locked-form artifact is accepted-pending-route (A6).
+% ---- mint ----------------------------------------------------------------
+
+% validate_initial_subscription (V:96-211).
+mint_leg(Tx, Policy, init_subscription(SvcIdx, SubIdx, OutIdx)) :-
+    service_policy_id(SP),
+    account_policy_id(AP),
+    tx_input(Tx, SubIdx, SubIn),
+    in_output(SubIn, SubOut),
+    tx_output(Tx, OutIdx, POut),
+    out_has_inline_datum(POut),
+    out_inline_datum(POut, PRaw),
+    decode_data(PRaw, pay(payment_datum(SvcTn, SubTn, Start, End, OrigEnd, Inst))),
+    tx_ref_input(Tx, SvcIdx, SvcIn),
+    in_output(SvcIn, SvcOut),
+    out_has_inline_datum(SvcOut),
+    out_inline_datum(SvcOut, SRaw),
+    decode_data(SRaw, service_datum(FeePol, FeeAsset, Fee, _, _, _, IL, NumIntervals, active)),
+    user_name(SubTn, UserTn),
+    out_asset(SubOut, AP, UserTn, 1),
+    out_asset(SvcOut, SP, SvcTn, 1),
+    out_script_hash(POut, Policy),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(Now), _))),
+    Start >= Now,
+    Len is End - Start,
+    Want is NumIntervals * IL,
+    Len =:= Want,
+    OrigEnd =:= End,
+    schedule_ok(Inst, 0, Start, IL, Fee, End),
+    entries_ok(POut, FeePol, FeeAsset, Policy),
+    Need is NumIntervals * Fee,
+    out_asset(POut, FeePol, FeeAsset, Need),
+    count_all(K, tx_mint(Tx, K, Policy, _, _), 1),
+    tx_mint(Tx, _, Policy, asset_name('737562736372697074696f6e'), 1).
+% validate_terminate_subscription (V:214-220).
+mint_leg(Tx, Policy, terminate_subscription) :-
+    count_all(K, tx_mint(Tx, K, Policy, _, _), 1),
+    tx_mint(Tx, _, Policy, asset_name('737562736372697074696f6e'), -1).
+
+% ---- spend ---------------------------------------------------------------
+
+% validate_extend_subscription (V:223-312).
+spend_leg(Tx, OwnRef, pay(payment_datum(SvcTn, SubTn, Start, End, OrigEnd, Inst)),
+          extend(SvcIdx, InIdx, OutIdx, Added), SP, _) :-
+    forced(Inst),
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, Own),
+    tx_ref_input(Tx, SvcIdx, SvcIn),
+    in_output(SvcIn, SvcOut),
+    out_has_inline_datum(SvcOut),
+    out_inline_datum(SvcOut, SRaw),
+    decode_data(SRaw, service_datum(FeePol, FeeAsset, Fee, _, _, _, IL, _, active)),
+    out_asset(SvcOut, SP, SvcTn, 1),
+    NewEnd is End + Added * IL,
+    tx_output(Tx, OutIdx, POut),
+    out_has_inline_datum(POut),
+    out_inline_datum(POut, PRaw),
+    decode_data(PRaw, pay(payment_datum(SvcTn, SubTn, Start, NewEnd, OrigEnd, NewInst))),
+    forced(NewInst),
+    out_script_hash(POut, Own),
+    entries_ok(POut, FeePol, FeeAsset, Own),
+    out_asset(POut, FeePol, FeeAsset, NewFee),
+    out_asset(InOut, FeePol, FeeAsset, OldFee),
+    Gain is NewFee - OldFee,
+    Gain > 0,
+    Added > 0,
+    Need is Added * Fee,
+    Gain >= Need,
+    length(Inst, OldLen),
+    schedule_ok(NewInst, OldLen, End, IL, Fee, NewEnd).
+% validate_merchant_withdraw (V:315-480): the checks common to both datum forms.
+spend_leg(Tx, OwnRef, Datum, merchant_withdraw(SvcIdx, MerIdx, InIdx, OutIdx, N), SP, _) :-
+    tx_input(Tx, MerIdx, MerIn),
+    in_output(MerIn, MerOut),
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, Own),
+    out_asset(InOut, Own, asset_name('737562736372697074696f6e'), 1),
+    tx_ref_input(Tx, SvcIdx, SvcIn),
+    in_output(SvcIn, SvcOut),
+    out_has_inline_datum(SvcOut),
+    out_inline_datum(SvcOut, SRaw),
+    decode_data(SRaw, service_datum(FeePol, FeeAsset, _, _, _, _, _, _, active)),
+    withdraw_branch(Tx, Datum, MerOut, InOut, SvcOut, Own, FeePol, FeeAsset, OutIdx, N, SP).
+% validate_unsubscribe (V:483-604): the checks common to both outcomes.
+spend_leg(Tx, OwnRef, pay(payment_datum(SvcTn, SubTn, _, _, OrigEnd, Inst)),
+          unsubscribe(SvcIdx, SubIdx, InIdx, PenIdx), SP, AP) :-
+    forced(Inst),
+    tx_input(Tx, SubIdx, SubIn),
+    in_output(SubIn, SubOut),
+    user_name(SubTn, UserTn),
+    out_asset(SubOut, AP, UserTn, 1),
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, Own),
+    out_asset(InOut, Own, asset_name('737562736372697074696f6e'), 1),
+    tx_ref_input(Tx, SvcIdx, SvcIn),
+    in_output(SvcIn, SvcOut),
+    out_has_inline_datum(SvcOut),
+    out_inline_datum(SvcOut, SRaw),
+    out_asset(SvcOut, SP, SvcTn, 1),
+    decode_data(SRaw, service_datum(_, _, _, PenPol, PenAsset, PenFee, _, _, Act)),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(Now), _), _)),
+    unsub_tail(Tx, Own, SvcTn, SubTn, OrigEnd, Now, Act, PenIdx, PenPol, PenAsset, PenFee).
+% validate_subscriber_withdraw (V:607-686): either datum form names the tokens.
+spend_leg(Tx, OwnRef, pay(payment_datum(SvcTn, SubTn, _, _, _, Inst)),
+          subscriber_withdraw(SvcIdx, SubIdx, InIdx), SP, AP) :-
+    forced(Inst),
+    sub_withdraw(Tx, OwnRef, SvcTn, SubTn, SvcIdx, SubIdx, InIdx, SP, AP).
+spend_leg(Tx, OwnRef, penalty(penalty_datum(SvcTn, SubTn)),
+          subscriber_withdraw(SvcIdx, SubIdx, InIdx), SP, AP) :-
+    sub_withdraw(Tx, OwnRef, SvcTn, SubTn, SvcIdx, SubIdx, InIdx, SP, AP).
+
+% ---- MerchantWithdraw branches (V:360-479) ---------------------------------
+
+withdraw_branch(Tx, pay(payment_datum(SvcTn, SubTn, Start, End, OrigEnd, Inst)),
+                MerOut, InOut, SvcOut, Own, FeePol, FeeAsset, OutIdx, N, SP) :-
+    forced(Inst),
+    out_asset(SvcOut, SP, SvcTn, 1),
+    user_name(SvcTn, OwnerTn),
+    out_asset(MerOut, SP, OwnerTn, 1),
+    tx_output(Tx, OutIdx, POut),
+    out_has_inline_datum(POut),
+    out_inline_datum(POut, PRaw),
+    decode_data(PRaw, pay(payment_datum(SvcTn, SubTn, Start, End, OrigEnd, NewInst))),
+    out_script_hash(POut, Own),
+    N > 0,
+    dropped(Inst, N, NewInst),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(Now), _), _)),
+    count_all(K, (list_elem(Inst, K, installment(At, _)), K < N, At >= Now), 0),
+    sum_all(Amt, (list_elem(Inst, J, installment(_, Amt)), J < N), Removal),
+    entries_ok(POut, FeePol, FeeAsset, Own),
+    out_asset(POut, FeePol, FeeAsset, NewFee),
+    out_asset(InOut, FeePol, FeeAsset, OldFee),
+    Drop is OldFee - NewFee,
+    Drop =< Removal.
+withdraw_branch(Tx, penalty(penalty_datum(SvcTn, _)),
+                MerOut, _, SvcOut, Own, _, _, _, _, SP) :-
+    out_asset(SvcOut, SP, SvcTn, 1),
+    user_name(SvcTn, OwnerTn),
+    out_asset(MerOut, SP, OwnerTn, 1),
+    tx_mint_qty(Tx, Own, asset_name('737562736372697074696f6e'), Burnt),
+    Burnt =:= -1.
+
+% ---- Unsubscribe outcomes (V:555-600) -----------------------------------------
+
+% Free exit: the original end is not after the lower bound, or the service is
+% inactive; the payment token is the only own-policy mint entry, at -1.
+unsub_tail(Tx, Own, _, _, OrigEnd, Now, _, _, _, _, _) :-
+    OrigEnd =< Now,
+    burnt_only(Tx, Own).
+unsub_tail(Tx, Own, _, _, OrigEnd, Now, inactive, _, _, _, _) :-
+    OrigEnd > Now,
+    burnt_only(Tx, Own).
+% Penalty exit: the penalty output stays at the script with a Penalty datum.
+unsub_tail(Tx, Own, SvcTn, SubTn, OrigEnd, Now, active, PenIdx, PenPol, PenAsset, PenFee) :-
+    OrigEnd > Now,
+    tx_output(Tx, PenIdx, POut),
+    out_has_inline_datum(POut),
+    out_inline_datum(POut, PRaw),
+    decode_data(PRaw, penalty(penalty_datum(SvcTn, SubTn))),
+    out_script_hash(POut, Own),
+    out_asset(POut, PenPol, PenAsset, Held),
+    Held >= PenFee.
+
+burnt_only(Tx, Own) :-
+    count_all(K, tx_mint(Tx, K, Own, _, _), 1),
+    tx_mint(Tx, _, Own, asset_name('737562736372697074696f6e'), -1).
+
+% ---- SubscriberWithdraw (V:640-685) ---------------------------------------------
+
+sub_withdraw(Tx, OwnRef, SvcTn, SubTn, SvcIdx, SubIdx, InIdx, SP, AP) :-
+    tx_input(Tx, SubIdx, SubIn),
+    in_output(SubIn, SubOut),
+    user_name(SubTn, UserTn),
+    out_asset(SubOut, AP, UserTn, 1),
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, InOut),
+    out_script_hash(InOut, Own),
+    out_asset(InOut, Own, asset_name('737562736372697074696f6e'), 1),
+    tx_ref_input(Tx, SvcIdx, SvcIn),
+    in_output(SvcIn, SvcOut),
+    out_has_inline_datum(SvcOut),
+    out_inline_datum(SvcOut, SRaw),
+    out_asset(SvcOut, SP, SvcTn, 1),
+    decode_data(SRaw, service_datum(_, _, _, _, _, _, _, _, inactive)),
+    tx_mint_qty(Tx, Own, asset_name('737562736372697074696f6e'), Burnt),
+    Burnt =:= -1.
+
+% ---- tokens --------------------------------------------------------------------
+
+% convert_ref_tn_to_user (common/utils.ak:4-18): the CIP-68 reference prefix
+% (4 bytes) is replaced by the user-token prefix 000de140. The same swap names
+% the subscriber token (reference prefix 000643b0) and the service-owner token.
+user_name(RefTn, UserTn) :-
+    byte_length(RefTn, Len),
+    slice_bytes(RefTn, 4, Len, Rest),
+    append_bytes(bytes('000de140'), Rest, UserTn).
+
+% ---- installments ----------------------------------------------------------------
+
+% Every element decodes as an Installment (the typed List<Installment> cast).
+forced(Inst) :-
+    length(Inst, N),
+    count_all(K, list_elem(Inst, K, installment(_, _)), N).
+
+% Aiken's foldr over the installments (U:21-35, U:81-95): the elements from
+% index Skip on are the schedule that ends at End0 and steps back by IL, each
+% paying Fee, and it reaches Base: element K (0-based) is claimable at
+% Base + (K - Skip + 1) * IL. Straight-line (no clause fan-out): NA counts the
+% scheduled elements, so a list no longer than Skip needs End0 == Base.
+schedule_ok(Inst, Skip, Base, IL, Fee, End0) :-
+    count_all(K, (list_elem(Inst, K, installment(_, _)), K >= Skip), NA),
+    Span is NA * IL,
+    Reach is End0 - Span,
+    Reach =:= Base,
+    count_all(J, (list_elem(Inst, J, installment(_, _)), J >= Skip,
+                  on_schedule(Inst, J, Skip, Base, IL, Fee)), NA).
+
+on_schedule(Inst, K, Skip, Base, IL, Fee) :-
+    list_elem(Inst, K, installment(At, Amt)),
+    Steps is K - Skip + 1,
+    Due is Base + Steps * IL,
+    At =:= Due,
+    Amt =:= Fee.
+
+% New == list.drop(Old, N) for N > 0 (V:422): it keeps the Old elements from
+% index N on, in order.
+dropped(Old, N, New) :-
+    count_all(K, (list_elem(Old, K, installment(_, _)), K >= N), Want),
+    length(New, Want),
+    forced(New),
+    count_all(J, (list_elem(New, J, installment(_, _)), shifted(Old, New, N, J)), Want).
+
+shifted(Old, New, N, K) :-
+    list_elem(New, K, installment(A, B)),
+    J is K + N,
+    list_elem(Old, J, installment(A, B)).
+
+% ---- payment output value ------------------------------------------------------
+
+% V:56-93 and V:167-197: the Value's entries are the fee policy (one token, the
+% fee asset), the own policy (one `subscription` at 1) and ada (any content),
+% and all of them are present: 2 entries with an ada fee, 3 otherwise. With
+% every entry one of those three keys, the entry count is the number of distinct
+% keys among {fee policy, own policy, ada}, so the count test is the presence of
+% each key plus Own differing from both other keys. The fee amount itself is
+% read with out_asset/4 by the caller.
+entries_ok(Out, FeePol, FeeAsset, Own) :-
+    \+ Own = FeePol,
+    \+ Own = bytes(''),
+    out_value_data(Out, V),
+    map_lookup(V, FeePol, _),
+    map_lookup(V, Own, _),
+    map_lookup(V, bytes(''), _),
+    count_all(I, map_entry(V, I, _, _), N),
+    count_all(J, (map_entry(V, J, K, Inner), entry_ok(K, Inner, FeePol, FeeAsset, Own)), N).
+
+entry_ok(K, Inner, FeePol, FeeAsset, _) :-
+    K = FeePol,
+    count_all(T, map_entry(Inner, T, _, _), 1),
+    map_entry(Inner, _, Tn, _),
+    Tn = FeeAsset.
+entry_ok(K, Inner, FeePol, _, Own) :-
+    \+ K = FeePol,
+    K = Own,
+    count_all(T, map_entry(Inner, T, _, _), 1),
+    map_entry(Inner, _, Tn, Q),
+    Tn = asset_name('737562736372697074696f6e'),
+    Q =:= 1.
+entry_ok(K, _, FeePol, _, Own) :-
+    \+ K = FeePol,
+    \+ K = Own,
+    K = bytes('').

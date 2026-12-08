@@ -28,25 +28,9 @@ Lane uncertainties for the reviewer: The lane may not run parsers/builds, so gra
 
 ## cardalog
 
-- Redeemer payload (Micropayments.payments List of MicropaymentAlice/Bob, lines 46-54) has no locked-surface spelling - redeemer-pattern clause heads unattested (CLG-15); dispatch is tag-only (CLG-09).
-- Micropayments leg fail-closed (CLG-17 rung b, CU-017 RecipientDeposit posture): tag fact micropayments_tag(0) kept, no clause selects it - the leg always rejects.
-- Per-payment fold with carried state (source lines 110-121) inexpressible - no recursion/fold; aggregates beyond count/2 and sum/3 absent (CLG-15).
-- Nonce replay protection (payment.nonce > running nonce, lines 115-117, 121) gapped.
-- Positive-amount check (lines 118-120) gapped (inside the fold).
-- ed25519 verification of str(amount)+str(nonce) (lines 123-127, 131-135) gapped - no arbitrary-message signature relation (only tx_signer/2 signatory membership) and no decimal-string message construction.
-- Balance arithmetic (lines 128-129, 136-137) gapped.
-- Own-address continuation-output lookup (lines 141-151) gapped - no own-address or output-scan relation.
-- Per-token locked-value non-decrease (lines 152-157) gapped.
-- Inline-datum requirement on the continuation output (lines 158-163) gapped.
-- Exact continuation-datum equality against PaymentChannel(new balances, same parties, new nonce) (lines 165-173) gapped.
-- TearDown payout floors - outputs scanned per payment-credential hash, lovelace summed, at-least datum balances (lines 91-106) - gapped; no output/value relation or aggregate on the locked surface (CU-094/CU-105 precedent).
-- check_integrity on the redeemer (line 71) has no head spelling - the redeemer is a named ignore; only the top-level tag is dispatched.
-- Tag dispatch via tx_redeemer_constr is pre-lock attested only - pending-route (CLG-15).
-- Datum schema module payment_channel_datum_v1 is not a resolvable product at the base commit - accepted-pending-route (A6, CLG-15).
-- LD-D3 Prolog-shaped directive declarations used for the local tag/selector relations (authority-sanctioned supplemental forms, not fixture-attested).
-- Net acceptance relation (CLG-17): neither weaker nor stronger than the source - TearDown leg weaker (either-party-signed teardown accepted without payout floors, source lines 101-106), Micropayments leg stronger (every batch rejects where the source conditionally accepts); per-leg directions stated in the artifact header.
 
-Lane uncertainties for the reviewer: Reviewer token written bare 'queued' per CLG-19.1 and the accepted wave-2 cardalog precedents (CU-105/CU-094); the sibling pascard artifact in this unit carried the ask's parenthetical verbatim - controller may normalize across languages. Date pinned to 2026-09-24 by the ask (today 2026-09-26), matching sibling lanes. Posture divergence from the sibling pascard is per-surface: CardaLog expresses the either-party disjunction faithfully (alternative clauses) while its payout floors are gapped (no output/value relation, CU-094/CU-105); pascard did the reverse. Unit story stays consistent: same CONSTR order 0/1, Micropayments fail-closed in both. Source-side tension noted, not fixed: pkh fields serve as both credential-hash comparators (lines 96-100) and ed25519 keys (lines 124/132). Parser/check route NOT run (prohibited by the ask; controller verifies) - locked forms are accepted-pending-route by the style guide's own baseline.
+- FAITHFUL (Wave 3d-3 pass 3, ledger `test/cardalog/corpus_ledger_r29.jsonl`). Both legs are rendered over user `:- data` types. The signed message str(amount)+str(nonce) is built by `dec_signed/2` (sign by arithmetic gate, up to forty digits, a leading minus for negatives).
+- Bound (fail-closed, outside the battery): an amount or nonce of magnitude 10^40 or larger rejects where the source integers are unbounded.
 
 ## karda
 

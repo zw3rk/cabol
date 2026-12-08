@@ -29,24 +29,10 @@ Lane uncertainties for the reviewer: WS-OWN-HASH placeholder resolution at this 
 
 ## cardalog
 
-- NewBid leg fail-closed (CLG-17 b): tag fact only, no selecting/policy clause - its expressible subset beyond head+tag is empty; head+tag acceptance would authorize a drain of the escrowed bid and asset (CU-006 Bid posture).
-- Redeemer payload (Bid addr/pkh/amount) unreachable - no redeemer-pattern clause head on the locked surface (CLG-15); sufficientBid (132-135) strictly-higher/min-bid rule uncarried.
-- Datum Maybe Bid content has no attested head spelling (no some/none; CU-006) - bound as named ignore _HighestBid; every bid-derived check uncarried.
-- validBidTime (136-137) reads the validity UPPER bound (`to endTime` contains) - no upper-bound validity relation attested; uncarried.
-- refundsPreviousHighestBid (138-149) exact-lovelace refund output uncarried - operands unavailable; a partial tx_output spelling would not carry the source's exact-amount semantics (CU-006 declined-partial precedent).
-- correctOutput (156-184) uncarried: exactly-one-continuing-output, inline-datum decode + Bid equality (Eq compares pkh+amount only, 54-60), lovelace and token-quantity-1 value reads have no attested relations.
-- sellerGetsHighestBid (188-199) and highestBidderGetsAsset (201-214) uncarried, incl. the Nothing->seller fallback branch; carried by clauseless payout_settlement_honoured/1 (CU-164 carrier).
-- Validator parameters have no locked syntax: apEndTime -> clauseless deployment relation auction_end_time/1 (no fabricated literal, CLG-19.3; datum relocation rejected as a policy change); apSeller/apCurrencySymbol/apTokenName/apMinBid have no call site (CU-019 convention). R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): auction_end_time/1 is declarable as `:- param(auction_end_time/1).` with its integer value bound at compile from the deployment sidecar (the locked-module compile publication stays the recorded A6/CLG-25 boundary); apSeller (key hash) and apCurrencySymbol/apTokenName (identity-class values) stay excluded from the sidecar channel by SUB-PARAM-1, and their no-call-site posture is unchanged. This accepted artifact stays byte-frozen (goal §0.7).
-- Net acceptance relation (CLG-17): stronger than the source - every admissible context is rejected, including every context the source accepts.
-- Tag dispatch over tx_redeemer_constr/1 is pre-lock attested (FC05/FC06 dispatch.clog), pending-route; LD-D3 directive forms are authority-sanctioned supplemental, not fixture-attested (CLG-12).
-- Datum module auction_datum_v1 is not a resolvable product at the base commit and its name collides with CU-005/CU-006 siblings of different arities - accepted-pending-route (A6); controller reconciliation when schema products land.
-- Source checks no signature anywhere (grep returned nothing) - no tx_signer/2 goal; the fixture's traversal_bound/2 line is omitted (unused bound = located error, LD-D2; CU-040 precedent).
-- Source's trailing PlutusTx.asData demo types (Bid' without the address field, AuctionRedeemer', 235-256) not carried - no validator code references them.
-- traceError/traceIfFalse message strings have no channel on this surface; every rejection is ordinary clause failure (LD-D1).
-- Route check not run (work order forbids builds/parsers/compilers) - locked-form artifact is accepted-pending-route per A6; the controller verifies.
-- No semantic-equivalence claim made; capability gaps recorded, never silenced (CLG-15, A2).
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): the retired v0.1.0 fail-closed NewBid leg is gone; both redeemer legs are spelled in full (AuctionValidator.hs:97-214). The five AuctionParams ride the params sidecar; the bidder key stays bytes (the source never checks its length).
+- `to endTime` / `from endTime` contains-checks are the raw upper / lower bound reads with closure unread. Ledger-impossible empty validity intervals, which `contains` accepts vacuously, are not modelled.
+- FAITHFUL on the 38-row original-shaped battery at -O3 and -O1 (10 accept/accept, 28 reject/reject, 0 disclosed).
 
-Lane uncertainties for the reviewer: No locked spelling exists for a datum-internal Maybe, so auction_datum_v1 is authored as auction_datum/1 with the option opaque; when schema products land the controller may pin a some/none spelling that would let bid-derived legs bind (header notes the sibling name collision with CU-005/CU-006 auction_datum_v1 of different arities). The from-contains -> >= mapping is grounded in CLG-16's opshin pin (CU-112), not a Plinth-specific driver; Plutus `from`'s closed lower bound is the same inclusive family and CU-112's closed/open boundary analysis carries over. The route check (dune exec cardalog -- check) was NOT run - the work order forbids builds/parsers/compilers; accepted-pending-route per A6 like all sibling locked-form artifacts. Whether the controller prefers datum relocation over the deployment relation for apEndTime is a policy call flagged for senior review.
 
 ## karda
 

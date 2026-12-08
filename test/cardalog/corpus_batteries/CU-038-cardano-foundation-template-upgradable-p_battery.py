@@ -1,0 +1,199 @@
+# PROVENANCE (lane 94 r29, mechanically checked against the sha-verified
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-038-cardano-foundation-template-upgradable-p):
+#   unit: CU-038-cardano-foundation-template-upgradable-p
+#   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+#   fetched blob sha: 5552f462929e261ccb852ea4413558c3252af469 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f (== SOURCE.md cardalog pin and fetch manifest row)
+# DEPLOYMENT: none (no validator parameters, no sidecar).
+# SOURCE COPY: v0.2.0 open-world artifact (Wave 3d-3: own_out_ref/3 input binding, count_all
+# single-credential guard, first-output-at-address continuation, inline-datum ProxyDatum decode,
+# value equality via out_lovelace and out_value_data folds, tx_withdrawal/4 lookup).
+# WIRE SHAPE (verified row-by-row against the fetched original UpgradeableProxyValidator.scala):
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   datum: case class ProxyDatum(logicHash, owner) = Constr 0 [bytes, bytes] (UpgradeableProxyValidator.scala:26)
+#   redeemer: enum ProxyRedeemer Call = Constr 0 [] | Upgrade(newLogicHash) = Constr 1 [bytes] (UpgradeableProxyValidator.scala:28-31)
+# WIRE-DATUM: Constr(tags=0;arity=2) | Constr(tags=0;arity=1) | none @ UpgradeableProxyValidator.scala:26
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=1) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) @ UpgradeableProxyValidator.scala:28-31
+#   row 1: UpgradeableProxyValidator.scala:77-84 (logic stake script withdrawn, continuation keeps the datum: both ACCEPT)
+#   row 2: UpgradeableProxyValidator.scala:79-80 (no withdrawal from the logic script: both REJECT)
+#   row 3: UpgradeableProxyValidator.scala:79-80 (the credential must be ScriptCredential(logicHash): both REJECT)
+#   row 4: UpgradeableProxyValidator.scala:79-80 (a different script credential: both REJECT)
+#   row 5: UpgradeableProxyValidator.scala:80 (the logic credential is one of several withdrawals: both ACCEPT)
+#   row 6: UpgradeableProxyValidator.scala:83 (logic hash changed on Call: both REJECT)
+#   row 7: UpgradeableProxyValidator.scala:84 (owner changed on Call: both REJECT)
+#   row 8: UpgradeableProxyValidator.scala:86-92 (owner signs, continuation carries the new logic hash, no withdrawal needed: both ACCEPT)
+#   row 9: UpgradeableProxyValidator.scala:88 (no owner signature: both REJECT)
+#   row 10: UpgradeableProxyValidator.scala:88 (a stranger signs, not the owner: both REJECT)
+#   row 11: UpgradeableProxyValidator.scala:91 (continuation logic hash differs from the upgrade target: both REJECT)
+#   row 12: UpgradeableProxyValidator.scala:92 (owner changed on Upgrade: both REJECT)
+#   row 13: UpgradeableProxyValidator.scala:91 (new hash equals the current one: both ACCEPT)
+#   row 14: UpgradeableProxyValidator.scala:71-74 (value not preserved, lovelace one short: both REJECT)
+#   row 15: UpgradeableProxyValidator.scala:71-74 (value not preserved, lovelace one over: both REJECT)
+#   row 16: UpgradeableProxyValidator.scala:71-74 (the native token is carried over: both ACCEPT)
+#   row 17: UpgradeableProxyValidator.scala:71-74 (the native token is missing from the continuation: both REJECT)
+#   row 18: UpgradeableProxyValidator.scala:71-74 (an extra native token on the continuation: both REJECT)
+#   row 19: UpgradeableProxyValidator.scala:71-74 (token quantity differs: both REJECT)
+#   row 20: UpgradeableProxyValidator.scala:56-59 (two inputs at the proxy credential: both REJECT)
+#   row 21: UpgradeableProxyValidator.scala:61-65 (no output at the own address: both REJECT)
+#   row 22: UpgradeableProxyValidator.scala:63 (the whole address must match, staking included: both REJECT)
+#   row 23: UpgradeableProxyValidator.scala:63-65 (only the first output at the address is the continuation: both ACCEPT)
+#   row 24: UpgradeableProxyValidator.scala:63-65 (the first matching output is read, it has the wrong value: both REJECT)
+#   row 25: UpgradeableProxyValidator.scala:67-69 (the continuation datum must be inline: both REJECT)
+#   row 26: UpgradeableProxyValidator.scala:67-69 (the continuation has no datum: both REJECT)
+#   row 27: UpgradeableProxyValidator.scala:68 (the continuation datum has one field: both REJECT)
+#   row 28: UpgradeableProxyValidator.scala:49 (no datum: both REJECT)
+#   row 29: UpgradeableProxyValidator.scala:49 (ProxyDatum needs two fields: both REJECT)
+#   row 30: UpgradeableProxyValidator.scala:28-31 (no such redeemer: both REJECT)
+#   row 31: UpgradeableProxyValidator.scala:31 (Upgrade carries newLogicHash: both REJECT)
+#   row 32: UpgradeableProxyValidator.scala:43-48 (a spending validator handles no minting purpose: both REJECT)
+"""Battery CU-038 upgradeable proxy (FAITHFUL: Call, Upgrade and shared continuation guards exact).
+
+Oracle: pinned UpgradeableProxyValidator.scala @ cbc86fc5d. The spend
+validator needs exactly one proxy input, a first output at the whole own
+address with an inline ProxyDatum and an equal value; Call needs a
+withdrawal from ScriptCredential(logicHash) and an unchanged datum, Upgrade
+needs the owner's signature and the new logic hash.
+Dual-verdict rows: (name, data, datum, redeemer, orig, art).
+"""
+import os
+import sys
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+W = REPO
+sys.path.insert(0, os.path.join(REPO, "scripts/cost"))
+import contexts as C
+import battery_lib_cardalog as B
+EXE = os.path.join(REPO, "_build/install/default/bin/cardalog")
+UNIT = "CU-038-cardano-foundation-template-upgradable-p"
+TAG = "cu038"
+SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
+ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
+
+OWNER = bytes.fromhex("0a" * 28)
+STRANGER = bytes.fromhex("0d" * 28)
+LOGIC = bytes.fromhex("1e" * 28)
+NEW = bytes.fromhex("2e" * 28)
+OTHER = bytes.fromhex("3e" * 28)
+SCRIPT_H = bytes.fromhex("ee" * 28)
+STAKE_H = bytes.fromhex("55" * 28)
+POLICY = bytes.fromhex("11" * 28)
+TXID = bytes.fromhex("77" * 32)
+OWN_TX = bytes.fromhex("11" * 32)
+TOK = [(POLICY, b"tok", 3)]
+PUBK = C.Constr(0, (C.b(LOGIC),))
+AMT = 5_000_000
+
+
+def SCRIPT_C(h):
+    return C.Constr(1, (C.b(h),))
+
+
+def script_addr(stake=False):
+    st = C.just(C.Constr(0, (C.Constr(0, (C.b(STAKE_H),)),))) if stake else C.nothing()
+    return C.Constr(0, (C.Constr(1, (C.b(SCRIPT_H),)), st))
+
+
+def value(lovelace, assets=()):
+    by = {}
+    for pol, tok, q in assets:
+        by.setdefault(pol, []).append((tok, q))
+    pairs = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
+    for pol, toks in by.items():
+        pairs.append((C.b(pol), C.Map(tuple((C.b(t), C.i(q)) for t, q in toks))))
+    return C.Map(tuple(pairs))
+
+
+def inline(d):
+    return C.Constr(2, (d,))
+
+
+def txout(addr, lovelace, assets=(), datum=C.Constr(0, ())):
+    return C.Constr(0, (addr, value(lovelace, assets), datum, C.nothing()))
+
+
+def txin(txid, idx, out):
+    return C.Constr(0, (C.tx_out_ref(txid, idx), out))
+
+
+def pdatum(logic=LOGIC, owner=OWNER):
+    return C.Constr(0, (C.b(logic), C.b(owner)))
+
+
+BAD1 = C.Constr(0, (C.b(LOGIC),))
+
+
+def UPG(h):
+    return C.Constr(1, (C.b(h),))
+
+
+CALL = C.Constr(0, ())
+
+
+def px(redeemer=CALL, cont_logic=LOGIC, cont_owner=OWNER, signers=(), withdrawals=((SCRIPT_C(LOGIC), 0),),
+       cont_lov=AMT, assets=(), cont_assets=None, extra_in=False, no_cont=False, cont_stake=False,
+       second_cont=False, first_bad=False, cont_datum_kind="inline", purpose_datum="default"):
+    d = pdatum()
+    own = txin(OWN_TX, 0, txout(script_addr(), AMT, assets, inline(d)))
+    inputs = [own]
+    if extra_in:
+        inputs.append(txin(OWN_TX, 1, txout(script_addr(True), 1_000_000, (), inline(d))))
+    ca = assets if cont_assets is None else cont_assets
+    cd = {"inline": inline(pdatum(cont_logic, cont_owner)), "hash": C.Constr(1, (C.b(bytes(32)),)),
+          "none": C.Constr(0, ()), "bad": inline(BAD1)}[cont_datum_kind]
+    cont = txout(script_addr(cont_stake), cont_lov, ca, cd)
+    outs = [] if no_cont else [cont]
+    if first_bad:
+        outs = [txout(script_addr(), cont_lov - 1, ca, cd)]
+    if second_cont:
+        outs.append(txout(script_addr(), 1_000_000, (), inline(pdatum(OTHER, STRANGER))) if not first_bad else cont)
+    info = C.tx_info(inputs=inputs, outputs=outs, signatories=list(signers),
+                     withdrawals=C.Map(tuple((c, C.i(a)) for c, a in withdrawals)), tx_id=TXID)
+    pd = d if purpose_datum == "default" else purpose_datum
+    ctx = C.script_context(info, redeemer, C.spending_script_info(OWN_TX, 0, pd))
+    return ctx, pd, redeemer
+
+
+def row(name, ctx, datum, redeemer, verdict):
+    v = "accept" if verdict == "A" else "reject"
+    return (name, ctx, datum, redeemer, v, v)
+
+
+MINT_DATA = C.script_context(C.tx_info(tx_id=TXID), CALL, C.minting_script_info(SCRIPT_H))
+
+cases = [
+    row('call with logic withdrawal, datum kept', *px(), 'A'),
+    row('call without withdrawal', *px(withdrawals=()), 'R'),
+    row('call withdrawal from a pubkey credential of the logic bytes', *px(withdrawals=((PUBK, 0),)), 'R'),
+    row('call withdrawal from another script', *px(withdrawals=((SCRIPT_C(OTHER), 0),)), 'R'),
+    row('call withdrawal found among several', *px(withdrawals=((SCRIPT_C(OTHER), 5), (SCRIPT_C(LOGIC), 0))), 'A'),
+    row('call changes the logic hash', *px(cont_logic=OTHER), 'R'),
+    row('call changes the owner', *px(cont_owner=OTHER), 'R'),
+    row('upgrade by the owner', *px(redeemer=UPG(NEW), cont_logic=NEW, signers=(OWNER,), withdrawals=()), 'A'),
+    row('upgrade not signed', *px(redeemer=UPG(NEW), cont_logic=NEW, withdrawals=()), 'R'),
+    row('upgrade signed by a stranger', *px(redeemer=UPG(NEW), cont_logic=NEW, signers=(STRANGER,), withdrawals=()), 'R'),
+    row('upgrade continuation keeps the old hash', *px(redeemer=UPG(NEW), signers=(OWNER,), withdrawals=()), 'R'),
+    row('upgrade changes the owner', *px(redeemer=UPG(NEW), cont_logic=NEW, cont_owner=OTHER, signers=(OWNER,), withdrawals=()), 'R'),
+    row('upgrade to the same hash', *px(redeemer=UPG(LOGIC), signers=(OWNER,), withdrawals=()), 'A'),
+    row('continuation lovelace one short', *px(cont_lov=4_999_999), 'R'),
+    row('continuation lovelace one over', *px(cont_lov=5_000_001), 'R'),
+    row('native token preserved', *px(assets=TOK), 'A'),
+    row('native token stripped', *px(assets=TOK, cont_assets=()), 'R'),
+    row('native token added', *px(cont_assets=TOK), 'R'),
+    row('native token quantity changed', *px(assets=TOK, cont_assets=[(POLICY, b'tok', 4)]), 'R'),
+    row('two proxy inputs', *px(extra_in=True), 'R'),
+    row('no continuation output', *px(no_cont=True), 'R'),
+    row('continuation with a different staking part', *px(cont_stake=True), 'R'),
+    row('valid continuation followed by a second output at the address', *px(second_cont=True), 'A'),
+    row('invalid first output at the address, valid second', *px(second_cont=True, first_bad=True), 'R'),
+    row('continuation with a datum hash', *px(cont_datum_kind='hash'), 'R'),
+    row('continuation without datum', *px(cont_datum_kind='none'), 'R'),
+    row('continuation datum malformed', *px(cont_datum_kind='bad'), 'R'),
+    row('datum absent', *px(purpose_datum=None), 'R'),
+    row('datum with three fields', *px(purpose_datum=BAD1), 'R'),
+    row('redeemer tag 2', *px(redeemer=C.Constr(2, ())), 'R'),
+    row('upgrade without a payload', *px(redeemer=C.Constr(1, ())), 'R'),
+    ('minting purpose', MINT_DATA, None, C.Constr(0, ()), "reject", "reject"),
+]
+
+if __name__ == "__main__":
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))

@@ -10,6 +10,7 @@ type barg =
   | B_ownref
   | B_raw
   | B_pattern
+  | B_optdata
 
 type builtin = {
   b_args : barg list;

@@ -6,47 +6,132 @@
 % source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
 % license: Apache-2.0
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression, sweep pass 2)
 %
-% JPG Store contracts-v3 ask/listing validator (ask.ak, spend). The listing
-% datum is Datum{payouts: List<Payout>, owner: VerificationKeyHash} =
-% Constr 0 [payouts, owner] (ask.ak:13-20), declared here as the user data
-% type ask_datum/2 with the original's tag and field order. The redeemer is
-% Buy{payout_outputs_offset} = Constr 0 [Int] | WithdrawOrUpdate = Constr 1
-% [] (declaration order, ask.ak:24-30); decode_data is a strict cast, so a
-% wrong tag or arity fails.
+% JPG Store contracts-v3 ask/listing validator (ask.ak, spend), both legs.
+% Datum{payouts: List<Payout>, owner} = Constr 0 [list(payout), owner]
+% (ask.ak:13-20; Payout{address, amount_lovelace} = Constr 0 [Address, Int],
+% lib/jpg/types.ak). Redeemer Buy{payout_outputs_offset} = Constr 0 [Int] |
+% WithdrawOrUpdate = Constr 1 [] (ask.ak:24-30). decode_data is a strict
+% cast, so a wrong tag or arity fails. The Address is the full ledger
+% shape (credential, optional stake reference); stake_ref is the
+% Constr 0 / Constr 1 Maybe written as a user type so the marketplace
+% address can be matched structurally.
 %
-% WithdrawOrUpdate (ask.ak:88-93) is expressed exactly: the owner recorded
-% in the datum signed (list.has(extra_signatories, datum.owner)).
+% WithdrawOrUpdate (ask.ak:91-93): the datum owner signed.
 %
-% Buy (ask.ak:41-85) is NOT expressed; it has a constructor in the type but
-% no clause, so it always rejects (fail-closed; the source accepts a
-% correctly paying purchase). Buy needs, and the live surface cannot state:
-% - payouts: List<Payout> from the datum, walked pairwise against the
-%   outputs (check_payouts, utils.ak:198-280); list-typed datum fields have
-%   no field type (the payouts position is the opaque `data`), and there is
-%   no list traversal or recursion;
-% - find_payout_outputs by the redeemer's payout_outputs_offset
-%   (utils.ak:23-44), a skip-N list walk;
-% - the double-satisfaction tag blake2b_256(serialise_data(out_ref))
-%   (ask.ak:45-50): only sha2_256 exists, no blake2b/serialise;
-% - the marketplace fee payouts_sum * 50 / 49 / 50 (ask.ak:76): no
-%   multiplication/division in the integer fragment;
-% - the discount branch (ask.ak:59-66) needs the same check_payouts.
-% The payouts field is typed `data`, so its element shape is not checked;
-% the owner leg never reads it. Any other script purpose does not match the
-% spending_script head and rejects (ask.ak:43).
+% Buy (ask.ak:42-85), purpose Spend (the spending_script head, :43):
+% - datum tag (ask.ak:46-50): blake2b_256(serialise_data(out_ref)) of the
+%   OutputReference the source sees, Constr 0 [Constr 0 [txid], ix] (the
+%   aiken/transaction TransactionId wrapper). The ledger hands the spent
+%   reference as Constr 0 [txid, ix], so the source CBOR
+%   d8799f d8799f 5820 <txid> ff <ix> ff is assembled from the reference
+%   fields and the CBOR of the index with append_bytes, then blake2b_256.
+% - payouts (find_payout_outputs + check_payouts, utils.ak): the i-th
+%   payout is paid by the output at index Offset + i (the source drops
+%   Offset outputs, then walks outputs and payouts pairwise; an offset
+%   past the end or a negative offset leaves no such output, so the walk
+%   fails as the source tail_list does). Every payout must hit an output
+%   at its address (full Address equality), with exactly one value entry
+%   (the ADA policy with exactly one token name), quantity >= amount and
+%   amount > 0; the first payout's output must hold InlineDatum(tag)
+%   (discount branch) and every other payout's output NoDatum. A payout
+%   list that is empty fails (expect [payout, ..], utils.ak check_payouts).
+%   "Every payout" is count_all of the violating payouts equal to zero
+%   over list_elem/3; surplus outputs are free (utils.ak doc comment).
+% - discount (ask.ak:59-66): either of the two marketplace authorizer keys
+%   (constants.ak:17-22) signed; the discount branch is check_payouts > 0,
+%   which holds whenever it succeeds.
+% - fee (ask.ak:67-85, no authorizer): the marketplace output is the first
+%   payout output (index Offset) and must hold the tag datum at the
+%   hardcoded marketplace address (constants.ak:4-15, a script credential
+%   with an inline script stake credential), ADA only, quantity >=
+%   fee = payouts_sum * 50 / 49 / 50 (integer division); the payouts are
+%   then walked from Offset + 1 with every output NoDatum (check_payouts
+%   with NoDatum).
+% Index-keyed tx_output/3 keeps identical payout outputs distinct.
 :- module(cu047_ask, [ask_spend/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data ask_datum/2 = [ask_datum(data, bytes) -> constr(0)].
+:- data credential/0 = [vkey(pkh) -> constr(0), script(script_hash) -> constr(1)].
+:- data referenced/0 = [inline(credential) -> constr(0),
+                        pointer(integer, integer, integer) -> constr(1)].
+:- data stake_ref/0 = [some_stake(referenced) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(credential, stake_ref) -> constr(0)].
+:- data payout/2 = [payout(address, integer) -> constr(0)].
+:- data ask_datum/2 = [ask_datum(list(payout), pkh) -> constr(0)].
 :- data ask_action/0 = [buy(integer) -> constr(0), withdraw_or_update -> constr(1)].
 
-ask_spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+ask_spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
     decode_data(RawDatum, Datum),
     decode_data(Redeemer, Action),
-    allowed(Tx, Datum, Action).
+    own_out_ref(Tx, OwnRef, Ref),
+    allowed(Tx, Ref, Datum, Action).
 
-% Buy: no clause, see the header.
-allowed(Tx, ask_datum(_, Owner), withdraw_or_update) :-
+allowed(Tx, _, ask_datum(_, Owner), withdraw_or_update) :-
     tx_signed_by(Tx, Owner).
+
+allowed(Tx, Ref, ask_datum(Payouts, _), buy(Offset)) :-
+    list_elem(Payouts, 0, _),
+    un_constr_fields(Ref, Fs),
+    list_elem(Fs, 0, TxIdD), un_b_data(TxIdD, TxId),
+    list_elem(Fs, 1, IxD), serialise_data(IxD, IxCbor),
+    append_bytes(bytes('d8799fd8799f5820'), TxId, A1),
+    append_bytes(A1, bytes('ff'), A2),
+    append_bytes(A2, IxCbor, A3),
+    append_bytes(A3, bytes('ff'), Ser),
+    blake2b_256(Ser, Tag),
+    settle(Tx, Payouts, Offset, Tag).
+
+settle(Tx, Payouts, Offset, Tag) :-
+    discount(Tx),
+    count_all(I, (list_elem(Payouts, I, P), \+ tagged_payout(Tx, Offset, I, P, Tag)), 0).
+settle(Tx, Payouts, Offset, Tag) :-
+    \+ discount(Tx),
+    Skip is Offset + 1,
+    count_all(I, (list_elem(Payouts, I, P), \+ plain_payout(Tx, Skip, I, P)), 0),
+    sum_all(A, list_elem(Payouts, _, payout(_, A)), Sum),
+    Fee is Sum * 50 div 49 div 50,
+    tx_output(Tx, Offset, Out),
+    out_address(Out, OA),
+    decode_data(OA, address(script(script_hash('84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab')),
+                            some_stake(inline(script(script_hash('2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d')))))),
+    has_tag(Out, Tag),
+    ada_at_least(Out, Fee).
+
+discount(Tx) :- tx_signed_by(Tx, pkh('15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb')).
+discount(Tx) :- tx_signed_by(Tx, pkh('53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4')).
+
+tagged_payout(Tx, Off, I, payout(Addr, Amt), Tag) :-
+    I = 0, J is Off + I, tx_output(Tx, J, Out),
+    pays(Out, Addr, Amt), has_tag(Out, Tag).
+tagged_payout(Tx, Off, I, payout(Addr, Amt), _) :-
+    I > 0, J is Off + I, tx_output(Tx, J, Out),
+    pays(Out, Addr, Amt), no_datum(Out).
+
+plain_payout(Tx, Base, I, payout(Addr, Amt)) :-
+    J is Base + I, tx_output(Tx, J, Out),
+    pays(Out, Addr, Amt), no_datum(Out).
+
+pays(Out, Addr, Amt) :-
+    out_address(Out, OA),
+    decode_data(OA, Addr),
+    ada_at_least(Out, Amt),
+    Amt > 0.
+
+has_tag(Out, Tag) :-
+    out_inline_datum(Out, D),
+    un_b_data(D, Tag).
+
+no_datum(Out) :-
+    un_constr_fields(Out, Fs),
+    list_elem(Fs, 2, D),
+    un_constr_tag(D, 0).
+
+ada_at_least(Out, Min) :-
+    out_value_data(Out, V),
+    count_all(I, map_entry(V, I, _, _), 1),
+    map_lookup(V, bytes(''), Inner),
+    count_all(J, map_entry(Inner, J, _, _), 1),
+    map_entry(Inner, _, _, Q),
+    Q >= Min.

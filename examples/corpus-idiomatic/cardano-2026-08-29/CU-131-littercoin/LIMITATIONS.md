@@ -77,18 +77,9 @@ Lane uncertainties for the reviewer: Posture follows the CU-207/CU-210 precedent
 
 ## cardalog
 
-- No locked relation reads outputs locked by a validator hash: the shared precondition (exactly one continuation output, inline-datum decode, source lines 62-121) is the clauseless carrier single_own_inline_output/1.
-- No tx mint-field relation (TxInfo field 4): mint equalities LCV3/LCV8/LCV16 ride clauseless carriers.
-- No Value arithmetic (+, x(-1), /) on the locked surface: custody/mint/burn/withdrawal equalities ride own_value_custody/1, add_ada_rewards_minted/2, mint_littercoin_minted/3, burn_littercoin_burned/3.
-- No outputs-sent-to relation and no list indexing get(0)/get(1): merchant checks LCV17-LCV19 ride the clauseless burn_merchant_paid/3 carrier.
-- Redeemer-pattern clause heads are a recorded gap (CLG-15): the Burn payload {pkhBA, tnBA} stays inside burn_merchant_paid/3, disclosed rather than modeled as terms.
-- Spent-datum reads are Constr-only and fail on the true wire: datum_constr_tag/2 and datum_field_integer/3 lower to data_constr_tag/data_constr_field, which read a Constr Data value only (src/cardalog/locked_primitive.ml:55 — a non-constructor is a plain goal failure), and the locked surface has no positional list-datum destructure (probed: CAP-DATUM-LIST-FIELD). The source Datum is a bare List [adaAmount, lcAmount], so every datum-dependent leg fails closed; nothing here accepts what the original rejects.
-- get_ratio's truncated integer division and the source's lcAmount=0 behavior are preserved as written inside the Burn carrier, not re-derived.
-- Net acceptance is strictly stronger than the source (reject-via-carriers, CLG-17 rung b); the three clauses become complete spellings only once value-flow relations exist as route products.
-- Tag dispatch over tx_redeemer_constr and datum schema module littercoin_datum_v1 are pending-route; artifact is accepted-pending-route per A6 - no builds, parsers, or compilers were run per the work order (controller verifies).
-- Policy hashes are plain string facts (no policy-hash constructor; pkh/1 would mistype them, CU-210 ruling) with no call sites; merchant token name is redeemer-carried, no literal fabricated.
-
-Lane uncertainties for the reviewer: Helios enum tag order (AddAda=0, Mint=1, Burn=2) rests on the campaign's recorded compiler finding (CU-210 header: @helios-lang/compiler 0.17.0-74 EnumStatement.js findEnumMember) plus this repo's own @hyperionbt/helios 0.12.12 lockfile read this session; I did not execute the compiler, and the work order forbids executing corpus code. Helios Bool::trace print-only semantics and truncated integer division likewise cite CU-210's findings, not a fresh run. Whether clauseless-carrier declarations and the datum-module import pass today's pre-lock check route is untested by design: locked-form artifacts are accepted-pending-route (A6) and the controller owns route verification.
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): the retired v0.1.0 reject-all carriers are gone; the AddAda, Mint and Burn legs are spelled in full (lcValidator.hl:65-160) with exact Value and mint equalities (out_value_data / tx_mint_data map folds), positional first/second merchant outputs (every output counted) and truncating division by lcAmount (zero divides by zero and rejects).
+- The Helios 0.12.x two-field Datum is the bare Data list [adaAmount, lcAmount]; the redeemer enum is Constr 0 / 1 / 2 [pkhBA, tnBA]. The .trace wrappers and the LC_DATUM / VAL_*_REDEEMER constants (:167-174) are off-chain scaffolding.
+- FAITHFUL on the 38-row original-shaped battery at -O3 and -O1 (8 accept/accept, 30 reject/reject, 0 disclosed).
 
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)

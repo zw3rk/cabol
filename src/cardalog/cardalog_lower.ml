@@ -34,6 +34,8 @@ let fresh st prefix =
 
 let irname v = "u_" ^ v
 
+let is_anon v = v = "_"
+
 (* ------------------------------------------------------------------ *)
 (* Expression builders.                                                 *)
 (* ------------------------------------------------------------------ *)
@@ -107,6 +109,8 @@ let rec build cx env (t : A.term) : IR.expr =
   | A.Cmp (f, [ { A.t = A.Atom hex; _ } ]) when is_const_functor f ->
       let _, b = const_bytes t f hex in
       IR.EBytes (b, loc)
+  | A.Atom b when (b = "true" || b = "false") && find_ctor cx b = None ->
+      ebool (b = "true") loc
   | A.Atom a | A.Cmp (a, _) -> (
       let args = match t.A.t with A.Cmp (_, xs) -> xs | _ -> [] in
       match find_ctor cx a with
@@ -126,6 +130,7 @@ and term_ty cx env (t : A.term) : IR.ty =
   match t.A.t with
   | A.Int _ -> IR.TInt
   | A.Str _ -> IR.TBytes
+  | A.Atom b when (b = "true" || b = "false") && find_ctor cx b = None -> IR.TBool
   | A.Var v -> (
       match List.assoc_opt v env with
       | Some (Val (_, ty)) -> ty
@@ -372,6 +377,36 @@ and gen_items cx env (g : A.goal) =
           Some
             ( IR.TxRefInputs, IR.TOpaqueData,
               fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, inn) ] )
+      | "tx_cert", [ _; i; c ] ->
+          Some
+            ( IR.TxCerts, IR.TOpaqueData,
+              fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, c) ] )
+      | "tx_proposal", [ _; i; p ] ->
+          Some
+            ( IR.TxProposals, IR.TOpaqueData,
+              fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, p) ] )
+      | "tx_vote", [ _; i; voter; votes ] ->
+          let vty = IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } in
+          Some
+            ( IR.TxVotes, IR.TTuple [ IR.TOpaqueData; vty ],
+              fun idx el ->
+                [ (idx, IR.TInt, i);
+                  (IR.EProject (el, 0, loc), IR.TOpaqueData, voter);
+                  (IR.EProject (el, 1, loc), vty, votes) ] )
+      | "list_elem", [ lst; i; e ] ->
+          let lty = list_coll_ty cx env lst in
+          let ety = match lty with IR.TList t -> t | _ -> IR.TOpaqueData in
+          let coll = IR.UserList (build cx env lst) in
+          Some (coll, ety, fun idx el -> [ (idx, IR.TInt, i); (el, ety, e) ])
+      | "map_entry", [ mp; i; k; v ] ->
+          let kt, vt = map_coll_tys cx env mp in
+          let coll = IR.UserList (build cx env mp) in
+          Some
+            ( coll, IR.TTuple [ kt; vt ],
+              fun idx el ->
+                [ (idx, IR.TInt, i);
+                  (IR.EProject (el, 0, loc), kt, k);
+                  (IR.EProject (el, 1, loc), vt, v) ] )
       | _ -> ignore (cx, env); None)
   | _ -> None
 
@@ -724,6 +759,80 @@ and handle_arg env (a : A.term) =
       | _ -> lerr a.A.tloc (Printf.sprintf "%s is not a context handle" v))
   | _ -> lerr a.A.tloc "expected a context handle variable"
 
+(** The raw multi-asset Value map: policy bytes to token bytes to quantity. *)
+and value_map_ty =
+  IR.TMap
+    { key = IR.TBytes; value = IR.TMap { key = IR.TBytes; value = IR.TInt } }
+
+(** [TxInfo] field 12: voter Data to the governance-action map Data. *)
+and gov_votes_ty = IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData }
+
+(** The statically known list type of a [list_elem/3]/[map_keys/2] argument. *)
+and list_coll_ty cx env (t : A.term) =
+  match term_ty cx env t with
+  | (IR.TList _ as l) -> l
+  | IR.TOpaqueData -> IR.TOpaqueData
+  | _ ->
+      lerr t.A.tloc
+        "a structural list fold needs a list value (a TList or opaque Data \
+         list); for maps use map_entry/4"
+
+(** The statically known key/value types of a [map_entry/4] argument. *)
+and map_coll_tys cx env (t : A.term) =
+  match term_ty cx env t with
+  | IR.TMap { key; value } -> (key, value)
+  | _ ->
+      lerr t.A.tloc
+        "map_entry/4 needs a statically known map value (a TMap); for lists \
+         use list_elem/3"
+
+and map_keys_ty cx env (t : A.term) =
+  match term_ty cx env t with
+  | IR.TMap { key; _ } -> IR.TList key
+  | _ -> lerr t.A.tloc "map_keys/2 needs a statically known map value (a TMap)"
+
+and map_entries_ty cx env (t : A.term) =
+  match term_ty cx env t with
+  | IR.TMap { key; value } -> IR.TList (IR.TTuple [ key; value ])
+  | _ -> lerr t.A.tloc "map_entries/2 needs a statically known map value (a TMap)"
+
+(** Option matching for [tx_datum_by_hash/3] and [tx_redeemer_lookup/3]:
+    [just(Pattern)] matches the [Some] payload (an opaque Data value),
+    [nothing] requires [None], and a bare variable binds or tests the whole
+    option value. *)
+and lower_optdata cx env mode (goal : A.goal) opt (pat : A.term) k =
+  let loc = goal.A.gloc in
+  let fail () = fail_expr mode loc in
+  let vv = fresh cx.st "mv" in
+  let some_arm body =
+    { IR.arm_tag = 0; binders = [ (vv, IR.TOpaqueData) ]; arm_body = body }
+  in
+  let none_arm body = { IR.arm_tag = 1; binders = []; arm_body = body } in
+  match pat.A.t with
+  | A.Cmp ("just", [ inner ]) ->
+      let some_body =
+        match_pat cx env ~fail (evar vv loc) IR.TOpaqueData inner k
+      in
+      (match mode with
+      | Req _ | Bool -> IR.EMatchVariant (opt, [ some_arm some_body; none_arm (fail ()) ], loc)
+      | Fold acc ->
+          IR.EMatchVariant (opt, [ some_arm some_body; none_arm (evar acc loc) ], loc))
+  | A.Atom "nothing" ->
+      let none_body = k env in
+      (match mode with
+      | Req _ | Bool -> IR.EMatchVariant (opt, [ some_arm (fail ()); none_arm none_body ], loc)
+      | Fold acc ->
+          IR.EMatchVariant (opt, [ some_arm (evar acc loc); none_arm none_body ], loc))
+  | A.Var v when is_anon v -> k env
+  | A.Var v -> (
+      match List.assoc_opt v env with
+      | Some (Val _) ->
+          test_then cx mode (binop IR.Eq opt (build cx env pat) loc) loc (fun () -> k env)
+      | _ ->
+          let ty = IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } in
+          IR.ELet (irname v, ty, opt, k ((v, Val (irname v, ty)) :: env), loc))
+  | _ -> lerr pat.A.tloc "an option position takes just(Pattern), nothing or a variable"
+
 and lower_builtin cx env mode (goal : A.goal) name args rest final k =
   let loc = goal.A.gloc in
   let fail () = fail_expr mode loc in
@@ -762,6 +871,9 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
   | "own_script_hash" ->
       ignore (handle_arg env (nth 1));
       bind 2 (IR.EOwnScriptHash loc) IR.THash28
+  | "own_out_ref" ->
+      ignore (handle_arg env (nth 1));
+      bind 2 (IR.EOwnTxOutRef loc) IR.TOpaqueData
   | "decode_data" ->
       let pat = nth 1 in
       let ty = term_ty cx env pat in
@@ -859,8 +971,104 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
                 { IR.arm_tag = 1; binders = []; arm_body = evar acc loc } ],
               loc ))
   | "tx_output" | "tx_signer" | "tx_withdrawal" | "tx_input" | "tx_ref_input"
-  | "tx_mint" ->
+  | "tx_mint" | "tx_cert" | "tx_proposal" | "tx_vote" | "list_elem" | "map_entry" ->
       lower_existential cx env mode goal rest final
+  | "tx_datum_by_hash" ->
+      lower_optdata cx env mode goal (IR.ETxDatumLookup (out_arg 1, loc)) (nth 2) k
+  | "out_datum_hash" ->
+      bind 1 (IR.ETxOutProj (IR.OutDatumHash, out_arg 0, loc)) IR.THash32
+  | "out_value_data" ->
+      bind 1 (IR.ETxOutProj (IR.OutValueData, out_arg 0, loc)) value_map_ty
+  | "tx_redeemer_lookup" ->
+      (* The purpose key is opaque Data. A user-declared Data constructor
+         term (e.g. a Spend purpose `spend_key(Ref)` built from an input's
+         out-ref) is encoded first, exactly as serialise_data/2 does, so a
+         purpose can be named without a list literal. *)
+      let key = out_arg 1 in
+      let key_ty = term_ty cx env (nth 1) in
+      let key_data =
+        if key_ty = IR.TOpaqueData then key
+        else IR.EUnop (IR.EncodeData key_ty, key, loc)
+      in
+      lower_optdata cx env mode goal (IR.ETxRedeemerLookup (key_data, loc)) (nth 2) k
+  | "tx_certs" -> bind 1 (IR.ETxCerts loc) (IR.TList IR.TOpaqueData)
+  | "tx_votes" -> bind 1 (IR.ETxVotes loc) gov_votes_ty
+  | "tx_proposals" -> bind 1 (IR.ETxProposals loc) (IR.TList IR.TOpaqueData)
+  | "tx_mint_data" -> bind 1 (IR.ETxMintData loc) value_map_ty
+  | "voting_voter" ->
+      bind 1 (IR.EScriptInfoArg (IR.SIVoter, loc)) IR.TOpaqueData
+  | "rewarding_cred" ->
+      bind 1 (IR.EScriptInfoArg (IR.SIRewardCred, loc)) IR.TOpaqueData
+  | "certifying_idx" -> bind 1 (IR.EScriptInfoArg (IR.SICertIndex, loc)) IR.TInt
+  | "proposing_idx" -> bind 1 (IR.EScriptInfoArg (IR.SIProposalIndex, loc)) IR.TInt
+  | "map_keys" -> bind 1 (IR.EMapKeys (out_arg 0, loc)) (map_keys_ty cx env (nth 0))
+  | "map_entries" ->
+      bind 1 (IR.EMapEntries (out_arg 0, loc)) (map_entries_ty cx env (nth 0))
+  | "integer_to_bytestring" ->
+      bind 3
+        (IR.ETernop (IR.IntegerToByteString, out_arg 0, out_arg 1, out_arg 2, loc))
+        IR.TBytes
+  | "bytestring_to_integer" ->
+      bind 2 (IR.EBinop (IR.ByteStringToInteger, out_arg 0, out_arg 1, loc)) IR.TInt
+  | "shift_bytes" ->
+      bind 2 (IR.EBinop (IR.ShiftBytes, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "rotate_bytes" ->
+      bind 2 (IR.EBinop (IR.RotateBytes, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "read_bit" -> bind 2 (IR.EBinop (IR.ReadBit, out_arg 0, out_arg 1, loc)) IR.TBool
+  | "write_bits" ->
+      bind 3 (IR.ETernop (IR.WriteBits, out_arg 0, out_arg 1, out_arg 2, loc)) IR.TBytes
+  | "count_set_bits" ->
+      bind 1 (IR.EUnop (IR.CountSetBits, out_arg 0, loc)) IR.TInt
+  | "find_first_set_bit" ->
+      bind 1 (IR.EUnop (IR.FindFirstSetBit, out_arg 0, loc)) IR.TInt
+  | "ripemd_160" -> bind 1 (IR.EUnop (IR.Ripemd160, out_arg 0, loc)) IR.TBytes
+  | "exp_mod_integer" ->
+      bind 3 (IR.ETernop (IR.ExpModInteger, out_arg 0, out_arg 1, out_arg 2, loc)) IR.TInt
+  | "constr_data" ->
+      bind 2 (IR.EBinop (IR.ConstrData, out_arg 0, out_arg 1, loc)) IR.TOpaqueData
+  | "list_data" -> bind 1 (IR.EUnop (IR.ListData, out_arg 0, loc)) IR.TOpaqueData
+  | "map_data" -> bind 1 (IR.EUnop (IR.MapData, out_arg 0, loc)) IR.TOpaqueData
+  | "i_data" -> bind 1 (IR.EUnop (IR.IData, out_arg 0, loc)) IR.TOpaqueData
+  | "b_data" -> bind 1 (IR.EUnop (IR.BData, out_arg 0, loc)) IR.TOpaqueData
+  | "un_constr_tag" -> bind 1 (IR.EUnop (IR.UnConstrTag, out_arg 0, loc)) IR.TInt
+  | "un_constr_fields" ->
+      bind 1 (IR.EUnop (IR.UnConstrFields, out_arg 0, loc)) (IR.TList IR.TOpaqueData)
+  | "un_i_data" -> bind 1 (IR.EUnop (IR.UnIData, out_arg 0, loc)) IR.TInt
+  | "un_b_data" -> bind 1 (IR.EUnop (IR.UnBData, out_arg 0, loc)) IR.TBytes
+  | "un_list_data" ->
+      bind 1 (IR.EUnop (IR.UnListData, out_arg 0, loc)) (IR.TList IR.TOpaqueData)
+  | "un_map_data" ->
+      bind 1
+        (IR.EUnop (IR.UnMapData, out_arg 0, loc))
+        (IR.TList (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ]))
+  | "bls_g1_add" -> bind 2 (IR.EBinop (IR.BlsG1Add, out_arg 0, out_arg 1, loc)) IR.TBlsG1
+  | "bls_g1_neg" -> bind 1 (IR.EUnop (IR.BlsG1Neg, out_arg 0, loc)) IR.TBlsG1
+  | "bls_g1_scalar_mul" ->
+      bind 2 (IR.EBinop (IR.BlsG1ScalarMul, out_arg 0, out_arg 1, loc)) IR.TBlsG1
+  | "bls_g1_equal" -> test (IR.EBinop (IR.BlsG1Equal, out_arg 0, out_arg 1, loc))
+  | "bls_g1_compress" ->
+      bind 1 (IR.EUnop (IR.BlsG1Compress, out_arg 0, loc)) IR.TBytes
+  | "bls_g1_uncompress" ->
+      bind 1 (IR.EUnop (IR.BlsG1Uncompress, out_arg 0, loc)) IR.TBlsG1
+  | "bls_g1_hash_to_group" ->
+      bind 2 (IR.EBinop (IR.BlsG1HashToGroup, out_arg 0, out_arg 1, loc)) IR.TBlsG1
+  | "bls_g2_add" -> bind 2 (IR.EBinop (IR.BlsG2Add, out_arg 0, out_arg 1, loc)) IR.TBlsG2
+  | "bls_g2_neg" -> bind 1 (IR.EUnop (IR.BlsG2Neg, out_arg 0, loc)) IR.TBlsG2
+  | "bls_g2_scalar_mul" ->
+      bind 2 (IR.EBinop (IR.BlsG2ScalarMul, out_arg 0, out_arg 1, loc)) IR.TBlsG2
+  | "bls_g2_equal" -> test (IR.EBinop (IR.BlsG2Equal, out_arg 0, out_arg 1, loc))
+  | "bls_g2_compress" ->
+      bind 1 (IR.EUnop (IR.BlsG2Compress, out_arg 0, loc)) IR.TBytes
+  | "bls_g2_uncompress" ->
+      bind 1 (IR.EUnop (IR.BlsG2Uncompress, out_arg 0, loc)) IR.TBlsG2
+  | "bls_g2_hash_to_group" ->
+      bind 2 (IR.EBinop (IR.BlsG2HashToGroup, out_arg 0, out_arg 1, loc)) IR.TBlsG2
+  | "bls_miller_loop" ->
+      bind 2 (IR.EBinop (IR.BlsMillerLoop, out_arg 0, out_arg 1, loc)) IR.TBlsMlResult
+  | "bls_mul_ml_result" ->
+      bind 2 (IR.EBinop (IR.BlsMulMlResult, out_arg 0, out_arg 1, loc)) IR.TBlsMlResult
+  | "bls_final_verify" ->
+      test (IR.EBinop (IR.BlsFinalVerify, out_arg 0, out_arg 1, loc))
   | _ -> (
       (* Script parameter. *)
       match List.assoc_opt name cx.st.an.C.script_params with

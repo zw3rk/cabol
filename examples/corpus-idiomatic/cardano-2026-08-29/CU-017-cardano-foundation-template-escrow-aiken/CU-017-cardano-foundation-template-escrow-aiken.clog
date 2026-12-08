@@ -6,123 +6,311 @@
 % source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
 % license: MIT
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: pilot-cu-017-cardalog
-% reviewer: queued
-
-:- module(cu017_cardano_foundation_template_escrow_aiken, [escrow/1]).
-:- use_module(cardano_plutus_v3).
-:- use_module(escrow_datum_v1).
-
-:- plutus(v3).
-:- export_validator(escrow/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
-
-% CU-017 escrow — two-party asset swap with recipient opt-in (Cardano
-% Foundation Aiken template, spend validator) as one CardaLog Horn program.
-% Source datum: Initiation[initiator, initiator_assets] and
-% ActiveEscrow[initiator, initiator_assets, recipient, recipient_assets],
-% carried here by the escrow_datum_v1 constructors initiation/2 and
-% active_escrow/4. The source party fields are Addresses that the validator
-% reduces with address_pub_key/1 (expect-Some fails unless each is a plain
-% pubkey address), so the datum module types them as payment key hashes.
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Tag-only EscrowRedeemer: RecipientDeposit[recipient, recipient_assets] =
-% Constr 0, CancelTrade = Constr 1, CompleteTrade = Constr 2 (source
-% declaration order, escrow.ak:29-33). The three legs are discriminated by
-% the FC05/FC06 tag idiom (CLG-08, CLG-09) over the tx_redeemer_constr
-% relation; pending-route on the locked surface (CLG-15).
-:- predicate(deposit_tag/1).
-:- argument(deposit_tag/1, 1, integer, in).
-:- determinism(deposit_tag/1, semidet).
-:- predicate(cancel_tag/1).
-:- argument(cancel_tag/1, 1, integer, in).
-:- determinism(cancel_tag/1, semidet).
-:- predicate(complete_tag/1).
-:- argument(complete_tag/1, 1, integer, in).
-:- determinism(complete_tag/1, semidet).
-:- predicate(selected_cancel/1).
-:- argument(selected_cancel/1, 1, integer, out).
-:- determinism(selected_cancel/1, semidet).
-:- predicate(selected_complete/1).
-:- argument(selected_complete/1, 1, integer, out).
-:- determinism(selected_complete/1, semidet).
+% Aiken two-party asset swap escrow (escrow.ak spend handler :36-164). The
+% spending datum is never read (:37); the validator finds the spent input by
+% its output reference (find_input, :43), takes its full Address (:44), and
+% re-reads the INLINE datum of the one input at that address (:51-54, :96-99,
+% :139-141). Datum EscrowDatum = Initiation Constr 0 [initiator, assets] |
+% ActiveEscrow Constr 1 [initiator, assets, recipient, assets] over Address
+% and MValue = Pairs<PolicyId, Pairs<AssetName, Int>> (:16-27); redeemer
+% EscrowRedeemer = RecipientDeposit Constr 0 [recipient, assets] | CancelTrade
+% Constr 1 | CompleteTrade Constr 2 (:29-33). Both are strict decode_data
+% casts, including the nested Address and bundle shapes. The source's
+% `else(_) { fail }` (:166-168) is the absence of a non-spending entry clause.
+%
+% Library semantics (cocktail vodka 0.1.23, aiken stdlib v3.1.0; the helpers
+% are imported at :1-8, not part of the pinned bytes): inputs_at/outputs_at
+% filter by full Address equality; get_all_value_to sums the values of the
+% outputs at one full Address; value_geq(a, b) compares every asset of b
+% quantity-wise against a; from_asset_list builds a dict (inner token lists
+% non-empty, strictly ascending, non-zero; a repeated policy keeps its
+% leftmost entry); address_pub_key is Some only for a key payment credential;
+% key_signed is signatory membership.
+%
+% RecipientDeposit (:50-87): exactly one input and one output at the own
+% address; inline Initiation input datum, inline ActiveEscrow output datum
+% with the same initiator, the redeemer's recipient, and both bundles equal as
+% dicts; output value covers input value plus the recipient bundle; no
+% signature. CancelTrade (:95-134): one input and no output at the own
+% address; Initiation needs the initiator key's signature (:101-104);
+% ActiveEscrow needs either party key's signature and both parties repaid
+% their bundles (:106-132). CompleteTrade (:138-162): one input, no output at
+% the own address, an ActiveEscrow datum, both party keys sign, and each
+% receives the other's bundle.
+%
+% Bundle order: from_asset_list needs strictly ascending token names (Aiken
+% bytearray.compare: lexicographic, a proper prefix is smaller). The surface
+% has no bytes comparison, so two names are zero-padded to the same length
+% (the sum of their lengths, whatever it is) and compared as big-endian
+% integers, with the length as tie break; no name-length bound applies.
+:- module(cu017_escrow, [escrow/1]).
+:- use_module(cardano_plutus_v3).
 
-deposit_tag(0).
-cancel_tag(1).
-complete_tag(2).
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data stake_cred/0 = [stake_hash(cred) -> constr(0), stake_pointer(integer, integer, integer) -> constr(1)].
+:- data maybe_stake/0 = [some_stake(stake_cred) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(cred, maybe_stake) -> constr(0)].
+:- data escrow_datum/0 = [
+    initiation(address, map(bytes, map(bytes, integer))) -> constr(0),
+    active_escrow(address, map(bytes, map(bytes, integer)),
+                  address, map(bytes, map(bytes, integer))) -> constr(1)].
+:- data escrow_action/0 = [
+    recipient_deposit(address, map(bytes, map(bytes, integer))) -> constr(0),
+    cancel_trade -> constr(1),
+    complete_trade -> constr(2)].
 
-selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
-selected_complete(Action) :- tx_redeemer_constr(Action), complete_tag(Action).
+% The same wire shapes with the addresses kept as raw Data, for full-Address
+% equality against ledger outputs.
+:- data raw_datum/0 = [
+    raw_initiation(data, data) -> constr(0),
+    raw_active(data, data, data, data) -> constr(1)].
+:- data raw_action/0 = [
+    raw_deposit(data, data) -> constr(0),
+    raw_cancel -> constr(1),
+    raw_complete -> constr(2)].
 
-% Leg mapping. RecipientDeposit (escrow.ak:45-87) keeps no clause: every
-% condition it carries - the isolation expects, the inline-datum decodes,
-% the Initiation -> ActiveEscrow datum continuation and the value_geq
-% deposit check (escrow.ak:51-85) - is inexpressible on the locked surface,
-% so it has its tag fact but no clause selects it and the leg always
-% rejects (no solution rejects, LD-D1, FC05 WITHDRAW precedent). The
-% Initiation -> ActiveEscrow transition is therefore unreachable on-chain
-% in this translation. The initiation clause is CancelTrade on Initiation:
-% the initiator signs (escrow.ak:101-104). The active_escrow clauses are
-% CancelTrade on ActiveEscrow - either party signs, one_of_keys_signed
-% rendered as two alternative clauses (escrow.ak:126-131) - and
-% CompleteTrade - both parties sign, all_key_signed (escrow.ak:156-161).
-% Net acceptance is neither weaker nor stronger than the source: the
-% RecipientDeposit leg rejects where the source conditionally accepts,
-% while fully-signed spends that omit the inexpressible value and
-% isolation conditions are accepted where the source rejects them (e.g. a
-% CompleteTrade that repays neither bundle, escrow.ak:148-153,161). All
-% value conditions (deposited bundles, repayments, crossed swap amounts)
-% and the own-input/own-output isolation checks have no locked-surface
-% relation and are recorded gaps. The source has no validity-interval
-% constraint; none is added.
-% The head exposes the complete outer V3 path used by this validator; the
-% clauses dispatch on the escrow datum variant and the redeemer tag.
-escrow(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(initiation(Initiator, _InitiatorAssets)))
-    )
-) :-
-    selected_cancel(Action),
-    tx_signer(TxInfo, Initiator).
+escrow(script_context(Tx, Redeemer, spending_script(Ref, _))) :-
+    decode_data(Redeemer, RawAct),
+    decode_data(RawAct, Act),
+    valid_action(Act),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, Own),
+    leg(Tx, RawAct, Act, Own).
 
-escrow(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(active_escrow(Initiator, _InitiatorAssets,
-                                           _Recipient, _RecipientAssets)))
-    )
-) :-
-    selected_cancel(Action),
-    tx_signer(TxInfo, Initiator).
+% ---- RecipientDeposit (escrow.ak:50-87) ----------------------------------
+leg(Tx, RawAct, recipient_deposit(_, RcpAssets), Own) :-
+    decode_data(RawAct, raw_deposit(Rcp, _)),
+    at_own(Tx, Own, 1, 1),
+    tx_input(Tx, _, In), in_output(In, InOut), out_address(InOut, InA), InA = Own,
+    tx_output(Tx, _, Out), out_address(Out, OutA), OutA = Own,
+    out_inline_datum(InOut, RawIn),
+    out_inline_datum(Out, RawOut),
+    decode_data(RawIn, DatumIn),
+    valid_addresses(DatumIn),
+    DatumIn = initiation(_, IniAssets),
+    decode_data(RawIn, raw_initiation(Ini, _)),
+    decode_data(RawOut, DatumOut),
+    valid_addresses(DatumOut),
+    DatumOut = active_escrow(_, OutIniAssets, _, OutRcpAssets),
+    decode_data(RawOut, raw_active(OutIni, _, OutRcp, _)),
+    OutIni = Ini,
+    OutRcp = Rcp,
+    bundle_ok(OutIniAssets), bundle_ok(IniAssets),
+    bundle_ok(OutRcpAssets), bundle_ok(RcpAssets),
+    same_bundle(OutIniAssets, IniAssets),
+    same_bundle(OutRcpAssets, RcpAssets),
+    out_value_data(InOut, InV),
+    out_value_data(Out, OutV),
+    covers(OutV, InV, RcpAssets).
 
-escrow(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(active_escrow(_Initiator, _InitiatorAssets,
-                                           Recipient, _RecipientAssets)))
-    )
-) :-
-    selected_cancel(Action),
-    tx_signer(TxInfo, Recipient).
+% ---- CancelTrade (escrow.ak:95-134) and CompleteTrade (:138-162) ----------
+% Both need one input and no output at the own address and the inline datum
+% of that input; they differ in the datum variant, the signatures and which
+% bundle each party must receive.
+leg(Tx, _, Act, Own) :-
+    is_settle(Act),
+    at_own(Tx, Own, 1, 0),
+    tx_input(Tx, _, In), in_output(In, InOut), out_address(InOut, InA), InA = Own,
+    out_inline_datum(InOut, RawIn),
+    decode_data(RawIn, Datum),
+    valid_addresses(Datum),
+    settle(Tx, Act, Datum, RawIn).
 
-escrow(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(active_escrow(Initiator, _InitiatorAssets,
-                                           Recipient, _RecipientAssets)))
-    )
-) :-
-    selected_complete(Action),
-    tx_signer(TxInfo, Initiator),
-    tx_signer(TxInfo, Recipient).
+is_settle(cancel_trade).
+is_settle(complete_trade).
+
+% CancelTrade on an Initiation datum: the initiator key alone signs (:101-104).
+settle(Tx, cancel_trade, initiation(address(key_cred(Key), _), Assets), _) :-
+    valid_bundle(Assets),
+    tx_signed_by(Tx, Key).
+% ActiveEscrow: cancel needs either party's signature and both parties repaid
+% their own bundle (:106-132); complete needs both signatures and each party
+% receives the other's bundle (:142-161).
+settle(Tx, Act, active_escrow(address(key_cred(IKey), _), IniAssets,
+                               address(key_cred(RKey), _), RcpAssets), RawIn) :-
+    decode_data(RawIn, raw_active(Ini, _, Rcp, _)),
+    bundle_ok(IniAssets), bundle_ok(RcpAssets),
+    for_ini(Act, IniAssets, RcpAssets, ForIni),
+    for_rcp(Act, IniAssets, RcpAssets, ForRcp),
+    paid_geq(Tx, Ini, ForIni),
+    paid_geq(Tx, Rcp, ForRcp),
+    signed(Act, Tx, IKey, RKey).
+
+% Cancel repays each party its own bundle; complete crosses them. (The
+% recipient_deposit clauses are unreachable: only settle legs call these.)
+for_ini(cancel_trade, I, _, I).
+for_ini(complete_trade, _, R, R).
+for_ini(recipient_deposit(_, _), I, _, I).
+
+for_rcp(cancel_trade, _, R, R).
+for_rcp(complete_trade, I, _, I).
+for_rcp(recipient_deposit(_, _), _, R, R).
+
+signed(cancel_trade, Tx, IKey, RKey) :-
+    ( tx_signed_by(Tx, IKey) ; tx_signed_by(Tx, RKey) ).
+signed(complete_trade, Tx, IKey, RKey) :-
+    tx_signed_by(Tx, IKey),
+    tx_signed_by(Tx, RKey).
+
+% ---- full structural validation (Aiken `expect` casts) ----------------------
+% decode_data checks only the constructor shape; nested fields are checked
+% when projected. The source's `expect ...: EscrowDatum` / the typed redeemer
+% cast validate the whole value, so every field is projected: addresses here,
+% bundles by bundle_ok (which also forces every key and quantity) where
+% from_asset_list is applied, and by valid_bundle where the bundle is unread.
+valid_action(recipient_deposit(A, _)) :-
+    valid_address(A).
+valid_action(cancel_trade).
+valid_action(complete_trade).
+
+valid_addresses(initiation(A, _)) :-
+    valid_address(A).
+valid_addresses(active_escrow(A, _, B, _)) :-
+    valid_address(A), valid_address(B).
+
+valid_address(address(C, S)) :-
+    valid_cred(C), valid_stake(S).
+
+valid_cred(key_cred(H)) :- byte_length(H, _).
+valid_cred(script_cred(H)) :- byte_length(H, _).
+
+valid_stake(no_stake).
+valid_stake(some_stake(stake_hash(C))) :- valid_cred(C).
+valid_stake(some_stake(stake_pointer(A, B, C))) :-
+    X is A + B + C, X =:= X.
+
+% Pairs<PolicyId, Pairs<AssetName, Int>>: every key is bytes, every quantity
+% an integer.
+valid_bundle(M) :-
+    count_all(I, (map_entry(M, I, P, Inner), valid_policy(P, Inner)), N),
+    count_all(J, (map_entry(M, J, _, _)), N).
+
+valid_policy(P, Inner) :-
+    byte_length(P, _),
+    count_all(K, (map_entry(Inner, K, T, Q), valid_token(T, Q)), N),
+    count_all(L, (map_entry(Inner, L, _, _)), N).
+
+valid_token(T, Q) :-
+    byte_length(T, _),
+    X is Q + 0, X =:= Q.
+
+% ---- address filters (inputs_at / outputs_at, full Address equality) ----
+at_own(Tx, Own, NIn, NOut) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_address(O, A), A = Own), NIn),
+    count_all(J, (tx_output(Tx, J, P), out_address(P, B), B = Own), NOut).
+
+% ---- value algebra ----------------------------------------------------------
+% from_asset_list preconditions on one bundle: every policy entry has a
+% non-empty, non-zero, strictly ascending token list.
+bundle_ok(B) :-
+    \+ bad_entry(B),
+    \+ non_bytes_policy(B).
+
+% Forces the decoding of every policy key (always false for a bytes key).
+non_bytes_policy(B) :-
+    map_entry(B, _, P, _), byte_length(P, L), L < 0.
+
+bad_entry(B) :-
+    map_entry(B, _, _, Inner),
+    \+ inner_ok(Inner).
+
+inner_ok(Inner) :-
+    map_entry(Inner, _, _, _),
+    \+ zero_qty(Inner),
+    \+ disordered(Inner).
+
+zero_qty(Inner) :-
+    map_entry(Inner, _, _, Q), Q =:= 0.
+
+disordered(Inner) :-
+    map_entry(Inner, I, K1, _),
+    map_entry(Inner, J, K2, _),
+    J > I,
+    \+ key_lt(K1, K2).
+
+key_lt(A, B) :-
+    byte_length(A, LA), byte_length(B, LB),
+    W is LA + LB,
+    pad_key(A, W, PA), pad_key(B, W, PB),
+    ( PA < PB
+    ; PA =:= PB, LA < LB ).
+
+% K followed by zero bytes, cut to W bytes, as a big-endian integer.
+pad_key(K, W, P) :-
+    integer_to_bytestring(true, W, 0, Zeros),
+    append_bytes(K, Zeros, Wide),
+    slice_bytes(Wide, 0, W, Cut),
+    bytestring_to_integer(true, Cut, P).
+
+% Quantity of (P, T) in the dict built from a bundle: the leftmost entry of a
+% repeated policy wins; absent assets hold zero.
+bundle_qty(B, P, T, Q) :-
+    sum_all(X, (map_entry(B, I, P, Inner), \+ earlier(B, I, P), token_qty(Inner, T, X)), Q).
+
+earlier(B, I, P) :-
+    map_entry(B, J, P2, _), P2 = P, J < I.
+
+token_qty(Inner, T, Q) :-
+    sum_all(X, (map_entry(Inner, _, T, X)), Q).
+
+% Quantity of (P, T) in a ledger Value.
+held(V, P, T, Q) :-
+    sum_all(X, (map_entry(V, _, P, Inner), token_qty(Inner, T, X)), Q).
+
+% Dict equality of two valid bundles: every effective triple of one side has the
+% same quantity on the other side.
+same_bundle(A, B) :-
+    \+ differs(A, B),
+    \+ differs(B, A).
+
+differs(A, B) :-
+    map_entry(A, I, P, Inner),
+    \+ earlier(A, I, P),
+    map_entry(Inner, _, T, QA),
+    bundle_qty(B, P, T, QB),
+    QA =\= QB.
+
+% value_geq(OutV, merge(InV, from_asset_list(Rcp))): every asset of either side.
+covers(OutV, InV, Rcp) :-
+    \+ uncovered(OutV, InV, Rcp).
+
+uncovered(OutV, InV, Rcp) :-
+    map_entry(InV, _, P, Inner), map_entry(Inner, _, T, _),
+    held(OutV, P, T, O),
+    held(InV, P, T, Qi),
+    bundle_qty(Rcp, P, T, Qr),
+    S is Qi + Qr,
+    O < S.
+uncovered(OutV, InV, Rcp) :-
+    map_entry(Rcp, I, P, Inner),
+    \+ earlier(Rcp, I, P),
+    map_entry(Inner, _, T, Qr),
+    held(OutV, P, T, O),
+    held(InV, P, T, Qi),
+    S is Qi + Qr,
+    O < S.
+
+% value_geq(get_all_value_to(outputs, Who), from_asset_list(B)).
+paid_geq(Tx, Who, B) :-
+    \+ unpaid(Tx, Who, B).
+
+unpaid(Tx, Who, B) :-
+    map_entry(B, I, P, Inner),
+    \+ earlier(B, I, P),
+    map_entry(Inner, _, T, Want),
+    paid(Tx, Who, P, T, Got),
+    Got < Want.
+
+paid(Tx, Who, P, T, Q) :-
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A), A = Who, out_qty(O, P, T, X)), Q).
+
+out_qty(O, P, T, Q) :-
+    out_value_data(O, V),
+    held(V, P, T, Q).

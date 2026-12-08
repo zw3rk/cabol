@@ -77,19 +77,15 @@ Lane uncertainties for the reviewer: Syntax route NOT run (ask forbids parsers/b
 
 ## cardalog
 
-- All four transition legs are CLG-17(b) fail-closed: eight declared-without-clauses carriers; net acceptance strictly stronger than the source — accepts nothing the source accepts, rejects everything.
-- Mint-field read (mustMintValue, :191) has no locked relation (CU-108/CU-084/CU-137/CU-142 recorded reading).
-- Exact voting-token payments (ownsVotingToken :181, used :189/:194/:200) have no attested output relation (CU-123/CU-135 declined-partial precedent).
-- AddVote upper-bound fence lessThan(deadline-1) (:199) is not approximated with the lower-bound view (CU-145 Pay / CU-138 Redeem / CU-135 Bid / CU-123 NewBid record).
-- Datum votes map (AssocMap TokenName Bool, :91) unenumerable (CLG-15; count/2 pre-lock only, CLG-11) — the aye guard rides aye_threshold_met/1.
-- Continuation writes (voting opened :195, vote insert :198/:202, law flip/close :206) have no locked relation.
-- Params: baseTokenName off-chain-only; initialHolders/requiredVolumes consumed only inside gapped guards — no datum relocation (trust model), no deployment relations (no-call-site posture), no fabricated literals.
-- Minting half (forwarding MPS over the same validator, recorded :223) has no attested purpose head — recorded disposition; the spending entry is not a swap (pinned MonetaryPolicies.hs:41-46).
-- Off-chain Schema/contract loop/proposalContract/covIdx/mkTokenName untranslated (CU-148 convention).
-- Parse/build not run per the work order; artifact is accepted-pending-route (A6) pending controller verification.
-
-Lane uncertainties for the reviewer: 1) nothing in code position is a corpus first — grounded as the CU-088/CU-027-recorded option vocabulary (CU-027's accepted header: 'spellable ... as the option nothing in the head') but no accepted .clog spells it; flagged in the artifact header for the reviewer. 2) governance_state_v1 is lane-declared (A6); no resolvable schema product at base. 3) Source is a V2 typed validator rendered on the locked plutus(v3) head path, per same-repo precedent CU-135/137/142/145. 4) My forwarding-MPS record cites the pinned V2 body (MonetaryPolicies.hs:41-46 — script-input presence check; the transition is NOT re-run), which is more precise than CU-142's doc-phrase reading of Typed.hs:128; both pinned records are cited. 5) FinishVoting carries no deadline fence on-chain in the source (mempty, :206); the artifact adds none. Parse/build NOT run (ask forbids); controller verifies.
-
+- Wave 3d-3 re-expression: authentic Prolog Horn clauses over the Phase 3d-1 surface; the retired v0.1.0 fail-closed carriers are gone. FAITHFUL on the 69-row original-shaped battery at -O3 and -O1 (22 accept/accept, 47 reject/reject, 0 disclosed).
+- All four transitions are rendered (:187-191 MintTokens, :193-195 ProposeChange, :197-202 AddVote, :204-206 FinishVoting); Check and every unmatched (state, input) pair reject (:208). The datum GovState and the redeemer GovInput are strict decodes (:96-111): every nested field and every votes-map entry is read, a malformed Bool rejects.
+- Params (:125-132): initialHolders is `:- param(initial_holders, data)` (a list of Addresses, read with un_list_data/list_elem) and requiredVotes is `:- param(required_votes, integer)`, both bound from the sidecar. baseTokenName is read only by the off-chain endpoint (mkTokenName, :171-172) and has no clause.
+- The state-machine framework and constraint checker the source runs under (OnChain.hs, Ledger/Tx/Constraints/OnChain/V2.hs, ValidityInterval.hs, TxConstraints.hs, Contexts.hs) are not in the pinned file; they were fetched read-only at the same commit and read for the oracle. mustPayToAddress is `leq` against the sum over every output at the whole Address; mustMintValue is one `valueOf mint == quantity` per (policy, token); mustValidateInTimeRange (lessThan (deadline-1)) needs the validity upper bound below deadline-1 (equal and open also passes); the S5 continuation needs the spent value covered at the spent address and the next state inline on some output.
+- AssocMap.insert (:198) replaces the first entry of the key in place or appends; the rendering checks the new map entry by entry (map_entry/4) against the spent map, so a prepended, moved, unchanged or extra entry rejects. The aye count (:205) counts every True entry, duplicates included.
+- New-state datums are matched on raw Data through a CBOR-prefix probe (serialise_data) before any field projection, so an unrelated output with an integer or other inline datum never aborts the validator.
+- Corners not witnessed by the battery: a spent datum with extra constructor fields (the source decodes it and re-encodes canonically; MintTokens here compares the output with the spent raw datum), and the Plutus Interval ordering for an empty NegInf transaction upper bound, which is accepted as `contains` does.
+- The minting half (forwarding policy over the same validator, :223) is a separate script outside this spending entry; the minting-purpose battery row rejects.
+- Off-chain Schema, contract loop, proposalContract, covIdx and mkTokenName are untranslated (CU-148 convention).
 
 ## r34 battery appendix (lane 90 r31, recorded gap)
 

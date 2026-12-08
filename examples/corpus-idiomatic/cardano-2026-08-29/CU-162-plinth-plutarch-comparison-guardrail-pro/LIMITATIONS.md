@@ -64,17 +64,12 @@ Lane uncertainties for the reviewer: 1) Route check NOT run (ask forbids parsers
 
 ## cardalog
 
-- Proposing purpose head: no locked constructor (would-be proposing_script/2 unattested in every canonical .clog); purpose preserved via header record, never swapped to spending_script (would invert the gate).
-- Proposal-procedure governance-action decode — constructor index and fields (ConstitutionSorted.hs:250-252): no attested relation on the locked surface.
-- ChangedParameters wire map (256-261): no tx-map or data-carried-map relation (CU-084/CU-143 records).
-- Sorted merge-join over config and changed params (197-232): pfix two-list recursion excluded (CLG-15); no join construct; count/sum pre-lock single-list only (CLG-11).
-- Integer/rational/list predicate walks (42-146, 156-187): no Data decode relation, no elementwise list recursion; cross-multiplication `*` unattested (arithmetic sweep: only infix `+`).
-- Vacuous/outright-accept arms (65, 87, 121, 145, 184, 187, 228, 263) unreachable without the purpose and decode vocabulary — no expressible conjunct.
-- Guardrail config parameter: recorded, not relocated or instantiated (CLG-19.3); no literal fabricated.
-- Net acceptance relation: strictly STRONGER than the source — every context rejects (reject-all, CLG-17 b); artifact must not be deployed in the source's place.
-- Whole artifact accepted-pending-route per A6; this lane ran no check-route verification (forbidden by work order) — only hash verification and read-only text sweeps were run.
-
-Lane uncertainties for the reviewer: Accepted-pending-route (A6): the locked fixture itself fails today's check route (HARNESS.md baseline 2026-09-22) and per the work order this lane ran no builds, parsers, or compilers — the controller verifies. The Conway governance-action index facts (ParameterChange = 0 with ChangedParameters as field 1; TreasuryWithdrawals = 2) are grounded in the pinned snapshot's Scalus on-chain enum (scalus-core .../plutus/v3/Contexts.scala:516-526), cited off-surface rather than from plutus-ledger-api; they only record what the source dispatches on and do not affect the clauseless body. Reviewer field left `queued` per CLG-19.1.
+- Wave 3d-3 open-world re-expression (FAITHFUL, 70 rows: 27 accept, 43 reject, 0 disclosed; default and -O1). The v0.1.0 recorded gap is retired.
+- Proposing head only (`proposing_script/2`); every other purpose has no clause and rejects like perror (ConstitutionSorted.hs:248,266). The action is read from the ScriptInfo proposal (`proposing_proc/2`), not from the tx proposals list; its constructor tag selects the leg (:250-265): index 2 accepts outright (:263), index 0 runs the merge-join, any other index rejects.
+- The configuration is the applied PData parameter (:272-275), a `:- param(config, list(config_entry))` bound from the params sidecar. The merge-join (:197-232) is exact for a strictly ascending config (the sorted-join precondition): strictly ascending changed ids, and every changed (id, value) passes the entry with that id. A config that is not strictly ascending is outside the rendering.
+- ParamInteger, ParamRational (cross-multiplication, :110-112) and ParamList (equal length, elementwise, :167-186) follow the source exactly; wrong data shapes trap and reject like pasInt/pasList/phead.
+- Static bound: ParamList recursion is unrolled to four levels (an entry value plus three nested list levels); a deeper nesting has no clause and rejects, where the source recurses without bound. The battery config reaches the bound.
+- The ParameterChange action is decoded at its fixed Conway arity 3 (the source reads only field 1 and so needs at least two fields); a ledger-impossible 2-field action is not fed.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

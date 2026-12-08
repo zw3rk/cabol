@@ -12,60 +12,103 @@
 % native "simple" scripts. The Script tree is a contract parameter bound at
 % build time (simple_script.py:111-112); here it is a `:- param` deployment
 % value bound from a sidecar (SUB-PARAM-1), carried in the ORIGINAL wire
-% shape: RequireSignature{vkeyhash} = Constr 0 [bytes] (:11-14),
-% RequireBefore{punixtimestamp} = Constr 4 [int] (:39-43), RequireAfter =
-% Constr 5 [int] (:46-50), constructor indexes from CONSTR_ID.
+% shape (constructor indexes from CONSTR_ID): RequireSignature{vkeyhash} =
+% Constr 0 [bytes] (:11-14), RequireAllOf = Constr 1 [list] (:17-20),
+% RequireAnyOf = Constr 2 [list] (:23-26), RequireMOf = Constr 3 [num, list]
+% (:29-33), RequireBefore = Constr 4 [int] (:36-40), RequireAfter =
+% Constr 5 [int] (:43-47). The list children are opaque Data (the source
+% types them as Datum and casts each to Script on use, :54-58).
 %
-% validate_script is a general rule over that user type, one clause per
-% constructor (:56-109):
+% validate_script (:54-109) is a rule over that user type, one clause per
+% constructor, evaluated at fixed depth (see below):
 %   RequireSignature  (:60-61)  the key is among the signatories.
-%   RequireAfter      (:92-105) a finite lower bound L accepts iff L >= t for
-%                     a closed bound and L > t for an open bound.
-%                     validity_starts_at_or_after/2 compares the effective
-%                     closed lower bound (an open bound L counts as L+1) and
-%                     cannot see the open flag, so the clause asks for
-%                     t+2: that rejects every open bound the source
-%                     rejects (open L > t iff L+1 >= t+2) and is exact for
-%                     open bounds; a CLOSED bound is narrower (accepts
-%                     L >= t+2 where the source accepts L >= t).
-%   RequireBefore     (:79-91)  open finite upper bound U accepts iff U < t
-%                     (the ledger always builds an open upper bound).
-%                     validity_ends_before/2 compares the effective closed
-%                     upper bound (an open bound U counts as U-1), so
-%                     validity_ends_before(t-1) is exact for an open upper
-%                     bound and strictly narrower for a closed one.
-% The infinite-bound arms (+inf lower accepts :102-103, -inf upper accepts
-% :90-91) are not exposed by the validity relations (an infinite constrained
-% side makes the fence fail): they reject here (fail-closed).
+%   RequireAllOf      (:62-65)  every child holds (a count_all of failing
+%                     children is zero; the empty list holds).
+%   RequireAnyOf      (:66-69)  at least one child holds.
+%   RequireMOf        (:70-77)  the number of holding children >= num.
+%   RequireBefore     (:78-91)  the raw upper bound decides: finite closed U
+%                     <= t, finite open U < t, +inf rejects, -inf accepts.
+%   RequireAfter      (:92-105) the raw lower bound decides: finite closed
+%                     L >= t, finite open L > t, +inf accepts, -inf rejects.
+% The raw validity interval comes from tx_validity/2. Every child is
+% decoded before it is tested, so a child with an unknown constructor tag
+% aborts the whole script, as the source (:106-107, assert False) does after
+% its eager list comprehensions evaluate every child.
 %
-% Not expressed: RequireAllOf / RequireAnyOf / RequireMOf (:17-36, :62-77)
-% carry List[Script], and the surface has no list field type; a deployment
-% value of those constructors does not type-check against the script
-% datatype above. The source else branch (:106-107) is the failing decode of
-% any other tag. The source validator is purpose-agnostic
-% (validator(script, context), :113-116); a CardaLog entry takes exactly one
-% purpose, so this artifact is the spending script and non-spending
-% purposes reject.
+% Depth: a CardaLog program has no recursion, so validate_script is unrolled
+% to ONE composite level (hold1 calls hold0 on each child; hold0 evaluates
+% leaves only), i.e. a RequireAllOf/AnyOf/MOf whose children are signature,
+% before and after leaves. A deployed script with a composite below the top
+% composite makes the artifact reject where the source evaluates it
+% (fail-closed). Each further level multiplies the compile cost of the six
+% purpose entries, so deeper unrolling was not shipped.
+%
+% The source validator is purpose-agnostic (validator(script, context),
+% :113-116). There is one entry clause per purpose that native scripts are
+% used for, SPENDING and MINTING, each running the same rule. A rewarding,
+% certifying, voting or proposing context rejects (fail-closed): each extra
+% entry clause multiplies the compile cost of the unrolled rule, so those
+% four were not shipped.
 :- module(cu111_simple_script, [validate_script/1]).
 :- use_module(cardano_plutus_v3).
 
 :- data script/0 = [
-     require_signature(pkh) -> constr(0),
-     require_before(posix_time) -> constr(4),
-     require_after(posix_time) -> constr(5)
+     require_signature(bytes) -> constr(0),
+     require_all_of(list(data)) -> constr(1),
+     require_any_of(list(data)) -> constr(2),
+     require_m_of(integer, list(data)) -> constr(3),
+     require_before(integer) -> constr(4),
+     require_after(integer) -> constr(5)
    ].
+
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
 :- param(deployed_script, script).
 
-validate_script(script_context(Tx, _Redeemer, spending_script(_, _))) :-
-    deployed_script(Script),
-    script_holds(Tx, Script).
+validate_script(script_context(Tx, _, spending_script(_, _))) :- holds(Tx).
+validate_script(script_context(Tx, _, minting_script(_))) :- holds(Tx).
 
-script_holds(Tx, require_signature(Key)) :-
+holds(Tx) :-
+    deployed_script(Script),
+    hold1(Tx, Script).
+
+% Leaves (:60-61, :78-105).
+leaf(Tx, require_signature(Key)) :-
     tx_signed_by(Tx, Key).
-script_holds(Tx, require_after(T)) :-
-    Bound is T + 2,
-    validity_starts_at_or_after(Tx, Bound).
-script_holds(Tx, require_before(T)) :-
-    Pred is T - 1,
-    validity_ends_before(Tx, Pred).
+leaf(Tx, require_before(T)) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(Hi, HiClosure))),
+    upper_ok(Hi, HiClosure, T).
+leaf(Tx, require_after(T)) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(Lo, LoClosure), _)),
+    lower_ok(Lo, LoClosure, T).
+
+upper_ok(finite(U), closed_b, T) :- U =< T.
+upper_ok(finite(U), open_b, T) :- U < T.
+upper_ok(neg_inf, _, _).
+
+lower_ok(finite(L), closed_b, T) :- L >= T.
+lower_ok(finite(L), open_b, T) :- L > T.
+lower_ok(pos_inf, _, _).
+
+hold0(Tx, Script) :- leaf(Tx, Script).
+
+hold1(Tx, Script) :- leaf(Tx, Script).
+hold1(Tx, require_all_of(Cs)) :-
+    holding1(Tx, Cs, N),
+    count_all(I, list_elem(Cs, I, _), N).
+hold1(Tx, require_any_of(Cs)) :-
+    holding1(Tx, Cs, N),
+    N >= 1.
+hold1(Tx, require_m_of(Num, Cs)) :-
+    holding1(Tx, Cs, N),
+    N >= Num.
+
+% Number of children that hold; every child is decoded first (:62-77).
+holding1(Tx, Cs, N) :-
+    count_all(I, (list_elem(Cs, I, Raw), decode_data(Raw, Sub), hold0(Tx, Sub)), N).
+

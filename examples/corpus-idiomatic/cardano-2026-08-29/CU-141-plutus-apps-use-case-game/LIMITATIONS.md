@@ -67,17 +67,10 @@ Lane uncertainties for the reviewer: Reviewer is queued; the reject-all posture 
 
 ## cardalog
 
-- Core policy gap: sha2_256(guess) == digest has no locked relation (sha256_eq/2 is pre-lock FC06 only, CLG-15) — recorded, not silenced.
-- Redeemer payload (ClearString bytes) unbindable (CLG-15); a bare bytestring has no constructor tag, so no tag dispatch and no tag fact exists.
-- Datum (HashedString) is a bare newtype bytestring with no compound schema form; datum slot rides as named ignore _Datum, no datum module imported (CU-148 convention).
-- Whole-policy fail-closed posture (CLG-17b, CU-137 same-repo direction): the entry rejects every context — net acceptance strictly stronger than the source, which conditionally accepts correct guesses.
-- GameParam (payeePkh, startTime) untranslated: the source validator ignores it (address parameterization only, :115-121); no deployment fact or literal fabricated; no datum fields added (would alter the bare-bytestring datum ABI).
-- guess_verified/1 is a fail-closed carrier (CU-135/CU-123 pattern) — a named marker of the gapped check, not an implementation; declared as documented with an explicitly empty clause since r7 (lane 91, B4/CLOG-E3013: clauseless-called now refuses).
-- Off-chain endpoints/clients (lock/guess, hashString/clearString, findSecretWordValue/secretWordValue, contract loop, covIdx, address/instance helpers) not translated — PAB client logic with no on-chain locked-surface counterpart (CU-148 convention).
-- The secret's sha2_256 runs off-chain at lock time (:135-136); the datum carries the precomputed digest — only the on-chain check is owed by the validator.
-- accepted-pending-route (A6): locked forms; this lane ran no parser/build per the work order (controller verifies); today's check route rejects the locked surface (HARNESS.md baseline 2026-09-22).
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): the retired v0.1.0 reject-all carrier is gone; isGoodGuess (Alonzo.hs:124-125) is spelled as sha2_256(redeemer bytes) == datum bytes. GameParam (:72-80) has no on-chain consumer and is not relocated; the PAB endpoints (:127-203) are off-chain.
+- FAITHFUL on the 12-row original-shaped battery at -O3 and -O1 (3 accept/accept, 9 reject/reject, 0 disclosed).
 
-Lane uncertainties for the reviewer: Newtype-over-BuiltinByteString Data encoding is read as a bare bytestring from PlutusTx newtype-derived ToData; if the corpus pins a wrapped encoding, the datum/redeemer shape notes change — the fail-closed posture and net relation do not. Source is a Plutus V2 (ScriptContextV2) typed validator while the locked cardalog surface is plutus(v3); the V3 schema path is the campaign-fixed rendering used by the same-repo precedents (CU-135/CU-137/CU-148). V2 datum-wrapping helpers (datumInDatumFromQuery, decoratedTxOutDatum) are off-chain only. Whether a future locked hash relation would take bytes or string operands is undecided; the carrier declares no operand typing for the check itself.
+## karda r31 battery (CU-141)
 
 - Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The isGoodGuess digest equality over the redeemer-carried guess (Game/Alonzo.hs:123-125). Value-proven by r31
   battery CU-141-plutus-apps-use-case-game.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-good-guess

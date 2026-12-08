@@ -11,46 +11,326 @@
 % lane: w3a-cardalog (v0.2.0 open-world re-expression)
 %
 % OpShin micropayment channel (micropayments.py, spend validator). Datum
-% PaymentChannel = Constr 0 [balance_alice, pkh_alice, balance_bob, pkh_bob,
-% nonce] (:14-21); redeemer ChannelAction = Micropayments{payments: List}
-% Constr 0 [list] (:50-53) | TearDown Constr 1 [] (:58-61). decode_data is a
-% strict cast (check_integrity, :71, :76); a non-spending purpose does not
-% match the entry head (:73).
+% PaymentChannel = Constr 0 [balance_alice, pubkeyhash_alice, balance_bob,
+% pubkeyhash_bob, nonce] (:14-21; the "hashes" are plain bytes, and the
+% Micropayments leg uses them as ed25519 verification keys); redeemer
+% ChannelAction = Micropayments{payments: List} Constr 0 [list] (:50-53) |
+% TearDown Constr 1 [] (:58-61); a payment is MicropaymentAlice Constr 0
+% [amount, nonce, sig] | MicropaymentBob Constr 1 [amount, nonce, sig]
+% (:24-47). decode_data is a strict cast (check_integrity, :71, :76); a
+% non-spending purpose does not match the entry head (:73).
 %
-% TearDown (:85-107): alice or bob signed, and the lovelace paid to alice's
-% key by all outputs covers balance_alice and likewise for bob. Expressed with
-% sum_all over every output (tx_output/3 is index-tagged, so identical outputs
-% both count). The source classifies an output by payment_credential
-% .credential_hash with an if/elif, so when both parties share one key hash all
-% pay-outs count for alice and bob receives 0; here that corner is rejected
-% (\+ Alice = Bob), which is narrower than the source only when
-% balance_bob <= 0.
+% TearDown (:85-107): alice or bob signed, and the lovelace paid by all
+% outputs to alice's credential hash covers balance_alice, likewise bob.
+% The source classifies an output by payment_credential.credential_hash
+% (a key OR a script credential) with an if/elif, so an output at bob's
+% hash that is also alice's hash counts for alice only; sum_all over every
+% index-tagged output keeps identical outputs distinct, bob's sum is empty
+% when both parties share one hash.
 %
-% Micropayments (:108-173): a per-payment fold (nonce replay, ed25519 over
-% str(amount)+str(nonce), balances, continuation datum equality). NOT
-% EXPRESSED: the payment list field has no datum type, and neither ed25519
-% verification nor decimal string concatenation exists in the vocabulary. The
-% Micropayments constructor is declared (its payload is opaque `data`) so the
-% wire shape decodes, but no clause selects it: it always rejects (fail-closed,
-% narrower than the source).
+% Micropayments (:108-173):
+% - nonces: the first payment's nonce exceeds the datum nonce and each
+%   later nonce exceeds its predecessor's; amounts are positive;
+% - signature: ed25519 by the paying party's key over the ASCII bytes
+%   str(amount) ++ str(nonce) (:127-139); dec_signed/2 renders an integer
+%   of magnitude below 10^40 as its decimal ASCII bytes, a leading minus for
+%   a negative one (dec/2: a digit-gated sum of byte terms handed to
+%   integer_to_bytestring) -- see the bound below;
+% - balances: alice pays => alice -= amount, bob += amount; bob pays the
+%   reverse (:133-145), folded with sum_all over the payment list;
+% - final nonce: the last payment's nonce (the datum nonce for an empty
+%   list);
+% - continuation (:147-173): the FIRST output at the spent input's address
+%   (index-ordered, not required unique), every token of the spent input
+%   still present in at least its amount, an inline datum equal to
+%   PaymentChannel(balance_alice', alice, balance_bob', bob, nonce').
+% Bound (fail-closed): an amount or nonce of magnitude 10^40 or larger is
+% rejected (dec/2 has no loop, so it renders at most forty digits; the
+% source's integers are unbounded). A negative nonce renders as "-3" and is
+% accepted when validly signed, as the source does.
 :- module(micropayments, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data payment_channel/5 = [payment_channel(integer, pkh, integer, pkh, integer) -> constr(0)].
-:- data channel_action/0 = [micropayments(data) -> constr(0), tear_down -> constr(1)].
+:- data payment_channel/5 = [payment_channel(integer, bytes, integer, bytes, integer) -> constr(0)].
+:- data payment/0 = [alice_pay(integer, integer, bytes) -> constr(0),
+                     bob_pay(integer, integer, bytes) -> constr(1)].
+:- data channel_action/0 = [micropayments(list(payment)) -> constr(0), tear_down -> constr(1)].
 
-spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
     decode_data(RawDatum, Channel),
     decode_data(Redeemer, Action),
-    allowed(Tx, Channel, Action).
+    own_out_ref(Tx, OwnRef, Ref),
+    allowed(Tx, Ref, Channel, Action).
 
-allowed(Tx, payment_channel(BalAlice, Alice, BalBob, Bob, _), tear_down) :-
+% TearDown (:85-107).
+allowed(Tx, _, payment_channel(BalAlice, Alice, BalBob, Bob, _), tear_down) :-
     ( tx_signed_by(Tx, Alice) ; tx_signed_by(Tx, Bob) ),
-    \+ Alice = Bob,
-    paid_to(Tx, Alice, PaidAlice),
+    sum_all(Ada, (tx_output(Tx, _, Out), pays(Out, Alice), out_lovelace(Out, Ada)), PaidAlice),
     PaidAlice >= BalAlice,
-    paid_to(Tx, Bob, PaidBob),
+    sum_all(Ada, (tx_output(Tx, _, Out), \+ Alice = Bob, pays(Out, Bob), out_lovelace(Out, Ada)), PaidBob),
     PaidBob >= BalBob.
 
-paid_to(Tx, Who, Total) :-
-    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).
+% The output's payment credential hash, key or script.
+pays(Out, Who) :- out_pkh(Out, Who).
+pays(Out, Who) :- out_script_hash(Out, Who).
+
+% Micropayments, empty batch: the datum is carried over unchanged.
+allowed(Tx, Ref, payment_channel(BalAlice, Alice, BalBob, Bob, Nonce), micropayments(Ps)) :-
+    count_all(I, list_elem(Ps, I, _), 0),
+    continues(Tx, Ref, payment_channel(BalAlice, Alice, BalBob, Bob, Nonce)).
+
+% Micropayments, non-empty batch.
+allowed(Tx, Ref, payment_channel(BalAlice, Alice, BalBob, Bob, Nonce), micropayments(Ps)) :-
+    count_all(I, list_elem(Ps, I, _), Len),
+    Len > 0,
+    count_all(I, (list_elem(Ps, I, P), \+ in_order(Ps, I, P, Nonce)), 0),
+    count_all(I, (list_elem(Ps, I, P), \+ signed(P, Alice, Bob)), 0),
+    sum_all(A, list_elem(Ps, _, alice_pay(A, _, _)), PaidByAlice),
+    sum_all(A, list_elem(Ps, _, bob_pay(A, _, _)), PaidByBob),
+    NewAlice is BalAlice - PaidByAlice + PaidByBob,
+    NewBob is BalBob + PaidByAlice - PaidByBob,
+    Last is Len - 1,
+    list_elem(Ps, Last, LastP),
+    pay_nonce(LastP, NewNonce),
+    continues(Tx, Ref, payment_channel(NewAlice, Alice, NewBob, Bob, NewNonce)).
+
+pay_nonce(alice_pay(_, N, _), N).
+pay_nonce(bob_pay(_, N, _), N).
+
+pay_amount(alice_pay(A, _, _), A).
+pay_amount(bob_pay(A, _, _), A).
+
+% :113-120: the nonce rises past the previous payment's (the datum's for
+% the first payment) and the amount is positive.
+in_order(_, I, P, Nonce) :-
+    I = 0,
+    pay_nonce(P, N), N > Nonce,
+    pay_amount(P, A), A > 0.
+in_order(Ps, I, P, _) :-
+    I > 0,
+    J is I - 1,
+    list_elem(Ps, J, Prev),
+    pay_nonce(Prev, PN),
+    pay_nonce(P, N), N > PN,
+    pay_amount(P, A), A > 0.
+
+% :127-139: the paying party's ed25519 signature over str(amount)+str(nonce).
+signed(alice_pay(A, N, Sig), Alice, _) :-
+    A < 10000000000000000000000000000000000000000, A > -10000000000000000000000000000000000000000, N < 10000000000000000000000000000000000000000, N > -10000000000000000000000000000000000000000,
+    dec_signed(A, SA), dec_signed(N, SN), append_bytes(SA, SN, Msg),
+    verify_ed25519(Alice, Msg, Sig).
+signed(bob_pay(A, N, Sig), _, Bob) :-
+    A < 10000000000000000000000000000000000000000, A > -10000000000000000000000000000000000000000, N < 10000000000000000000000000000000000000000, N > -10000000000000000000000000000000000000000,
+    dec_signed(A, SA), dec_signed(N, SN), append_bytes(SA, SN, Msg),
+    verify_ed25519(Bob, Msg, Sig).
+
+% Decimal ASCII bytes of 0 =< N < 10^40: digit k contributes
+% (48 + digit) * 256^k when it is the leading or a lower digit (the gate
+% G_k is 1 exactly when the quotient R_k is positive).
+dec(N, Bytes) :-
+    R0 is N,
+    D0 is R0 mod 10,
+    R1 is R0 div 10,
+    G1 is 1 - 1 // (R1 + 1),
+    D1 is R1 mod 10,
+    R2 is R1 div 10,
+    G2 is 1 - 1 // (R2 + 1),
+    D2 is R2 mod 10,
+    R3 is R2 div 10,
+    G3 is 1 - 1 // (R3 + 1),
+    D3 is R3 mod 10,
+    R4 is R3 div 10,
+    G4 is 1 - 1 // (R4 + 1),
+    D4 is R4 mod 10,
+    R5 is R4 div 10,
+    G5 is 1 - 1 // (R5 + 1),
+    D5 is R5 mod 10,
+    R6 is R5 div 10,
+    G6 is 1 - 1 // (R6 + 1),
+    D6 is R6 mod 10,
+    R7 is R6 div 10,
+    G7 is 1 - 1 // (R7 + 1),
+    D7 is R7 mod 10,
+    R8 is R7 div 10,
+    G8 is 1 - 1 // (R8 + 1),
+    D8 is R8 mod 10,
+    R9 is R8 div 10,
+    G9 is 1 - 1 // (R9 + 1),
+    D9 is R9 mod 10,
+    R10 is R9 div 10,
+    G10 is 1 - 1 // (R10 + 1),
+    D10 is R10 mod 10,
+    R11 is R10 div 10,
+    G11 is 1 - 1 // (R11 + 1),
+    D11 is R11 mod 10,
+    R12 is R11 div 10,
+    G12 is 1 - 1 // (R12 + 1),
+    D12 is R12 mod 10,
+    R13 is R12 div 10,
+    G13 is 1 - 1 // (R13 + 1),
+    D13 is R13 mod 10,
+    R14 is R13 div 10,
+    G14 is 1 - 1 // (R14 + 1),
+    D14 is R14 mod 10,
+    R15 is R14 div 10,
+    G15 is 1 - 1 // (R15 + 1),
+    D15 is R15 mod 10,
+    R16 is R15 div 10,
+    G16 is 1 - 1 // (R16 + 1),
+    D16 is R16 mod 10,
+    R17 is R16 div 10,
+    G17 is 1 - 1 // (R17 + 1),
+    D17 is R17 mod 10,
+    R18 is R17 div 10,
+    G18 is 1 - 1 // (R18 + 1),
+    D18 is R18 mod 10,
+    R19 is R18 div 10,
+    G19 is 1 - 1 // (R19 + 1),
+    D19 is R19 mod 10,
+    R20 is R19 div 10,
+    G20 is 1 - 1 // (R20 + 1),
+    D20 is R20 mod 10,
+    R21 is R20 div 10,
+    G21 is 1 - 1 // (R21 + 1),
+    D21 is R21 mod 10,
+    R22 is R21 div 10,
+    G22 is 1 - 1 // (R22 + 1),
+    D22 is R22 mod 10,
+    R23 is R22 div 10,
+    G23 is 1 - 1 // (R23 + 1),
+    D23 is R23 mod 10,
+    R24 is R23 div 10,
+    G24 is 1 - 1 // (R24 + 1),
+    D24 is R24 mod 10,
+    R25 is R24 div 10,
+    G25 is 1 - 1 // (R25 + 1),
+    D25 is R25 mod 10,
+    R26 is R25 div 10,
+    G26 is 1 - 1 // (R26 + 1),
+    D26 is R26 mod 10,
+    R27 is R26 div 10,
+    G27 is 1 - 1 // (R27 + 1),
+    D27 is R27 mod 10,
+    R28 is R27 div 10,
+    G28 is 1 - 1 // (R28 + 1),
+    D28 is R28 mod 10,
+    R29 is R28 div 10,
+    G29 is 1 - 1 // (R29 + 1),
+    D29 is R29 mod 10,
+    R30 is R29 div 10,
+    G30 is 1 - 1 // (R30 + 1),
+    D30 is R30 mod 10,
+    R31 is R30 div 10,
+    G31 is 1 - 1 // (R31 + 1),
+    D31 is R31 mod 10,
+    R32 is R31 div 10,
+    G32 is 1 - 1 // (R32 + 1),
+    D32 is R32 mod 10,
+    R33 is R32 div 10,
+    G33 is 1 - 1 // (R33 + 1),
+    D33 is R33 mod 10,
+    R34 is R33 div 10,
+    G34 is 1 - 1 // (R34 + 1),
+    D34 is R34 mod 10,
+    R35 is R34 div 10,
+    G35 is 1 - 1 // (R35 + 1),
+    D35 is R35 mod 10,
+    R36 is R35 div 10,
+    G36 is 1 - 1 // (R36 + 1),
+    D36 is R36 mod 10,
+    R37 is R36 div 10,
+    G37 is 1 - 1 // (R37 + 1),
+    D37 is R37 mod 10,
+    R38 is R37 div 10,
+    G38 is 1 - 1 // (R38 + 1),
+    D38 is R38 mod 10,
+    R39 is R38 div 10,
+    G39 is 1 - 1 // (R39 + 1),
+    D39 is R39 mod 10,
+    A is (48 + D0)
+        + G1 * (48 + D1) * 256
+        + G2 * (48 + D2) * 65536
+        + G3 * (48 + D3) * 16777216
+        + G4 * (48 + D4) * 4294967296
+        + G5 * (48 + D5) * 1099511627776
+        + G6 * (48 + D6) * 281474976710656
+        + G7 * (48 + D7) * 72057594037927936
+        + G8 * (48 + D8) * 18446744073709551616
+        + G9 * (48 + D9) * 4722366482869645213696
+        + G10 * (48 + D10) * 1208925819614629174706176
+        + G11 * (48 + D11) * 309485009821345068724781056
+        + G12 * (48 + D12) * 79228162514264337593543950336
+        + G13 * (48 + D13) * 20282409603651670423947251286016
+        + G14 * (48 + D14) * 5192296858534827628530496329220096
+        + G15 * (48 + D15) * 1329227995784915872903807060280344576
+        + G16 * (48 + D16) * 340282366920938463463374607431768211456
+        + G17 * (48 + D17) * 87112285931760246646623899502532662132736
+        + G18 * (48 + D18) * 22300745198530623141535718272648361505980416
+        + G19 * (48 + D19) * 5708990770823839524233143877797980545530986496
+        + G20 * (48 + D20) * 1461501637330902918203684832716283019655932542976
+        + G21 * (48 + D21) * 374144419156711147060143317175368453031918731001856
+        + G22 * (48 + D22) * 95780971304118053647396689196894323976171195136475136
+        + G23 * (48 + D23) * 24519928653854221733733552434404946937899825954937634816
+        + G24 * (48 + D24) * 6277101735386680763835789423207666416102355444464034512896
+        + G25 * (48 + D25) * 1606938044258990275541962092341162602522202993782792835301376
+        + G26 * (48 + D26) * 411376139330301510538742295639337626245683966408394965837152256
+        + G27 * (48 + D27) * 105312291668557186697918027683670432318895095400549111254310977536
+        + G28 * (48 + D28) * 26959946667150639794667015087019630673637144422540572481103610249216
+        + G29 * (48 + D29) * 6901746346790563787434755862277025452451108972170386555162524223799296
+        + G30 * (48 + D30) * 1766847064778384329583297500742918515827483896875618958121606201292619776
+        + G31 * (48 + D31) * 452312848583266388373324160190187140051835877600158453279131187530910662656
+        + G32 * (48 + D32) * 115792089237316195423570985008687907853269984665640564039457584007913129639936
+        + G33 * (48 + D33) * 29642774844752946028434172162224104410437116074403984394101141506025761187823616
+        + G34 * (48 + D34) * 7588550360256754183279148073529370729071901715047420004889892225542594864082845696
+        + G35 * (48 + D35) * 1942668892225729070919461906823518906642406839052139521251812409738904285205208498176
+        + G36 * (48 + D36) * 497323236409786642155382248146820840100456150797347717440463976893159497012533375533056
+        + G37 * (48 + D37) * 127314748520905380391777855525586135065716774604121015664758778084648831235208544136462336
+        + G38 * (48 + D38) * 32592575621351777380295131014550050576823494298654980010178247189670100796213387298934358016
+        + G39 * (48 + D39) * 8343699359066055009355553539724812947666814540455674882605631280555545803830627148527195652096,
+    integer_to_bytestring(true, 0, A, Bytes).
+
+% Python str(n) as bytes (:127-139): a leading minus for a negative n. dec/2
+% is a total function, so the sign is arithmetic: with B = 10^41 > |N|, the
+% floor modulus N mod B is N + B for N < 0 and N otherwise, so
+% Neg = ((N mod B) - N) // B is 1 exactly for N < 0. The magnitude is
+% N * (1 - 2 * Neg); the minus byte is consed on and sliced off again when the
+% sign is positive. The caller bounds |N| < 10^40 (dec/2 has no loop, so it
+% renders at most forty digits; the source's integers are unbounded).
+dec_signed(N, Bytes) :-
+    Neg is ((N mod 100000000000000000000000000000000000000000) - N) // 100000000000000000000000000000000000000000,
+    M is N * (1 - 2 * Neg),
+    dec(M, Digits),
+    byte_length(Digits, Len),
+    cons_byte(45, Digits, Minus),
+    Keep is Len + Neg,
+    Skip is 1 - Neg,
+    slice_bytes(Minus, Skip, Keep, Bytes).
+
+% :147-173: the first output at the spent input's address, no token of the
+% spent input decreased, and the inline datum equal to the expected state.
+continues(Tx, Ref, Expected) :-
+    tx_input(Tx, _, SpentIn),
+    in_out_ref(SpentIn, Ref),
+    in_output(SpentIn, OwnOut),
+    out_address(OwnOut, Addr),
+    out_value_data(OwnOut, OwnV),
+    tx_output(Tx, J, Cont),
+    out_address(Cont, Addr),
+    count_all(K, (tx_output(Tx, K, Earlier), K < J, out_address(Earlier, Addr)), 0),
+    out_value_data(Cont, ContV),
+    \+ token_lost(OwnV, ContV),
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, Next),
+    Next = Expected.
+
+% Some token of the spent input is missing from, or smaller in, the
+% continuation (the source indexes cont.value[pid][tokenname]).
+token_lost(OwnV, ContV) :-
+    map_entry(OwnV, _, Pid, Inner),
+    map_entry(Inner, _, Tn, Amt),
+    \+ held(ContV, Pid, Tn, Amt).
+
+held(ContV, Pid, Tn, Amt) :-
+    map_lookup(ContV, Pid, CInner),
+    map_lookup(CInner, Tn, CAmt),
+    Amt =< CAmt.

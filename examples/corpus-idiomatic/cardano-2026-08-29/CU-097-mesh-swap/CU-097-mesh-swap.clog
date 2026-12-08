@@ -6,118 +6,147 @@
 % source-sha256: 054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-097-cardalog
-% reviewer: queued
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Mesh swap (source swap.ak, spend validator): a UTxO at the script
-% address escrows the initiator's offer, recorded in the SwapDatum
-% (swap.ak:20-22) as initiator Address, to_provide MValue and to_receive
-% MValue, where MValue = Pairs<PolicyId, Pairs<AssetName, Int>>
-% (swap.ak:17-18). Swap (swap.ak:38-55) settles the escrow: the script
-% address funds exactly one input (inputs_at matching [_], swap.ak:41-46,
-% over the find_input own-input lookup swap.ak:39-40), the total value of
-% the inputs at the script address covers to_provide
-% (get_all_value_from |> value_geq(from_asset_list(...)), swap.ak:51-53),
-% and the outputs pay the initiator at least to_receive
-% (get_all_value_to |> value_geq(from_asset_list(...)), swap.ak:48-50);
-% all three must hold (swap.ak:54). Cancel (swap.ak:56-59) lets the
-% initiator reclaim the escrow by signature. Any other script purpose
-% fails (source else(_) -> fail, swap.ak:63-65); here that is the
-% ordinary clause failure of the spending_script head (LD-D1).
+% Mesh swap (swap.ak spend handler :30-61). The spent UTxO escrows the
+% initiator's offer: SwapDatum = Constr 0 [initiator Address, to_provide
+% MValue, to_receive MValue] with MValue = Pairs<PolicyId, Pairs<AssetName,
+% Int>> (:17-22), the redeemer SwapRedeemer = Cancel Constr 0 | Swap
+% Constr 1 (:24-27). The datum is required (expect Some, :36). The source's
+% `else(_) { fail }` (:63-65) is the absence of a non-spending entry clause.
 %
-% Redeemer: tag-only SwapRedeemer, Cancel = Constr 0, Swap = Constr 1
-% (source declaration order, swap.ak:24-27). The two legs dispatch by the
-% FC05/FC06 tag idiom (CLG-08, CLG-09) over tx_redeemer_constr;
-% pending-route on the locked surface (CLG-15).
+% Library semantics (pinned stdlib v2 and sidan-lab/vodka 0.1.0-beta per
+% aiken.toml; the helpers are imported at :1-15, outside the pinned bytes):
+% inputs_at filters by full Address equality; get_all_value_to sums the
+% values of the outputs at one full Address; value_geq(a, b) compares every
+% flattened asset of b quantity-wise against a; from_asset_list fails on a
+% repeated policy, an empty or non-ascending token list, a repeated token
+% name or a zero quantity; address_pub_key is Some only for a key payment
+% credential; key_signed is signatory membership.
 %
-% Cancel is the expressible leg: address_pub_key(datum.initiator)
-% (swap.ak:57) reduces the initiator Address to its payment key
-% (expect-Some fails unless it is a plain pubkey address), so the datum
-% module types initiator as a payment key hash (CU-017 precedent), and
-% key_signed(tx.extra_signatories, pub_key) (swap.ak:58) is the imported
-% tx_signer/2 relation (CLG-06).
+% Swap (:38-55): the own input is found by its output reference (find_input,
+% :39), its Address is the script address, exactly one input is at that
+% Address (inputs_at matching [_], :41-46), the one input's value covers
+% to_provide (:51-53), and the outputs paid to the initiator Address cover
+% to_receive (:48-50); all three must hold (:54). Cancel (:56-59): the
+% initiator Address has a key payment credential and that key signed; the
+% staking part of the Address and the bundles are not read.
 %
-% Swap carries only the expressible subset: the required present datum
-% (expect Some(datum) = datum_opt, swap.ak:36 -> the just(...) head;
-% Nothing, a malformed datum, or a foreign purpose is clause failure) and
-% the Swap tag. Its conditions have no attested locked-surface relations
-% and are recorded capability gaps (CLG-15), never silent drops: the
-% own-input resolution (find_input and own_input.output.address,
-% swap.ak:39-40), the exactly-one-input-from-script double-satisfaction
-% guard (inputs_at matching [_], swap.ak:42-46), the to_provide coverage
-% of the script inputs (get_all_value_from |>
-% value_geq(from_asset_list(to_provide)), swap.ak:51-53), and the
-% to_receive payment to the initiator (get_all_value_to |>
-% value_geq(from_asset_list(to_receive)), swap.ak:48-50). Input
-% enumeration and multi-asset value sums have no locked spelling (no
-% tx_output-style relation or aggregate is attested on the locked
-% surface), so the clause binds no policy field: Initiator, ToProvide and
-% ToReceive feed only the gapped arithmetic (named ignores, CLG-05).
-%
-% The source states no validity-interval constraint; none is added.
-%
-% Net acceptance relation (CLG-17): weaker than the source on the Swap
-% leg - a Swap-tag spend over any present, well-formed datum is accepted
-% with none of the source's value guarantees - and equal on Cancel; the
-% datum-schema typing of initiator as a payment key hash additionally
-% fail-closes datums whose initiator is not a plain pubkey address, which
-% the source checks only on the Cancel path (swap.ak:57).
-%
-% The head exposes the complete outer V3 path used by this validator; the
-% clauses dispatch on the Swap/Cancel redeemer tag.
-
+% Token names are ordered as zero-padded big-endian integers with the length
+% as tie break (the surface has no bytes comparison); a token name longer
+% than the 32-byte ledger bound rejects, a fail-closed difference only for a
+% ledger-unreachable name (see the ledger note).
 :- module(cu097_mesh_swap, [swap/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(swap_datum_v1).
 
-:- plutus(v3).
-:- export_validator(swap/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data swap_action/0 = [cancel -> constr(0), swap -> constr(1)].
+:- data raw_swap/3 = [raw_swap(data, data, data) -> constr(0)].
+:- data swap_bundles/3 = [swap_bundles(data, map(bytes, map(bytes, integer)),
+                                       map(bytes, map(bytes, integer))) -> constr(0)].
+:- data key_credential/1 = [key_cred(bytes) -> constr(0)].
 
-% Cancel = Constr 0, Swap = Constr 1 (source declaration order). Tag facts
-% are signer-style tests: in and semidet (LD-D3).
-:- predicate(cancel_tag/1).
-:- argument(cancel_tag/1, 1, integer, in).
-:- determinism(cancel_tag/1, semidet).
-:- predicate(swap_tag/1).
-:- argument(swap_tag/1, 1, integer, in).
-:- determinism(swap_tag/1, semidet).
-:- predicate(selected_cancel/1).
-:- argument(selected_cancel/1, 1, integer, out).
-:- determinism(selected_cancel/1, semidet).
-:- predicate(selected_swap/1).
-:- argument(selected_swap/1, 1, integer, out).
-:- determinism(selected_swap/1, semidet).
+swap(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
+    decode_data(Redeemer, Action),
+    decode_data(RawDatum, Whole),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    leg(Tx, Action, Whole, OwnOut).
 
-cancel_tag(0).
-swap_tag(1).
+% ---- Cancel (swap.ak:56-59) ----
+leg(Tx, cancel, Whole, _) :-
+    decode_data(Whole, raw_swap(Initiator, _, _)),
+    un_constr_fields(Initiator, Fields),
+    list_elem(Fields, 0, Cred),
+    decode_data(Cred, key_cred(Key)),
+    tx_signed_by(Tx, Key).
 
-selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
-selected_swap(Action) :- tx_redeemer_constr(Action), swap_tag(Action).
+% ---- Swap (swap.ak:38-55) ----
+leg(Tx, swap, Whole, OwnOut) :-
+    decode_data(Whole, swap_bundles(_, ToProvide, ToReceive)),
+    decode_data(Whole, raw_swap(Initiator, _, _)),
+    out_address(OwnOut, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_address(O, A), A = Own), 1),
+    bundle_ok(ToReceive),
+    paid_geq(Tx, Initiator, ToReceive),
+    bundle_ok(ToProvide),
+    out_value_data(OwnOut, OwnV),
+    held_geq(OwnV, ToProvide).
 
-% Swap (swap.ak:38-55): the present, well-formed datum and the tag are the
-% whole expressible subset; the value conditions above are recorded gaps,
-% so the clause demands only what the source's expect requires.
-swap(
-    script_context(
-        _TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(swap_datum(_Initiator, _ToProvide,
-                                        _ToReceive))))
-) :-
-    selected_swap(Action).
+% ---- value algebra ----------------------------------------------------------
+% from_asset_list preconditions: no repeated policy, every policy entry has a
+% non-empty, non-zero, strictly ascending token list.
+bundle_ok(B) :-
+    \+ bad_entry(B),
+    \+ repeated_policy(B).
 
-% Cancel (swap.ak:56-59): the initiator's payment key signs.
-swap(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(swap_datum(Initiator, _ToProvide,
-                                        _ToReceive))))
-) :-
-    selected_cancel(Action),
-    tx_signer(TxInfo, Initiator).
+repeated_policy(B) :-
+    map_entry(B, I, P, _),
+    map_entry(B, J, P2, _),
+    J > I,
+    P2 = P.
+
+bad_entry(B) :-
+    map_entry(B, _, _, Inner),
+    \+ inner_ok(Inner).
+
+inner_ok(Inner) :-
+    map_entry(Inner, _, _, _),
+    \+ zero_or_long(Inner),
+    \+ disordered(Inner).
+
+zero_or_long(Inner) :-
+    map_entry(Inner, _, _, Q), Q =:= 0.
+zero_or_long(Inner) :-
+    map_entry(Inner, _, K, _), byte_length(K, L), L > 32.
+
+disordered(Inner) :-
+    map_entry(Inner, I, K1, _),
+    map_entry(Inner, J, K2, _),
+    J > I,
+    \+ key_lt(K1, K2).
+
+key_lt(A, B) :-
+    pad_key(A, PA), pad_key(B, PB),
+    ( PA < PB
+    ; PA =:= PB, byte_length(A, LA), byte_length(B, LB), LA < LB ).
+
+pad_key(K, P) :-
+    append_bytes(K, bytes('0000000000000000000000000000000000000000000000000000000000000000'), Wide),
+    slice_bytes(Wide, 0, 32, Cut),
+    bytestring_to_integer(true, Cut, P).
+
+% Quantity of (P, T) in a ledger Value or a validated bundle.
+held(V, P, T, Q) :-
+    sum_all(X, (map_entry(V, _, P, Inner), token_qty(Inner, T, X)), Q).
+
+token_qty(Inner, T, Q) :-
+    sum_all(X, (map_entry(Inner, _, T, X)), Q).
+
+% value_geq(value, from_asset_list(B)): every asset of B is covered.
+held_geq(V, B) :-
+    \+ short_held(V, B).
+
+short_held(V, B) :-
+    map_entry(B, _, P, Inner), map_entry(Inner, _, T, Want),
+    held(V, P, T, Got),
+    Got < Want.
+
+% value_geq(get_all_value_to(outputs, Who), from_asset_list(B)).
+paid_geq(Tx, Who, B) :-
+    \+ unpaid(Tx, Who, B).
+
+unpaid(Tx, Who, B) :-
+    map_entry(B, _, P, Inner), map_entry(Inner, _, T, Want),
+    paid(Tx, Who, P, T, Got),
+    Got < Want.
+
+paid(Tx, Who, P, T, Q) :-
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A), A = Who, out_qty(O, P, T, X)), Q).
+
+out_qty(O, P, T, Q) :-
+    out_value_data(O, V),
+    held(V, P, T, Q).

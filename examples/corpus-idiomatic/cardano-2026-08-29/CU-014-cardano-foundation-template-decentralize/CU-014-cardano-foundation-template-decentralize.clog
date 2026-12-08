@@ -6,191 +6,268 @@
 % source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
 % license: MIT
 % purpose: minting/spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-27
-% lane: w3-cu-0014-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Decentralized identity (SSI) validator (Cardano Foundation template,
-% Scalus): one DataParameterizedValidator serving both purposes,
-% parameterized by the one-shot seed TxOutRef. The spending half derives
-% the policy id from its own script credential (source lines 264-268), so
-% identity tokens live at the script's own address; the minting half
-% receives that policy id as its third argument (line 84). Token names
-% under the policy are prefixed: identity "i" ++ uniqueId, delegation
-% "d" ++ blake2b_224(identityTn ++ delegatePkh), attribute "a" ++
-% blake2b_224(identityTn ++ key) (lines 68-80); the source documents
-% delegation and attribute tokens as non-transferable - they must remain
-% at the script address or be burned (lines 59-61). Datums:
-% IdentityDatum[ownerPkh] (line 16), DelegationDatum[identityTokenName,
-% delegatePkh, validFrom, validUntil, delegateType] (lines 19-26),
-% AttributeDatum[identityTokenName, key, value] (lines 29-34).
+% Scalus self-sovereign identity (DecentralizedIdentityValidator, a
+% DataParameterizedValidator): one minting policy (mint, :84-253) and one
+% spending validator (spend, :257-346) whose script hash is the policy id.
+% Token names carry a kind prefix: identity "i" ++ id, delegation "d" ++
+% blake2b_224(identityTn ++ delegatePkh), attribute "a" ++
+% blake2b_224(identityTn ++ key) (:68-80). Datums (each Constr 0): IdentityDatum
+% [ownerPkh], DelegationDatum [identityTokenName, delegatePkh, validFrom,
+% validUntil, delegateType], AttributeDatum [identityTokenName, key, value]
+% (:16-34); redeemers MintAction = CreateIdentity Constr 0 [seedIndex,
+% identityOutIndex] | AddDelegate Constr 1 [identityRefInputIndex,
+% delegationOutIndex] | PublishAttribute Constr 2 [delegationRefInputIndex,
+% attributeOutIndex] | Burn Constr 3 and SpendAction = TransferOwnership Constr 0
+% [newOwnerPkh, identityOutIndex] | RevokeDelegate Constr 1 | RevokeAttribute
+% Constr 2 (:38-49). All casts are strict decode_data casts with every field
+% projected (valid_*): decode_data checks only the constructor shape.
 %
-% Redeemer tags follow source declaration order. MintAction (lines
-% 38-43): CreateIdentity = Constr 0, AddDelegate = Constr 1,
-% PublishAttribute = Constr 2, Burn = Constr 3. SpendAction (lines
-% 45-49): TransferOwnership = Constr 0, RevokeDelegate = Constr 1,
-% RevokeAttribute = Constr 2. The two tag spaces overlap, so the tag
-% alone never discriminates the legs - the script purpose does, in the
-% source and in the head schema below.
+% Mint. CreateIdentity (:87-116): the input at seedIndex is the parameterised
+% seed (`:- param(seed, data)`), the output at identityOutIndex has an inline
+% IdentityDatum and sits at the own script hash, the first positive "i" token
+% of its value is minted exactly once and nothing else is minted under the
+% policy. AddDelegate (:118-171): the identity reference input's inline
+% IdentityDatum owner signs, the delegation output sits at the script with an
+% inline DelegationDatum naming the identity token, the recomputed delegation
+% token is minted once, held by that output, and alone minted. PublishAttribute
+% (:173-244): the delegation reference input is a script-credential UTxO
+% holding its own delegation token, the delegate signs, the raw validity
+% interval lies within [validFrom, validUntil] (:205-211, tx_validity/2 raw
+% bounds), the attribute output carries the matching AttributeDatum and the
+% recomputed attribute token, minted once and alone. Burn (:246-251): every
+% mint quantity under the policy is negative.
 %
-% Purpose coverage: the source is genuinely dual-purpose (mint at lines
-% 84-253, spend at lines 257-346), so the header keeps minting+spending
-% (A9, never swapped; CU-061/CU-084 precedent). export_validator/1
-% selects one entry and the locked head schema attests only
-% spending_script (fixture family_vesting_claim.clog:14); a minting
-% purpose constructor (a would-be minting_script/1) is unattested in
-% every canonical .clog (CU-005/CU-037/CU-061 precedent). The CU-201
-% _ScriptInfo stand-in was NOT taken here: because the two redeemer tag
-% spaces overlap, a _ScriptInfo head would match spending contexts too
-% and accept tag-0..2 spends under the mint legs' guard-free policies -
-% widening the very spending gate the expressible clause below carries.
-% Each mint leg therefore takes ladder rung (b) fail-closed (CLG-17):
-% its tag fact is kept and no clause selects it, so no minting-purpose
-% context is accepted at all.
-%
-% TransferOwnership (lines 271-307), DROPPED r32 (was rung (a)
-% expressible subset: IdentityDatum-shaped spent datum plus the current
-% owner's signature). The r31 clause (line 273 shape plus lines 280-283
-% signature) accepted spends the source rejects: the four disclosed
-% classes - the new owner's countersignature (newOwnerPkh rides the
-% redeemer payload, lines 285-289; no redeemer-payload relation), the
-% "i"-prefix token scan over the spent input's value (findTokenWithPrefix,
-% lines 276-277; no value/token-map relation), the return-to-script-address
-% output at redeemer index identityOutIndex (lines 292-301; no
-% output/address/index relation), and the updated inline datum
-% ownerPkh === newOwnerPkh (lines 303-307) - plus the reviewer's wider
-% probe classes (token returned to another script, no carrying output,
-% datum owner set to a stranger, output without inline datum, token
-% qty 2, redeemer index pointing at change, non-owner payloads;
-% review r31 B2 counts 12 over-accept rows in the 22-row probe). None
-% of these checks has a locked-surface spelling (CLG-15), so no guard
-% can close the gap without inventing policy; the leg is removed, not
-% approximated (the CU-214 reward-leg posture):
-% transfer_ownership_tag/1 keeps its tag fact and no clause selects it,
-% so the leg always rejects (no solution rejects, LD-D1). The source's
-% honest TransferOwnership accepts are disclosed under-accepts (battery
-% row 1).
-%
-% RevokeDelegate (lines 309-326) / RevokeAttribute (lines 328-344) -
-% rung (b) fail-closed. Every guard is unreachable: the revoking owner is
-% located through a reference input holding exactly one identity token
-% (findIdentityOwner, lines 370-384; no reference-input relation), the
-% burned token name comes from an input-value prefix scan (lines 311,
-% 330), and the burn check quantityOf === -1 (lines 322-326, 340-344)
-% reads the unexposed tx mint field (TxInfo field 4; CU-084 census). A
-% clause carrying only the datum shape and the tag would accept unsigned
-% revocations and token burns - exactly the transitions the owner-
-% signature rule exists to prevent (CU-061 reasoning; CU-025 structure) -
-% so their tag facts are kept and no clause selects them. The would-be
-% spending heads are spending_script(_TxOutRef, just(delegation_datum(
-% IdentityTokenName, DelegatePkh, ValidFrom, ValidUntil, DelegateType)))
-% and spending_script(_TxOutRef, just(attribute_datum(IdentityTokenName,
-% Key, Value))).
-%
-% Mint legs - rung (b) fail-closed; no clause accepts any minting-purpose
-% context (see purpose coverage above). CreateIdentity (lines 87-116):
-% the one-shot seed check requires the validator parameter
-% (param.to[TxOutRef], lines 89-91) and input indexing
-% (tx.inputs.at(seedIndex)) - no parameter construct (CLG-19.3) and no
-% input relation; the identity output's script-credential, inline-datum,
-% quantity === 1 and tokens.size === 1 checks (lines 94-116) have no
-% output-shape or mint-field relation. AddDelegate (lines 118-171): the
-% owner signature reads a REFERENCE-input datum (lines 120-129) -
-% unreachable; the delegation mint/output checks are value/mint gapped;
-% the source intentionally allows self-delegation (lines 152-155) and no
-% disequality is invented. PublishAttribute (lines 173-244): the delegate
-% signature reads a reference-input datum (lines 175-202) - unreachable;
-% the validity fences compare the tx validity range against validFrom/
-% validUntil carried by that same unreachable datum (lines 204-211): the
-% validFrom fence (txStartTime >= validFrom, lines 205-206) is the
-% tx_validity_start/2 comparison shape but its bound is unreachable, and
-% the validUntil fence (finite txEndTime <= validUntil, lines 208-211)
-% has no upper-bound validity relation at all (CU-013 precedent; the
-% CLG-16 mirror reading is unspellable). Burn (lines 246-251): "all
-% quantities under the policy negative" needs the unexposed mint field
-% and a universal (forall/2 excluded, CLG-15).
-%
-% Validator parameter: the seed TxOutRef feeds only the gapped
-% CreateIdentity checks, so it has no cardalog call site here and no
-% deployment fact is fabricated (CU-019 marker-policy treatment;
-% CLG-19.3).
-%
-% Datum modules: one sibling file per source datum type - identity_datum_v1
-% carries IdentityDatum at arity 1 (used by the r31 head, head-unused
-% since the r32 drop); delegation_datum_v1 and attribute_datum_v1 carry
-% the DelegationDatum (arity 5) and AttributeDatum (arity 3) shapes,
-% whose decodes are reachable only through the gapped would-be heads
-% above. Imported-but-unused-in-head is the CU-019/CU-061 datum-module
-% treatment; the multi-module import extrapolates the attested
-% one-schema-module-per-file skeleton (fixture:2-3; CU-019's
-% imported-but-unused factory_datum_v1) to three same-kind datum
-% modules, all three resolved as sibling files (no E3102).
-%
-% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source - a
-% narrowing, never a widening; nothing is accepted that the source
-% rejects. The transfer leg is dropped r32 (above); all four mint legs
-% and both revoke legs keep tag facts with no selecting clause. The
-% source's conditional accepts on every leg are disclosed under-accepts
-% (battery row 1); every row the source rejects is rejected here.
-%
-% Tag dispatch follows the FC05/FC06 pre-lock idiom (CLG-08, CLG-09);
-% tx_redeemer_constr/1 is declared for the tag vocabulary but no clause
-% selects any tag (CLG-15). The three datum schema modules are carried
-% as sibling-file imports (identity_datum_v1 used by the r31 head, now
-% head-unused with the leg dropped; delegation/attribute decoded only
-% through the gapped would-be heads). Locked-form artifact:
-% accepted-pending-route per A6 (the locked fixture itself fails today's
-% check route; HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
-
-:- module(cu014_cardano_foundation_template_decentralize, [identity/1]).
+% Spend (:257-346): the datum is required (getOrFail), the own input is found by
+% its output reference (own_out_ref/3 + tx_input/3), its script credential is
+% the policy. TransferOwnership (:271-307): both the current and the new owner
+% sign, the output at identityOutIndex is at the policy with the identity token
+% and an inline IdentityDatum for the new owner. RevokeDelegate (:309-326) and
+% RevokeAttribute (:328-344): the identity owner (inline datum of the first
+% reference input holding the identity token, :370-384) signs and the leg's
+% token is burned. Token lookups follow findTokenWithPrefix (:353-367): the
+% first token of the policy with quantity > 0 and the prefix byte.
+:- module(cu014_identity, [identity/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(identity_datum_v1).
-:- use_module(delegation_datum_v1).
-:- use_module(attribute_datum_v1).
 
-:- plutus(v3).
-:- export_validator(identity/1).
+:- param(seed, data).
 
-% Tag predicates are tests over a tag integer: in and semidet (LD-D3).
-% No selector and no entry clause (the CU-214 dropped-leg posture): the
-% entry predicate has no clause, so every context rejects (no solution
-% rejects, LD-D1; CLG-17(b) throughout). NO traversal_bound - no clause
-% enumerates signatories (unused bounds are located errors, LD-D2,
-% CLG-13).
-:- predicate(create_identity_tag/1).
-:- argument(create_identity_tag/1, 1, integer, in).
-:- determinism(create_identity_tag/1, semidet).
-:- predicate(add_delegate_tag/1).
-:- argument(add_delegate_tag/1, 1, integer, in).
-:- determinism(add_delegate_tag/1, semidet).
-:- predicate(publish_attribute_tag/1).
-:- argument(publish_attribute_tag/1, 1, integer, in).
-:- determinism(publish_attribute_tag/1, semidet).
-:- predicate(burn_tag/1).
-:- argument(burn_tag/1, 1, integer, in).
-:- determinism(burn_tag/1, semidet).
-:- predicate(transfer_ownership_tag/1).
-:- argument(transfer_ownership_tag/1, 1, integer, in).
-:- determinism(transfer_ownership_tag/1, semidet).
-:- predicate(revoke_delegate_tag/1).
-:- argument(revoke_delegate_tag/1, 1, integer, in).
-:- determinism(revoke_delegate_tag/1, semidet).
-:- predicate(revoke_attribute_tag/1).
-:- argument(revoke_attribute_tag/1, 1, integer, in).
-:- determinism(revoke_attribute_tag/1, semidet).
+:- data identity_datum/1 = [identity_datum(bytes) -> constr(0)].
+:- data delegation_datum/5 = [delegation_datum(bytes, bytes, integer, integer, bytes) -> constr(0)].
+:- data attribute_datum/3 = [attribute_datum(bytes, bytes, bytes) -> constr(0)].
+:- data mint_action/0 = [
+    create_identity(integer, integer) -> constr(0),
+    add_delegate(integer, integer) -> constr(1),
+    publish_attribute(integer, integer) -> constr(2),
+    burn -> constr(3)].
+:- data spend_action/0 = [
+    transfer_ownership(bytes, integer) -> constr(0),
+    revoke_delegate -> constr(1),
+    revoke_attribute -> constr(2)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-% Redeemer tags in source declaration order. Every tag fact - the
-% mint-leg facts (create_identity_tag/1 .. burn_tag/1), the revoke
-% facts, and transfer_ownership_tag/1 (leg dropped r32, header) - is the
-% CLG-17 tag-fact ladder: kept for wire positions, no clause selects
-% any of them (header rulings above). The entry predicate identity/1
-% therefore has no clause: every context rejects, and nothing here
-% accepts what the source rejects.
-create_identity_tag(0).
-add_delegate_tag(1).
-publish_attribute_tag(2).
-burn_tag(3).
-transfer_ownership_tag(0).
-revoke_delegate_tag(1).
-revoke_attribute_tag(2).
+identity(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    valid_mint_action(Action),
+    mint_leg(Tx, Policy, Action).
+identity(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Redeemer, Action),
+    valid_spend_action(Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_script_hash(OwnOut, Policy),
+    decode_data(Raw, Whole),
+    spend_leg(Tx, Policy, Action, OwnOut, Whole).
+
+% ---- mint ------------------------------------------------------------------
+mint_leg(Tx, Policy, create_identity(SeedIdx, OutIdx)) :-
+    seed(Seed),
+    tx_input(Tx, SeedIdx, SeedIn),
+    in_out_ref(SeedIn, R),
+    R = Seed,
+    tx_output(Tx, OutIdx, Out),
+    out_inline_datum(Out, Raw),
+    decode_data(Raw, IdDatum),
+    valid_identity(IdDatum),
+    out_script_hash(Out, Policy),
+    out_value_data(Out, V),
+    map_entry(V, _, Policy, InIdTn),
+    map_entry(InIdTn, IIdTn, IdTn, QIdTn),
+    first_token(InIdTn, IIdTn, IdTn, QIdTn, bytes('69')),
+    tx_mint_qty(Tx, Policy, IdTn, 1),
+    only_minted(Tx, Policy).
+mint_leg(Tx, Policy, add_delegate(RefIdx, OutIdx)) :-
+    tx_ref_input(Tx, RefIdx, RefIn),
+    in_output(RefIn, RefOut),
+    out_inline_datum(RefOut, RawId),
+    decode_data(RawId, identity_datum(Owner)),
+    tx_signed_by(Tx, Owner),
+    out_value_data(RefOut, RefV),
+    map_entry(RefV, _, Policy, InIdTn),
+    map_entry(InIdTn, IIdTn, IdTn, QIdTn),
+    first_token(InIdTn, IIdTn, IdTn, QIdTn, bytes('69')),
+    tx_output(Tx, OutIdx, Out),
+    out_script_hash(Out, Policy),
+    out_inline_datum(Out, RawD),
+    decode_data(RawD, DelegDatum),
+    valid_delegation(DelegDatum),
+    DelegDatum = delegation_datum(DIdTn, Delegate, _, _, _),
+    DIdTn = IdTn,
+    append_bytes(IdTn, Delegate, Seed0),
+    blake2b_224(Seed0, Hash),
+    append_bytes(bytes('64'), Hash, DelegTn),
+    tx_mint_qty(Tx, Policy, DelegTn, 1),
+    out_value_data(Out, OutV),
+    held(OutV, Policy, DelegTn, 1),
+    only_minted(Tx, Policy).
+mint_leg(Tx, Policy, publish_attribute(RefIdx, OutIdx)) :-
+    tx_ref_input(Tx, RefIdx, RefIn),
+    in_output(RefIn, RefOut),
+    out_inline_datum(RefOut, RawD),
+    decode_data(RawD, DelegDatum),
+    valid_delegation(DelegDatum),
+    DelegDatum = delegation_datum(IdTn, Delegate, ValidFrom, ValidUntil, _),
+    out_script_hash(RefOut, Policy),
+    append_bytes(IdTn, Delegate, Seed0),
+    blake2b_224(Seed0, Hash),
+    append_bytes(bytes('64'), Hash, DelegTn),
+    out_value_data(RefOut, RefV),
+    held(RefV, Policy, DelegTn, 1),
+    tx_signed_by(Tx, Delegate),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(finite(Start), _), time_bound(finite(End), _))),
+    Start >= ValidFrom,
+    End =< ValidUntil,
+    tx_output(Tx, OutIdx, Out),
+    out_script_hash(Out, Policy),
+    out_inline_datum(Out, RawA),
+    decode_data(RawA, AttrDatum),
+    valid_attribute(AttrDatum),
+    AttrDatum = attribute_datum(AIdTn, Key, _),
+    AIdTn = IdTn,
+    append_bytes(IdTn, Key, Seed1),
+    blake2b_224(Seed1, Hash1),
+    append_bytes(bytes('61'), Hash1, AttrTn),
+    tx_mint_qty(Tx, Policy, AttrTn, 1),
+    out_value_data(Out, OutV),
+    held(OutV, Policy, AttrTn, 1),
+    only_minted(Tx, Policy).
+mint_leg(Tx, Policy, burn) :-
+    count_all(I, (tx_mint(Tx, I, Policy, _, Q), Q >= 0), 0).
+
+% mint.tokens(policyId).size === 1
+only_minted(Tx, Policy) :-
+    count_all(I, (tx_mint(Tx, I, Policy, _, _)), 1).
+
+% ---- spend -----------------------------------------------------------------
+spend_leg(Tx, Policy, transfer_ownership(NewOwner, OutIdx), OwnOut, Raw) :-
+    decode_data(Raw, identity_datum(Owner)),
+    out_value_data(OwnOut, V),
+    map_entry(V, _, Policy, InIdTn),
+    map_entry(InIdTn, IIdTn, IdTn, QIdTn),
+    first_token(InIdTn, IIdTn, IdTn, QIdTn, bytes('69')),
+    tx_signed_by(Tx, Owner),
+    tx_signed_by(Tx, NewOwner),
+    tx_output(Tx, OutIdx, Out),
+    out_script_hash(Out, Policy),
+    out_value_data(Out, OutV),
+    held(OutV, Policy, IdTn, 1),
+    out_inline_datum(Out, RawNew),
+    decode_data(RawNew, identity_datum(NewDatumOwner)),
+    NewDatumOwner = NewOwner.
+spend_leg(Tx, Policy, revoke_delegate, OwnOut, Raw) :-
+    out_value_data(OwnOut, V),
+    map_entry(V, _, Policy, InDelegTn),
+    map_entry(InDelegTn, IDelegTn, DelegTn, QDelegTn),
+    first_token(InDelegTn, IDelegTn, DelegTn, QDelegTn, bytes('64')),
+    decode_data(Raw, DelegDatum),
+    valid_delegation(DelegDatum),
+    DelegDatum = delegation_datum(IdTn, _, _, _, _),
+    tx_ref_input(Tx, RI, RefIn),
+    in_output(RefIn, RefOut),
+    out_value_data(RefOut, RefV),
+    held(RefV, Policy, IdTn, 1),
+    \+ earlier_holder(Tx, RI, Policy, IdTn),
+    out_inline_datum(RefOut, RawOwner),
+    decode_data(RawOwner, identity_datum(Owner)),
+    tx_signed_by(Tx, Owner),
+    NegOne is 0 - 1,
+    tx_mint_qty(Tx, Policy, DelegTn, NegOne).
+spend_leg(Tx, Policy, revoke_attribute, OwnOut, Raw) :-
+    decode_data(Raw, AttrDatum),
+    valid_attribute(AttrDatum),
+    AttrDatum = attribute_datum(IdTn, _, _),
+    out_value_data(OwnOut, V),
+    map_entry(V, _, Policy, InAttrTn),
+    map_entry(InAttrTn, IAttrTn, AttrTn, QAttrTn),
+    first_token(InAttrTn, IAttrTn, AttrTn, QAttrTn, bytes('61')),
+    tx_ref_input(Tx, RI, RefIn),
+    in_output(RefIn, RefOut),
+    out_value_data(RefOut, RefV),
+    held(RefV, Policy, IdTn, 1),
+    \+ earlier_holder(Tx, RI, Policy, IdTn),
+    out_inline_datum(RefOut, RawOwner),
+    decode_data(RawOwner, identity_datum(Owner)),
+    tx_signed_by(Tx, Owner),
+    NegOne is 0 - 1,
+    tx_mint_qty(Tx, Policy, AttrTn, NegOne).
+
+% findIdentityOwner (:370-384) is inlined in the revoke legs: the FIRST reference
+% input whose value holds exactly one identity token, its inline IdentityDatum.
+earlier_holder(Tx, I, Policy, IdTn) :-
+    tx_ref_input(Tx, J, R),
+    J < I,
+    in_output(R, RO),
+    out_value_data(RO, V),
+    held(V, Policy, IdTn, 1).
+
+% ---- value helpers ---------------------------------------------------------
+% Quantity of (P, T) in a ledger Value.
+held(V, P, T, Q) :-
+    sum_all(X, (map_entry(V, _, P, Inner), token_qty(Inner, T, X)), Q).
+
+token_qty(Inner, T, Q) :-
+    sum_all(X, (map_entry(Inner, _, T, X)), Q).
+
+% findTokenWithPrefix (:353-367): the first token of the policy with quantity
+% > 0 whose name starts with the prefix byte (the callers walk the value's
+% policy entry and token entries; this test keeps only the FIRST such token).
+first_token(Inner, I, Tn, Q, Prefix) :-
+    Q > 0,
+    slice_bytes(Tn, 0, 1, P),
+    P = Prefix,
+    \+ earlier_prefixed(Inner, I, Prefix).
+
+earlier_prefixed(Inner, I, Prefix) :-
+    map_entry(Inner, J, T2, Q2),
+    J < I,
+    Q2 > 0,
+    slice_bytes(T2, 0, 1, P2),
+    P2 = Prefix.
+
+% ---- full structural validation of the Scalus FromData casts -----------------
+valid_mint_action(create_identity(A, B)) :- X is A + B, X =:= X.
+valid_mint_action(add_delegate(A, B)) :- X is A + B, X =:= X.
+valid_mint_action(publish_attribute(A, B)) :- X is A + B, X =:= X.
+valid_mint_action(burn).
+
+valid_spend_action(transfer_ownership(K, I)) :- byte_length(K, _), X is I + 0, X =:= I.
+valid_spend_action(revoke_delegate).
+valid_spend_action(revoke_attribute).
+
+valid_identity(identity_datum(K)) :- byte_length(K, _).
+
+valid_delegation(delegation_datum(A, B, C, D, E)) :-
+    byte_length(A, _), byte_length(B, _), byte_length(E, _),
+    X is C + D, X =:= X.
+
+valid_attribute(attribute_datum(A, B, C)) :-
+    byte_length(A, _), byte_length(B, _), byte_length(C, _).

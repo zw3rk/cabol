@@ -14,18 +14,18 @@
 % (AmmValidator.scala:22-27, :36-39); Boolean is Constr 0/1 [] (False/True).
 % decode_data is a strict cast, as the source's .to[...] casts.
 %
-% Spend leg expressed (AmmValidator.scala:87-124): the pool output is the
-% unique output at the pool's whole address (findPoolOutput :57-63, via
-% count_all + the continuing-output generator), resolved from the gated
-% single script input exactly as the source reads it (ownInput :88-89);
-% the address stake part is compared, not reconstructed. The output carries
-% an inline AmmDatum (:51-54); the datum transition per action (handleRedeem
-% :154-176, handleSwap :178-208, handleDeposit :126-152 for a funded pool)
-% is compared with the new datum by structural equality; and the new
-% reserves are bound to the continuing output's real token quantities
-% (:116-123).
-% Truncating integer division `//` matches Scalus BigInt `/` on the
-% non-negative values these checks are defined for.
+% Spend leg (AmmValidator.scala:87-124): the spent input is found by the
+% purpose out-ref (own_out_ref/3 + tx_input/3, ownInput :88-89), so extra
+% inputs at the pool script are allowed as in the source; the pool address
+% is that input's whole address. The pool output is the unique output at
+% that address (findPoolOutput :57-63, count_all over tx_output/3; the stake
+% part is compared, not reconstructed). It carries an inline AmmDatum
+% (:51-54); the datum transition per action (handleRedeem :154-176,
+% handleSwap :178-208, handleDeposit :126-152, funded and empty pool) is
+% compared with the new datum by structural equality or, for the empty-pool
+% deposit, by the verified square-root relation; and the new reserves are
+% bound to the continuing output's real token quantities (:116-123).
+% Truncating integer division `//` matches Scalus BigInt `/`.
 %
 % The LP minting endpoint (mint, :66-86) is the second entry clause of this
 % module (multi-purpose EDispatch): minting_script(Policy) binds the minting
@@ -37,13 +37,9 @@
 % Deployment (AmmParams, :14-20): the token pair and fee rate are `:- param`
 % values from the sidecar (SUB-PARAM-1), never literals.
 %
-% NOT expressed:
-%  - Deposit into an EMPTY pool (lpSupply = 0) mints Math.sqrt(x0 * x1)
-%    (:136): there is no square-root relation, so that branch has no clause
-%    and rejects (fail-closed).
-% Corners: several inputs at the pool script hash (the gate rejects; every
-% battery row feeds exactly one) and several pool inputs with different
-% datums (the first match counts; every battery row feeds exactly one).
+% Empty-pool deposit (:135-136): lpMinted = Math.sqrt(x0 * x1) is checked,
+% not recomputed: the datum's claimed lpSupply' must satisfy
+% L*L =< x0*x1 < (L+1)*(L+1), the exact floor square root (see transition/3).
 :- module(amm, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -67,12 +63,11 @@
 
 spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
     decode_data(Redeemer, Action),
-    own_script_hash(Tx, OwnRef, PoolHash),
     decode_data(RawDatum, Datum),
-    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, PoolHash)), 1),
+    own_out_ref(Tx, OwnRef, Ref),
     tx_input(Tx, _, SpentIn),
+    in_out_ref(SpentIn, Ref),
     in_output(SpentIn, SpentOut),
-    out_script_hash(SpentOut, PoolHash),
     out_address(SpentOut, PoolAddr),
     count_all(Idx, (tx_output(Tx, Idx, Cand), out_address(Cand, PoolAddr)), 1),
     tx_output(Tx, _PoolIdx, PoolOut),
@@ -106,9 +101,24 @@ spend(script_context(Tx, _Redeemer, minting_script(Policy))) :-
     sum_all(Q, (tx_mint(Tx, _, Policy, _, Q)), Actual),
     Actual =:= Delta.
 
-% Deposit (:126-152), funded pool: positive amounts, ratio match, the smaller
-% pro-rata LP share is minted and must be positive (two clauses, one per
-% side of the minimum).
+% Deposit (:126-152). Positive amounts first (:133). Empty pool (lpSupply
+% = 0, :135-136): the minted LP is Math.sqrt(x0 * x1), the integer
+% (floor) square root. The expected datum fixes lpSupply' = 0 + minted, so
+% the clause verifies the claimed lpSupply' L against the defining relation
+% L*L =< x0*x1 < (L+1)*(L+1), whose only solution is floor(sqrt(x0*x1))
+% (Scalus Math.sqrt, Babylonian from an overestimate: sqrt(44203) = 210).
+% No refinement loop is needed; the relation is exact. The minted amount is
+% positive (:144; x0*x1 >= 1 gives L >= 1).
+transition(deposit(X0, X1), pool(R0, R1, Lp), pool(NR0, NR1, NLp)) :-
+    X0 > 0, X1 > 0,
+    Lp =:= 0,
+    NR0 =:= R0 + X0, NR1 =:= R1 + X1,
+    NLp > 0,
+    NLp * NLp =< X0 * X1,
+    X0 * X1 < (NLp + 1) * (NLp + 1).
+% Funded pool (lpSupply /= 0): ratio match (:138), the smaller pro-rata LP
+% share is minted and must be positive (:139-144; two clauses, one per side
+% of the minimum).
 transition(deposit(X0, X1), pool(R0, R1, Lp), New) :-
     deposit_ok(X0, X1, R0, R1, Lp),
     Lp0 is X0 * Lp // R0,
@@ -126,7 +136,7 @@ transition(deposit(X0, X1), pool(R0, R1, Lp), New) :-
 
 deposit_ok(X0, X1, R0, R1, Lp) :-
     X0 > 0, X1 > 0,
-    Lp > 0,
+    Lp =\= 0,
     X0 * R1 =:= X1 * R0.
 
 deposit_new(X0, X1, R0, R1, Lp, Minted, New) :-

@@ -69,15 +69,17 @@ Lane uncertainties for the reviewer: Provenance: ran `shasum -a 256` on the pinn
 
 ## cardalog
 
-- No certifying or rewarding purpose constructor exists on the locked head schema (only spending_script attested); both source legs are unrenderable and the purpose is never swapped to spending_script.
-- No reference-input read, no value/NFT predicate, no non-spent-output datum access: the state.find lookup leg (pyth_price.ak:23-24) is unrenderable.
-- No withdrawn-credential vocabulary: the expect Script(hash) and both active/deprecated script-hash equalities (pyth_price.ak:25-26, 47-58) are unrenderable.
-- No iteration over redeemer payload or state-carried pairs; no data-carried interval-inclusion relation (only tx_validity_start/2 over the tx's own validity field is attested).
-- No byte-slice framing comparison and no ed25519 (or any locked-surface) crypto relation: per-message verification (pyth_price.ak:27-38) is unrenderable.
-- Whole policy inexpressible, so posture is reject-all (CLG-17 rung (b)): acceptance set empty, strictly stronger than the source; the artifact must not be deployed in the source's place.
-- pyth_id: StateId parameter is recorded only — no datum relocation (no spending datum exists; trust-model change) and no policy-id literal fabricated (CLG-10).
-- Accepted-pending-route (A6): authored on the locked surface that today's check route still rejects (HARNESS.md baseline 2026-09-22); controller verifies the route.
-- Test scaffolding (pyth_price.ak:60-79, 121-214) not translated; no constants fabricated from the test literals (CLG-10).
+Wave 3d-3 pass 3 rewrote the artifact in the open-world surface; the reject-all posture is retired.
+FAITHFUL: 73 battery rows (22 accept / 51 reject), default and -O1, zero disclosed rows.
+
+- Three entry clauses: certifying (RegisterCredential tag from certifying_cert/2, pyth_price.ak:17-20), rewarding (the withdraw leg, :22-40), and no clause for every other purpose (else fail, :42-44).
+- State lookup (:23-24, state.ak:17-33): first tx_ref_input/3 whose out_value_data/2 is exactly Ada plus the one `Pyth State` NFT of pyth_id (assets.has_nft_strict), then script credential and inline datum; later carriers are never tried.
+- The Pyth cast (:23) is rendered strictly: governance fields, every trusted_signers entry and every deprecated_withdraw_scripts entry (key/value types, interval bound tags and closures).
+- is_active_withdraw_script (:47-58) and message.is_trusted use a written-out interval.includes (stdlib v3.0.0 is_empty and compare_bound with inclusive-normalised bounds).
+- Each update is parsed by slice_bytes/4 framing (magic, 64-byte signature, 32-byte key, little-endian u16 size, exact length) and verified with verify_ed25519 over the payload; the key's first trusted_signers entry must include the validity range.
+- pyth_id: StateId is a `:- param(pyth_id, policy_id)` bound from the sidecar.
+- Not exercised: the Certificate payload beyond its constructor tag (a RegisterCredential with a malformed field is accepted), non-canonical Plutus Data encodings of the state record, and the on-chain size of the artifact (the strict decode and the fold unrolling make it large; cost was not measured here).
+- Test scaffolding (pyth_price.ak:60-79, 121-214) is not policy; its constants are reused as battery fixtures.
 
 Lane uncertainties for the reviewer: Posture reconciliation risk: pilot-era CU-201 kept a succeed-always polymorphic _ScriptInfo head for a purpose-gapped source; this artifact follows the post-v1.1 W4 precedent CU-055 (reject-all with export kept) because the gapped checks gate real state transitions; the sibling AdaBasic artifact (written this wave, not touched by this lane) independently failed closed. The controller reconciles per unit. The pyth and pyth/message modules live in the pyth-network/pyth-lazer-cardano GitHub dependency (aiken.toml [[dependencies]]; aiken.lock pins version 'main'; the corpus snapshot carries it at repositories/pyth-network/pyth-lazer-cardano/217b5917228b/ — cited: lib/pyth.ak:24-36, lib/pyth/message.ak:10-23,43-72), and state and pyth_state are local modules of the pinned contracts package itself (lib/state.ak:14-38, validators/pyth_state.ak:16-17, siblings of the pinned file inside 465e8dcb5592/lazer/contracts/cardano/), all cited for facts only and read this session — a different package snapshot could shift line numbers, not facts. No parser/build/compiler run (lane law): accepted-pending-route per A6; the controller's locked-route check is the gate. Reviewer field left 'queued' per CLG-19.1.
 
@@ -151,7 +153,7 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   REQUIRE predicate over reference inputs (e.g.
   `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
   Sc_fixture unblocking as pascard applies.
-- cardalog — RECORDED: the missing form is the reference-input relation
+- cardalog — RESOLVED (Wave 3d-3 pass 3, tx_ref_input/3); the historical note on the reference-input relation
   family on the XR/ML reserved-relation idiom
   (`tx_reference_input(script_hash::out)` semidet +
   `reference_input_count(integer::out)` det) with the

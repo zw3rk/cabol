@@ -88,7 +88,8 @@ let posinf = uC 2 []
 let finite t = uC 1 [ uI t ]
 let interval lb ub = uC 0 [ lb; ub ]
 
-let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ~inputs ~outputs ~range ~sigs () =
+let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ?(certs = []) ?(proposals = [])
+    ?(redeemers = []) ?(datums = []) ~inputs ~outputs ~range ~sigs () =
   uC 0
     [
       uL inputs;
@@ -96,27 +97,38 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ~inputs ~outputs ~range ~sigs
       uL outputs;
       uI 1;
       uM (List.map (fun (pol, tok, q) -> (uB pol, uM [ (uB tok, uI q) ])) mint);
-      uL [];
+      uL certs;
       uM wdrl;
       range;
       uL (List.map (fun s -> uB s) sigs);
-      uM [];
-      uM [];
+      uM redeemers;
+      uM datums;
       uB txid_b;
       uM votes;
-      uL [];
+      uL proposals;
       nothing;
       nothing;
     ]
 
+(** An output carrying only a datum hash ([OutputDatumHash]): the datum
+    itself must come from [tx_datum_by_hash/3]. *)
+let txout_hash addr lovelace assets hash =
+  uC 0 [ addr; value lovelace assets; uC 1 [ uB hash ]; uC 1 [] ]
+
 let scriptinfo_spending spent_ref datum =
   uC 1 [ spent_ref; just datum ]
 
-let ctx_of ?wdrl ?votes ?mint ~inputs ~outputs ~range ~sigs ~redeemer ~scriptinfo
-    () =
+let scriptinfo_rewarding cred = uC 2 [ cred ]
+let scriptinfo_certifying idx cert = uC 3 [ uI idx; cert ]
+let scriptinfo_voting voter = uC 4 [ voter ]
+let scriptinfo_proposing idx prop = uC 5 [ uI idx; prop ]
+
+let ctx_of ?wdrl ?votes ?mint ?certs ?proposals ?redeemers ?datums ~inputs ~outputs
+    ~range ~sigs ~redeemer ~scriptinfo () =
   uC 0
     [
-      txinfo ?wdrl ?votes ?mint ~inputs ~outputs ~range ~sigs ();
+      txinfo ?wdrl ?votes ?mint ?certs ?proposals ?redeemers ?datums ~inputs
+        ~outputs ~range ~sigs ();
       redeemer;
       scriptinfo;
     ]
@@ -215,9 +227,12 @@ let assert_pluc_accept_args ~label program datas =
        (String.escaped output))
     (result.Pluc.status = Pluc.Exited 0 && includes output "(con unit ())")
 
-(** A reject is a fail-closed script failure: the explicit error term, or
-    a builtin that fails closed on a short list ([headList]/[tailList] of
-    an empty list). A type mismatch is a compiler bug, never a reject.
+(** A reject is a fail-closed script failure: the explicit error term, a
+    builtin that fails closed on a short list ([headList]/[tailList] of
+    an empty list), or a builtin argument that fails closed during
+    evaluation ([Evaluation error]: division by zero, an over-wide
+    [integerToByteString], an undecodable BLS point). A type mismatch is
+    a compiler bug, never a reject.
     With [expect], the program must be a [~debug_labels:true] -O1 build
     and the [--trace] output must be exactly the expected label, so a
     reject that fires at the wrong check (or fires several) fails. *)
@@ -229,7 +244,8 @@ let assert_pluc_reject_args ?expect ~label program datas =
        label (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
     && (includes output "Encountered error term"
-       || includes output "empty list")
+       || includes output "empty list"
+       || includes output "Evaluation error")
     && not (includes output "Type mismatch:"));
   match expect with
   | None -> ()

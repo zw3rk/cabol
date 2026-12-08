@@ -75,27 +75,10 @@ Off-wire datum shapes (the wire type is AttributeDatum `Constr 0 [B, B, B]`; the
 
 ## cardalog
 
-- No minting-purpose head constructor is attested, so all four mint legs fail-closed (CLG-17(b)): source conditionally accepts them, artifact accepts none (stronger on those legs).
-- CreateIdentity one-shot seed check (source 89-91) requires the validator TxOutRef parameter (CLG-19.3: no call site, no deployment fact fabricated) and tx-inputs indexing — no relation for either.
-- CreateIdentity output checks (script credential, inline datum, quantity===1, tokens.size===1, source 94-116) — no output-shape or mint-field relation.
-- AddDelegate owner signature (source 126-129) reads a reference-input datum — no reference-input relation; leg fail-closed.
-- AddDelegate delegation mint/output checks (source 136-171) — value/mint-field gapped.
-- PublishAttribute delegate signature and delegation-token-holding check (source 175-202) — reference-input/value gapped; leg fail-closed.
-- PublishAttribute validity fences (source 204-211): validFrom bound unreachable (rides in the ref-input datum); validUntil fence has no upper-bound validity relation (CLG-16 mirror reading unspellable).
-- Burn forall-negative mint check (source 246-251) — unexposed tx mint field plus forall/2 excluded (CLG-15).
-- RevokeDelegate/RevokeAttribute fail-closed: findIdentityOwner reference-input lookup (source 370-384), input prefix scan (311/330), burn===-1 (322-326/340-344) all gapped; a shape+tag clause would accept unsigned revocations.
-- TransferOwnership: new-owner countersignature (source 285-289) rides in redeemer payload — no redeemer-payload relation.
-- TransferOwnership: i-prefix token scan on the spent input (source 276-277) — no value/token-map relation.
-- TransferOwnership: return-to-script output at identityOutIndex holding the token (source 292-301) — no output/address/index relation.
-- TransferOwnership: new inline datum ownerPkh===newOwnerPkh (source 303-307) — output datum unreachable.
-- Token-name builders ("i"/"d"/"a" ++ blake2b_224, source 68-80) have no Horn spelling — not translated as code, only cited.
-- tx_redeemer_constr/1 tag dispatch is pre-lock surface — pending-route (CLG-15).
-- Datum schema modules are named locked-surface imports but not resolvable products at the base commit — accepted-pending-route per A6.
-- Three same-kind datum-module imports extrapolate the attested single-schema-module import pattern (fixture vesting_datum_v1; CU-112/CU-117 vesting_params_v1) — unattested as a triple, disclosed in header.
-- Net acceptance relation is STRICTLY STRONGER than the source r32 (narrowing; transfer leg dropped, all other legs fail-closed) — stated in header per CLG-17; no semantic-equivalence claimed.
-
-Lane uncertainties for the reviewer: 1. purpose token divergence: the pascard/abas siblings of this unit wrote "purpose: spending" with the minting half unmapped; I kept "minting+spending" per the four cardalog dual-purpose precedents — the controller may want to reconcile the unit's purpose tokens across languages. 2. Posture: I ruled fail-closed for the mint legs rather than CU-201's _ScriptInfo widening, because the overlapping tag spaces would let _ScriptInfo heads accept spending contexts under guard-free mint policies; the reasoning is in the header for the reviewer to confirm or overturn. 3. The three-datum-module import extrapolates the attested single-schema-module import pattern (fixture vesting_datum_v1; CU-112/CU-117 vesting_params_v1); a triple import is unattested. 4. The locked-surface check route was NOT run (lanes may not build/parse; controller verifies) — artifact is accepted-pending-route per A6; my checks were grep-level only.
-
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): authentic Prolog Horn clauses over the Phase 3d-1 surface, both purposes of the dual-purpose DataParameterizedValidator (two entry clauses, `minting_script(Policy)` and `spending_script(Ref, just(D))`); the retired v0.1.0 closed-world dialect and its three datum schema modules are gone. FAITHFUL on the 81-row original-shaped battery at -O3 and -O1 (16 accept/accept, 65 reject/reject, 0 disclosed).
+- The parameter (the one-shot seed TxOutRef, DecentralizedIdentityValidator.scala:89) is `:- param(seed, data)` bound from the sidecar. Datums IdentityDatum / DelegationDatum / AttributeDatum (:16-34) and the MintAction / SpendAction redeemers (:38-49) are strict decode_data casts; decode_data checks only the constructor shape, so every field is projected (valid_*) to match the Scalus FromData conversions.
+- Mint: CreateIdentity (:87-116), AddDelegate (:118-171), PublishAttribute (:173-244) and Burn (:246-251) are spelled in full, recomputing the delegation and attribute token names with blake2b_224 (:76, :80) and bounding the PublishAttribute window by the RAW validity bounds (`tx_validity/2`, :205-211). Spend: the own input is `own_out_ref/3` matched against `tx_input/3` (findOwnInputOrFail, :264), its script credential is the policy (:266-268), and TransferOwnership (:271-307), RevokeDelegate (:309-326) and RevokeAttribute (:328-344) follow findTokenWithPrefix (first positive token with the prefix byte, :353-367) and findIdentityOwner (first reference input holding the identity token, :370-384). A datum-less spend rejects (getOrFail); other purposes have no clause.
+- Not probed: whether Scalus evaluates the result-discarded `d.to[IdentityDatum]` conversions of the CreateIdentity datum (:96); the artifact treats every cast as evaluated (fail-closed).
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

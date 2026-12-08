@@ -6,7 +6,7 @@
 % source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
 % license: MIT
 % purpose: minting
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 %
 % Helios one-shot NFT (nft.hl). main(_, ctx) accepts iff the whole minted
 % Value equals exactly one token (own policy, empty name) (nft.hl:15-23) AND
@@ -14,21 +14,27 @@
 % (nft.hl:7-11, 24-27). The redeemer enum Init is ignored (nft.hl:13), so it
 % is not read here either.
 %
-% TX_ID (#abc123, 3 bytes) and TX_IDX are source constants; here they are
-% `:- param` deployment values bound from the sidecar (SUB-PARAM-1). The
-% "whole mint equals {(P,""):1}" rule is spelled as: the mint holds exactly
-% one entry in total, and that entry is (own policy, "", 1). Other purposes
-% do not match the minting head.
+% The whole-Value equality "minted == {(own policy, ""): 1}" is spelled as:
+% the mint holds exactly one entry in total (count_all over tx_mint/5), and
+% that entry is (own policy, "", 1); any foreign, burned or extra entry
+% rejects, as the source's Value == does.
+%
+% The authority outref is a deployment value: the source constants
+% TX_ID = #abc123 (3 bytes) and TX_IDX = 0 are carried by one `:- param`
+% OutRef Data (SUB-PARAM-1, sidecar Constr 0 [B #abc123, I 0]). Matching a
+% whole OutRef Data against in_out_ref/2 keeps the literal 3-byte TxId
+% exactly as the source states it: no 32-byte decode is imposed, so an input
+% carrying abc123#0 satisfies the leg here as it does in nft.hl. The leg is
+% existential over inputs (the source's .any), via the tx_input/3 generator.
 :- module(cu201_nft_mint, [mint/1]).
 :- use_module(cardano_plutus_v3).
 
-:- param(authority_txid, tx_id).
-:- param(authority_idx, integer).
+:- param(authority_ref, data).
 
 mint(script_context(Tx, _, minting_script(Policy))) :-
     count_all(J, tx_mint(Tx, J, _, _, _), 1),
-    count_all(K, (tx_mint(Tx, K, Pol, Tok, Qty),
-                  Pol = Policy, Tok = asset_name(''), Qty =:= 1), 1),
-    authority_txid(TxId),
-    authority_idx(Idx),
-    count_all(I, (tx_input(Tx, I, InTx, InIx), InTx = TxId, InIx =:= Idx), 1).
+    tx_mint(Tx, _, Policy, asset_name(''), 1),
+    authority_ref(Auth),
+    tx_input(Tx, _, In),
+    in_out_ref(In, Ref),
+    Ref = Auth.

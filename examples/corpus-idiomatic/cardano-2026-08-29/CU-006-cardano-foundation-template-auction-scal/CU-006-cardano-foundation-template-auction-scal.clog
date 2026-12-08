@@ -5,152 +5,188 @@
 % source-path: auction/fullstack/scalus/Auction.scala
 % source-sha256: 425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc
 % license: MIT
-% purpose: minting/spending
+% purpose: minting+spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-006-cardalog
-% reviewer: queued
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% English auction (source Auction.scala, citing the Rosetta Smart Contracts
-% auction, lines 48-50): a first-price single-item auction parameterized by
-% a one-shot TxOutRef (lines 95-105) so every instance has a unique
-% policyId. The datum Datum (lines 34-41) rides inline, in source field
-% order: seller, highestBidder (Option[PubKeyHash]), highestBid (lovelace),
-% auctionEndTime (POSIX ms), itemId (the auction NFT's token name). The
-% source defines two script purposes, spend (lines 107-160) and mint (lines
-% 367-381). The locked head schema attests only spending_script/2 (fixture
-% family_vesting_claim.clog:14; CU-201), so this artifact covers the
-% spending purpose. The whole minting purpose has no clause and is a
-% recorded capability gap (CLG-15, A2), never a silent drop: Start mints
-% exactly one NFT named itemId after spending the one-shot UTxO with the
-% seller's signature and a correct initial auction output (handleMint,
-% lines 383-455: one-shot spent 392-396, seller signs 398-402, exactly one
-% minted token 404-414, end time in the future 416-420, positive starting
-% bid 422-426, exactly one output to the script carrying the NFT 428-439,
-% correct initial datum 441-455); Bid/End redeemers instead allow burning
-% every token of the policy negative (handleBurn, lines 457-466). The
-% one-shot TxOutRef validator parameter (CLG-19.3) is not relocated into
-% the datum: the mint leg that consumes it is uncovered, and relocation
-% would change the parameter/trust model.
+% First-price auction (Auction.scala, AuctionValidator, a
+% DataParameterizedValidator, :104-105), parameterised by a one-shot TxOutRef
+% (the sidecar parameter one_shot, :107-112). Datum = Constr 0 [seller,
+% highestBidder: Option (Some = Constr 0 [pkh], None = Constr 1 []),
+% highestBid, auctionEndTime, itemId] (:34-41); Action = Start(itemId,
+% seller, startingBid, auctionEndTime) | Bid(amount, bidder, inputIdx,
+% outputIdx, refundOutputIdx) | End(inputIdx, sellerOutputIdx,
+% winnerOutputIdx) = Constr 0 | 1 | 2 (:57-93). Two entry clauses render the
+% two handlers; every other purpose has no clause and rejects (:105).
 %
-% The Action redeemer (lines 57-93) is a payload-bearing enum in Scalus
-% declaration order: Start = Constr 0, Bid = Constr 1, End = Constr 2. Only
-% the constructor tag is decodable on this surface (tx_redeemer_constr/1,
-% pre-lock attested FC05 dispatch.clog, pending-route; CLG-08/CLG-09), so
-% the payload fields - bid amount, bidder, and the three O(1) indices of
-% the indexed-UTxO pattern - are unreachable.
+% Spend (:107-365): the spending datum is never read (:109); the state is the
+% INLINE datum of the input at redeemer index inputIdx, which must be the
+% spent outRef (:119-120,144-145) at a script credential (any stake part)
+% with an inline datum decoding as Datum (:122-130,147-155). A Start redeemer
+% rejects (:159-160). Bid (:164-255): validity entirely before the end time,
+% the bidder signed and is not the seller, amount > highestBid; the output at
+% outputIdx sits at fromScriptHash(scriptHash) (no stake part), has an inline
+% datum equal to Datum(seller, Some(bidder), amount, end, item), holds
+% exactly one auction NFT and at least `amount` lovelace; with a previous
+% bidder the output at refundOutputIdx >= 0 pays exactly highestBid to
+% fromPubKeyHash(previous). End (:257-365): validity entirely after the end
+% time; exactly one auction NFT is spent over all inputs at the bare script
+% address (:274-284); with a winner (not the seller) the output at
+% winnerOutputIdx is at the winner's bare key address holding exactly one
+% NFT of the policy and the item, the output at sellerOutputIdx is at the
+% seller's bare key address, pays >= highestBid and carries the inline datum
+% B(scriptHash) (:286-340); without bids the seller signed and the seller
+% output at sellerOutputIdx holds exactly one NFT and the item (:342-365).
 %
-% Spending legs:
-% - Start on the spending purpose fails in the source (lines 159-160):
-%   start_tag(0) keeps its tag fact but no clause selects it - no solution
-%   rejects (LD-D1), the CU-005 WITHDRAW posture.
-% - Bid (handleBid, lines 163-255) is FAIL-CLOSED (CLG-17 b, the CU-040
-%   posture): its expressible subset beyond the head and the tag is empty.
-%   Every source check is unreachable here - the bid deadline reads the
-%   validity UPPER bound (isEntirelyBefore, lines 175-178; no upper-bound
-%   relation is attested), the required bidder signature (181-184), the
-%   seller-cannot-bid exclusion (187-190) and the strictly-higher rule
-%   (193-196) read redeemer payload or need negation, and the continuing
-%   output to the script address with its rebuilt datum, preserved NFT and
-%   bid lovelace (199-234) plus the exact previous-bidder refund out of the
-%   datum option (237-255) are output-shape/datum-equality checks with no
-%   attested relation. Accepting a bid on that unguarded subset would let
-%   the "bidder" drain the escrowed bid lovelace and the auction NFT - an
-%   unverified state transition.
-% - End (handleEnd, lines 258-365) is translated on its expressible
-%   subset: validRange.isEntirelyAfter(auctionEndTime) (lines 268-271) is
-%   the strict family and becomes tx_validity_strict_after/1 (pending-
-%   route, pre-lock FC06 dispatch.clog:24; CLG-16; CU-040 maps the same
-%   Scalus helper), and the seller signature of the source's no-bid branch
-%   (lines 345-348) is carried unconditionally because the Some(winner)/
-%   None branch discrimination on the datum's highestBidder option is
-%   inexpressible (no attested some/1 or none/0 head spelling; negation
-%   excluded, CLG-15) - the CU-005 collapse: a recorded fail-closed
-%   tightening of the source's winner branch, which requires no signature.
-%   Not carried for lack of any attested construct: the exactly-one-NFT-
-%   spent input aggregation (273-284), winner-cannot-be-seller (289-292),
-%   the winner output routing and no-bundling NFT checks (294-315), the
-%   seller payment of at least the highest bid (317-326), and the seller
-%   output datum tag equal to the scriptHash (327-340). The seller payment
-%   is expressible in isolation (tx_output/2 + sum/3, CU-040) but belongs
-%   only on the winner branch; carrying it unconditionally would tighten
-%   the no-bid branch with a payment the source never requires there, so
-%   it stays a recorded gap rather than an invented requirement.
+% Mint (:367-466): the redeemer decodes as Action. Start: the one-shot
+% outRef is among the inputs, the seller signed, exactly one token name is
+% minted under the policy, it is itemId with quantity 1, validity entirely
+% before the end time, startingBid > 0, exactly one output at
+% fromScriptHash(policy) holds the NFT and its inline datum equals
+% Datum(seller, None, startingBid, end, item) (:376-455). Bid and End
+% redeemers take the burn path: no minted amount under the policy is >= 0
+% (an empty mint passes, :457-466).
 %
-% Net acceptance relation against the source (CLG-17): neither weaker nor
-% stronger. Every source-accepted Bid and every source-accepted
-% Start-on-spend is rejected here, and winner-branch Ends without the
-% seller's signature are rejected (the tightening); conversely a
-% seller-signed, strictly-after-end End passes the clause below with its
-% outputs unverified, which the source would reject - so neither
-% acceptance set contains the other.
-%
-% The imported datum module auction_datum_v1 carries Datum's five fields in
-% source order, typing the seller key hash as a payment key hash (as
-% CU-041/CU-040 do for wrapped key-hash bytes); the module name coincides
-% with sibling CU-005's auction_datum_v1 (six-field Aiken datum); the
-% contracts differ in arity and content, controller reconciliation when
-% schema products land. Per-contract datum schema modules are not yet
-% resolvable products at the base commit (accepted-pending-route, A6,
-% CLG-15). The inline error-string constants have no message channel on
-% this surface; every rejection is ordinary clause failure (LD-D1). Local
-% helper declarations use the LD-D3 Prolog-shaped directive forms (CLG-12:
-% authority-sanctioned supplemental, not fixture-attested). Locked-form
-% artifact: accepted-pending-route per A6 - today's check route still
-% rejects the locked fixture surface (style guide read-first item 1,
-% HARNESS.md baseline 2026-09-22).
-
-:- module(cu006_cardano_foundation_template_auction_scal, [auction_spend/1]).
+% Addresses compare as whole Data via decode_data against an address/2 type
+% with the full staking-credential shape: a stake part never matches
+% Address.fromScriptHash / fromPubKeyHash.
+:- module(cu006_auction, [auction/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(auction_datum_v1).
 
-:- plutus(v3).
-:- export_validator(auction_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- param(one_shot, data).
 
-% Action constructor tags, Scalus declaration order (source lines 57-93).
-:- predicate(start_tag/1).
-:- argument(start_tag/1, 1, integer, in).
-:- determinism(start_tag/1, semidet).
-:- predicate(bid_tag/1).
-:- argument(bid_tag/1, 1, integer, in).
-:- determinism(bid_tag/1, semidet).
-:- predicate(end_tag/1).
-:- argument(end_tag/1, 1, integer, in).
-:- determinism(end_tag/1, semidet).
-:- predicate(selected_end/1).
-:- argument(selected_end/1, 1, integer, out).
-:- determinism(selected_end/1, semidet).
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data staking/0 = [staking_hash(cred) -> constr(0), staking_ptr(integer, integer, integer) -> constr(1)].
+:- data stake/0 = [some_stake(staking) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(cred, stake) -> constr(0)].
+:- data bidder/0 = [some_pkh(bytes) -> constr(0), no_pkh -> constr(1)].
+:- data auction_datum/5 = [auction_datum(bytes, bidder, integer, integer, bytes) -> constr(0)].
+:- data action/0 = [start(bytes, bytes, integer, integer) -> constr(0),
+                    bid(integer, bytes, integer, integer, integer) -> constr(1),
+                    finish(integer, integer, integer) -> constr(2)].
 
-start_tag(0).
-bid_tag(1).
-end_tag(2).
+auction(script_context(Tx, Redeemer, spending_script(Ref, _))) :-
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    input_index(Action, InIdx),
+    % The input at redeemer index inIdx must be the spent outRef, at a script
+    % credential (any stake part), with an inline Datum (:119-130,144-155).
+    tx_input(Tx, InIdx, In),
+    in_out_ref(In, R),
+    R = OwnRef,
+    in_output(In, O),
+    out_address(O, A),
+    decode_data(A, address(script_cred(SH), _)),
+    out_inline_datum(O, Raw),
+    decode_data(Raw, auction_datum(Seller, Prev, PrevBid, End, Item)),
+    spend_action(Tx, Action, SH, Seller, Prev, PrevBid, End, Item).
+auction(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    mint_action(Tx, Policy, Action).
 
-% Start-on-spend fails in the source (lines 159-160) and Bid is fail-closed
-% (see header): both keep their tag facts with no selecting clause and no
-% policy clause - no solution rejects (LD-D1; CLG-17 b).
-selected_end(Action) :-
-    tx_redeemer_constr(Action),
-    end_tag(Action).
+% ---- spend -------------------------------------------------------------
 
-% End (source lines 258-365), expressible subset: the validity range lies
-% entirely after the recorded end time and the seller signs (the source's
-% no-bid requirement, carried unconditionally - see header). The head
-% exposes the complete outer V3 path used by this validator: spending
-% purpose, just-present inline datum, and the full five-field Datum in
-% source order. The imported datum schema checks the constructor and every
-% field position completely (LD-D1); a wrong datum shape is clause failure.
-auction_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(auction_datum(Seller,
-                                           _HighestBidder,
-                                           _HighestBid,
-                                           AuctionEndTime,
-                                           _ItemId))))
-) :-
-    selected_end(Action),
-    tx_validity_strict_after(AuctionEndTime),
-    tx_signer(TxInfo, Seller).
+% The redeemer's input index. A Start redeemer names no input: the index -1
+% matches no input and no spend_action clause covers it, so it rejects (:159-160).
+input_index(start(_, _, _, _), -1).
+input_index(bid(_, _, InIdx, _, _), InIdx).
+input_index(finish(InIdx, _, _), InIdx).
+
+spend_action(Tx, bid(Amount, Bidder, _, OutIdx, RefundIdx), SH, Seller, Prev, PrevBid, End, Item) :-
+    validity_ends_before(Tx, End),
+    tx_signed_by(Tx, Bidder),
+    \+ Bidder = Seller,
+    Amount > PrevBid,
+    tx_output(Tx, OutIdx, Cont),
+    out_address(Cont, CA),
+    script_address(CA, SH),
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, auction_datum(Seller, some_pkh(Bidder), Amount, End, Item)),
+    out_asset(Cont, SH, Item, 1),
+    out_lovelace(Cont, Lov),
+    Lov >= Amount,
+    refunded(Tx, Prev, PrevBid, RefundIdx).
+spend_action(Tx, finish(_, SellerIdx, WinnerIdx), SH, Seller, Prev, PrevBid, End, Item) :-
+    validity_starts_after(Tx, End),
+    sum_all(Q, (tx_input(Tx, _, I), in_output(I, O), out_address(O, A), script_address(A, SH),
+                nft_total(O, SH, Q)), 1),
+    settled(Tx, SH, Seller, Prev, PrevBid, Item, SellerIdx, WinnerIdx).
+
+% The previous bidder's refund (:236-252): none without a previous bidder.
+refunded(_, no_pkh, _, _).
+refunded(Tx, some_pkh(Prev), PrevBid, RefundIdx) :-
+    RefundIdx >= 0,
+    tx_output(Tx, RefundIdx, R),
+    out_address(R, RA),
+    key_address(RA, Prev),
+    out_lovelace(R, PrevBid).
+
+% End with a winner (:286-340).
+settled(Tx, SH, Seller, some_pkh(Winner), PrevBid, Item, SellerIdx, WinnerIdx) :-
+    \+ Winner = Seller,
+    WinnerIdx >= 0,
+    tx_output(Tx, WinnerIdx, WO),
+    out_address(WO, WA),
+    key_address(WA, Winner),
+    nft_total(WO, SH, 1),
+    out_asset(WO, SH, Item, 1),
+    tx_output(Tx, SellerIdx, SO),
+    out_address(SO, SA),
+    key_address(SA, Seller),
+    out_lovelace(SO, Paid),
+    Paid >= PrevBid,
+    out_inline_datum(SO, Tag),
+    b_data(SH, SHD),
+    Tag = SHD.
+% End without bids (:342-365).
+settled(Tx, SH, Seller, no_pkh, _, Item, SellerIdx, _) :-
+    tx_signed_by(Tx, Seller),
+    tx_output(Tx, SellerIdx, SO),
+    out_address(SO, SA),
+    key_address(SA, Seller),
+    nft_total(SO, SH, 1),
+    out_asset(SO, SH, Item, 1).
+
+% The sum of every token quantity under the policy in an output's value.
+nft_total(O, SH, Total) :-
+    out_value_data(O, V),
+    sum_all(T, (map_entry(V, _, SH, Inner), token_sum(Inner, T)), Total).
+
+token_sum(Tokens, Sum) :-
+    sum_all(Q, map_entry(Tokens, _, _, Q), Sum).
+
+% ---- mint --------------------------------------------------------------
+
+mint_action(Tx, Policy, start(Item, Seller, StartingBid, End)) :-
+    one_shot(OneShot),
+    tx_input(Tx, _, I),
+    in_out_ref(I, R),
+    R = OneShot,
+    tx_signed_by(Tx, Seller),
+    count_all(N, tx_mint(Tx, N, Policy, _, _), 1),
+    tx_mint(Tx, _, Policy, Item, 1),
+    validity_ends_before(Tx, End),
+    StartingBid > 0,
+    count_all(J, (tx_output(Tx, J, P), out_address(P, PA), script_address(PA, Policy)), 1),
+    tx_output(Tx, _, Out),
+    out_address(Out, OA),
+    script_address(OA, Policy),
+    out_asset(Out, Policy, Item, 1),
+    out_inline_datum(Out, Raw),
+    decode_data(Raw, auction_datum(Seller, no_pkh, StartingBid, End, Item)).
+mint_action(Tx, Policy, bid(_, _, _, _, _)) :-
+    burn_only(Tx, Policy).
+mint_action(Tx, Policy, finish(_, _, _)) :-
+    burn_only(Tx, Policy).
+
+% handleBurn (:457-466): no minted amount under the policy is >= 0.
+burn_only(Tx, Policy) :-
+    count_all(I, (tx_mint(Tx, I, Policy, _, Q), Q >= 0), 0).
+
+% ---- addresses ---------------------------------------------------------
+
+key_address(AddrData, H) :-
+    decode_data(AddrData, address(key_cred(H), no_stake)).
+script_address(AddrData, H) :-
+    decode_data(AddrData, address(script_cred(H), no_stake)).

@@ -43,10 +43,14 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: beneficiary_signed/1 | clauses: 1
+- mechanical state: checked-clean
+- diagnostic: CU-235-imperator-proof-of-concept-contracts.clog: ok (Spending, 1 predicate(s))
+- command: `cardalog compile <artifact> [-O 1]` (default and -O1, no sidecar)
+- exit: 0 (both levels)
+- mechanical state: compiled-clean
+- battery: test/cardalog/corpus_batteries/CU-235-imperator-proof-of-concept-contracts_battery.py, 8 rows (3 accept/accept, 5 reject/reject, 0 disclosed), approved pluc, default and -O1 agree
 
 ## R1 K4 provenance
 

@@ -43,7 +43,7 @@
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: bank/1 | clauses: 0
+- diagnostic: ok (Spending, 7 predicate(s)) (w3d3 pass 3, open-world re-expression; battery CU-081-cardano-ctf-aiken-challenges_battery.py PASS 68 rows at default and -O1)
 
 ## R4-P2 R4P2C provenance
 

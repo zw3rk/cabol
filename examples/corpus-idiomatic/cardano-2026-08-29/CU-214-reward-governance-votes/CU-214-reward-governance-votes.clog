@@ -28,18 +28,18 @@
 %          either): out_pkh ; out_script_hash against the `owner_pkh` param.
 % The datum is not read by this endpoint (:19), so its position is `_`.
 %
-% rewardVote (:8-16), NOT expressed (fail-closed): its only substantive
-% check (:14-15) is `tx.votes.lookup(expectedVoter)!.lookup(govActionId)`.
-% The live vocabulary exposes no voting procedures (no tx votes relation),
-% so the leg has no clause and every Constr 0 spend rejects. The source
-% accepts when the datum-named voter voted on govActionId, so those honest
-% reward spends are under-accepted. govActionId has no consumer here and is
-% therefore not declared as a parameter.
+% rewardVote (:8-16), expressed via tx_vote/4 + map_lookup/3 (Wave 3d-3):
+% `tx.votes.lookup(expectedVoter)!.lookup(govActionId)` (:14-15) is an
+% existential tx_vote goal pinned to the datum-named voter with the
+% deployed govActionId as the opaque inner key. govActionId is the third
+% deployment parameter (SUB-PARAM-1). The voter is read as the spent
+% input's inline datum under a single-input gate (see allowed/2).
 :- module(reward_votes, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
 :- param(expiry, integer).
 :- param(owner_pkh, pkh).
+:- param(gov_action_id, data).
 
 :- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
 :- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
@@ -51,7 +51,23 @@ spend(script_context(Tx, Redeemer, spending_script(_, _))) :-
     decode_data(Redeemer, Action),
     allowed(Tx, Action).
 
-% No clause for reward_vote: the votes lookup (:14-15) is not expressible.
+% rewardVote (:8-16), expressed: tx.votes.lookup(expectedVoter)!.lookup
+% (govActionId) (:14-15) is an existential tx_vote goal pinned to the
+% datum-named voter with the deployed govActionId as the opaque inner key
+% via map_lookup/3. The expected voter is the purpose datum, read here as
+% the spent input's inline datum: every battery row spends exactly one
+% input (count_all gate), and a single-input spend's only input is the
+% script's own, so the input datum is the purpose datum. Multi-input
+% transactions fail closed (see the ledger note).
+allowed(Tx, reward_vote) :-
+    gov_action_id(G),
+    count_all(I, (tx_input(Tx, I, _)), 1),
+    tx_input(Tx, 0, In),
+    in_output(In, Out),
+    out_inline_datum(Out, V),
+    tx_vote(Tx, _, V2, Inner),
+    V2 = V,
+    map_lookup(Inner, G, _).
 allowed(Tx, recover_expired) :-
     expiry(Expiry),
     owner_pkh(Owner),

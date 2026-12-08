@@ -15,25 +15,52 @@
 % InvalidRange, :16-22) after making every bound inclusive (resolve_lower
 % :62-68, resolve_upper :70-76), and returns InvalidRange when
 % lower >= upper (:50). It has no validator, datum, redeemer or acceptance
-% relation; the only rendering as a validator is the hypothetical consumer
-% that rejects InvalidRange.
+% relation of its own.
 %
-% RECORDED GAP: that rendering needs the two normalized bounds as VALUES
-% (to compare lower >= upper, and to separate the finite and infinite bound
-% classes). The open-world surface exposes the validity range only through
-% four tests against an already-known time (validity_starts_at_or_after/2,
-% validity_starts_after/2, validity_ends_before/2,
-% validity_ends_at_or_before/2); there is no relation that yields a bound,
-% and no relation that tests a bound for being finite or infinite. The
-% clause below calls the relations the source needs, validity_lower/2 and
-% validity_upper/2, which do not exist: the unit refuses with a located
-% unknown-predicate diagnostic. Accepting every spend instead would accept
-% the InvalidRange class the consumer rejects (a fail-open), so no weaker
-% program is shipped.
+% Rendering: the validator below is the consumer that rejects exactly the
+% InvalidRange class and accepts ClosedRange, FromNegInf, ToPosInf and
+% Always; it is pinned to the spending purpose (the library defines none).
+% The raw validity interval comes from tx_validity/2 and is decoded into
+% user types (the Plutus Interval: lower and upper bound, each an extended
+% time (-inf | finite | +inf) and a closure Bool). The match arms follow
+% the source `when` (:30-58) one to one:
+%   (NegativeInfinity, PositiveInfinity)      -> Always        (:41)
+%   (NegativeInfinity, Finite(u))             -> FromNegInf    (:42-43)
+%   (Finite(l), Finite(u))                    -> ClosedRange, or InvalidRange
+%                                                when resolved lower >= upper
+%                                                (:44-54)
+%   (Finite(l), PositiveInfinity)             -> ToPosInf      (:55-57)
+%   every other pairing (PositiveInfinity lower, NegativeInfinity upper)
+%                                             -> InvalidRange  (:58)
+% resolve_lower adds one to an open finite lower bound, resolve_upper
+% subtracts one from an open finite upper bound (:62-76); the closure flag
+% of an infinite bound is ignored, as in the source.
+
 :- module(cu089_validity_range_handling, [normalize_time_range/1]).
 :- use_module(cardano_plutus_v3).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+
 normalize_time_range(script_context(Tx, _Redeemer, spending_script(_, _))) :-
-    validity_lower(Tx, Lower),
-    validity_upper(Tx, Upper),
-    Upper > Lower.
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(Lo, LoClosure), time_bound(Hi, HiClosure))),
+    normalized(Lo, LoClosure, Hi, HiClosure).
+
+% Always, FromNegInf and ToPosInf (:41-43, :55-57).
+normalized(neg_inf, _, pos_inf, _).
+normalized(neg_inf, _, finite(_), _).
+normalized(finite(_), _, pos_inf, _).
+% ClosedRange: the resolved bounds must satisfy lower < upper (:44-54).
+normalized(finite(L), LoClosure, finite(U), HiClosure) :-
+    resolve_lower(L, LoClosure, Lower),
+    resolve_upper(U, HiClosure, Upper),
+    Lower < Upper.
+
+resolve_lower(L, closed_b, Lower) :- Lower is L.
+resolve_lower(L, open_b, Lower) :- Lower is L + 1.
+
+resolve_upper(U, closed_b, Upper) :- Upper is U.
+resolve_upper(U, open_b, Upper) :- Upper is U - 1.

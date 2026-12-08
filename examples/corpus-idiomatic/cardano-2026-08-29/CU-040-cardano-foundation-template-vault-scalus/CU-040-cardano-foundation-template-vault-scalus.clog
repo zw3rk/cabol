@@ -6,85 +6,152 @@
 % source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
 % license: MIT
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Vault (VaultValidator.scala, Scalus spend validator :66-79). Datum State
-% = Constr 0 [owner, recoveryKey, status, amount, waitTime,
-% finalizationDeadline] (:14-22); Status = Idle Constr 0 | Pending Constr 1
-% (:31-33); redeemer Action = Deposit 0 | InitiateWithdrawal 1 |
-% FinalizeWithdrawal 2 | Cancel 3 (:25-29).
+% Vault (VaultValidator.scala, Scalus spend validator :66-79). Datum State =
+% Constr 0 [owner, recoveryKey, status, amount, waitTime, finalizationDeadline]
+% (:14-22); Status = Idle Constr 0 | Pending Constr 1 (:31-33); redeemer Action
+% = Deposit 0 | InitiateWithdrawal 1 | FinalizeWithdrawal 2 | Cancel 3
+% (:25-29). Both decodes are strict casts (:72-73); an absent datum fails the
+% just(_) head (:72). The spent input is the purpose outref (findOwnInputOrFail,
+% :82 etc.), bound with own_out_ref/3 against tx_input/3; its lovelace
+% (ownInput.resolved.value.getLovelace) is read with in_output/2 +
+% out_lovelace/2, and its address credential defines the vault credential.
 %
-% RECORDED GAP (no artifact): this file refuses on purpose at the goal
-% own_input_lovelace/3 (unknown predicate). The original reads the OWN
-% INPUT's lovelace (`ownInput.resolved.value.getLovelace`, :128, :150, :190)
-% and requires it to equal the datum amount on Finalize (:150, :188-191).
-% The surface exposes tx_input(Tx, Idx, TxId, Index) only: no input value.
-% Substituting the datum amount for the input value accepts a Finalize on a
-% vault whose input lovelace differs from its datum amount, where the
-% original rejects (AdaLeftover): fail-open. The raw upper bound (:136) has
-% a second fail-open corner (a closed upper bound T-1 normalises to the same
-% instant as an open T). Deposit (:81-103) also needs input value and the
-% no-token output check. The expressible legs (Initiate, Finalize, Cancel as
-% Horn clauses over State/Action) are kept below as the attempt.
-:- module(vault, [spend/1]).
+% getVaultOutput (:197-202): exactly one output at the vault credential
+% (count_all = 1). requireSameOwner (:209-216) and getVaultDatum (:204-207)
+% need an INLINE datum that strictly decodes to State (a hash or absent datum
+% fails); the owner and recovery key must be unchanged.
+%
+% Deposit (:81-103): the vault output holds no native token (every non-ada
+% quantity zero, :89), its lovelace exceeds the input's (:91), the datum
+% amount equals the input lovelace (requireEntireVaultIsSpent, :92, :188-191),
+% and the new datum amount equals the output lovelace, with waitTime,
+% finalizationDeadline and status unchanged (:94-102).
+% InitiateWithdrawal (:105-144): status Idle, the owner signs, one vault
+% output, output lovelace >= input lovelace (:128), requestTime is the raw
+% finite UPPER bound (finiteOrFail, :136; closure unread, a non-finite upper
+% bound fails), and the new datum is Pending with finalizationDeadline =
+% requestTime + waitTime (:137-143).
+% FinalizeWithdrawal (:146-161): status Pending; isEntirelyAfter(deadline)
+% (:148) over the lower bound: a finite closed bound needs deadline < L, a
+% finite open bound deadline <= L, a non-finite bound fails; input lovelace ==
+% datum amount (:150); no output at the vault credential (:153); at least one
+% output at the owner pubkey credential whose lovelace sums to >= amount
+% (:154-160), each output counted (sum_all, no dedup).
+% Cancel (:163-184): the recovery key signs, status Pending, one vault output
+% with the same owner and key, new amount = datum amount = output lovelace,
+% new status Idle, waitTime unchanged (:167-183).
+:- module(cu040_vault, [vault/1]).
 :- use_module(cardano_plutus_v3).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data credential/0 = [pubkey(bytes) -> constr(0), script(bytes) -> constr(1)].
+:- data address/2 = [address(credential, data) -> constr(0)].
 :- data status/0 = [idle -> constr(0), pending -> constr(1)].
-:- data state/6 = [state(pkh, pkh, status, integer, posix_time, posix_time) -> constr(0)].
+:- data state/6 = [state(bytes, bytes, status, integer, integer, integer) -> constr(0)].
 :- data action/0 = [deposit -> constr(0), initiate -> constr(1),
                     finalize -> constr(2), cancel -> constr(3)].
 
-spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
-    decode_data(RawDatum, Datum),
+vault(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Raw, Datum),
     decode_data(Redeemer, Action),
-    own_script_hash(Tx, OwnRef, Own),
-    allowed(Tx, Own, Datum, Action).
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnR),
+    OwnR = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, OwnAddr),
+    decode_data(OwnAddr, address(OwnCred, _)),
+    out_lovelace(OwnOut, InLov),
+    allowed(Tx, OwnCred, InLov, Datum, Action).
 
-% There is deliberately NO clause for `deposit`: that leg (:81-103) needs
-% "the output carries no tokens" (`withoutLovelace.isZero`, :89) and the own
-% input's lovelace (:91-92), neither of which the surface can read, so
-% accepting any Deposit would be fail-open (token-carrying or short deposit
-% outputs). It is refused (fail-closed).
+% Deposit (:81-103).
+allowed(Tx, OwnCred, InLov, state(Owner, Rec, S, Amount, Wait, Dead), deposit) :-
+    tx_output(Tx, _, Out),
+    vault_output(Tx, OwnCred, Out),
+    out_inline_datum(Out, RawN),
+    decode_data(RawN, state(NOwner, NRec, NS, NAmount, NWait, NDead)),
+    NOwner = Owner,
+    NRec = Rec,
+    out_value_data(Out, V),
+    count_all(J, (map_entry(V, J, P, Inner), live_token(P, Inner)), 0),
+    out_lovelace(Out, OutLov),
+    OutLov > InLov,
+    Amount =:= InLov,
+    NAmount =:= OutLov,
+    NWait =:= Wait,
+    NDead =:= Dead,
+    NS = S.
 
 % InitiateWithdrawal (:105-144).
-allowed(Tx, Own, state(Owner, Recovery, idle, Amount, Wait, _Dead), initiate) :-
+allowed(Tx, OwnCred, InLov, state(Owner, Rec, idle, _, Wait, _), initiate) :-
     tx_signed_by(Tx, Owner),
-    one_vault_output(Tx, Own),
     tx_output(Tx, _, Out),
-    out_script_hash(Out, Own),
-    out_lovelace(Out, Lov),
-    Lov >= Amount,
-    out_inline_datum(Out, Raw),
-    decode_data(Raw, Next),
-    Next = state(Owner, Recovery, pending, _A, _W, NewDead),
-    Req is NewDead - Wait,
-    Last is Req - 1,
-    validity_ends_before(Tx, Req),
-    \+ validity_ends_before(Tx, Last).
+    vault_output(Tx, OwnCred, Out),
+    out_inline_datum(Out, RawN),
+    decode_data(RawN, state(NOwner, NRec, pending, _NA, _NW, NDead)),
+    NOwner = Owner,
+    NRec = Rec,
+    out_lovelace(Out, OutLov),
+    OutLov >= InLov,
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(_, time_bound(finite(Req), _))),
+    NDead =:= Req + Wait.
 
 % FinalizeWithdrawal (:146-161).
-allowed(Tx, Own, state(Owner, _Recovery, pending, Amount, _Wait, Dead), finalize) :-
-    own_input_lovelace(Tx, Own, InLov),
-    InLov =:= Amount,
-    validity_starts_after(Tx, Dead),
-    count_all(I, (tx_output(Tx, I, V), out_script_hash(V, Own)), 0),
-    count_all(J, (tx_output(Tx, J, P), out_pkh(P, Owner)), Paid),
+allowed(Tx, OwnCred, InLov, state(Owner, _, pending, Amount, _, Dead), finalize) :-
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(finite(L), Closure), _)),
+    entirely_after(Dead, L, Closure),
+    Amount =:= InLov,
+    count_all(K, (tx_output(Tx, K, O), out_cred(O, OwnCred)), 0),
+    count_all(N, (tx_output(Tx, N, P), out_pubkey(P, Owner)), Paid),
     Paid > 0,
-    sum_all(L, (tx_output(Tx, _, Q), out_pkh(Q, Owner), out_lovelace(Q, L)), Total),
+    sum_all(Lov, (tx_output(Tx, _, Q), out_pubkey(Q, Owner), out_lovelace(Q, Lov)), Total),
     Total >= Amount.
 
 % Cancel (:163-184).
-allowed(Tx, Own, state(Owner, Recovery, pending, Amount, Wait, _Dead), cancel) :-
-    tx_signed_by(Tx, Recovery),
-    one_vault_output(Tx, Own),
+allowed(Tx, OwnCred, _, state(Owner, Rec, pending, Amount, Wait, _), cancel) :-
+    tx_signed_by(Tx, Rec),
     tx_output(Tx, _, Out),
-    out_script_hash(Out, Own),
-    out_lovelace(Out, Lov),
-    Lov =:= Amount,
-    out_inline_datum(Out, Raw),
-    decode_data(Raw, Next),
-    Next = state(Owner, Recovery, idle, Amount, Wait, _D).
+    vault_output(Tx, OwnCred, Out),
+    out_inline_datum(Out, RawN),
+    decode_data(RawN, state(NOwner, NRec, idle, NAmount, NWait, _ND)),
+    NOwner = Owner,
+    NRec = Rec,
+    NAmount =:= Amount,
+    out_lovelace(Out, OutLov),
+    OutLov =:= Amount,
+    NWait =:= Wait.
 
-% Exactly one output at the vault's own script credential (:197-202).
-one_vault_output(Tx, Own) :-
-    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1).
+% Scalus isEntirelyAfter: closed lower bound deadline < L, open deadline <= L.
+entirely_after(Dead, L, closed_b) :-
+    Dead < L.
+entirely_after(Dead, L, open_b) :-
+    Dead =< L.
+
+% The unique output at the vault credential (getVaultOutput, :197-202).
+vault_output(Tx, OwnCred, Out) :-
+    count_all(K, (tx_output(Tx, K, O), out_cred(O, OwnCred)), 1),
+    out_cred(Out, OwnCred).
+
+% An output whose payment credential is Cred (script or pubkey).
+out_cred(O, Cred) :-
+    out_address(O, A),
+    decode_data(A, address(Cred, _)).
+
+% An output at a pubkey credential equal to Key (any key length).
+out_pubkey(O, Key) :-
+    out_address(O, A),
+    decode_data(A, address(pubkey(Key), _)).
+
+% A non-ada policy holding a non-zero quantity (withoutLovelace.isZero fails).
+live_token(P, Inner) :-
+    \+ P = bytes(''),
+    map_entry(Inner, _, _, Q),
+    Q =\= 0.

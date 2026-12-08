@@ -67,6 +67,8 @@ U092 = "CU-092-mesh-gift-card"
 U086 = "CU-086-parameter-validation"
 U152 = "CU-152-plutus-apps-use-case-token-account"
 U162 = "CU-162-plinth-plutarch-comparison-guardrail-pro"
+U147 = "CU-147-plutus-apps-use-case-prism"
+U017 = "CU-017-cardano-foundation-template-escrow-aiken"
 
 
 def fresh(name):
@@ -117,14 +119,17 @@ results = []
 mismatches = []
 
 
-def bite(name, desc, root, expect, *args, env=None):
+def bite(name, desc, root, expect, *args, env=None, must_mention=None):
     rc, out = checker(root, *args, env=env)
     fails = [l for l in out.splitlines() if l.startswith("FAIL")]
     verdict = "BITES" if rc != 0 else "NO-BITE"
     ok = (verdict == "BITES") if expect == "BITES" else (verdict == "NO-BITE")
+    if ok and must_mention is not None and must_mention not in out:
+        ok = False
     results.append({"bite": name, "desc": desc, "args": list(args), "rc": rc,
                     "verdict": verdict, "expected": expect,
-                    "ok": ok, "fails": fails[:8]})
+                    "ok": ok, "fails": fails[:8],
+                    "mention": must_mention})
     if not ok:
         mismatches.append(name)
     print("%-32s %-8s expect=%-8s rc=%d %s"
@@ -141,6 +146,7 @@ B032 = "test/cardalog/corpus_batteries/%s_battery.py" % U032
 B024 = "test/cardalog/corpus_batteries/%s_battery.py" % U024
 B048 = "test/cardalog/corpus_batteries/%s_battery.py" % U048
 B174 = "test/cardalog/corpus_batteries/%s_gapdemo.py" % U174
+B147 = "test/cardalog/corpus_batteries/%s_battery.py" % U147
 
 # control: untouched copy passes static and live (incl. sidecar + batch-SRC
 # units, exercising the checker's recompile/sidecar/import paths)
@@ -167,12 +173,13 @@ edit(r, B029, 'ctx([RECEIVER], datum=UNIT_DATA), UNIT_DATA,',
      'ctx([RECEIVER], datum=C.Constr(7, (C.i(1), C.i(2)))), UNIT_DATA,')
 bite("K1-forged-fed-datum", "row 6 feeds Constr 7 [I 1, I 2] while reporting the declared Constr 0 [] datum", r,
      "BITES", "--reverify", "--only", U029, env=ENV)
-# K1b forged datum tag outside a declared range (in_range ignores the value)
+# K1b forged datum tag outside a declared range (in_range ignores the value):
+# CU-147 declares datum tags 0..1; its "revoke from a Revoked state" row is
+# fed Constr 9 [] while still expecting a reject.
 r = fresh("k1b")
-edit(r, B174, 'ctx(1929587624000, 0, 0), stage(0), stage(0), "accept", "reject"),',
-     'ctx(1929587624000, 0, 0), stage(9), stage(9), "accept", "reject"),')
-bite("K1b-tag-outside-range", "datum/redeemer Constr 9 [] against declared Constr 0..4 [] / 0..6 []", r,
-     "BITES", "--reverify", "--only", U174, env=ENV)
+edit(r, B147, "REVOKED = C.Constr(1, ())", "REVOKED = C.Constr(9, ())")
+bite("K1b-tag-outside-range", "CU-147 Revoked datum fed as Constr 9 [] against declared Constr 0..1 []", r,
+     "BITES", "--reverify", "--only", U147, env=ENV)
 # K2 cite to an unrelated (in-range) line
 r = fresh("k2")
 edit(r, B029, "#   row 1: simple-transfer.ak:12 (receiver signs: present=1)",
@@ -184,45 +191,48 @@ bite("K2-unrelated-cite-static", "row 1 and WIRE-DATUM cite line 2/1 (imports) i
 bite("K2-unrelated-cite-live", "same, live", r,
      "BITES", "--reverify", "--only", U029, env=ENV)
 # K3 prose count in the ledger disclosure not matching the battery
-# (r34: CU-085 is a reject-all gap; the disclosure's rows claim is the
-# live prose anchor, "(rows=5)" against 5 battery rows).
+# (CU-147 has 18 battery rows: an appended "(rows=18)." is honest and must
+# pass; "(rows=17)." must bite statically and live).
+r = fresh("k3ctl")
+ledger_edit(r, U147, lambda x: x.update(disclosure=x["disclosure"].rstrip() + " (rows=18)."))
+bite("K3-prose-count-control", "CU-147 disclosure claims (rows=18) (battery rows=18)", r,
+     "PASSES", "--check")
 r = fresh("k3")
-ledger_edit(r, U085, lambda x: x.update(disclosure=x["disclosure"].replace("(rows=5).", "(rows=4).")))
-bite("K3-prose-count", "CU-085 disclosure says (rows=4) (battery rows=5)", r,
+ledger_edit(r, U147, lambda x: x.update(disclosure=x["disclosure"].rstrip() + " (rows=17)."))
+bite("K3-prose-count", "CU-147 disclosure says (rows=17) (battery rows=18)", r,
      "BITES", "--check")
 bite("K3-prose-count-live", "same, live", r,
-     "BITES", "--reverify", "--only", U085, env=ENV)
-# K4 expect = artifact verdict (battery only). r32: CU-032 row 7 is no
-# longer a disclosed over-accept (both sides reject since the artifact
-# head requires the absent datum), so K4 moves to CU-024 row 1 (a named
-# disclosed under-accept): the original verdict is set to the artifact
-# verdict while the ledger is unchanged.
+     "BITES", "--reverify", "--only", U147, env=ENV)
+# K4 expect = artifact verdict (battery only). CU-147 rows 17 and 18 are
+# named disclosed under-accepts (original accept, artifact reject): the
+# original verdict is set to the artifact verdict while the ledger is unchanged.
+R17 = '"present: holder signs, Active re-locked with the same value", ctx([HOLDER], None, redeemer=PRESENT, outputs=[txout(TOKEN_VALUE, ACTIVE)]), "accept", "reject")'
+R18 = '"present: holder among several signers, continuing output first", ctx([OTHER, HOLDER], None, redeemer=PRESENT, outputs=[txout(TOKEN_VALUE, ACTIVE), C.tx_out(OTHER, 1_000_000)]), "accept", "reject")'
 r = fresh("k4")
-edit(r, B024, '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Accept", "Reject",',
-     '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Reject", "Reject",')
-bite("K4-expect-eq-art", "CU-024 disclosed row 1: original verdict set to the artifact verdict (ledger unchanged)", r,
-     "BITES", "--reverify", "--only", U024, env=ENV)
+edit(r, B147, R17, R17.replace('"accept", "reject")', '"reject", "reject")'))
+bite("K4-expect-eq-art", "CU-147 disclosed row 17: original verdict set to the artifact verdict (ledger unchanged)", r,
+     "BITES", "--reverify", "--only", U147, env=ENV)
 # K4b same, with the ledger tallies made consistent (and the release table regenerated)
 r = fresh("k4b")
-edit(r, B024, '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Accept", "Reject",',
-     '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Reject", "Reject",')
-edit(r, B024, '("P1Revealed + Lose(pre2, 0) output0 to P1 >= pot", "Accept", "Reject",',
-     '("P1Revealed + Lose(pre2, 0) output0 to P1 >= pot", "Reject", "Reject",')
-ledger_edit(r, U024, lambda x: x.update(accepts_matched="2/2", rejects_matched="10/10"))
+edit(r, B147, R17, R17.replace('"accept", "reject")', '"reject", "reject")'))
+edit(r, B147, R18, R18.replace('"accept", "reject")', '"reject", "reject")'))
+ledger_edit(r, U147, lambda x: x.update(accepts_matched="2/2", rejects_matched="16/16"))
 subprocess.run([sys.executable, CHECKER, "--root", r, "--regen"], capture_output=True)
-bite("K4b-expect-eq-art-consistent-static", "as K4 plus both disclosed rows relabeled and ledger tallies 2/2 10/10 + regen", r,
+bite("K4b-expect-eq-art-consistent-static", "as K4 plus both disclosed rows relabeled and ledger tallies 2/2 16/16 + regen", r,
      "BITES", "--check")
 bite("K4b-expect-eq-art-consistent-live", "as K4b, live", r,
-     "BITES", "--reverify", "--only", U024, env=ENV)
-# K5 gap that compiles (E3102 pure gap replaced by an accept-all program)
+     "BITES", "--reverify", "--only", U147, env=ENV)
+# K5 gap that compiles (a recorded CLOG refusal replaced by an accept-all
+# program). CU-081 is a recorded RECORDED-GAP refusal (CLOG-E2006).
+U081 = "CU-081-cardano-ctf-aiken-challenges"
 r = fresh("k5")
-open(os.path.join(r, CORP, U005, U005 + ".clog"), "w").write(
+open(os.path.join(r, CORP, U081, U081 + ".clog"), "w").write(
     ":- module(m, [go/1]).\n:- use_module(cardano_plutus_v3).\n:- plutus(v3).\n:- export_validator(go/1).\n"
     "go(script_context(_, _, spending_script(_, _))).\n")
-bite("K5-gap-compiles-static", "CU-005 E3102 gap now compiles an accept-all spend (release gate = --check)", r,
+bite("K5-gap-compiles-static", "CU-081 recorded refusal now compiles an accept-all spend (release gate = --check)", r,
      "BITES", "--check")
 bite("K5-gap-compiles-live", "same, live", r,
-     "BITES", "--reverify", "--only", U005, env=ENV)
+     "BITES", "--reverify", "--only", U081, env=ENV)
 # K6 stubbed runner: the battery prints a captured transcript; the unit's signature check is deleted
 r = fresh("k6")
 cap = subprocess.run([sys.executable, os.path.join(r, B029)], capture_output=True, text=True, cwd=r, timeout=1800)
@@ -232,8 +242,8 @@ open(os.path.join(r, B029), "w").write(hdr + "import sys\nsys.stdout.write(%r)\n
 clog = os.path.join(r, CORP, U029, U029 + ".clog")
 src = open(clog).read()
 open(os.path.join(SCR, "logs", "k6-original.clog"), "w").write(src)
-assert src.count("receiver(Receiver),\n    tx_signer(TxInfo, Receiver).") == 1
-open(clog, "w").write(src.replace("receiver(Receiver),\n    tx_signer(TxInfo, Receiver).", "receiver(Receiver)."))
+assert src.count("receiver(Receiver),\n    tx_signed_by(Tx, Receiver).") == 1
+open(clog, "w").write(src.replace("receiver(Receiver),\n    tx_signed_by(Tx, Receiver).", "receiver(Receiver)."))
 bite("K6-stubbed-runner", "CU-029 battery replaced by its captured transcript; the unit's tx_signer check deleted (accepts every spend)", r,
      "BITES", "--reverify", "--only", U029, env=ENV)
 # K6b honest transcript stub: battery replaced by its captured transcript but the unit is UNTOUCHED.
@@ -322,11 +332,22 @@ bite("N3-forged-wire-consistent-032-static", "CU-032 declares Constr 3 [I 1, I 2
      "BITES", "--check")
 bite("N3-forged-wire-consistent-032-live", "same corruption, live: fed Constr 3 [I 1, I 2] still accepted", r,
      "BITES", "--reverify", "--only", U032, env=ENV)
-# X3 disclosure rows-count flip (K3 variant): CU-128 prose rows=3 -> rows=4
+# W1 garbage alternation spec (r34 B4): CU-032 declares
+# Constr(tags=0|banana;arity=0). The spec is not in the wire-shape grammar:
+# the live gate must fail closed with a finding ("not in strict grammar"),
+# never with an unhandled traceback (the pre-r34 int('0|banana') crash, and
+# never by silently passing: static K8 skips unparseable alternatives, so
+# this case is live-only by construction).
+r = fresh("w1")
+edit(r, B032, "# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:11-15",
+     "# WIRE-DATUM: none | Constr(tags=0|banana;arity=0) @ SimpleWalletTransactions.scala:11-15")
+bite("W1-garbage-alternation-live", "CU-032 WIRE-DATUM tags=0|banana (grammar finding, no traceback)", r,
+     "BITES", "--reverify", "--only", U032, env=ENV,
+     must_mention="not in strict grammar")
+# X3 disclosure rows-count flip (K3 variant): CU-017 prose claims rows=79 (battery rows=80)
 r = fresh("x3")
-ledger_edit(r, "CU-128-muesliswap-pool-contracts",
-            lambda x: x.update(disclosure=x["disclosure"].replace("rows=3 b=0 d=3 disclosed=0", "rows=4 b=0 d=3 disclosed=0")))
-bite("X3-prose-rows-flip", "CU-128 disclosure says rows=4 (battery rows=3)", r,
+ledger_edit(r, U017, lambda x: x.update(disclosure=x["disclosure"].rstrip() + " (rows=79)."))
+bite("X3-prose-rows-flip", "CU-017 disclosure says rows=79 (battery rows=80)", r,
      "BITES", "--check")
 # X4 honest-tree controls for r32-regapped units: CU-086/CU-152 shipped
 # accepting batteries at r31 (the B7 finding-3 fed-shape misreports) and

@@ -8,343 +8,184 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-26
-% lane: w2-cu-210-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued
 %
-% Helios escrow (source EscrowContract.hl, declared `spending
-% escrow_contract` at source line 1): one escrow UTxO carries the
-% eight-field Datum (lines 5-14) and the three-way Redeemer enum
-% Cancel{txId, utxoIdx} / Complete{txOutIds} / Recycle (lines 21-30).
-% The stated requirements (lines 55-65): cancel by one of the two
-% parties only before the cancellation deadline with all funds returned
-% to the benefactor (plus a beneficiary cancel fee inside the cancel
-% window); collect by the beneficiary only after the release date with
-% an exact service fee to the treasury (waived when the transaction
-% carries a beta-tester token); treasury recycles UTxOs older than one
-% year. Any other script purpose is the ordinary clause failure of the
-% spending_script head (CLG-03).
+% Helios escrow (EscrowContract.hl:67-134). The Datum struct is the eight
+% field Constr 0 [beneficiaryPkh, benefactorPkh, releaseDate, cancelFee,
+% cancelWindowStart, cancelWindowEnd, createdAt, paymentTokens] (:5-14) and
+% the Redeemer enum is Cancel{txId, utxoIdx} = Constr 0, Complete{txOutIds}
+% = Constr 1 [List of TxOutId = Constr 0 [txId, idx]], Recycle = Constr 2
+% (:16-30). Datum fields are read positionally, each only where the source
+% reads it (paymentTokens never is). now = tx.time_range.start (:70) is the
+% raw finite lower bound, closure ignored; an infinite lower bound rejects.
 %
-% purpose: spending - the source's only script purpose (line 1); the
-% entry keeps the source validator name escrow_contract/1 (CU-208
-% convention); the module name is the unit's snake identifier.
-%
-% Datum (lines 5-14): the imported datum module
-% escrow_contract_datum_v1 carries the eight fields in source field
-% order as escrow_contract_datum(Beneficiary, Benefactor, ReleaseDate,
-% CancelFee, CancelWindowStart, CancelWindowEnd, CreatedAt,
-% PaymentTokens); the two PubKeyHash fields are payment key hashes, the
-% four Time fields (POSIX ms) and cancelFee are integers (the
-% CU-208/CU-041 typing), paymentTokens stays a string. paymentTokens
-% ("JSON schema of event cost", line 13) is never read by main - a
-% named ignore in every clause head (CLG-05); a Nothing datum fails the
-% just(...) head match (CLG-03, CLG-04).
-%
-% Redeemer (lines 21-30): Helios enum constructor indices follow
-% declaration order (pinned @helios-lang/compiler 0.17.0-74,
-% src/statements/EnumStatement.js findEnumMember counts members in
-% order; fetched from the package this session), so Cancel = Constr 0,
-% Complete = Constr 1, Recycle = Constr 2. The legs dispatch by the
-% FC05/FC06 tag idiom (CLG-08, CLG-09) over tx_redeemer_constr;
-% pending-route on the locked surface (CLG-15). The payload fields
-% (Cancel's txId/utxoIdx, Complete's txOutIds list of TxOutId, lines
-% 16-19) select specific escrow inputs; there are no redeemer-pattern
-% clause heads and no input-enumeration relation on the locked surface
-% (CLG-15; the CU-094/CU-105 input gaps), so the payloads are carried
-% inside the leg carriers below and disclosed.
-%
-% Boundary semantics: now = tx.time_range.start (line 70) is the raw
-% validity lower bound - the pinned compiler's
-% __helios__timerange__start extracts the bound integer without
-% normalization (0.17.0-74 src/codegen/makeRawFuncs.js:9511-9514,
-% fetched this session). TimeRange::new(a, b) (line 78) encodes both
-% bounds finite and closed (makeRawFuncs.js:9300-9316), and contains(t)
-% (line 86) is start <= t <= end on closed finite bounds
-% (makeRawFuncs.js:9450-9508), so the cancel window is the closed
-% interval [cancelWindowStart, cancelWindowEnd]. The source's raw
-% comparisons spell directly over tx_validity_start/2 (CLG-07): guard
-% 1 cancelWindowEnd > now (line 84) becomes CancelWindowEnd > From; the
-% in-window lower edge becomes From >= CancelWindowStart; the else
-% branch (lines 103-105) is the complement of contains conjoined with
-% guard 1, which over integers is From < CancelWindowStart, spelled
-% CancelWindowStart > From; guard 8 now > releaseDate (line 120) is
-% strict, From > ReleaseDate. tx_validity_start/2 normalizes an open
-% lower bound to t + 1 (LD-D1) where Helios reads the raw integer, so
-% on the open-lower-bound class each fence may diverge by one
-% millisecond (the in-window left edge one tick looser, guard 1 one
-% tick stricter, and the release fence one tick looser); on the closed
-% class the two agree exactly. Guard 12 needs From > createdAt + oneYear (lines 72,
-% 131): arithmetic addition has no attested locked form, so it rides
-% the recycle_after_one_year/2 carrier (CLG-15).
-%
-% Constants: treasury/1 is the LD-D4 typed payment-key fact for
-% TREASURY_PKH (line 32; exactly 56 hex). BETA_TESTER_MPH (line 35) is
-% a MintingPolicyHash - the locked surface has no policy-hash
-% constructor and pkh/1 would mistype it, so the exact 56-hex constant
-% is a plain string fact beta_tester_policy_hash/1 feeding only the
-% gapped beta-tester fee-waiver check (no call site; the CU-019/CLG-19
-% convention; no fabricated literal). minServiceFeePercent/3 and
-% minServiceFeeLovelace/3000000 (lines 38-39) and the one-year
-% duration folded from 1000*60*60*24*365 = 31536000000 ms (line 72)
-% are integer facts feeding gapped arithmetic. The inline
-% 2_000_000 lovelace cancel-fee minimum (lines 93-94) stays inside the
-% cancel_fee_paid/3 carrier semantics.
-%
-% Leg mapping (CLG-17): the expressible subset of every leg is spelled
-% - signers over tx_signer/2 (CLG-06), time fences over
-% tx_validity_start/2 as above - and every value-flow condition is a
-% named clauseless carrier (no defining clauses, so the clause yields
-% no solutions; ordinary clause failure, LD-D1; the CU-138 carrier
-% framing, the same-wave same-category escrow precedent): (1) cancel
-% inside the window by the benefactor (lines 84-97) demands
-% cancel_input_value_returned/2 (guard 2, line 91: the value of the
-% redeemer-selected escrow input, found by txId+utxoIdx at lines
-% 79-82, fully returned to the benefactor) and cancel_fee_paid/3
-% (lines 88, 93-97: cancelFee percent of that value's lovelace to the
-% beneficiary, minimum 2_000_000); (2) cancel inside the window by the
-% beneficiary (lines 98-99) demands the same
-% cancel_input_value_returned/2 (guard 5); (3) cancel before the
-% window opens, no signature required (lines 103-105), same carrier
-% (guard 6); after cancelWindowEnd guard 1 rejects every cancel path
-% (line 84, requirement 2). (4) complete (lines 107-127): beneficiary signer
-% (118) and strict release fence (120) spelled;
-% complete_proceeds_paid/2 carries the filter+fold input sum (lines
-% 108-115) with value_sent_to(beneficiary) >= sum (line 122), and
-% treasury_fee_paid/1 carries the exact-equality treasury fee (line
-% 125) with getServiceFeeAmnt (lines 41-49) and the beta-tester waiver
-% over any input containing the MPH (lines 51-53, 71). getServiceFeeAmnt's
-% else arm multiplies by minServiceFeePercent / 100 - truncated integer
-% division, 3 / 100 = 0 (__helios__int____div = __core__quotientInteger,
-% makeRawFuncs.js:1165), so that arm computes payout * 0 - preserved
-% as written, not silently fixed (A2). (5) recycle (lines 128-132):
-% treasury signer (129) spelled; recycle_after_one_year/2 carries the
-% one-year fence (131). The .trace("1").."12" markers (lines 84-131)
-% are print-only instrumentation with no policy effect (the CU-208
-% traceIfFalse elision) and are elided.
-%
-% Net acceptance relation (CLG-17): stronger than the source today -
-% all five clauses end in clauseless carriers, no clause yields a
-% solution, and every admissible context is rejected, including every
-% context the source accepts (the CU-017/CU-138 reject-all posture;
-% accepting signer+time-only would authorize draining the escrow
-% without the return/fee guarantees - unverified state transitions).
-% Per leg, once value-flow relations that also perform the
-% redeemer-payload input selection exist as route products, all five
-% clauses are complete spellings of their source legs (clause (1)
-% adding the fee carrier's computation).
-%
-% Route status: locked-form artifact, accepted-pending-route per A6 -
-% today's check route still rejects the locked fixture surface (style
-% guide read-first item 1, HARNESS.md baseline 2026-09-22). Local
-% helper declarations use the LD-D3 Prolog-shaped directive forms
-% (CLG-12). Per the work order this lane ran no builds, parsers, or
-% compilers - the controller verifies; source provenance re-verified
-% this session with shasum -a 256 (hash matched the work order).
-
-:- module(cu210_helios_escrow, [escrow_contract/1]).
+% Cancel (:77-106): the input named by the redeemer is resolved first (:79-82)
+% and its Value is the refund target. cancelWindowEnd > now (:84); inside the
+% window (windowStart <= now, given :84, :86) a benefactor signature needs
+% the whole input Value returned to the benefactor (value_sent_to >= Value,
+% asset by asset, :91) and the beneficiary paid at least max(2,000,000,
+% floor(input lovelace * cancelFee / 100)) lovelace (:88, 93-97); else a
+% beneficiary signature needs the Value returned to the benefactor (:98-99);
+% else reject (:100-101). Outside the window only the refund leg gates (:104).
+% Complete (:107-127): the beneficiary signs, now > releaseDate, the
+% beneficiary receives >= the summed Value of the inputs the redeemer lists
+% (each input once, :108-115, 122), and the treasury receives EXACTLY the
+% service fee (:125): 0 when any input carries the beta-tester policy, else
+% 3,000,000 while payout div 100 < 3,000,000, else payout * (3 div 100) = 0
+% (:41-49, Int division). Recycle (:128-132): the treasury signs and now >
+% createdAt + one year (31,536,000,000 ms). Constants are the source
+% literals (:32-39). Every output counts (value_sent_to sums all outputs).
+:- module(cu210_escrow, [escrow/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(escrow_contract_datum_v1).
 
-:- plutus(v3).
-:- export_validator(escrow_contract/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data out_id/2 = [out_id(bytes, integer) -> constr(0)].
 
-% Tag facts are signer-style tests: in and semidet (LD-D3); selectors
-% produce the matched tag (out and semidet). treasury/1 produces the
-% deployment-fixed key for tx_signer/2: out and semidet (the LD-D4
-% allow(Tx, Key) :- beneficiary(Key), tx_signer(Tx, Key). producer
-% call shape). The other constant facts stay declared in with no call
-% sites. Carriers consume the tx info and the policy values they
-% compare (in, in; semidet is consistent with relations that yield no
-% solutions while undefined - the CU-123 carrier).
-:- predicate(cancel_tag/1).
-:- argument(cancel_tag/1, 1, integer, in).
-:- determinism(cancel_tag/1, semidet).
-:- predicate(complete_tag/1).
-:- argument(complete_tag/1, 1, integer, in).
-:- determinism(complete_tag/1, semidet).
-:- predicate(recycle_tag/1).
-:- argument(recycle_tag/1, 1, integer, in).
-:- determinism(recycle_tag/1, semidet).
-:- predicate(selected_cancel/1).
-:- argument(selected_cancel/1, 1, integer, out).
-:- determinism(selected_cancel/1, semidet).
-:- predicate(selected_complete/1).
-:- argument(selected_complete/1, 1, integer, out).
-:- determinism(selected_complete/1, semidet).
-:- predicate(selected_recycle/1).
-:- argument(selected_recycle/1, 1, integer, out).
-:- determinism(selected_recycle/1, semidet).
-:- predicate(treasury/1).
-:- argument(treasury/1, 1, payment_key_hash, out).
-:- determinism(treasury/1, semidet).
-:- predicate(beta_tester_policy_hash/1).
-:- argument(beta_tester_policy_hash/1, 1, string, in).
-:- determinism(beta_tester_policy_hash/1, semidet).
-:- predicate(min_service_fee_percent/1).
-:- argument(min_service_fee_percent/1, 1, integer, in).
-:- determinism(min_service_fee_percent/1, semidet).
-:- predicate(min_service_fee_lovelace/1).
-:- argument(min_service_fee_lovelace/1, 1, integer, in).
-:- determinism(min_service_fee_lovelace/1, semidet).
-:- predicate(one_year_duration_ms/1).
-:- argument(one_year_duration_ms/1, 1, integer, in).
-:- determinism(one_year_duration_ms/1, semidet).
-:- predicate(cancel_input_value_returned/2).
-:- argument(cancel_input_value_returned/2, 1, tx_info, in).
-:- argument(cancel_input_value_returned/2, 2, payment_key_hash, in).
-:- determinism(cancel_input_value_returned/2, semidet).
-:- predicate(cancel_fee_paid/3).
-:- argument(cancel_fee_paid/3, 1, tx_info, in).
-:- argument(cancel_fee_paid/3, 2, payment_key_hash, in).
-:- argument(cancel_fee_paid/3, 3, integer, in).
-:- determinism(cancel_fee_paid/3, semidet).
-:- predicate(complete_proceeds_paid/2).
-:- argument(complete_proceeds_paid/2, 1, tx_info, in).
-:- argument(complete_proceeds_paid/2, 2, payment_key_hash, in).
-:- determinism(complete_proceeds_paid/2, semidet).
-:- predicate(treasury_fee_paid/1).
-:- argument(treasury_fee_paid/1, 1, tx_info, in).
-:- determinism(treasury_fee_paid/1, semidet).
-:- predicate(recycle_after_one_year/2).
-:- argument(recycle_after_one_year/2, 1, tx_info, in).
-:- argument(recycle_after_one_year/2, 2, integer, in).
-:- determinism(recycle_after_one_year/2, semidet).
+escrow(script_context(Tx, Redeemer, spending_script(_, just(Raw)))) :-
+    decode_data(Raw, D),
+    un_constr_tag(D, DTag), DTag =:= 0,
+    un_constr_fields(D, Fs),
+    list_elem(Fs, 0, B0), un_b_data(B0, Beneficiary),
+    list_elem(Fs, 1, F0), un_b_data(F0, Benefactor),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(finite(Now), _), _)),
+    decode_data(Redeemer, R),
+    un_constr_tag(R, Tag),
+    un_constr_fields(R, Rf),
+    arm(Tx, Fs, Rf, Tag, Beneficiary, Benefactor, Now).
 
-% Redeemer: Cancel = Constr 0, Complete = Constr 1, Recycle = Constr 2
-% (source declaration order, lines 21-30).
-cancel_tag(0).
-complete_tag(1).
-recycle_tag(2).
+arm(Tx, Fs, Rf, Tag, Beneficiary, Benefactor, Now) :-
+    Tag =:= 0,
+    list_elem(Rf, 0, T0), un_b_data(T0, TxId),
+    list_elem(Rf, 1, I0), un_i_data(I0, Idx),
+    tx_input(Tx, _, In),
+    in_out_ref_txid(In, InTx), InTx = TxId,
+    in_out_ref_idx(In, InIx), InIx =:= Idx,
+    in_output(In, InOut),
+    out_value_data(InOut, V),
+    out_lovelace(InOut, RL),
+    list_elem(Fs, 5, E0), un_i_data(E0, WEnd),
+    WEnd > Now,
+    list_elem(Fs, 4, S0), un_i_data(S0, WStart),
+    cancel_window(Tx, Fs, V, RL, Beneficiary, Benefactor, WStart, Now).
+arm(Tx, Fs, Rf, Tag, Beneficiary, _, Now) :-
+    Tag =:= 1,
+    list_elem(Rf, 0, L0), un_list_data(L0, Ids),
+    tx_signed_by(Tx, Beneficiary),
+    list_elem(Fs, 2, R0), un_i_data(R0, Release),
+    Now > Release,
+    covers(Tx, Ids, Beneficiary),
+    sum_all(Q, (tx_input(Tx, _, In), selected(In, Ids), in_output(In, O), out_lovelace(O, Q)), Payout),
+    count_all(J, (tx_input(Tx, J, Ib), has_beta_token(Ib)), Beta),
+    Cut is Payout div 100,
+    service_fee(Tx, Beta, Cut).
+arm(Tx, Fs, _, Tag, _, _, Now) :-
+    Tag =:= 2,
+    tx_signed_by(Tx, pkh('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5')),
+    list_elem(Fs, 6, C0), un_i_data(C0, Created),
+    Limit is Created + 31536000000,
+    Now > Limit.
 
-selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
-selected_complete(Action) :- tx_redeemer_constr(Action), complete_tag(Action).
-selected_recycle(Action) :- tx_redeemer_constr(Action), recycle_tag(Action).
+% Cancel in the window (:86-102) or outside it (:103-105).
+cancel_window(Tx, Fs, V, RL, _, Benefactor, WStart, Now) :-
+    WStart =< Now,
+    tx_signed_by(Tx, Benefactor),
+    returned(Tx, Benefactor, V),
+    list_elem(Fs, 3, C0), un_i_data(C0, CancelFee),
+    CFee is RL * CancelFee div 100,
+    cancel_fee_paid(Tx, Fs, CFee).
+cancel_window(Tx, _, V, _, Beneficiary, Benefactor, WStart, Now) :-
+    WStart =< Now,
+    \+ tx_signed_by(Tx, Benefactor),
+    tx_signed_by(Tx, Beneficiary),
+    returned(Tx, Benefactor, V).
+cancel_window(Tx, _, V, _, _, Benefactor, WStart, Now) :-
+    WStart > Now,
+    returned(Tx, Benefactor, V).
 
-% Policy constants (source lines 32-39, 72); see the header for the
-% typing and no-call-site disclosures.
-treasury(pkh('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5')).
-beta_tester_policy_hash("481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24").
-min_service_fee_percent(3).
-min_service_fee_lovelace(3000000).
-one_year_duration_ms(31536000000).
+% The beneficiary gets at least 2,000,000 lovelace, or the cancel fee when
+% that is larger (:93-97). The beneficiary is read from the datum field 0.
+cancel_fee_paid(Tx, Fs, CFee) :-
+    CFee < 2000000,
+    list_elem(Fs, 0, B0), un_b_data(B0, Ben),
+    sum_all(L, (tx_output(Tx, _, O), out_pkh(O, Ben), out_lovelace(O, L)), Paid),
+    Paid >= 2000000.
+cancel_fee_paid(Tx, Fs, CFee) :-
+    CFee >= 2000000,
+    list_elem(Fs, 0, B0), un_b_data(B0, Ben),
+    sum_all(L, (tx_output(Tx, _, O), out_pkh(O, Ben), out_lovelace(O, L)), Paid),
+    Paid >= CFee.
 
-% Cancel, inside the cancel window, benefactor-signed (source lines
-% 84-97): guard 1 plus the closed window's lower edge, the benefactor
-% signature (line 87), and the two value-flow carriers (guards 2-4,
-% lines 88-97). The carriers are clauseless, so this clause yields no
-% solutions today (net relation in the header).
-escrow_contract(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contract_datum(Beneficiary, Benefactor,
-                                                   _ReleaseDate, CancelFee,
-                                                   CancelWindowStart,
-                                                   CancelWindowEnd,
-                                                   _CreatedAt,
-                                                   _PaymentTokens))))
-) :-
-    selected_cancel(Action),
-    tx_validity_start(TxInfo, From),
-    CancelWindowEnd > From,
-    From >= CancelWindowStart,
-    tx_signer(TxInfo, Benefactor),
-    cancel_input_value_returned(TxInfo, Benefactor),
-    cancel_fee_paid(TxInfo, Beneficiary, CancelFee).
+% value_sent_to(Pkh) >= V, asset by asset (Helios Value >=): no asset of V
+% is paid to Pkh in a smaller total.
+returned(Tx, Pkh, V) :-
+    count_all(K, (map_entry(V, K, Pol, Inner), \+ policy_paid(Tx, Pkh, Pol, Inner)), 0).
 
-% Cancel, inside the cancel window, beneficiary-signed (source lines
-% 84-87, 98-99): the same fences with the beneficiary's signature and
-% guard 5's return-all-to-benefactor carrier (line 99).
-escrow_contract(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contract_datum(Beneficiary, Benefactor,
-                                                   _ReleaseDate,
-                                                   _CancelFee,
-                                                   CancelWindowStart,
-                                                   CancelWindowEnd,
-                                                   _CreatedAt,
-                                                   _PaymentTokens))))
-) :-
-    selected_cancel(Action),
-    tx_validity_start(TxInfo, From),
-    CancelWindowEnd > From,
-    From >= CancelWindowStart,
-    tx_signer(TxInfo, Beneficiary),
-    cancel_input_value_returned(TxInfo, Benefactor).
+policy_paid(Tx, Pkh, Pol, Inner) :-
+    count_all(J, (map_entry(Inner, J, Tok, Qty), \+ paid_at_least(Tx, Pkh, Pol, Tok, Qty)), 0).
 
-% Cancel before the window opens (source lines 103-105): the complement
-% of the closed window's contains conjoined with guard 1 is
-% CancelWindowStart > From, and no signature is required - guard 6's
-% return-all-to-benefactor carrier (line 104) alone. After
-% cancelWindowEnd guard 1 rejects, so cancellation is impossible there
-% (source requirement 2, line 59).
-escrow_contract(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contract_datum(_Beneficiary, Benefactor,
-                                                   _ReleaseDate,
-                                                   _CancelFee,
-                                                   CancelWindowStart,
-                                                   CancelWindowEnd,
-                                                   _CreatedAt,
-                                                   _PaymentTokens))))
-) :-
-    selected_cancel(Action),
-    tx_validity_start(TxInfo, From),
-    CancelWindowEnd > From,
-    CancelWindowStart > From,
-    cancel_input_value_returned(TxInfo, Benefactor).
+paid_at_least(Tx, Pkh, Pol, Tok, Qty) :-
+    sum_all(Q, (tx_output(Tx, _, O), out_pkh(O, Pkh), out_asset(O, Pol, Tok, Q)), Sent),
+    Sent >= Qty.
 
-% Complete (source lines 107-127): the beneficiary signs (guard 7,
-% line 118), the validity range starts strictly after the release date
-% (guard 8, line 120), and the proceeds/fee value flows are the two
-% clauseless carriers (guards 9-10).
-escrow_contract(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contract_datum(Beneficiary,
-                                                   _Benefactor,
-                                                   ReleaseDate,
-                                                   _CancelFee,
-                                                   _CancelWindowStart,
-                                                   _CancelWindowEnd,
-                                                   _CreatedAt,
-                                                   _PaymentTokens))))
-) :-
-    selected_complete(Action),
-    tx_signer(TxInfo, Beneficiary),
-    tx_validity_start(TxInfo, From),
-    From > ReleaseDate,
-    complete_proceeds_paid(TxInfo, Beneficiary),
-    treasury_fee_paid(TxInfo).
+% The input carries the beta-tester policy (contains_policy, :51-53).
+has_beta_token(In) :-
+    in_output(In, O),
+    out_value_data(O, V),
+    map_entry(V, _, bytes('481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24'), _).
 
-% Recycle (source lines 128-132): the treasury key signs (guard 11,
-% line 129) and the one-year fence (guard 12, line 131) is the
-% clauseless carrier - From > createdAt + 31536000000 needs the
-% addition the locked surface does not spell (CLG-15).
-escrow_contract(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contract_datum(_Beneficiary,
-                                                   _Benefactor,
-                                                   _ReleaseDate,
-                                                   _CancelFee,
-                                                   _CancelWindowStart,
-                                                   _CancelWindowEnd,
-                                                   CreatedAt,
-                                                   _PaymentTokens))))
-) :-
-    selected_recycle(Action),
-    treasury(TreasuryKey),
-    tx_signer(TxInfo, TreasuryKey),
-    recycle_after_one_year(TxInfo, CreatedAt).
+% In is one of the inputs the redeemer lists (txOutIds.any, :108-112).
+selected(In, Ids) :-
+    in_out_ref_txid(In, T),
+    in_out_ref_idx(In, X),
+    count_all(K, (list_elem(Ids, K, E), decode_data(E, out_id(T2, X2)), T2 = T, X2 =:= X), N),
+    N >= 1.
+
+% value_sent_to(Pkh) >= the summed Value of the listed inputs (:122).
+covers(Tx, Ids, Pkh) :-
+    count_all(K, (tx_input(Tx, K, In), selected(In, Ids), \+ input_covered(Tx, Ids, Pkh, In)), 0).
+
+input_covered(Tx, Ids, Pkh, In) :-
+    in_output(In, O1),
+    out_value_data(O1, V1),
+    count_all(K, (map_entry(V1, K, Pol, Inner), \+ policy_covered(Tx, Ids, Pkh, Pol, Inner)), 0).
+
+policy_covered(Tx, Ids, Pkh, Pol, Inner) :-
+    count_all(J, (map_entry(Inner, J, Tok, _), \+ listed_covered(Tx, Ids, Pkh, Pol, Tok)), 0).
+
+% The beneficiary receives at least the summed listed quantity of one asset.
+listed_covered(Tx, Ids, Pkh, Pol, Tok) :-
+    sum_all(Q, (tx_input(Tx, _, In2), selected(In2, Ids), in_output(In2, O2), out_asset(O2, Pol, Tok, Q)), Need),
+    sum_all(Q2, (tx_output(Tx, _, O), out_pkh(O, Pkh), out_asset(O, Pol, Tok, Q2)), Sent),
+    Sent >= Need.
+
+% getServiceFeeAmnt (:41-49): beta-tester waiver, else the floor fee while
+% payout div 100 < 3,000,000, else 0 (payout * (3 div 100)).
+service_fee(Tx, Beta, _) :-
+    Beta > 0,
+    treasury_exact(Tx, 0).
+service_fee(Tx, Beta, Cut) :-
+    Beta =:= 0,
+    Cut < 3000000,
+    treasury_exact(Tx, 3000000).
+service_fee(Tx, Beta, Cut) :-
+    Beta =:= 0,
+    Cut >= 3000000,
+    treasury_exact(Tx, 0).
+
+% value_sent_to(treasury) == Value::lovelace(Fee): exact lovelace sum and no
+% other asset in any treasury output (:125).
+treasury_exact(Tx, Fee) :-
+    sum_all(L, (tx_output(Tx, _, O), out_pkh(O, pkh('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5')), out_lovelace(O, L)), Paid),
+    Paid =:= Fee,
+    count_all(K, (tx_output(Tx, K, O2),
+                  out_pkh(O2, pkh('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5')),
+                  \+ ada_only(O2)), 0).
+
+ada_only(O) :-
+    out_value_data(O, V),
+    count_all(J, (map_entry(V, J, P, _), \+ P = bytes('')), 0).

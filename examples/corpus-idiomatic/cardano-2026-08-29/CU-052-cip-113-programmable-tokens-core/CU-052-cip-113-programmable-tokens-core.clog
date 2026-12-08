@@ -6,97 +6,297 @@
 % source-sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b
 % license: Apache-2.0
 % purpose: minting
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-27
-% lane: w3-cu-0052-cardalog
-% reviewer: queued
+% lane: w3d-cardalog (open-world re-expression)
 %
-% CIP-113 programmable tokens — issuance minting policy (source
-% issuance_mint.ak): a mint-purpose validator with four parameters that
-% gates minting and burning of registered programmable tokens behind a
-% registry proof and a PLB custody rule. Policy decisions carried by this
-% record: (1) proof of instance — some withdrawal in tx.withdrawals must
-% carry the minting_logic_cred parameter (source lines 45-51, 128-135);
-% (2) the redeemer MintingRegistryProof (types.ak:115-117) selects the
-% custody proof mode: OutputIndex{index} (Constr 1) requires the registry
-% node as an OUTPUT at index — verify_registry_node binds its strict NFT
-% under registry_node_cs with asset name own_policy, an inline RegistryNode
-% datum whose key equals own_policy (source lines 88-105, 178-198) — and
-% then local custody; RefInput{index} (Constr 0) requires the node as a
-% REFERENCE input at index (source lines 107-124) and then accepts EITHER
-% a delegate cover OR local custody (source lines 114-124): the delegate
-% cover locates the coordination UTxO among reference inputs by the
-% params NFT asset name "ProtocolParams" (params.ak:9), reads the LIVE
-% delegate credentials from its datum fields 2 and 3 (issuance_mint.ak
-% lines 28-33), and is satisfied when the transfer validator's proofs
-% carry TokenExists{node_idx == index} (source lines 343-350) or the
-% third_party redeemer names registry_node_idx == index (source lines
-% 273-283, 288-329); (3) local custody no_escape (source lines 157-176):
-% every output either pays to the programmable_logic_base credential with
-% an inline stake credential and a seizable output shape, or carries zero
-% own_policy tokens; (4) accept iff the withdrawal proof AND the selected
-% custody mode both hold (source lines 128-135); any other script purpose
-% fails (source lines 138-140).
+% CIP-113 programmable tokens, issuance minting policy issuance_mint
+% (issuance_mint.ak:20-141). One entry clause for the minting purpose; the
+% source's else(_) { fail } (:138-140) is every other purpose, which has no
+% clause and rejects. The four validator parameters (:22-37) are `:- param`
+% deployment values: the programmable-logic-base credential, the registry
+% node policy, the minting-logic credential and the protocol-params policy.
+% The own policy id comes from the minting head (the source's own_policy).
 %
-% purpose is minting and is preserved. The locked head schema has no
-% minting purpose constructor (a would-be minting_script/1 — the CU-005/
-% CU-084 recorded disposition), and giving the entry a spending_script
-% head would swap the purpose and fail-open under a purpose this validator
-% never runs.
+% The redeemer is MintingRegistryProof (lib/types.ak:115-118): RefInput{index}
+% is Constr 0 [I], OutputIndex{index} is Constr 1 [I]. The script accepts iff
+%   (1) proof of instance (:45-51, :133): some withdrawal is keyed by the
+%       minting_logic_cred parameter (Credential compared as whole Data); and
+%   (2) the registry proof holds (:87-126, :134):
+%   OutputIndex (:88-105): the output at `index` (list.at) is the registry
+%     node, verify_registry_node (:178-198): its value is, besides Ada,
+%     exactly one policy (registry_node_cs) holding exactly one asset named
+%     own_policy at quantity one (stdlib v3.1.0 assets.has_nft_strict, whose
+%     match_assets-style compare is exact), it has an inline datum, the datum
+%     casts to RegistryNode (lib/registry_node.ak:51-80: Constr 0 with key,
+%     next, four Credentials, global_state_cs) and its key is own_policy.
+%     Then local custody no_escape (:157-176) must hold.
+%   RefInput (:107-124): the same node check on the reference input at
+%     `index`, then `or { delegate_covers_own_registry_node, no_escape }`.
 %
-% Locked-surface expressibility: the whole mint body rides on context
-% relations with no attested locked form — the withdrawals scan for the
-% minting-logic proof, the outputs scan of no_escape (per-output payment
-% credential test, own_policy token emptiness, inline stake credential,
-% seizable shape), the reference-input scan and tx.redeemers lookup of the
-% delegate cover, list.at indexing by the redeemer payload index, the
-% strict-NFT and inline-datum checks of verify_registry_node, and the
-% redeemer payload pattern itself (unattested redeemer-pattern heads,
-% CLG-15). The expressible subset is the entry declaration plus the
-% redeemer tag ladder.
+% no_escape (:157-176), over EVERY output (index-keyed, so identical outputs
+% are never deduplicated): an output whose payment credential equals the PLB
+% parameter must carry an inline stake credential Some(Inline(_)) (:166) and
+% a seizable shape (lib/assets.ak:230-236): the datum is not a datum hash and
+% the reference script is None; any other output must hold no token of
+% own_policy (:172, assets.tokens then dict.is_empty).
 %
-% Posture (CLG-17, whole-policy rung): reject-all — export_validator
-% declares the entry, the two tag facts are kept, and NO clause selects
-% either tag (the CU-017 inexpressible-leg pattern); a solution accepts,
-% no solution rejects (LD-D1). Net acceptance relation (CLG-17): strictly
-% stronger than the source — every context rejects where the source
-% conditionally accepts a custody-proven mint, and nothing is accepted
-% where the source rejects. Fail-closed is the faithful posture: accepting
-% without the gapped custody and proof checks would authorize unverified
-% token issuance.
+% delegate_covers_own_registry_node (:222-265). The coordination UTxO is the
+% FIRST reference input whose value is the strict NFT (params_policy,
+% "ProtocolParams") (:229-238, list.find then has_nft_strict); `\+
+% earlier_coord` gives first-match. No such input: False, so the `or` falls
+% to no_escape. Found: its inline datum is required (expect_inline_datum
+% traps otherwise, utils.ak:11-14) and unconstr_fields needs a Constr; both
+% trap, so they reject (out_inline_datum/2 and un_constr_fields/2 trap on
+% those shapes here too).
+%   (a) :247-253: transfer_cred is datum field 2 (params.ak:131-134), cast to
+%       Credential (a missing field or a bad credential traps). If tx.redeemers
+%       holds the Withdraw(transfer_cred) purpose (Constr 2 [Credential]), its
+%       redeemer must cast to TransferRedeemer (types.ak:27-31: Constr 0 [I,
+%       List<RegistryProof>], every proof Constr 0|1 [I]; a bad cast traps),
+%       and (a) is true iff some proof is TokenExists(index) = Constr 0
+%       [I index]. No such redeemer: (a) is False.
+%   (b) :257-261, evaluated only when (a) is False: third_party_cred is field
+%       3 (params.ak:138-143); a Withdraw redeemer for it must cast to
+%       ThirdPartyRedeemer (types.ak:53-60: Constr 0 with three integers),
+%       and (b) is true iff its registry_node_idx equals index.
+%   delegated: (a) or (b) true, so no_escape is not evaluated. Neither true
+%   (with no trap on the way): no_escape decides.
 %
-% Parameters (CLG-19.3): programmable_logic_base (Credential),
-% registry_node_cs (PolicyId), minting_logic_cred (Credential) and
-% params_policy (PolicyId) are deployment-applied validator parameters;
-% every leg that would consume them is a recorded gap, so they have no
-% cardalog call site here — values are fixed at deployment and no hex
-% literal is fabricated (CLG-10, CLG-19.3).
+% Trap versus false. A cast or field read that traps in the source rejects the
+% whole transaction even where the fallback no_escape would hold; the clauses
+% below are therefore written so that every source trap leaves NO clause that
+% succeeds (the positive gates cred_ok, proofs_valid and tp_ints), never as a
+% failure that falls through to no_escape.
 %
-% No datum module is imported because no clause consumes a datum or
-% redeemer schema (CU-084 precedent), and no traversal_bound is declared
-% because no clause enumerates signatories — unused bounds are located
-% errors (LD-D2, CLG-13). The source has no signer or validity-interval
-% constraint (the proof of instance is a withdrawal invocation, not a
-% signature); none is added. Locked-form artifact: accepted-pending-route
-% per A6 (the locked fixture itself fails today's check route; HARNESS.md
-% baseline 2026-09-22).
-
+% Stated limits. (1) A Value is read with unique policy and token keys, as
+% every ledger Value is; the source reads the FIRST key. (2) redeemers is a
+% map with unique purposes, so tx_redeemer_lookup is the source's scan to the
+% first matching Withdraw entry. (3) The source never reads tx.mint, so
+% neither does this script.
 :- module(cu052_cip_113_programmable_tokens_core, [issuance_mint/1]).
 :- use_module(cardano_plutus_v3).
 
-:- plutus(v3).
-:- export_validator(issuance_mint/1).
+:- param(programmable_logic_base, data).
+:- param(registry_node_cs, policy_id).
+:- param(minting_logic_cred, data).
+:- param(params_policy, policy_id).
 
-% MintingRegistryProof constructor tags follow declaration order
-% (types.ak:115-117): RefInput = Constr 0, OutputIndex = Constr 1. The
-% tag facts are kept per the CLG-17 reject-all posture; no clause selects
-% either.
-:- predicate(ref_input_tag/1).
-:- argument(ref_input_tag/1, 1, integer, in).
-:- determinism(ref_input_tag/1, semidet).
-:- predicate(output_index_tag/1).
-:- argument(output_index_tag/1, 1, integer, in).
-:- determinism(output_index_tag/1, semidet).
+% MintingRegistryProof (types.ak:115-118).
+:- data proof/0 = [ref_input_proof(integer) -> constr(0), output_index_proof(integer) -> constr(1)].
+% Credential, and the RegistryNode datum (registry_node.ak:51-80); the cast
+% checks every field, so the credentials are read raw and forced by cred_ok.
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data registry_node/7 = [registry_node(bytes, bytes, data, data, data, data, bytes) -> constr(0)].
+% The TxOut and its address; payment and stake parts stay raw Data because the
+% source compares the payment credential as a whole and reads the stake part
+% only for programmable-logic-base outputs.
+:- data address/2 = [address(data, data) -> constr(0)].
+:- data tx_out/4 = [tx_out(address, data, data, data) -> constr(0)].
+% Stake credential Some(Inline(_)) (:166).
+:- data staking/0 = [inline_staking(data) -> constr(0), pointer_staking(integer, integer, integer) -> constr(1)].
+:- data stake/0 = [some_stake(staking) -> constr(0), no_stake -> constr(1)].
+% Redeemer types of the delegate validators (types.ak:10-60) and the
+% Withdraw(Credential) ScriptPurpose key of tx.redeemers (Constr 2).
+:- data registry_proof/0 = [token_exists(integer) -> constr(0), token_missing(integer) -> constr(1)].
+:- data transfer_redeemer/2 = [transfer_redeemer(integer, list(registry_proof)) -> constr(0)].
+:- data tp_redeemer/3 = [tp_redeemer(integer, integer, integer) -> constr(0)].
+:- data purpose/1 = [withdraw_key(data) -> constr(2)].
 
-ref_input_tag(0).
-output_index_tag(1).
+issuance_mint(script_context(Tx, Redeemer, minting_script(Own))) :-
+    decode_data(Redeemer, Proof),
+    minting_logic_invoked(Tx),
+    valid_minting(Tx, Own, Proof).
+
+% issuance_mint.ak:45-51
+minting_logic_invoked(Tx) :-
+    minting_logic_cred(Logic),
+    tx_withdrawal(Tx, _, Key, _),
+    Key = Logic.
+
+% :88-105 OutputIndex
+valid_minting(Tx, Own, output_index_proof(I)) :-
+    tx_output(Tx, I, Out),
+    registry_node_ok(Out, Own),
+    custody_ok(Tx, Own).
+
+% :107-124 RefInput
+valid_minting(Tx, Own, ref_input_proof(I)) :-
+    tx_ref_input(Tx, I, In),
+    in_output(In, Out),
+    registry_node_ok(Out, Own),
+    ref_custody(Tx, Own, I).
+
+% verify_registry_node (:178-198)
+registry_node_ok(Out, Own) :-
+    registry_node_cs(Cs),
+    holds_nft(Out, Cs, Own),
+    out_has_inline_datum(Out),
+    out_inline_datum(Out, Raw),
+    decode_data(Raw, registry_node(Key, Next, C1, C2, C3, C4, State)),
+    Key = Own,
+    byte_length(Next, _),
+    byte_length(State, _),
+    cred_ok(C1),
+    cred_ok(C2),
+    cred_ok(C3),
+    cred_ok(C4).
+
+% stdlib assets.has_nft_strict: besides Ada, exactly one policy holding
+% exactly one asset, the named one, at quantity one.
+holds_nft(Out, Policy, Name) :-
+    out_value_data(Out, V),
+    count_all(I, (map_entry(V, I, P, _), \+ P = bytes('')), 1),
+    map_entry(V, _, Policy, Inner),
+    count_all(J, map_entry(Inner, J, _, _), 1),
+    map_lookup(Inner, Name, Q),
+    Q = 1.
+
+% :114-124 RefInput custody: no coordination UTxO, or its delegates.
+ref_custody(Tx, Own, _) :-
+    \+ has_coord(Tx),
+    custody_ok(Tx, Own).
+ref_custody(Tx, Own, I) :-
+    params_policy(Pp),
+    tx_ref_input(Tx, J, RI),
+    in_output(RI, O),
+    holds_nft(O, Pp, bytes('50726f746f636f6c506172616d73')),
+    \+ earlier_coord(Tx, J),
+    out_inline_datum(O, Datum),
+    un_constr_fields(Datum, Fields),
+    with_fields(Tx, Own, I, Fields).
+
+% The FIRST reference input holding the (params_policy, "ProtocolParams") NFT.
+has_coord(Tx) :-
+    params_policy(Pp),
+    tx_ref_input(Tx, _, RI),
+    in_output(RI, O),
+    holds_nft(O, Pp, bytes('50726f746f636f6c506172616d73')).
+
+earlier_coord(Tx, J) :-
+    params_policy(Pp),
+    tx_ref_input(Tx, K, RI),
+    K < J,
+    in_output(RI, O),
+    holds_nft(O, Pp, bytes('50726f746f636f6c506172616d73')).
+
+% delegate_covers_own_registry_node (:243-262): (a) true; or (a) false and (b)
+% true; or both false and no_escape holds. Each clause carries the gates for
+% the casts the source performs on the way (a source trap leaves no clause).
+with_fields(Tx, _, I, Fields) :-
+    list_elem(Fields, 2, C2),
+    cred_ok(C2),
+    transfer_covers(Tx, C2, I).
+with_fields(Tx, _, I, Fields) :-
+    list_elem(Fields, 2, C2),
+    cred_ok(C2),
+    transfer_uncovered(Tx, C2, I),
+    list_elem(Fields, 3, C3),
+    cred_ok(C3),
+    tp_covers(Tx, C3, I).
+with_fields(Tx, Own, I, Fields) :-
+    list_elem(Fields, 2, C2),
+    cred_ok(C2),
+    transfer_uncovered(Tx, C2, I),
+    list_elem(Fields, 3, C3),
+    cred_ok(C3),
+    tp_uncovered(Tx, C3, I),
+    custody_ok(Tx, Own).
+
+% expect _: Credential = field (params.ak:131-143).
+cred_ok(C) :-
+    decode_data(C, key_cred(H)),
+    byte_length(H, _).
+cred_ok(C) :-
+    decode_data(C, script_cred(H)),
+    byte_length(H, _).
+
+% (a) find_transfer_redeemer + transfer_scope_covers (:311-350).
+transfer_covers(Tx, C, I) :-
+    tx_redeemer_lookup(Tx, withdraw_key(C), just(R)),
+    decode_data(R, transfer_redeemer(Idx, Proofs)),
+    int_ok(Idx),
+    proofs_valid(Proofs),
+    proof_names(Proofs, I).
+
+transfer_uncovered(Tx, C, _) :-
+    tx_redeemer_lookup(Tx, withdraw_key(C), nothing).
+transfer_uncovered(Tx, C, I) :-
+    tx_redeemer_lookup(Tx, withdraw_key(C), just(R)),
+    decode_data(R, transfer_redeemer(Idx, Proofs)),
+    int_ok(Idx),
+    proofs_valid(Proofs),
+    \+ proof_names(Proofs, I).
+
+% list.any(proofs, TokenExists(index) == proof) (:348-349).
+proof_names(Proofs, I) :-
+    list_elem(Proofs, _, token_exists(N)),
+    N = I.
+
+% The TransferRedeemer cast checks every proof (Constr 0|1 [I]).
+proofs_valid(Proofs) :-
+    count_all(K, (list_elem(Proofs, K, P), proof_ok(P)), N),
+    count_all(L, list_elem(Proofs, L, _), N).
+
+proof_ok(token_exists(X)) :- int_ok(X).
+proof_ok(token_missing(X)) :- int_ok(X).
+
+% (b) find_tp_redeemer + registry_node_idx == index (:273-306).
+tp_covers(Tx, C, I) :-
+    tx_redeemer_lookup(Tx, withdraw_key(C), just(R)),
+    decode_data(R, tp_redeemer(A, Idx, B)),
+    int_ok(A),
+    int_ok(Idx),
+    int_ok(B),
+    Idx = I.
+
+tp_uncovered(Tx, C, _) :-
+    tx_redeemer_lookup(Tx, withdraw_key(C), nothing).
+tp_uncovered(Tx, C, I) :-
+    tx_redeemer_lookup(Tx, withdraw_key(C), just(R)),
+    decode_data(R, tp_redeemer(A, Idx, B)),
+    int_ok(A),
+    int_ok(Idx),
+    int_ok(B),
+    Idx =\= I.
+
+% Forces the Data integer decode of a lazily read field.
+int_ok(X) :-
+    Y is X + 0,
+    Y =:= X.
+
+% no_escape (:157-176): no output breaks the custody rule.
+custody_ok(Tx, Own) :-
+    \+ escapes(Tx, Own).
+
+% A programmable-logic-base output without Some(Inline(_)) stake credential.
+escapes(Tx, _) :-
+    programmable_logic_base(Plb),
+    tx_output(Tx, _, O),
+    decode_data(O, tx_out(address(Pay, Stake), _, _, _)),
+    Pay = Plb,
+    \+ inline_stake(Stake).
+% ... with a datum hash (assets.is_seizable_output_shape, assets.ak:231-234).
+escapes(Tx, _) :-
+    programmable_logic_base(Plb),
+    tx_output(Tx, _, O),
+    decode_data(O, tx_out(address(Pay, _), _, Datum, _)),
+    Pay = Plb,
+    un_constr_tag(Datum, 1).
+% ... or with a reference script (:235, reference_script == None).
+escapes(Tx, _) :-
+    programmable_logic_base(Plb),
+    tx_output(Tx, _, O),
+    decode_data(O, tx_out(address(Pay, _), _, _, Script)),
+    Pay = Plb,
+    un_constr_tag(Script, 0).
+% Any other output holding a token of own_policy (:172).
+escapes(Tx, Own) :-
+    programmable_logic_base(Plb),
+    tx_output(Tx, _, O),
+    decode_data(O, tx_out(address(Pay, _), _, _, _)),
+    \+ Pay = Plb,
+    out_value_data(O, V),
+    map_entry(V, _, Own, Inner),
+    map_entry(Inner, _, _, _).
+
+inline_stake(Stake) :-
+    decode_data(Stake, some_stake(inline_staking(_))).

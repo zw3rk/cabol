@@ -99,7 +99,7 @@ ALWAYS = rngv()
 
 
 def ctxv(inputs=None, outputs=None, sigs=(), mint=None, redeemer="I 0", purpose=None, validity=ALWAYS,
-         votes="Map []", ref_inputs=(), certs=(), wdrl="Map []", txid="77" * 32):
+         votes="Map []", ref_inputs=(), certs=(), wdrl="Map []", txid="77" * 32, datums="Map []", redeemers="Map []"):
     if inputs is None:
         inputs = [txin(OWN, 0, txout(SH, 10, {(CS, TN): 1}, script=True))]
     if outputs is None:
@@ -107,10 +107,10 @@ def ctxv(inputs=None, outputs=None, sigs=(), mint=None, redeemer="I 0", purpose=
     if purpose is None:
         purpose = spend()
     return ("(con data (Constr 0 [Constr 0 [List [%s], List [%s], List [%s], I 0, %s, List [%s], %s, "
-            "%s, List [%s], Map [], Map [], "
+            "%s, List [%s], %s, %s, "
             "B #%s, %s, List [], Constr 1 [], Constr 1 []], %s, %s]))"
             % (", ".join(inputs), ", ".join(ref_inputs), ", ".join(outputs), value(mint or {}), ", ".join(certs), wdrl,
-               validity, ", ".join("B #%s" % k for k in sigs), txid, votes, redeemer, purpose))
+               validity, ", ".join("B #%s" % k for k in sigs), redeemers, datums, txid, votes, redeemer, purpose))
 
 
 def shape_of(s):

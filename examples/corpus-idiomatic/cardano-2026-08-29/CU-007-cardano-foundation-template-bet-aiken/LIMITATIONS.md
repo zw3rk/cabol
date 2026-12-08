@@ -32,16 +32,12 @@ Lane uncertainties for the reviewer: First use of data-equals with a plain WS by
 
 ## cardalog
 
-- CREATE mint leg unrepresentable: no attested minting purpose constructor in the locked head schema (CU-005/CU-084 precedent) — whole arm absent from the exported entry
-- CREATE sub-checks recorded as gaps: single output to script address (bet.ak:41-47), inline BetDatum decode (51-52), player1 signature (55), player2=="" sentinel (56), oracle!=player1 disequality (58), valid_before (59)
-- JOIN leg fail-closed (CLG-17(b)): join_tag fact kept, no clause selects it — every source-acceptable JOIN now rejects; strictly narrower than source
-- JOIN inexpressible checks: player2=="" sentinel (bet.ak:106; no bytestring literal in a PaymentKeyHash position, FAM-2/LD-D4), bet-token identity in input value (82-86, no value/policy relation), joining-player signature read from new output datum (101-104,108, unreachable), unchanged oracle/player1/expiration (109-110,116), joining!=player1/oracle (112-113, disequality unattested), lovelace doubling (115, no lovelace-of relation), valid_before (117, no upper-bound validity relation — repo-wide .clog grep: none exists)
-- ANNOUNCE leg strictly wider: exactly-one-output (bet.ak:130), winner in {player1,player2} (133-136, redeemer-payload gap CLG-15), player2!="" (137), payout NoDatum (138), payout address==from_verification_key(winner) (139) all dropped — accepts oracle-signed post-expiry tag-1 spends regardless of routing/join state
-- Net acceptance relation: neither weaker nor stronger than the source overall (ANNOUNCE wider; JOIN/CREATE narrower) — stated in artifact per CLG-17
-- Tag dispatch over tx_redeemer_constr, LD-D3 directive forms, and imported schema modules are pending-route; artifact is accepted-pending-route per A6 (locked fixture itself fails today's check route, HARNESS.md baseline 2026-09-22)
-- No semantic-equivalence claim made; no parser/compiler route run (forbidden for this lane; controller verifies)
-
-Lane uncertainties for the reviewer: Aiken constructor tags assumed from declaration order (JOIN=0, ANNOUNCE_WINNER=1), standard Aiken encoding, same treatment as accepted CU-005/CU-017/CU-021. The STRICT valid_after reading rests on CLG-16's pinned vodka 0.1.23 semantics; I verified the pin in bet/onchain/aiken/aiken.toml but did not execute vodka source (corpus code is read/hash only). bet_datum_v1/bet_datum/4 follows the campaign's datum-module convention (auction_datum_v1/htlc_datum_v1 precedents); whether the controller's schema product ships exactly this constructor is unverified — pending-route regardless. No parse/check route was run: forbidden by the ask (controller verifies), and the locked surface fails today's route per HARNESS.md baseline, so the artifact is disclosed accepted-pending-route (A6).
+- Wave 3d-3 open-world re-expression (FAITHFUL, 62 rows: 12 accept, 50 reject, 0 disclosed; default and -O1). The v0.1.0 recorded gap is retired.
+- One minting clause (CREATE, bet.ak:38-61) and one spending clause (JOIN :79-118, ANNOUNCE_WINNER :125-145); other purposes have no clause (:149-151). BetDatum and Action are `:- data` schemas with plain byte-string hashes (Aiken ByteArray, no width check); the datum and redeemer decode strictly.
+- The spent input is bound with `own_out_ref/3` + `tx_input/3` (:72). Output counting uses `count_all` over `tx_output/3`, so every output counts. Addresses are compared whole (`from_script(policy)` and `from_verification_key(winner)` carry no stake part), via the `address` schema or `=`.
+- JOIN's bet-token identity check (:82-86) is a `map_entry/4` match of the input address's script hash against the input value's policies. Lovelace doubling is exact (`is`, `=:=`).
+- The ANNOUNCE_WINNER payout must have `NoOutputDatum`; `out_datum_hash/2` is a hard failure on other shapes (not negatable), so the whole TxOut is decoded with a `tx_out` schema instead.
+- `valid_before` is `validity_ends_before/2` and `valid_after` is `validity_starts_after/2` (strict comparisons on closed finite bounds; open or unbounded bounds follow the family open-lower-bound ruling).
 
 ## karda
 

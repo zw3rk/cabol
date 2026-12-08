@@ -6,208 +6,141 @@
 % source-sha256: 90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-138-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued
-% date note: 2026-09-24 above is the lane-authoring date (the
-% wave-conventional W2 header value); the unit's SOURCE.md and
-% VERIFICATION.md record the controller-assembly date 2026-09-26
-% (translation-date records reconciled per W2-r1 review F-2).
 %
-% plutus-apps use-case escrow (source Escrow.hs): a general-purpose escrow
-% (17, 103-114) defined by a deadline and a list of targets - payment-pubkey
-% or script addresses, each with a value (EscrowTarget, 126-129;
-% EscrowParams, 143-153). Contributions are made independently and the
-% funds unlock only through a transaction that pays the correct amount to
-% every target; a refund is possible once the deadline has passed.
+% plutus-apps use-case Escrow (Escrow.hs): a multi-target escrow. The typed
+% validator (:217-222) is parameterised by EscrowParams {escrowDeadline,
+% escrowTargets} (:143-151, mkTypedValidatorParam :219), here two
+% `:- param` deployment values bound from the sidecar (SUB-PARAM-1): the
+% deadline as an integer and the target list as a Data list of EscrowTarget
+% (:126-129) in declaration order, PaymentPubKeyTarget pkh value = Constr 0
+% [bytes, Value] and ScriptTarget validatorHash datumHash value = Constr 1
+% [bytes, bytes, Value]. The datum is the contributor's PaymentPubKeyHash, a
+% bare bytestring (:180); the redeemer is Action = Redeem Constr 0 | Refund
+% Constr 1 (:175, unstableMakeIsData :182). The untyped wrapper decodes datum
+% and redeemer strictly (:222), so an absent or non-bytes datum and an unknown
+% redeemer reject even on the Redeem leg, which never reads the contributor.
+% Only the spending head exists.
 %
-% purpose: spending - the only on-chain script this file defines is
-% typedValidator (217-222), a V2 typed spending validator built from
-% validate (206-215) via mkTypedValidatorParam over the applied
-% EscrowParams DatumHash. Any other script purpose is ordinary clause
-% failure of the spending_script head (LD-D1, CLG-03).
+% Redeem (:210-212): the validity range ends before the deadline (:211,
+% deadline `after` range, Interval.after = upperBound h > t, PlutusLedgerApi
+% V1 Interval.hs:429-431): a NegInf upper bound, a closed Finite upper
+% e < deadline, or an open Finite upper e =< deadline; a PosInf upper bound
+% lapses. And every target is met (:212, meetsTarget :195-204). A key target
+% (:197-198) needs valuePaidTo, the sum of EVERY output whose address carries
+% the key's PubKeyCredential (any staking part; script credentials do not
+% count), to `geq` the target value: for each (policy, token, quantity) of the
+% target the summed paid quantity reaches it. A script target (:199-204) needs
+% scriptOutputsAt, the outputs at that script credential, to be EXACTLY one
+% output whose datum is the hash datum with the target's datum hash (an inline
+% or absent datum fails, :202) and whose value `geq` the target value (:203);
+% zero or several outputs fail (:204). No signature is read on this leg.
 %
-% Datum and redeemer (ValidatorTypes, 178-180): the datum is the
-% contributor's PaymentPubKeyHash (180), chosen by the depositor at pay
-% time (mustPayToTheScriptWithDatumInTx pk, 265); the redeemer is Action
-% (175, unstableMakeIsData 182): Redeem = Constr 0, Refund = Constr 1
-% (declaration order).
-%
-% Redeem branch (210-212), posture fail-closed (CLG-17 b, the CU-135
-% Bid-leg posture): both conjuncts are inexpressible on the locked
-% surface. (1) escrowDeadline `after` txInfoValidRange (211) requires the
-% whole validity range strictly before the deadline - an UPPER-bound read:
-% plutus Interval.after is upperBound h > t (corpus IntersectMBO/plutus
-% c3077e3665ff plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs:430-431,
-% verified this session), and the locked surface attests only
-% tx_validity_start/2 (CLG-07; the same upper-bound gap at CU-135's Bid
-% leg, CU-123's NewBid and CU-005's BID). (2) all (meetsTarget txInfo)
-% escrowTargets (212): valuePaidTo >= vl for pubkey targets (198) and a
-% singleton scriptOutputsAt with datum-hash equality and value >= vl for
-% script targets (200-203) - output/value conditions with no attested
-% locked relation (a partial spelling would not carry the per-target >=
-% semantics, the CU-123 declined-partial precedent). Head+tag-only
-% acceptance would authorize spending the whole escrow with neither the
-% deadline fence nor the target checks - a drain. The leg keeps its tag,
-% its dispatch, and a policy clause whose entire body is the two named
-% clauseless carriers redeem_window_before_deadline_honoured/2 and
-% escrow_targets_met/1 (CLG-17 b): no defining clauses exist, so the
-% carriers yield no solutions and the clause matches no admissible
-% context (ordinary clause failure, LD-D1; the CU-136 carrier framing).
-% The datum is ignored by this branch (210-212 never reads contributor),
-% so the field is a named ignore (_Contributor, CLG-05; the CU-136
-% collect-leg convention).
-%
-% Refund branch (213-215), expressible-subset faithful. (1)
-% (escrowDeadline - 1) `before` txInfoValidRange (214): plutus
-% Interval.before is lowerBound h < f (Interval.hs:425-426, verified this
-% session) - deadline-1 strictly below the range's effective lower bound;
-% with the closed t / open t+1 normalization of tx_validity_start (LD-D1)
-% this is the inclusive family From >= Deadline for both bound polarities
-% (integer POSIXTime), agreeing with the refund client's own
-% mustValidateInTimeRange (Interval.from escrowDeadline) (345) - Plutus
-% from is a closed lower bound, the inclusive family spelled
-% tx_validity_start(TxInfo, From), From >= Deadline (CLG-16; the CU-135
-% payout / CU-136 refund leg spelling of the same plutus Interval helper
-% family). (2) txSignedBy contributor (215): the signer must be the
-% datum's contributor - tx_signer(TxInfo, Contributor) with the field
-% bound in the head. The client's utxo filter to the contributor's own
-% datum hash (341-343) is off-chain. Once the deployment deadline is
-% filled this leg is complete.
-%
-% Validator parameters (CLG-19.3): the locked surface has no
-% validator-parameter syntax for the applied EscrowParams (217-222).
-% Relocating the deadline and targets into the datum would put them under
-% the depositor's control - the depositor chooses the datum (265) - a
-% policy change - so the deadline is the deployment relation
-% escrow_deadline/1 (CLG-10 constant-fact pattern, as CU-136's
-% campaign_deadline/1 and CU-135's auction_end_time/1; value fixed at
-% deployment; no fabricated literal - the source fixes no value, the
-% params are function arguments throughout). The target list feeds only
-% the gapped carrier and has no call site here (the CU-019 no-call-site
-% convention, as applied at CU-135's apOwner/apAsset).
-%
-% Net acceptance relation against the source (CLG-17): stronger than the
-% source - today both legs consume relations that carry no facts, so no
-% clause yields a solution and every admissible context is rejected,
-% including every context the source accepts. Per leg, once deployment
-% values are filled: Refund is neither weaker nor stronger (complete);
-% Redeem stays fail-closed - it rejects every context including the
-% source's time-valid, target-meeting redeems.
-%
-% The source's remaining bodies - escrowContract (224-236), payEp/pay
-% (240-270), redeemEp/redeem (276-315), refundEp/refund (322-353),
-% payRedeemRefund (358-378) and covIdx (380-381) - are off-chain PAB logic
-% and coverage bookkeeping with no on-chain locked-surface counterpart
-% (the CU-148 convention, as applied at CU-135/CU-136); the two clauses
-% below are the complete on-chain translation.
-%
-% The imported datum module escrow_contributor_datum_v1 carries the source
-% datum type - the contributor's PaymentPubKeyHash (180) - as
-% escrow_contributor_datum(Contributor), one payment-key-hash field (the
-% CU-136 campaign_contributor_datum_v1 convention; deliberately distinct
-% from the sibling CU-017/CU-018 escrow datum modules - different sources,
-% different datums). Its shape is lane-declared pending resolvable schema
-% products (A6, CLG-15). A missing datum fails the head match - ordinary
-% clause failure (LD-D1, CLG-03). Redeemer tag dispatch over
-% tx_redeemer_constr/1 is pre-lock attested (FC05/FC06 dispatch.clog) and
-% pending-route. Local helper declarations use the LD-D3 Prolog-shaped
-% directive forms (CLG-12: authority-sanctioned supplemental, not
-% fixture-attested). Locked-form artifact: accepted-pending-route per A6 -
-% today's check route still rejects the locked fixture surface (style
-% guide read-first item 1, HARNESS.md baseline 2026-09-22); per the work
-% order this lane ran no builds, parsers, or compilers - the controller
-% verifies.
-
-:- module(cu138_plutus_apps_use_case_escrow, [escrow_spend/1]).
+% Refund (:213-215): (deadline - 1) `before` the range (:214, Interval.before
+% = lowerBound h < f, Interval.hs:424-426): a PosInf lower bound or a Finite
+% lower e > deadline - 1, closure unread, and the contributor signs (:215,
+% txSignedBy). The off-chain endpoints and the coverage index (:224-381) have
+% no on-chain counterpart.
+:- module(cu138_plutus_apps_use_case_escrow, [escrow/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(escrow_contributor_datum_v1).
 
-:- plutus(v3).
-:- export_validator(escrow_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data stake_cred/0 = [stake_hash(cred) -> constr(0), stake_pointer(integer, integer, integer) -> constr(1)].
+:- data address/2 = [address(cred, option(stake_cred)) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data action/0 = [redeem -> constr(0), refund -> constr(1)].
+:- data escrow_target/0 = [
+    pk_target(bytes, map(bytes, map(bytes, integer))) -> constr(0),
+    script_target(bytes, bytes, map(bytes, map(bytes, integer))) -> constr(1)].
+:- data out_datum/0 = [no_out_datum -> constr(0), hash_out_datum(bytes) -> constr(1), inline_out_datum(data) -> constr(2)].
+:- data tx_out/4 = [tx_out(data, data, out_datum, data) -> constr(0)].
+:- param(escrow_deadline, integer).
+:- param(escrow_targets, list(escrow_target)).
 
-% Redeem = Constr 0, Refund = Constr 1 (unstableMakeIsData declaration
-% order, source line 182); both legs follow the FC05/FC06 tag idiom
-% (CLG-08, CLG-09). escrow_deadline/1 is a deployment-parameter relation
-% producing the deployment-fixed deadline: out and semidet (LD-D3; the
-% CU-149 auction_end_time/1 shape). redeem_window_before_deadline_honoured/2
-% consumes the tx info and the deadline: in, in, semidet (LD-D3; the
-% CU-136 collection_window_upper_honoured/2 shape).
-% escrow_targets_met/1 consumes the tx info (LD-D3; the CU-135
-% payout_settlement_honoured/1 shape). semidet is consistent with a
-% relation that yields no solutions (the CU-123 carrier).
-:- predicate(redeem_tag/1).
-:- argument(redeem_tag/1, 1, integer, in).
-:- determinism(redeem_tag/1, semidet).
-:- predicate(refund_tag/1).
-:- argument(refund_tag/1, 1, integer, in).
-:- determinism(refund_tag/1, semidet).
-:- predicate(selected_redeem/1).
-:- argument(selected_redeem/1, 1, integer, out).
-:- determinism(selected_redeem/1, semidet).
-:- predicate(selected_refund/1).
-:- argument(selected_refund/1, 1, integer, out).
-:- determinism(selected_refund/1, semidet).
-:- param(escrow_deadline/1).
-:- argument(escrow_deadline/1, 1, integer, out).
-:- predicate(redeem_window_before_deadline_honoured/2).
-:- argument(redeem_window_before_deadline_honoured/2, 1, tx_info, in).
-:- argument(redeem_window_before_deadline_honoured/2, 2, integer, in).
-:- determinism(redeem_window_before_deadline_honoured/2, semidet).
-:- predicate(escrow_targets_met/1).
-:- argument(escrow_targets_met/1, 1, tx_info, in).
-:- determinism(escrow_targets_met/1, semidet).
-
-redeem_tag(0).
-refund_tag(1).
-
-% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
-selected_redeem(Action) :-
-    tx_redeemer_constr(Action),
-    redeem_tag(Action).
-selected_refund(Action) :-
-    tx_redeemer_constr(Action),
-    refund_tag(Action).
-
-% Redeem (source lines 210-212), fail-closed: the upper-bound deadline
-% fence (211) and the meetsTarget output/value checks (212, 198, 200-203)
-% are carried by the two declared carriers with no defining clauses
-% (CLG-17 b), so this clause yields no solutions and the validator
-% rejects every Redeem context (LD-D1; net relation in the header). The
-% head exposes the complete outer V3 path used by this validator; the
-% contributor field stays a named ignore because this branch never reads
-% the datum (the schema still validates that position completely,
-% LD-D1).
-escrow_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contributor_datum(_Contributor))))
-) :-
-    selected_redeem(Action),
+escrow(script_context(Tx, Redeemer, spending_script(_, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    un_b_data(Datum, Contributor),
+    decode_data(Redeemer, Action),
+    tx_validity(Tx, RawV),
     escrow_deadline(Deadline),
-    redeem_window_before_deadline_honoured(TxInfo, Deadline),
-    escrow_targets_met(TxInfo).
+    escrow_targets(Targets),
+    leg(Tx, Action, Contributor, Targets, Deadline, RawV).
 
-% Refund (source lines 213-215), expressible-subset faithful: the spender
-% signs as the datum's contributor (215) and the validity range starts at
-% or after the deployment-fixed deadline - (escrowDeadline - 1) `before`
-% the range (214) is the inclusive family over the normalized
-% tx_validity_start (CLG-16; see header). The clause yields no solution
-% while escrow_deadline/1 carries no facts (see the net relation in the
-% header).
-escrow_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(escrow_contributor_datum(Contributor))))
-) :-
-    selected_refund(Action),
-    tx_signer(TxInfo, Contributor),
-    tx_validity_start(TxInfo, From),
-    escrow_deadline(Deadline),
-    From >= Deadline.
+% Redeem (:210-212): not lapsed and every target met.
+leg(Tx, redeem, _, Targets, Deadline, RawV) :-
+    not_lapsed(RawV, Deadline),
+    \+ unmet(Tx, Targets).
+% Refund (:213-215): the range starts at or after the deadline, the contributor signs.
+leg(Tx, refund, Contributor, _, Deadline, RawV) :-
+    lapsed(RawV, Deadline),
+    tx_signed_by(Tx, Contributor).
+
+% deadline `after` range: the range's upper bound is below (deadline, closed).
+not_lapsed(RawV, _) :-
+    decode_data(RawV, time_interval(_, time_bound(neg_inf, _))).
+not_lapsed(RawV, Deadline) :-
+    decode_data(RawV, time_interval(_, time_bound(finite(E), closed_b))),
+    E < Deadline.
+not_lapsed(RawV, Deadline) :-
+    decode_data(RawV, time_interval(_, time_bound(finite(E), open_b))),
+    E =< Deadline.
+
+% (deadline - 1) `before` range: the range's lower bound is above (deadline - 1, closed).
+lapsed(RawV, _) :-
+    decode_data(RawV, time_interval(time_bound(pos_inf, _), _)).
+lapsed(RawV, Deadline) :-
+    decode_data(RawV, time_interval(time_bound(finite(E), _), _)),
+    Before is Deadline - 1,
+    E > Before.
+
+% all (meetsTarget tx) escrowTargets (:212): some target is not met.
+unmet(Tx, Targets) :-
+    list_elem(Targets, _, pk_target(Pkh, Want)),
+    \+ key_target_met(Tx, Pkh, Want).
+unmet(Tx, Targets) :-
+    list_elem(Targets, _, script_target(Vh, Dh, Want)),
+    \+ script_target_met(Tx, Vh, Dh, Want).
+
+% PaymentPubKeyTarget (:197-198): valuePaidTo pkh `geq` the target value.
+key_target_met(Tx, Pkh, Want) :-
+    \+ key_short(Tx, Pkh, Want).
+
+key_short(Tx, Pkh, Want) :-
+    map_entry(Want, _, P, Inner),
+    map_entry(Inner, _, T, Q),
+    paid(Tx, Pkh, P, T, Got),
+    Got < Q.
+
+% The summed quantity of (P, T) over every output paid to the key credential.
+paid(Tx, Pkh, P, T, Q) :-
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A),
+                decode_data(A, address(key_cred(Pkh), _)), out_qty(O, P, T, X)), Q).
+
+% ScriptTarget (:199-204): exactly one output at the script, carrying the hash
+% datum and at least the target value.
+script_target_met(Tx, Vh, Dh, Want) :-
+    count_all(I, (tx_output(Tx, I, O), out_address(O, A),
+                  decode_data(A, address(script_cred(Vh), _))), 1),
+    tx_output(Tx, _, Out),
+    out_address(Out, Addr),
+    decode_data(Addr, address(script_cred(Vh), _)),
+    decode_data(Out, tx_out(_, _, hash_out_datum(Dh2), _)),
+    Dh2 = Dh,
+    \+ script_short(Out, Want).
+
+script_short(Out, Want) :-
+    map_entry(Want, _, P, Inner),
+    map_entry(Inner, _, T, Q),
+    out_qty(Out, P, T, Got),
+    Got < Q.
+
+out_qty(O, P, T, Q) :-
+    out_value_data(O, V),
+    sum_all(X, (map_entry(V, _, P, Inner), token_qty(Inner, T, X)), Q).
+
+token_qty(Inner, T, Q) :-
+    sum_all(X, (map_entry(Inner, _, T, X)), Q).

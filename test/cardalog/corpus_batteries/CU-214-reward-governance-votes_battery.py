@@ -3,17 +3,16 @@
 #   original: HarmonicLabs/reward-gov-votes @ 84b7c677d4c7e31f06b0f7010519b2c656addcb2 : src/index.pebble
 #   fetched blob sha: fda6b6d25039215c99233965c84b114d817baea2 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00 (== SOURCE.md cardalog pin and fetch manifest row)
-# DEPLOYMENT (lane 94 r29 ADDENDUM 16 rewrite, disclosed): the source
-# validator is parameterised over govActionId: TxOutRef, expiry: int,
-# ownerPkh: PubKeyHash (index.pebble:4-6, applied per declaration order).
-# The battery instantiates the deployed application pinned by the repo's
-# own drivers: GOV_ACTION_ID = b11527fb...:6656 idx 0, EXPIRATION_POSIX =
+# DEPLOYMENT (lane 94 r29 ADDENDUM 16 rewrite): the source validator is
+# parameterised over govActionId: TxOutRef, expiry: int,
+# ownerPkh: PubKeyHash (index.pebble:4-6). The battery instantiates the
+# deployed application pinned by the repo's own drivers:
+# GOV_ACTION_ID = b11527fb...:6656 idx 0, EXPIRATION_POSIX =
 # 1777507200000, OWNER_PKH = 7f0e0f6f...41de (src/offchain/constants.ts via
-# the pinned repo). `:- param(expiry, integer)` and `:- param(owner_pkh, pkh)`
-# are bound from this sidecar in declaration order (SUB-PARAM-1; integer and
-# key values are deployment configuration, never source literals);
-# govActionId has no cardalog call site (its only consumer is the
-# inexpressible votes lookup) so no parameter is declared for it.
+# the pinned repo). `:- param(expiry, integer)`, `:- param(owner_pkh, pkh)`
+# and `:- param(gov_action_id, data)` are bound from this sidecar in
+# declaration order (SUB-PARAM-1; deployment configuration, never source
+# literals).
 # (CU-214-reward-governance-votes.params.json, sha256 bound by the checker).
 # WIRE SHAPE (verified row-by-row against the fetched original index.pebble):
 # ENCODER (original type definitions fixing tag/arity/field order):
@@ -28,10 +27,10 @@
 # WIRE-DATUM: Constr(tags=1;arity=1) | none @ index.pebble:11
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) @ index.pebble:8-24
 #   (tag 2 is fed by the no-3rd-endpoint row; the original rejects it)
-#   row 1: index.pebble:8-15 (datum-named voter voted on govActionId: source ACCEPT; disclosed under-accept, leg dropped)
-#   row 2: index.pebble:14 (no votes entry: source REJECT; artifact REJECT, leg dropped)
-#   row 3: index.pebble:14 (vote on other action: source REJECT; artifact REJECT, leg dropped)
-#   row 4: index.pebble:14 (other voter voted: source REJECT; artifact REJECT, leg dropped)
+#   row 1: index.pebble:8-15 (datum-named voter voted on govActionId: both ACCEPT)
+#   row 2: index.pebble:14-15 (no votes entry: both REJECT missing vote)
+#   row 3: index.pebble:14 (vote on other action: both REJECT)
+#   row 4: index.pebble:14 (other voter voted: both REJECT)
 #   row 5: index.pebble:11 (absent datum: source REJECT Some-destructure; artifact REJECT)
 #   row 6: index.pebble:18-23 (finite closed lower expiry+1, one owner output: both ACCEPT)
 #   row 7: index.pebble:21 (lower == expiry: source REJECT strict >; artifact REJECT)
@@ -58,7 +57,7 @@
 #   row 9: index.pebble:21 (non-finite lower: source REJECT .finite(); artifact REJECT no-sentinel)
 #   row 10: header purpose table (minting purpose: not this spending script; both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-214-reward-governance-votes (PARTIAL: votes leg not expressed; recover uses the raw finite lower bound).
+"""Battery CU-214-reward-governance-votes (FAITHFUL: reward and recover exact).
 
 Oracle: pinned src/index.pebble @ 84b7c677 (fetched 6871382b... bytes).
 rewardVote (Constr 0, index.pebble:8-16) pays whoever submits a tx in which
@@ -71,11 +70,12 @@ The artifact renders the recover leg with expiry/owner_pkh from the
 deployment sidecar: the raw finite lower bound (tx_validity/2) is greater
 than expiry, exactly one output (count_all over tx_output/3), whose payment
 credential (key or script) is the owner. A closed lower bound exactly
-expiry+1 accepts. It has no clause for the reward leg (the votes-present
-check, lines 14-15, is inexpressible: the live vocabulary has no tx votes
-relation): tag 0 has no clause, so row 1 (source ACCEPT) is a disclosed
-under-accept (fail-closed). An open lower bound exactly at expiry rejects,
-matching the raw comparison. Dual-verdict rows: (name, data, datum, redeemer, orig, art).
+expiry+1 accepts. The reward leg reads the expected voter as the spent
+input's inline datum under a single-input gate (the only input is the
+script's own) and checks the votes map via an existential tx_vote goal
+pinned to that voter with the deployed govActionId as inner key. An open
+lower bound exactly at expiry rejects, matching the raw comparison.
+Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -150,9 +150,21 @@ E1 = closed_from(EXPIRY + 1, True)
 LATE = closed_from(EXPIRY + 2, True)
 
 
-def ctx(red, validity=None, outputs=None, vts=None, datum=VOTER):
+def tx_in_datum(tx_id, index, pkh, lovelace, datum):
+    """TxInInfo whose resolved output carries an inline datum (the locked
+    script output the spending purpose refers to)."""
+    return C.Constr(0, (C.tx_out_ref(tx_id, index),
+                        C.Constr(C.TX_OUT_TAG, (C.ledger_address(pkh),
+                                                C.ada_value(lovelace),
+                                                C.Constr(2, (datum,)),
+                                                C.nothing()))))
+
+
+def ctx(red, validity=None, outputs=None, vts=None, datum=VOTER, in_datum=None):
     outs = (C.tx_out(OWNER, 9_000_000),) if outputs is None else outputs
-    info = C.tx_info(inputs=[C.tx_in(TXID, 0, OWNER, 10_000_000)],
+    inp = (C.tx_in(TXID, 0, OWNER, 10_000_000) if in_datum is None
+           else tx_in_datum(TXID, 0, OWNER, 10_000_000, in_datum))
+    info = C.tx_info(inputs=[inp],
                      outputs=outs,
                      validity=closed_from() if validity is None else validity,
                      votes=C.Map(()) if vts is None else vts)
@@ -169,10 +181,10 @@ def ada_token_out():
 
 
 cases = [
-    ("reward voter voted on govAction (source ACCEPT; disclosed votes under-accept)", ctx(REWARD, vts=votes([(VOTER, GA)])), VOTER, REWARD, "accept", "reject"),  # index.pebble:8-15
-    ("reward no votes (source REJECT; leg dropped)", ctx(REWARD), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
-    ("reward voter voted on other action (source REJECT; leg dropped)", ctx(REWARD, vts=votes([(VOTER, GA2)])), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
-    ("reward other voter voted (source REJECT; leg dropped)", ctx(REWARD, vts=votes([(VOTER2, GA)])), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
+    ("reward voter voted on govAction (source ACCEPT)", ctx(REWARD, vts=votes([(VOTER, GA)]), in_datum=VOTER), VOTER, REWARD, "accept", "accept"),  # index.pebble:8-15
+    ("reward no votes (source REJECT missing vote)", ctx(REWARD, in_datum=VOTER), VOTER, REWARD, "reject", "reject"),  # index.pebble:14-15
+    ("reward voter voted on other action (source REJECT)", ctx(REWARD, vts=votes([(VOTER, GA2)]), in_datum=VOTER), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
+    ("reward other voter voted (source REJECT)", ctx(REWARD, vts=votes([(VOTER2, GA)]), in_datum=VOTER), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
     ("reward absent datum (source REJECT Some destructure)", ctx(REWARD, vts=votes([(VOTER, GA)]), datum=None), None, REWARD, "reject", "reject"),  # index.pebble:11
     ("recover closed lower exp+1 one owner output (source ACCEPT)", ctx(RECOVER, validity=E1), VOTER, RECOVER, "accept", "accept"),  # index.pebble:18-23
     ("recover closed lower exp (source REJECT)", ctx(RECOVER, validity=closed_from(EXPIRY, True)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21

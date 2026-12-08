@@ -14,8 +14,13 @@
 % is_paused, pause_start_time] (:43-52); redeemers UnlockPayment =
 % Constr 0 [input_index, output_index], UpdateSubscription = Constr 1 [],
 % PauseResumeSubscription = Constr 2 [pause] (:8-40). Datum and redeemer are
-% strict casts (arity and tag); any other redeemer tag rejects (:178-179); a
+% strict casts (tag and arity; any other redeemer tag rejects :178-179); a
 % non-spending purpose or a missing datum does not match the head (:66).
+% Booleans follow the PlutusData convention (False = Constr 0 [],
+% True = Constr 1 []) and FinitePOSIXTime(t) is Constr 1 [I t] (opshin
+% prelude CONSTR_ID = 1 over the int-like POSIXTime; verified with the
+% pinned opshin 0.27.2: FinitePOSIXTime(1000).to_cbor_hex() =
+% d87a9f1903e8ff, i.e. Constr 1 [I 1000]).
 %
 % UpdateSubscription (:68-73) is exact: the subscription owner signed.
 %
@@ -30,38 +35,60 @@
 % source (the output_datum binding at :116 is a dead store), so no datum
 % construction is needed.
 %
-% PauseResumeSubscription (:118-175) is fail-closed: it has NO clause. It
-% needs the raw validity lower bound as a value (:131, :145, :152) and datum
-% construction/equality (:169-170, :175); only comparisons against the bound
-% exist. Row 5 is disclosed.
+% PauseResumeSubscription (:118-175) is expressed with two clauses split by
+% the input paused flag and the redeemer pause flag (cross combinations
+% match no clause and reject, as the source asserts do). Both legs: the
+% model owner signs (:122), the singled input/output are positions 0
+% (:125-126), the raw validity lower bound is read as a value via
+% tx_validity + time_interval decode and must be finite (:131, :145, :152;
+% an infinite lower has no `.time` in opshin — AttributeError — so the
+% source rejects exactly as the finite-only match does), the token funds
+% are preserved (:173-175), and every field of the output inline datum must
+% equal the expected new subscription datum (:169-170, :175). Pausing
+% (:134-146) requires not-paused input and yields is_paused = True with
+% pause_start_time = FinitePOSIXTime(current_time). Resuming (:148-172)
+% requires paused input, extends the payment date by the pause duration
+% (current_time - pause_start_time) and resets pause_start_time to
+% FinitePOSIXTime(0).
 %
 % Datum field kinds: the cast checks the tag and the arity of the datum, the
-% integer fields, the two key hashes, the payment token pair and the paused
-% flag; pause_start_time is read only by the rejecting pause leg and stays
-% `data`.
+% integer fields, the two key hashes, the payment token pair, the paused
+% flag, and both FinitePOSIXTime fields (tag 1, single integer).
 :- module(cu118_smart_contracts_for_ai_inference_payments, [subscription_spend/1]).
 :- use_module(cardano_plutus_v3).
 
 :- data pay_token/2 = [pay_token(policy_id, asset_name) -> constr(0)].
 :- data paused_flag/0 = [not_paused -> constr(0), paused -> constr(1)].
+:- data pause_flag/0 = [resume -> constr(0), pause -> constr(1)].
+:- data finite_time/1 = [finite_time(integer) -> constr(1)].
 :- data subscription/8 = [
-     subscription(pkh, pkh, posix_time, integer, integer, pay_token, paused_flag, data) -> constr(0)
+     subscription(pkh, pkh, finite_time, integer, integer, pay_token, paused_flag, finite_time) -> constr(0)
    ].
 :- data payment_redeemer/0 = [
      unlock_payment(integer, integer) -> constr(0),
      update_subscription -> constr(1),
-     pause_resume(data) -> constr(2)
+     pause_resume(pause_flag) -> constr(2)
    ].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_bound -> constr(0), closed_bound -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
 subscription_spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
     decode_data(RawDatum, Datum),
     decode_data(Redeemer, Action),
     allowed(Tx, Datum, Action).
 
-allowed(Tx, subscription(Owner, _, _, _, _, _, _, _), update_subscription) :-
+% NOTE: every datum field is bound to a NAMED variable in each clause, even
+% fields the leg never reads. The source (opshin from_data) validates the
+% WHOLE datum strictly before the validator body runs, while decode only
+% checks fields the clause binds; wildcard fields would admit malformed
+% wires that the source rejects (fail-open). Named-but-unused binders keep
+% the cast strict on every leg.
+allowed(Tx, subscription(Owner, Model, finite_time(Paydate), Intervall, Amt, pay_token(Policy, Name), PausedF, finite_time(PStart)), update_subscription) :-
     tx_signed_by(Tx, Owner).
 
-allowed(Tx, subscription(_Owner, Model, Paydate, _, PayAmt, Token, not_paused, _), unlock_payment(InputIndex, OutputIndex)) :-
+allowed(Tx, subscription(OwnerU, Model, finite_time(Paydate), Intervall, PayAmt, Token, not_paused, finite_time(PStartU)), unlock_payment(InputIndex, OutputIndex)) :-
     tx_signed_by(Tx, Model),
     validity_starts_after(Tx, Paydate),
     Token = pay_token(Policy, Name),
@@ -72,3 +99,49 @@ allowed(Tx, subscription(_Owner, Model, Paydate, _, PayAmt, Token, not_paused, _
     out_asset(Out, Policy, Name, OutputAmt),
     Min is InputAmt - PayAmt,
     OutputAmt > Min.
+
+allowed(Tx, subscription(Owner, Model, finite_time(Paydate), Intervall, Amt, Token, not_paused, finite_time(PStartI)), pause_resume(pause)) :-
+    tx_signed_by(Tx, Model),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(CurrentTime), _), _)),
+    tx_input(Tx, 0, In),
+    in_output(In, InOut),
+    Token = pay_token(Policy, Name),
+    out_asset(InOut, Policy, Name, InAmt),
+    tx_output(Tx, 0, Out),
+    out_asset(Out, Policy, Name, OutAmt),
+    InAmt =:= OutAmt,
+    out_inline_datum(Out, OutRaw),
+    decode_data(OutRaw, subscription(OwnerO, ModelO, finite_time(PaydateO), IntervallO, AmtO, pay_token(PolO, NameO), paused, finite_time(PStartO))),
+    OwnerO = Owner,
+    ModelO = Model,
+    PaydateO =:= Paydate,
+    IntervallO =:= Intervall,
+    AmtO =:= Amt,
+    PolO = Policy,
+    NameO = Name,
+    PStartO =:= CurrentTime.
+
+allowed(Tx, subscription(Owner, Model, finite_time(Paydate), Intervall, Amt, Token, paused, finite_time(PStart)), pause_resume(resume)) :-
+    tx_signed_by(Tx, Model),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(CurrentTime), _), _)),
+    Duration is CurrentTime - PStart,
+    Ext is Paydate + Duration,
+    tx_input(Tx, 0, In),
+    in_output(In, InOut),
+    Token = pay_token(Policy, Name),
+    out_asset(InOut, Policy, Name, InAmt),
+    tx_output(Tx, 0, Out),
+    out_asset(Out, Policy, Name, OutAmt),
+    InAmt =:= OutAmt,
+    out_inline_datum(Out, OutRaw),
+    decode_data(OutRaw, subscription(OwnerO, ModelO, finite_time(ExtO), IntervallO, AmtO, pay_token(PolO, NameO), not_paused, finite_time(ZeroO))),
+    OwnerO = Owner,
+    ModelO = Model,
+    ExtO =:= Ext,
+    IntervallO =:= Intervall,
+    AmtO =:= Amt,
+    PolO = Policy,
+    NameO = Name,
+    ZeroO =:= 0.

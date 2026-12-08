@@ -27,22 +27,10 @@ Lane uncertainties for the reviewer: Constr tags derive from the single-construc
 
 ## cardalog
 
-- Fail-closed posture (CLG-17b): release_schedule_honoured/1 declared with no defining clauses - validator rejects every context; net acceptance relation stronger than the source (every source-accepted spend rejected).
-- Release redeemer payload decode (VestingState.hs:42; Vesting.hs:209-210) unexpressible - no redeemer-pattern clause head (CLG-09/CLG-15); _Redeemer named ignore; declaredAmount equality leg gapped.
-- Own-input lovelace read contractAmount (Vesting.hs:203-208, helpers 36-44, 52-64) unexpressible - input resolution by out-ref and value extraction have no attested relation (tx_output/2 is outputs-only and pre-lock; CLG-11).
-- Linear vesting formula and released/releaseAmount arithmetic (Vesting.hs:143-153, 213-220) unexpressible - multiply/subtract/integer division unattested (only CU-039's single infix + precedent, per CU-211's census).
-- beneAdaOut/beneAdaIn credential-filtered lovelace folds over outputs and inputs (Vesting.hs:221-222, 67-99, 46-50) unexpressible - no enumeration-by-credential input/output relation.
-- Fee read (Vesting.hs:212) unexpressible - no fee relation on the locked surface.
-- checkContractOutput continuation leg (Vesting.hs:223-238, helpers 101-113, 131-137) unexpressible - outputs-at-address enumeration, count, output-datum decode, datum equality unattested.
-- No tx_validity_start goal added: source states no independent time conjunct; adding a gate would both reject source-accepted pre-start continuations and express nothing the source checks (CU-154 mapping-note precedent) - disclosed decision, not silent.
-- Deviation class recorded: source computes txEarliestTime = 0 on non-finite validity lower bounds (Vesting.hs:129) where tx_validity_start/2 fails outright (LD-D1); subsumed by the blanket rejection.
-- Deviation class recorded: source-accepted pre-start zero-release continuations (declaredAmount = 0) are rejected under fail-closed; subsumed by the net relation (stronger).
-- LD-D3 directive forms (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact:113-115) are authority-sanctioned supplemental forms, not fixture-attested (CLG-12); pending-route with the whole artifact.
-- Accepted-pending-route per A6: locked-form artifact; vesting_datum_v1 not yet a resolvable product at base commit (CLG-15); check route NOT run in this lane per work-order prohibition (no builds/parsers/compilers) - controller verifies.
-- Source infrastructure helpers (pfix recursion, plistLength, punsafeCoerce decodes) are plumbing, not policy - not translated (no host-language code, A7).
-- Row is a paired implementation (W1-selection: pick the Plutarch main source, record the Plinth twin as variant): the Plinth twin `src/Vesting/Contracts/VestingPlinth.hs` (same policy — identical `linearVesting` formula and conjuncts) is recorded as the un-translated variant.
+- Wave 3d-3 re-expression (ADDENDUM 13(3)): the retired v0.1.0 reject-all port is gone; all four conjuncts of mkVestingValidator are spelled (Vesting.hs:159-251): beneficiary signature, the linear schedule with the raw finite lower bound (0 when not finite), exact beneficiary lovelace accounting over every input and output at the beneficiary key, and full release or exactly one equal-datum continuation at the own address.
+- pdiv floors; CardaLog `div` currently lowers to quotientInteger, so the flooring division is spelled with `//` plus a negative-remainder correction (valid because duration > 0 in that branch). Lovelace reads take the ada entry, which is the first entry of a ledger value.
+- FAITHFUL on the 30-row original-shaped battery at -O3 and -O1 (11 accept/accept, 19 reject/reject, 0 disclosed).
 
-Lane uncertainties for the reviewer: Posture call: the release equation needs multiply/divide arithmetic unattested anywhere on the surface, so rung (b) fail-closed (CU-154 precedent) rather than rung (a) signature-only, which would accept arbitrary beneficiary-signed drains. Net relation: stronger - rejects every context, including all the source accepts (the source can accept pre-start zero-release continuations with a datum-equal continuation output). pgetEarliestTime's `_ -> 0` on non-finite lower bounds (Vesting.hs:129) vs tx_validity_start/2's failure is immaterial under fail-closed but recorded. Datum module vesting_datum_v1/vesting_datum/4 per CU-041/CU-204 convention; note the locked FC01 fixture uses the same module name with a 2-field datum - sibling precedent treats these as per-contract modules. Check route not run (work order forbids builds/parsers/compilers); accepted-pending-route per A6/HARNESS baseline cited, not re-executed.
 
 ## karda
 

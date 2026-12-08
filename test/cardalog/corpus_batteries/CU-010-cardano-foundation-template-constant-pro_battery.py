@@ -7,8 +7,9 @@
 # are `:- param` deployment values bound from the sidecar
 # CU-010-cardano-foundation-template-constant-pro.params.json (SUB-PARAM-1):
 # t0 = (a0*28, "TKN0"), t1 = (a1*28, "TKN1"), feeNumerator 997, feeDenominator 1000.
-# SOURCE COPY: v0.2.0 open-world artifact (w3a): spend leg over user data types,
-# unique continuing pool output, datum transition per action, reserve binding.
+# SOURCE COPY: v0.2.0 open-world artifact (w3a/w3d): spend leg over user data types,
+# own input by out-ref, unique continuing pool output, datum transition per action
+# (empty-pool deposit verified by the floor-square-root relation), reserve binding.
 # WIRE SHAPE (verified row-by-row against the fetched original AmmValidator.scala):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: case class AmmDatum(r0, r1, lpSupply) = Constr 0 [int, int, int] (AmmValidator.scala:22-27)
@@ -40,34 +41,45 @@
 #   row 20: AmmValidator.scala:100 (no datum: both REJECT)
 #   row 21: AmmValidator.scala:95 (redeemer tag 3: both REJECT)
 #   row 22: AmmValidator.scala:58 (continuation at same hash with a stake credential: both REJECT)
-#   row 23: AmmValidator.scala:136 (initial deposit into an empty pool uses Math.sqrt: source ACCEPT; artifact REJECT: disclosed)
+#   row 23: AmmValidator.scala:136 (initial deposit into an empty pool, sqrt(100*100) = 100: both ACCEPT)
 #   row 24: AmmValidator.scala:58 (pool address carries a stake credential, same on input and output: both ACCEPT)
 #   row 25: AmmValidator.scala:66-86 (LP minting endpoint, delta matches: both ACCEPT)
 #   row 26: AmmValidator.scala:85 (LP minting endpoint, delta mismatch: both REJECT)
 #   row 27: AmmValidator.scala:94 (datum of wrong arity: both REJECT)
-"""Battery CU-010-cardano-foundation-template-constant-pro (PARTIAL).
+#   row 28: AmmValidator.scala:136 (empty pool, x0*x1 = 6, floor sqrt 2 minted: both ACCEPT)
+#   row 29: AmmValidator.scala:136 (empty pool, x0*x1 = 6, claimed 3 (rounded up): both REJECT)
+#   row 30: AmmValidator.scala:136 (empty pool, x0*x1 = 6, claimed 1: both REJECT)
+#   row 31: AmmValidator.scala:136 (empty pool, x0*x1 = 36 perfect square, 6 minted: both ACCEPT)
+#   row 32: AmmValidator.scala:136 (empty pool, x0*x1 = 36, claimed 7: both REJECT)
+#   row 33: AmmValidator.scala:136 (empty pool, x0*x1 = 36, claimed 5: both REJECT)
+#   row 34: AmmValidator.scala:136 (empty pool, large product, exact floor sqrt: both ACCEPT)
+#   row 35: AmmValidator.scala:136 (empty pool, large product, floor sqrt plus one: both REJECT)
+#   row 36: AmmValidator.scala:133 (empty pool, zero x0: both REJECT)
+#   row 37: AmmValidator.scala:135-136 (lpSupply 0 with nonzero reserves still takes the sqrt branch: both ACCEPT)
+#   row 38: AmmValidator.scala:88-89 (a second pool input at the same script does not block the own input: both ACCEPT)
+#   row 39: AmmValidator.scala:138-144 (funded branch with negative reserves and supply, exact division: both ACCEPT)
+"""Battery CU-010-cardano-foundation-template-constant-pro (FAITHFUL).
 
 Oracle: pinned constant-product-amm AmmValidator.scala @ cbc86fc5. The spend
-leg (87-124) is expressed as an open-world Prolog program: the gated
-single script input (ownInput :88-89, via tx_input + in_output +
-out_script_hash), the unique continuing pool output at the spent input's
-whole address with inline AmmDatum (findPoolOutput :57-63, :51-54; the stake
-part is compared, not reconstructed), the datum transition for Deposit /
-Redeem / Swap (126-208), and the reserve binding to the continuing output's
-real token quantities (116-123). The LP minting endpoint (mint, :66-86) is
-the module's second entry clause (multi-purpose EDispatch over
-minting_script(Policy)): the pool input is the first input at the policy
-credential, the continuation is unique at its whole address, and the summed
-minted quantity equals the lpSupply delta (:83-85). Rows 1-22, 24-27 match.
-
-Disclosed rows (artifact REJECTS what the source ACCEPTS; fail-closed, no
-over-accept found):
-  row 23: deposit into an EMPTY pool mints Math.sqrt(x0*x1) (:136); there is
-    no square-root relation, so that branch has no clause.
+leg (87-124) is expressed as an open-world Prolog program: the spent input
+found by the purpose out-ref (ownInput :88-89, own_out_ref + tx_input), the
+unique continuing pool output at the spent input's whole address with inline
+AmmDatum (findPoolOutput :57-63, :51-54; the stake part is compared, not
+reconstructed), the datum transition for Deposit / Redeem / Swap (126-208),
+and the reserve binding to the continuing output's real token quantities
+(116-123). The empty-pool deposit mints Math.sqrt(x0*x1) (:136, Scalus
+Babylonian floor square root); the artifact checks the datum's claimed
+lpSupply' against L*L =< x0*x1 < (L+1)*(L+1). The LP minting endpoint
+(mint, :66-86) is the module's second entry clause (multi-purpose EDispatch
+over minting_script(Policy)): the pool input is the first input at the
+policy credential, the continuation is unique at its whole address, and the
+summed minted quantity equals the lpSupply delta (:83-85).
 Oracle derivation: every row verdict is derived by hand from the cited source
-lines (arithmetic done with Scalus truncating BigInt division); the fee is
-997/1000 from the sidecar. 27 rows, dflt/-O1 agree.
+lines (arithmetic done with Scalus truncating BigInt division and the floor
+integer square root of Math.scala sqrt); the fee is 997/1000 from the
+sidecar. 39 rows, dflt/-O1 agree.
 """
+import math
 import os
 import sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -227,7 +239,7 @@ cases = [
          None, 900, 1800, redeem(10), "reject", "reject", "AmmValidator.scala:58",
          outs=[pool_out(amm_datum(900, 1800, 90), 900, 1800, stake=True)]),
     case("initial Deposit 100/100 into empty pool (sqrt 100)", amm_datum(100, 100, 100), 100, 100,
-         deposit(100, 100), "accept", "reject", "AmmValidator.scala:136",
+         deposit(100, 100), "accept", "accept", "AmmValidator.scala:136",
          datum=amm_datum(0, 0, 0)),
     case("Redeem 10 LP, pool address with stake credential on input and output",
          amm_datum(900, 1800, 90), 900, 1800, redeem(10), "accept", "accept",
@@ -239,6 +251,47 @@ cases = [
     case("datum of wrong arity Constr 0 [int, int]", amm_datum(1100, 2200, 110), 1100, 2200,
          deposit(100, 200), "reject", "reject", "AmmValidator.scala:94",
          datum=C.Constr(0, (C.i(1000), C.i(2000)))),
+]
+
+BIG0, BIG1 = 123456789, 987654321
+BIGL = math.isqrt(BIG0 * BIG1)
+EMPTY = amm_datum(0, 0, 0)
+NEG = amm_datum(-5, -5, -5)
+
+
+def empty_dep(name, x0, x1, claimed, orig, cite, datum=EMPTY):
+    new = amm_datum(datum.fields[0].value + x0, datum.fields[1].value + x1, claimed)
+    return case(name, new, new.fields[0].value, new.fields[1].value, deposit(x0, x1),
+                orig, orig, cite, datum=datum)
+
+
+second_pool_in = txin(5, txout(script_addr(), value(7, 7), amm_datum(7, 7, 7)))
+
+
+def two_input_ctx():
+    own = txin(0, txout(script_addr(), value(1000, 2000), POOL))
+    info = C.tx_info(inputs=[second_pool_in, own],
+                     outputs=[pool_out(amm_datum(900, 1800, 90), 900, 1800)], tx_id=TXID)
+    return C.script_context(info, redeem(10), C.spending_script_info(TXID, 0, POOL))
+
+
+cases += [
+    empty_dep("empty pool 2*3: floor sqrt 2", 2, 3, 2, "accept", "AmmValidator.scala:136"),
+    empty_dep("empty pool 2*3: claimed 3 (rounded up)", 2, 3, 3, "reject", "AmmValidator.scala:136"),
+    empty_dep("empty pool 2*3: claimed 1", 2, 3, 1, "reject", "AmmValidator.scala:136"),
+    empty_dep("empty pool 4*9: exact 6", 4, 9, 6, "accept", "AmmValidator.scala:136"),
+    empty_dep("empty pool 4*9: claimed 7", 4, 9, 7, "reject", "AmmValidator.scala:136"),
+    empty_dep("empty pool 4*9: claimed 5", 4, 9, 5, "reject", "AmmValidator.scala:136"),
+    empty_dep("empty pool large product exact floor sqrt", BIG0, BIG1, BIGL, "accept", "AmmValidator.scala:136"),
+    empty_dep("empty pool large product floor sqrt + 1", BIG0, BIG1, BIGL + 1, "reject", "AmmValidator.scala:136"),
+    case("empty pool deposit with zero x0", amm_datum(0, 5, 0), 0, 5, deposit(0, 5),
+         "reject", "reject", "AmmValidator.scala:133", datum=EMPTY),
+    empty_dep("lpSupply 0 with reserves 5/5 deposit 100/100", 100, 100, 100, "accept",
+              "AmmValidator.scala:135-136", datum=amm_datum(5, 5, 0)),
+    ("second pool input at the same script", two_input_ctx(), POOL, redeem(10),
+     "accept", "accept", "AmmValidator.scala:88-89"),
+    case("funded branch negative state 10/10 into -5/-5/-5", amm_datum(5, 5, 5), 5, 5,
+         deposit(10, 10), "accept", "accept", "AmmValidator.scala:138-144", datum=NEG),
 ]
 
 if __name__ == "__main__":

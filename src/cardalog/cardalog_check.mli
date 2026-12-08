@@ -108,6 +108,7 @@ type barg = Cardalog_vocab.barg =
   | B_ownref
   | B_raw
   | B_pattern  (** [decode_data/2]'s target pattern. *)
+  | B_optdata  (** [just(Pattern)]/[nothing]/variable option position. *)
 
 type builtin = Cardalog_vocab.builtin = {
   b_args : barg list;

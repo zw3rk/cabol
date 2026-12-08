@@ -43,10 +43,14 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: nft_mint/1 | clauses: 0
+- mechanical state: checked-clean
+- diagnostic: CU-134-plutus-scaffold.clog: ok (Minting, 1 predicate(s))
+- command: `cardalog compile <artifact> --params <sidecar> [-O 1]` (default and -O1, sidecar CU-134-plutus-scaffold.params.json)
+- exit: 0 (both levels)
+- mechanical state: compiled-clean
+- battery: test/cardalog/corpus_batteries/CU-134-plutus-scaffold_battery.py, 8 rows (2 accept/accept, 6 reject/reject, 0 disclosed), approved pluc, default and -O1 agree
 
 ## R1 C1 provenance
 

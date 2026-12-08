@@ -75,24 +75,45 @@ Lane uncertainties for the reviewer: W7 promotion disclosed: license GPL-3.0 rec
 
 ## cardalog
 
-- Redeemer payloads unreadable (UnlockPayment input_index/output_index :16-18; pause bool :37): dispatch by CONSTR_ID tag only (CLG-15 redeemer-payload gap).
-- UnlockPayment leg fail-closed (tag fact kept, no clause): expressible subset -- model-owner signature :82-85 and strict after_ext fence :90-92 -- deliberately not rendered as accepting guards; alone they would admit paused/unlimited withdrawals (CLG-17(b); pascard/abas sibling ruling).
-- PauseResumeSubscription leg fail-closed (tag fact kept, no clause): only the model-owner signature :121-124 is expressible; the pause/resume datum rotation is unverifiable (CLG-17(b)).
-- Not-paused gate :88 and paused/resumed asserts :135/:149: negation over a datum bool has no locked form (CLG-15).
-- Indexed own-input/own-output lookups :78-79, :127-128: positional list access behind a redeemer payload -- no Horn spelling (the CU-083 record).
-- Funds floor output_amount > input_amount - payment_amount :94-100 and funds-unchanged equality :173-175: token-filtered value counting over an indexed output plus arithmetic -- no output/value relation, no arithmetic (the CU-094/CU-105/CU-106 record).
-- Rollover/pause-duration/date-extension arithmetic :103, :152-155: no arithmetic on the locked surface.
-- Continuation-datum construction and output-datum equality :106-116, :137-146, :157-166, :169-170: no datum construction, no output-datum resolution, no structural equality.
-- Source defect preserved: the UnlockPayment branch never asserts output_datum == new_subscription_datum (:103-116 dead bindings); recorded, not repaired.
-- after_ext strictness appears only as a documented would-be spelling (From > NextPaymentDate over tx_validity_start/2, CLG-16) because its leg is fail-closed.
-- payment_token (Token :50), is_paused (:51) and pause_start_time (FinitePOSIXTime :52) ride as untyped schema positions; the two times are POSIX-millisecond integer positions (no datum-side time type).
-- Assert message strings dropped: ordinary clause failure is the rejection path (LD-D1).
-- amount_of_token_in_output :55-56 has no independent policy; it dies with its gapped call sites.
-- Single-script-input assumption (:127-128) treated as commentary, not policy.
-- subscription_datum_v1 is a named stand-in, not resolvable at the base commit; whole artifact accepted-pending-route (A6) -- the check route was not run (barred by the ask).
-- Net acceptance relation: strictly STRONGER than the source -- exactly the owner-signed UpdateSubscription spending class is accepted; every model-owner unlock/pause/resume the source conditionally accepts is rejected (sentence recorded in the artifact per CLG-17).
+Wave 3d-2: FAITHFUL. Open-world port over user `:- data` types with strict
+tag+arity casts; every accept and reject row verifies at both -O3 and -O1
+(26 rows: 5 accepts, 21 rejects, dflt_o1_agree=True, zero disclosed).
 
-Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the ask gives it; this is a user-ruling W7 promotion row (copyleft/empty corpus license record) -- disclosed per the ask's caveat, never upgraded. Reviewer token left 'queued (...)': senior review pending (GLM-5.3 interim review provider per AGENTS.md 2026-09-23 substitution); I never self-accept. Posture follows both sibling lanes' rulings for this exact unit (.pascard/.abas: fail-closed on the two model-owner legs) so the unit tells one policy story (CLG-18); the controller reconciles. The cardalog check route was NOT run -- the ask bars builds/parsers/compilers; the artifact is accepted-pending-route (A6) per the style guide's read-first item 1. The source's missing UnlockPayment datum-equality assert is recorded as-is, not repaired. Only checks executed on corpus material: shasum -a 256 (matched) and reads.
+- FinitePOSIXTime(t) is Constr 1 [I t] (opshin prelude CONSTR_ID = 1 over
+  int-like POSIXTime; confirmed against pinned opshin 0.27.2:
+  FinitePOSIXTime(1000).to_cbor_hex() = d87a9f1903e8ff). The datum declares
+  both time fields as `finite_time/1 = [finite_time(integer) -> constr(1)]`;
+  bare-int and tag-0 date wires reject exactly as the source's from_data
+  does (battery rows bare-int-paydate, tag0-paydate).
+- Booleans follow PlutusData convention (False = Constr 0 [], True =
+  Constr 1 []) for is_paused and the pause flag.
+- Strict whole-datum cast: every datum field binds a NAMED variable in
+  every clause, even fields the leg never reads. The source validates the
+  whole datum (from_data) before the body runs, while decode only checks
+  bound fields; wildcards would admit malformed wires the source rejects.
+- UpdateSubscription (:68-73) exact: subscription owner signs.
+- UnlockPayment (:75-116) exact: model owner signs (:85), not paused (:88),
+  validity strictly after the next payment date (:92), redeemer-indexed
+  reads with the token floor (:99-100). The computed new datum (:103-115)
+  is a dead store in the source (:116 never asserted) so no datum check is
+  rendered -- recorded, not repaired.
+- PauseResumeSubscription (:118-175) exact with two clauses split by the
+  input paused flag and the redeemer pause flag (cross combinations match
+  no clause and reject, as the source asserts do). Both legs: model owner
+  signs (:122), singled input/output at positions 0 (:125-126), raw
+  validity lower read as a value via tx_validity + time_interval decode and
+  required finite (:131, :145, :152 -- an infinite lower has no `.time` in
+  opshin, AttributeError, so the source rejects exactly as the finite-only
+  match does), token funds preserved (:173-175), and every output inline
+  datum field checked against the expected pause/resume datum, including
+  pause_start_time = FinitePOSIXTime(current_time), the pause-duration date
+  extension, and the FinitePOSIXTime(0) reset.
+- Entry is spending-only with a present datum; minting-purpose and absent
+  or mistagged datums reject (:66). Assert message strings dropped:
+  ordinary clause failure is the rejection path.
+- No `src/cardalog/` additions were needed: tx_validity/2,
+  out_inline_datum/2, out_asset/4, ground-index tx_input/3 + tx_output/3,
+  `=` on key-hash bytes, and `is/2` arithmetic already existed.
 
 ## r31 (lane 94 r31, B5)
 - Class: PARTIAL (was RECORDED-GAP E3102), rows=8 accepts=1/3 rejects=5/5 dflt_o1_agree=True.

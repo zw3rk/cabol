@@ -40,10 +40,9 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>`; `cardalog compile <artifact> [-O 1]` (battery CU-127, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: order/1 | clauses: 4
+- mechanical state: compiled at default and -O1; 70-row wire battery PASS with the approved pluc (27 accept/accept, 43 reject/reject, 0 disclosed)
 
 ## R1 C2 provenance
 

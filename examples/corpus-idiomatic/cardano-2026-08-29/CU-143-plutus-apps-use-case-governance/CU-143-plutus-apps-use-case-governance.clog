@@ -1,6 +1,4 @@
 % unit-id: CU-143-plutus-apps-use-case-governance
-% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
-% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0143
 % source-repo: IntersectMBO/plutus-apps
 % source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
@@ -8,397 +6,425 @@
 % source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-29
-% lane: w5-cu-0143-cardalog
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% plutus-apps use-case governance contract (source Governance.hs): a
-% state machine over a law. The machine mints voting tokens (one per
-% initial holder, named off-chain from baseTokenName), token holders
-% propose a new law and vote with their tokens before a deadline, and
-% a finish step flips the law when the aye count meets requiredVotes
-% (module doc 19, $governance doc 69-71). Params (125-132, makeLift
-% 246) carries baseTokenName (126), initialHolders (128) and
-% requiredVotes (130). The state datum (GovState, 96-102;
-% unstableMakeIsData 253) is the record law (Law, a newtype over
-% BuiltinByteString, 73-75), mph (the MintingPolicyHash of the
-% validator's forwarding mint policy, recorded at the new-law
-% endpoint, 223) and voting (Maybe Voting, 99); Voting (89-94) pairs
-% the Proposal (newLaw, tokenName, votingDeadline, 78-85) with the
-% votes map AssocMap TokenName Bool (91). The redeemer (GovInput,
-% 104-111; unstableMakeIsData 255) is MintTokens [TokenName] = Constr
-% 0, ProposeChange Address Proposal = Constr 1, AddVote Address
-% TokenName Bool = Constr 2, FinishVoting = Constr 3, Check = Constr
-% 4 (declaration order). The whole on-chain policy is the transition
-% function (183-208) compiled through SM.mkValidator (156-158) into a
-% V2 spending validator over the state UTXO (mkStateMachine Nothing,
-% 152 - no thread token; isFinal _ = False, 154, so every step
-% re-locks the continuation; the pinned machinery re-locks with
-% mustPayToTheScriptWithInlineDatum, plutus-contract/src/Plutus/
-% Contract/StateMachine/OnChain.hs:137, verified this session). The
-% pinned machine's RedeemerType is the GovInput and its DatumType is
-% the GovState (OnChain.hs:98-100), and a transition the function
-% rejects is the validator's S6 failure (OnChain.hs:140).
+% plutus-apps governance machine (Governance.hs): a state machine over a law.
+% The validator is the transition function (:183-208) compiled through
+% SM.mkValidator (:156-158) over the state UTXO, with no thread token
+% (mkStateMachine Nothing, :152) and isFinal _ = False (:154), so every step
+% re-locks the machine. Params (:125-132) carry initialHolders and
+% requiredVotes (`:- param(initial_holders, data)` a list of Addresses,
+% `:- param(required_votes, integer)`, sidecar, SUB-PARAM-1); baseTokenName
+% (:126) is only read by the off-chain endpoint (mkTokenName, :171-172), never
+% by the transition, so it has no clause here.
 %
-% purpose is spending and is not swapped: the only script this file
-% defines is the spending validator mkValidator/typedValidator
-% (156-166). The minting script of the MintTokens step (mustMintValue,
-% 191) is the TypedValidator's forwarding mint policy, generated in
-% script-utils from the validator's own hash - the pinned V2 body
-% (plutus-script-utils/src/Plutus/Script/Utils/V2/Typed/Scripts/
-% MonetaryPolicies.hs:33,41-46, verified this session) accepts iff
-% some input of the minting tx carries this validator's script
-% credential ("checks whether the validator script was run in the
-% minting transaction", 30-31); the transition itself runs only under
-% the spending purpose, so the exported entry carrying the spending
-% half is not a swap. The minting half has no attested purpose
-% constructor in the locked head schema - the
-% CU-201/CU-084/CU-095/CU-108/CU-137 recorded disposition - and is
-% never approximated by a spending head or an every-purpose ignore.
+% Datum GovState (:96-102, unstableMakeIsData :253) = Constr 0 [Law, mph,
+% Maybe Voting]; Law (:73) is a newtype made with unstableMakeIsData (:247),
+% i.e. Constr 0 [bytes]; Voting (:89-92, :251) = Constr 0 [Proposal, Map
+% TokenName Bool]; Proposal (:78-85, :249) = Constr 0 [Law, TokenName,
+% POSIXTime]; Bool is Constr 0/1 []. Redeemer GovInput (:104-111, :255) =
+% MintTokens [TokenName] (0) | ProposeChange Address Proposal (1) | AddVote
+% Address TokenName Bool (2) | FinishVoting (3) | Check (4). Both are decoded
+% strictly, the way the typed validator decodes them (every nested field is
+% read, the votes map entry by entry).
 %
-% MintTokens leg (187-191), CLG-17(b) fail-closed via the CU-138
-% carrier framing: the expressible subset is the any-state head (the
-% arm's pattern GovState{mph}, 187) plus the tag-0 dispatch. The
-% leg's constraints are four gaps. (1) The fold over zip
-% initialHolders tokenNames (190) walks the deployment holder list
-% against the redeemer-carried token names - no deployment-list
-% construct and no redeemer payload binding (CLG-15). (2) The
-% per-holder mustPayToAddress addr v (189) of the one-unit voting
-% token votingValue mph nm (175-177, singleton mpsSymbol mph) is an
-% exact output-shape check with no attested relation (the
-% CU-123/CU-135 declined-partial precedent). (3) mustMintValue
-% (noAdaValue total) (191) reads the tx mint field, which exposes no
-% locked relation (the CU-108/CU-084/CU-137/CU-142 recorded reading).
-% (4) The unchanged-value continuation (State s stateValue, 191) plus
-% the generic inline-datum re-lock (OnChain.hs:137) has no value or
-% own-output relation (the CU-142/CU-145 record). Head+tag-only
-% acceptance would let any tx consume the machine state with neither
-% the token payments nor the mint - an unverified state transition of
-% the freshly initialised machine (whose state UTXO opens at one
-% lovelace, 224). token_distribution_honoured/1 carries (1)-(4):
-% declared, no defining clauses.
+% Transition table (:185-208), keyed on (state, input):
+%   (GovState{mph}, MintTokens ns)          :187-191  any state
+%   (GovState law mph Nothing, ProposeChange owner proposal)   :193-195
+%   (GovState law mph (Just (Voting p m)), AddVote owner tn v) :197-202
+%   (GovState law mph (Just (Voting p vs)), FinishVoting)      :204-206
+%   anything else (including Check) -> Nothing -> the S6 rejection.
 %
-% ProposeChange leg (193-195), CLG-17(b) fail-closed: the expressible
-% subset is the no-voting-state head - the arm matches only
-% GovState law mph Nothing (193), so the head spells the option
-% nothing, and a ProposeChange while voting is open falls to the
-% catch-all (208) - plus the tag-1 dispatch. The guard is
-% ownsVotingToken owner mph tokenName (194 = 181): the exact payment
-% of the proposal's named voting token (singleton mph tokenName 1,
-% 176-177) to the redeemer-carried owner address - owner and
-% tokenName are redeemer payload (unreachable, CLG-15; the CU-145
-% AddSignature record) and the payment is an exact output check with
-% no attested relation; and the continuation voting := Just (Voting
-% proposal AssocMap.empty) (195) is a datum rewrite with no
-% continuation-write relation (the CU-145 relock record).
-% Head+tag-only acceptance would let a tokenless tx consume the state
-% and claim a proposal - an unverified state transition.
-% proposal_token_paid/1 carries the ownership payment and
-% voting_opened/1 the continuation: declared, no defining clauses.
+% Every successful step is checked by the state-machine framework as the
+% transition's own constraints plus the continuation
+% mustPayToTheScriptWithInlineDatum newData stateValue (OnChain.hs:132-139,
+% S5), where stateValue is the value of the spent input (:185, OnChain.hs:
+% 109-112). The constraint checker (Ledger/Tx/Constraints/OnChain/V2.hs,
+% fetched at the pinned commit) reads the pieces as follows.
+%   - mustPayToAddress a v (MustPayToAddress, V2.hs:111-125): v leq the
+%     value paid to a, i.e. the sum over EVERY output whose Address equals a
+%     (valuePaidTo = outputsAt, Contexts.hs:39-42). Each (policy, token) of
+%     v needs at least its quantity in that sum.
+%   - mustMintValue v (TxConstraints.hs:782-809, :869-870): one
+%     MustMintValue per (policy, token, quantity != 0), checked as
+%     valueOf txInfoMint == quantity EXACTLY (V2.hs:106-109).
+%   - mustValidateInTimeRange (Interval.lessThan s) (V2.hs:84-86,
+%     ValidityInterval.hs:81-83, :112-113): the transaction validity range is
+%     contained in (-inf, s): its upper bound must be finite with value < s,
+%     or equal to s and open; a lower bound never matters (the constraint's
+%     lower bound is the closed -inf, which is below every lower bound).
+%   - The continuation (checkOwnOutputConstraint, V2.hs:69-76) is two
+%     independent halves: the spent value is covered by the sum of the
+%     outputs at the spent input's whole address (leq, per asset), and SOME
+%     output anywhere carries the next state as an inline datum (Data
+%     equality). The spent input is the one whose output reference is the
+%     own reference (findOwnInput).
 %
-% AddVote leg (197-202), CLG-17(b) fail-closed: the expressible
-% subset is the open-voting-state head (just(voting(proposal(...),
-% _Votes))) plus the tag-2 dispatch. The constraints ride three gaps.
-% (1) ownsVotingToken owner mph tokenName (200 = 181) as in the
-% ProposeChange leg - redeemer-carried payload, exact output check.
-% (2) mustValidateInTimeRange (Interval.lessThan (votingDeadline p -
-% 1)) (199, 201) is an UPPER-bound fence and the locked surface
-% attests only the lower-bound view (the CU-145 Pay / CU-138 Redeem /
-% CU-135 Bid / CU-123 NewBid record) - not approximated with the
-% lower-bound view; the deadline itself is datum payload spelled in
-% the head and ignored. (3) The continuation insert tokenName vote
-% oldMap (198, 202 - an insert that overwrites any earlier vote by
-% the same token) needs datum-map read/write, unattested (the CU-145
-% collected-list record). Head+tag-only acceptance would let an
-% un-tokened tx vote and consume the state - an unverified state
-% transition. vote_token_paid/1 carries (1), vote_window_honoured/1
-% carries (2) and vote_recorded/1 carries (3): all declared, no
-% defining clauses.
+% MintTokens (:187-191): zip initialHolders tokenNames pairs the deployment
+% holders with the redeemer names (the shorter list truncates). Each pair
+% needs the holder to be paid the one-unit voting token (mph, name)
+% (votingValue :175-177 -> mustPayToAddress :189), and for each distinct
+% pairing name the minted quantity of (mph, name) must equal how often the
+% name occurs among the pairs (foldMap merges the singletons, :188-191).
+% The state is re-locked unchanged (State s stateValue).
+% ProposeChange (:193-195): the owner is paid the voting token of the
+% proposal's tokenName (:194 = :181) and the new state is the same law and
+% mph with Just (Voting proposal AssocMap.empty).
+% AddVote (:197-202): the owner is paid the vote token, the transaction is
+% valid before votingDeadline - 1 (:199), and the new state replaces or
+% appends the (tokenName, vote) entry (AssocMap.insert, :198): an existing
+% first entry of that name is replaced in place, otherwise the entry is
+% appended last.
+% FinishVoting (:204-206): no extra constraints (mempty); the aye count of the
+% votes map (foldMap Sum, :205) is compared with requiredVotes, and the new
+% state keeps mph, closes the voting (Nothing) and carries newLaw p when the
+% threshold is met and the old law otherwise.
 %
-% FinishVoting leg (204-206), CLG-17(b) fail-closed: the leg's own tx
-% constraints are mempty (206) - acceptance rides entirely on the
-% guard plus the generic state-machine machinery, none of which has a
-% locked relation (the CU-145 ProposePayment framing). The guard Sum
-% ayes = foldMap over the datum's votes map (205) counts the True
-% entries - datum-map enumeration unattested (CLG-15; count/2 is also
-% pre-lock only, CLG-11) - and compares ayes >= requiredVotes (206),
-% a deployment threshold with no reachable call site once the guard
-% rides a carrier (the CU-145 posture). The continuation (206) flips
-% the law to the proposal's newLaw when the threshold is met, keeps
-% oldLaw otherwise, and closes the voting - a datum rewrite and a
-% payload read (newLaw p) with no continuation-write relation. The
-% source states no deadline fence on this step on-chain (constraints
-% mempty, 206): the module doc's "after a certain period of time the
-% voting ends" (71) is enforced only through the AddVote upper bound
-% (199), and the artifact adds no fence the source lacks.
-% Head+tag-only acceptance would let anyone close a voting and flip
-% or keep the law with no count - an unverified state transition of
-% the very datum the machine guards. aye_threshold_met/1 carries the
-% guard and law_updated/1 the continuation: declared, no defining
-% clauses.
+% The new-state datums are matched on raw Data, not decoded: the source only
+% compares Data with ==, so an unrelated output with an inline datum of any
+% shape (integer, bytes, other constructor) must not abort the validator.
+% is_constr/2 probes the CBOR prefix of serialise_data (Constr 0 = d879,
+% Constr 1 = d87a), which never traps, before un_constr_fields/2 is applied.
 %
-% The fifth input constructor Check (109) is no leg: every transition
-% for it hits the catch-all (208), which the pinned validator turns
-% into rejection (OnChain.hs:140, S6); no clause selects tag 4 and no
-% tag fact is fabricated - unlike the CU-017 ladder, there is no
-% policy leg with an inexpressible body here, only a constructor the
-% source itself always rejects.
-%
-% Net acceptance relation against the source (CLG-17): stronger than
-% the source - every leg's carriers carry no facts, so no clause
-% yields a solution and every admissible context is rejected,
-% including every context the source accepts (a well-formed token
-% distribution, a token-backed proposal, a token-backed in-window
-% vote and a threshold-meeting finish alike); nothing is accepted
-% where the source rejects. Fail-closed is the faithful posture:
-% head+tag acceptance would authorize unverified state transitions of
-% the machine's state UTXO - the machine state itself and, through
-% the mempty-constraint finish leg, the law the machine holds.
-%
-% Validator parameters (CLG-19.3): the locked surface has no
-% validator-parameter syntax for the applied Params
-% (mkTypedValidatorParam, 161-163). baseTokenName (126) is off-chain
-% only - the new-law endpoint derives the token names from it
-% (mkTokenName, 171-172, 225) - and is never consumed by the
-% transition, so nothing is relocated and no literal is fabricated
-% (the CU-141/CU-142 unused-parameter reading). initialHolders (128)
-% and requiredVotes (130) do have on-chain call sites (190 and 206),
-% but both consume inside guards that ride gapped carriers;
-% relocating a holder list or the threshold into the datum would make
-% them machine-driver-chosen (the CU-144/CU-145 trust-model
-% reasoning), and deployment relations - the CU-019 shape - would
-% have no reachable consumer, so none is declared (the
-% CU-019/CU-137/CU-142/CU-145 no-call-site posture) and no address or
-% threshold literal is fabricated.
-%
-% No signature exists anywhere in the source policy: a grep of this
-% session over Governance.hs for signed/signat matched nothing, and
-% the constraint inventory is exactly mustPayToAddress (181, 189),
-% mustMintValue (191) and mustValidateInTimeRange (201); holders
-% authenticate by paying their voting token (179-181), not by
-% signing. No tx_signer/2 goal exists, so the fixture's
-% traversal_bound/2 line is omitted - an unused bound is a located
-% error (LD-D2; the CU-135/CU-142/CU-145 precedent). The only
-% validity constraint is the AddVote upper bound (199); no
-% tx_validity_start/2 goal exists and CLG-16 pins nothing here (the
-% CU-142 wording).
-%
-% The imported datum module governance_state_v1 mirrors the source
-% state type (unstableMakeIsData, 253-254) in source field order:
-% gov_state(Law, Mph, Voting) is the single record constructor
-% (GovState, 96-102), voting(Proposal, Votes) mirrors Voting
-% (251-252) and proposal(NewLaw, TokenName, Deadline) mirrors
-% Proposal (249-250). The Maybe Voting field renders with the option
-% vocabulary - nothing for the no-voting state (193) and
-% just(voting(...)) for the open-voting state (197, 204): just/1 is
-% fixture-attested and nothing is the CU-088/CU-027-recorded option
-% vocabulary; this artifact is its first code-position use - flagged
-% for review. Law stays an opaque field position (a newtype over
-% BuiltinByteString, 73-75; never bound by a head - the schema
-% validates it completely, LD-D1) and the votes map (AssocMap
-% TokenName Bool, 91) has no schema form (CLG-15) and rides as
-% _Votes. The module shape is lane-declared pending resolvable schema
-% products (A6, CLG-15); its name is deliberately distinct from the
-% sibling datum modules (CU-142's game_state_v1, CU-135's
-% auction_state_v1, CU-145's multisig_state_v1 - different datums:
-% this is the governance machine's law/voting state).
-%
-% Off-chain scope: the Schema endpoints (120-122), GovError and its
-% prism plumbing (134-146), the machine/client assembly (148-168;
-% mkValidator/typedValidator themselves are the compiled on-chain
-% validator described above), mkTokenName (171-172), the contract
-% loop with its new-law/add-vote endpoints and the one-lovelace
-% initialise (211-226), proposalContract with its awaitTime wait
-% (229-244) and covIdx/covIdx' (258-262) are off-chain
-% PAB/contract-monad logic and coverage bookkeeping with no on-chain
-% locked-surface counterpart (the CU-148 convention, as applied at
-% CU-135/CU-137/CU-138/CU-142/CU-145); the four clauses below are the
-% complete on-chain translation.
-%
-% Skeleton notes (CLG-02): redeemer tag dispatch follows the FC05/FC06
-% pre-lock idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 -
-% pending-route on the locked surface. Local helper declarations use
-% the LD-D3 Prolog-shaped directive forms (CLG-12:
-% authority-sanctioned supplemental, not fixture-attested); the eight
-% carriers consume the tx info (in) and have no defining clauses, so
-% they yield no solutions (the CU-138/CU-142/CU-145 carrier framing,
-% CLG-17 b). Locked-form artifact: accepted-pending-route per A6 -
-% today's check route still rejects the locked fixture surface (style
-% guide read-first item 1, HARNESS.md baseline 2026-09-22); per the
-% work order this lane ran no builds, parsers, or compilers - the
-% controller verifies.
-
-:- module(cu143_plutus_apps_use_case_governance, [governance_state_machine_spend/1]).
+% Corners (disclosed here, not battery rows): (1) a spent datum with extra
+% constructor fields decodes in the source (field counts are not checked) and
+% the continuation is its canonical re-encoding; MintTokens here compares the
+% output datum with the spent raw datum, so it differs only for such
+% non-canonical spent datums. (2) Plutus Interval `contains` may also accept
+% an empty transaction interval (NegInf upper bound); the NegInf upper bound
+% is accepted here. (3) The forwarding mint policy (the token minting itself)
+% is a separate script; only its effect on the mint field is constrained.
+:- module(cu143_governance, [governance/1]).
 :- use_module(cardano_plutus_v3).
-% REWRITE: dropped unresolvable governance_state_v1 import (would-be CLOG-E3102).
-% Datum discrimination is dropped with it (GovState record nesting has no
-% positional reader for the voting sum); heads take just(_Datum) and every
-% transition leg calls its loud-empty carrier below.
 
-:- plutus(v3).
-:- export_validator(governance_state_machine_spend/1).
+:- param(initial_holders, data).
+:- param(required_votes, integer).
 
-% MintTokens = Constr 0, ProposeChange = Constr 1, AddVote = Constr 2,
-% FinishVoting = Constr 3 (unstableMakeIsData declaration order, source
-% line 255); all four legs follow the FC05/FC06 tag idiom (CLG-08,
-% CLG-09). Check = Constr 4 is no leg (see header). Tag tests consume a
-% tag: in and semidet; the selectors produce the redeemer's constructor
-% tag: out and semidet (LD-D3). The eight carriers stand for the gapped
-% distribution / token-payment / opening / window / vote-recording /
-% threshold / law-continuation checks recorded in the header; they
-% consume the tx info (in) and have no defining clauses, so they yield
-% no solutions (the CU-138/CU-142/CU-145 carrier framing, CLG-17 b).
-:- predicate(mint_tokens_tag/1).
-:- argument(mint_tokens_tag/1, 1, integer, in).
-:- determinism(mint_tokens_tag/1, semidet).
-:- predicate(propose_change_tag/1).
-:- argument(propose_change_tag/1, 1, integer, in).
-:- determinism(propose_change_tag/1, semidet).
-:- predicate(add_vote_tag/1).
-:- argument(add_vote_tag/1, 1, integer, in).
-:- determinism(add_vote_tag/1, semidet).
-:- predicate(finish_voting_tag/1).
-:- argument(finish_voting_tag/1, 1, integer, in).
-:- determinism(finish_voting_tag/1, semidet).
-:- predicate(selected_mint_tokens/1).
-:- argument(selected_mint_tokens/1, 1, integer, out).
-:- determinism(selected_mint_tokens/1, semidet).
-:- predicate(selected_propose_change/1).
-:- argument(selected_propose_change/1, 1, integer, out).
-:- determinism(selected_propose_change/1, semidet).
-:- predicate(selected_add_vote/1).
-:- argument(selected_add_vote/1, 1, integer, out).
-:- determinism(selected_add_vote/1, semidet).
-:- predicate(selected_finish_voting/1).
-:- argument(selected_finish_voting/1, 1, integer, out).
-:- determinism(selected_finish_voting/1, semidet).
-:- predicate(token_distribution_honoured/1).
-:- argument(token_distribution_honoured/1, 1, tx_info, in).
-:- determinism(token_distribution_honoured/1, semidet).
-:- predicate(proposal_token_paid/1).
-:- argument(proposal_token_paid/1, 1, tx_info, in).
-:- determinism(proposal_token_paid/1, semidet).
-:- predicate(voting_opened/1).
-:- argument(voting_opened/1, 1, tx_info, in).
-:- determinism(voting_opened/1, semidet).
-:- predicate(vote_token_paid/1).
-:- argument(vote_token_paid/1, 1, tx_info, in).
-:- determinism(vote_token_paid/1, semidet).
-:- predicate(vote_window_honoured/1).
-:- argument(vote_window_honoured/1, 1, tx_info, in).
-:- determinism(vote_window_honoured/1, semidet).
-:- predicate(vote_recorded/1).
-:- argument(vote_recorded/1, 1, tx_info, in).
-:- determinism(vote_recorded/1, semidet).
-:- predicate(aye_threshold_met/1).
-:- argument(aye_threshold_met/1, 1, tx_info, in).
-:- determinism(aye_threshold_met/1, semidet).
-:- predicate(law_updated/1).
-:- argument(law_updated/1, 1, tx_info, in).
-:- determinism(law_updated/1, semidet).
+:- data law/1 = [law(bytes) -> constr(0)].
+:- data vote/0 = [nay -> constr(0), aye -> constr(1)].
+:- data proposal/3 = [proposal(law, bytes, integer) -> constr(0)].
+:- data voting/2 = [voting(proposal, map(bytes, vote)) -> constr(0)].
+:- data maybe_voting/0 = [some_voting(voting) -> constr(0), no_voting -> constr(1)].
+:- data gov_state/3 = [gov_state(law, bytes, maybe_voting) -> constr(0)].
+% Untyped views of the same Voting record, used to compare Data structurally.
+:- data raw_voting/2 = [raw_voting(data, map(data, data)) -> constr(0)].
+:- data gov_input/0 = [
+    mint_tokens(list(bytes)) -> constr(0),
+    propose_change(data, proposal) -> constr(1),
+    add_vote(data, bytes, vote) -> constr(2),
+    finish_voting -> constr(3),
+    check -> constr(4)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-mint_tokens_tag(0).
-propose_change_tag(1).
-add_vote_tag(2).
-finish_voting_tag(3).
+governance(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
+    decode_data(RawDatum, State),
+    decode_data(RawDatum, DatumData),
+    decode_data(Redeemer, Input),
+    decode_data(Redeemer, InputData),
+    valid_state(State),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    step(Tx, DatumData, InputData, OwnOut, State, Input).
 
-% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
-selected_mint_tokens(Action) :-
-    tx_redeemer_constr(Action),
-    mint_tokens_tag(Action).
+% ---- strict decode of the spent datum (every field is read) ---------------
+valid_state(gov_state(law(L), M, V)) :-
+    byte_length(L, _),
+    byte_length(M, _),
+    valid_voting(V).
 
-selected_propose_change(Action) :-
-    tx_redeemer_constr(Action),
-    propose_change_tag(Action).
+valid_voting(no_voting).
+valid_voting(some_voting(voting(proposal(law(L), T, D), Votes))) :-
+    byte_length(L, _),
+    byte_length(T, _),
+    X is D + 0,
+    X =:= D,
+    valid_votes(Votes).
 
-selected_add_vote(Action) :-
-    tx_redeemer_constr(Action),
-    add_vote_tag(Action).
+valid_votes(W) :-
+    count_all(I, (map_entry(W, I, K, V), valid_vote_entry(K, V)), N),
+    count_all(J, (map_entry(W, J, _, _)), N).
 
-selected_finish_voting(Action) :-
-    tx_redeemer_constr(Action),
-    finish_voting_tag(Action).
+valid_vote_entry(K, V) :-
+    byte_length(K, _),
+    vote_ok(V).
 
-% MintTokens (source lines 187-191), fail-closed: the four gapped
-% constraints ride the no-clause carrier, so this clause yields no
-% solutions and the validator rejects every MintTokens context (LD-D1;
-% net relation in the header). The head exposes the any-state datum
-% (the arm's GovState{mph} pattern, 187); its fields stay named ignores
-% (the schema validates them completely, LD-D1, CLG-05).
-governance_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(_Datum)))
-) :-
-    selected_mint_tokens(Action),
-    token_distribution_honoured(TxInfo).
+vote_ok(nay).
+vote_ok(aye).
 
-% ProposeChange (source lines 193-195), fail-closed: the ownership
-% payment and the voting-opening continuation ride the two no-clause
-% carriers, so this clause yields no solutions (see header). The head
-% exposes the no-voting state - the arm matches only GovState law mph
-% Nothing (193), spelled as the option nothing; a ProposeChange while
-% voting is open is ordinary clause failure (the catch-all, 208).
-governance_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(_Datum)))
-) :-
-    selected_propose_change(Action),
-    proposal_token_paid(TxInfo),
-    voting_opened(TxInfo).
+% ---- transition (Governance.hs:183-208) -----------------------------------
+% MintTokens, any state (:187-191).
+step(Tx, DatumData, _, OwnOut, gov_state(_, Mph, _), mint_tokens(Names)) :-
+    \+ unpaid_holder(Tx, Mph, Names),
+    \+ mint_mismatch(Tx, Mph, Names),
+    value_kept(Tx, OwnOut),
+    relocked_unchanged(Tx, DatumData).
 
-% AddVote (source lines 197-202), fail-closed: the token payment, the
-% upper-bound window fence (not approximated with the lower-bound
-% view) and the map-insert continuation ride the three no-clause
-% carriers, so this clause yields no solutions (see header). The head
-% exposes the open-voting state (the arm's Just (Voting p oldMap),
-% 197); the proposal and the votes map stay named ignores - the leg
-% binds no datum field (the schema validates them completely, LD-D1,
-% CLG-05).
-governance_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(_Datum)))
-) :-
-    selected_add_vote(Action),
-    vote_token_paid(TxInfo),
-    vote_window_honoured(TxInfo),
-    vote_recorded(TxInfo).
+% ProposeChange from the no-voting state (:193-195).
+step(Tx, DatumData, InputData, OwnOut, gov_state(_, Mph, no_voting), propose_change(Owner, proposal(_, Tn, _))) :-
+    paid(Tx, Owner, Mph, Tn, 1),
+    value_kept(Tx, OwnOut),
+    un_constr_fields(DatumData, DFs),
+    list_elem(DFs, 0, LawD),
+    list_elem(DFs, 1, MphD),
+    un_constr_fields(InputData, IFs),
+    list_elem(IFs, 1, PropD),
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    voting_opened(Raw, LawD, MphD, PropD).
 
-% FinishVoting (source lines 204-206), fail-closed: the aye-count guard
-% over the datum's votes map and the law/closing continuation ride the
-% two no-clause carriers, so this clause yields no solutions (see
-% header); the source's own tx constraints for this leg are mempty
-% (206). Same open-voting-state head as AddVote.
-governance_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(_Datum)))
-) :-
-    selected_finish_voting(Action),
-    aye_threshold_met(TxInfo),
-    law_updated(TxInfo).
+% AddVote while voting is open (:197-202).
+step(Tx, DatumData, InputData, OwnOut, gov_state(_, Mph, some_voting(voting(proposal(_, _, Deadline), _))), add_vote(Owner, Tn, Vote)) :-
+    vote_ok(Vote),
+    paid(Tx, Owner, Mph, Tn, 1),
+    in_window(Tx, Deadline),
+    value_kept(Tx, OwnOut),
+    un_constr_fields(DatumData, DFs),
+    list_elem(DFs, 0, LawD),
+    list_elem(DFs, 1, MphD),
+    list_elem(DFs, 2, JustD),
+    un_constr_fields(JustD, JFs),
+    list_elem(JFs, 0, VotingD),
+    un_constr_fields(VotingD, VFs),
+    list_elem(VFs, 0, PropD),
+    decode_data(VotingD, raw_voting(_, OldMap)),
+    un_constr_fields(InputData, IFs),
+    list_elem(IFs, 1, TnD),
+    list_elem(IFs, 2, VoteD),
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    vote_recorded(Raw, LawD, MphD, PropD, OldMap, TnD, VoteD).
 
-% REWRITE: loud-empty fail-closed carriers (CU-125 precedent; located CLOG-E3013
-% on aye_threshold_met/1 in the repo artifact). Mint/value reads exist now but
-% the legs stay fail-closed: votes-map enumeration (probe-cap-datum-map),
-% transaction-votes lookup (probe-cap-tx-votes), continuation-output writes
-% and owner/volume identity params have no locked spelling.
-token_distribution_honoured(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-proposal_token_paid(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-voting_opened(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-vote_token_paid(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-vote_window_honoured(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-vote_recorded(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-aye_threshold_met(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
-law_updated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+% FinishVoting, threshold met: the law becomes newLaw p (:204-206).
+step(Tx, DatumData, _, OwnOut, gov_state(_, _, some_voting(voting(_, Votes))), finish_voting) :-
+    count_all(I, (map_entry(Votes, I, _, aye)), Ayes),
+    required_votes(Required),
+    Ayes >= Required,
+    value_kept(Tx, OwnOut),
+    un_constr_fields(DatumData, DFs),
+    list_elem(DFs, 1, MphD),
+    list_elem(DFs, 2, JustD),
+    un_constr_fields(JustD, JFs),
+    list_elem(JFs, 0, VotingD),
+    un_constr_fields(VotingD, VFs),
+    list_elem(VFs, 0, PropD),
+    un_constr_fields(PropD, PFs),
+    list_elem(PFs, 0, NewLawD),
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    voting_closed(Raw, NewLawD, MphD).
+
+% FinishVoting, threshold missed: the old law is kept (:206).
+step(Tx, DatumData, _, OwnOut, gov_state(_, _, some_voting(voting(_, Votes))), finish_voting) :-
+    count_all(I, (map_entry(Votes, I, _, aye)), Ayes),
+    required_votes(Required),
+    Ayes < Required,
+    value_kept(Tx, OwnOut),
+    un_constr_fields(DatumData, DFs),
+    list_elem(DFs, 0, OldLawD),
+    list_elem(DFs, 1, MphD),
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    voting_closed(Raw, OldLawD, MphD).
+
+% ---- MintTokens constraints -----------------------------------------------
+% zip initialHolders tokenNames: index I names the pair (holder I, name I).
+% mustPayToAddress addr (singleton mph nm 1) fails for the pair (:189).
+unpaid_holder(Tx, Mph, Names) :-
+    initial_holders(Hs0),
+    un_list_data(Hs0, Hs),
+    list_elem(Hs, I, Holder),
+    list_elem(Names, I, Name),
+    \+ paid(Tx, Holder, Mph, Name, 1).
+
+% mustMintValue (noAdaValue total): the minted quantity of (mph, name) must
+% be the number of pairs carrying that name (:188-191; V2.hs:106-109).
+mint_mismatch(Tx, Mph, Names) :-
+    initial_holders(Hs0),
+    un_list_data(Hs0, Hs),
+    length(Hs, HolderCount),
+    list_elem(Names, I, Name),
+    I < HolderCount,
+    count_all(J, (list_elem(Names, J, Other), Other = Name, J < HolderCount), Count),
+    tx_mint_qty(Tx, Mph, Name, Minted),
+    Minted =\= Count.
+
+% valuePaidTo (V2/Contexts.hs:39-42): the sum of one asset over every output
+% whose whole Address equals the given one, at least Min.
+paid(Tx, Addr, Policy, Token, Min) :-
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A), A = Addr, out_asset(O, Policy, Token, X)), Have),
+    Have >= Min.
+
+% ---- S5 continuation (OnChain.hs:132-139, V2.hs:69-76) --------------------
+% Value half: every asset of the spent output is covered by the sum of that
+% asset over the outputs at the spent input's whole address.
+value_kept(Tx, OwnOut) :-
+    out_address(OwnOut, Addr),
+    out_value_data(OwnOut, Val),
+    \+ uncovered(Tx, Addr, Val).
+
+uncovered(Tx, Addr, Val) :-
+    map_entry(Val, _, Policy, Inner),
+    map_entry(Inner, _, Token, Qty),
+    sum_all(X, (tx_output(Tx, _, Out), out_address(Out, Addr), out_asset(Out, Policy, Token, X)), Have),
+    Have < Qty.
+
+% Datum half, MintTokens: some output carries the datum unchanged.
+relocked_unchanged(Tx, DatumData) :-
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    Raw = DatumData.
+
+% ---- raw-Data probes (never trap) ------------------------------------------
+% Constr 0 serialises with the CBOR tag prefix d879.
+is_constr0(D) :-
+    serialise_data(D, S),
+    slice_bytes(S, 0, 2, P),
+    P = bytes('d879').
+
+% A Data map starts with the CBOR major type 5 (0xa0..0xbf).
+is_map(D) :-
+    serialise_data(D, S),
+    index_byte(S, 0, B),
+    B >= 160,
+    B < 192.
+
+% ---- new-state datums -------------------------------------------------------
+% GovState law mph (Just (Voting proposal AssocMap.empty)) (:195).
+voting_opened(Raw, LawD, MphD, PropD) :-
+    is_constr0(Raw),
+    un_constr_fields(Raw, Fs),
+    length(Fs, 3),
+    list_elem(Fs, 0, F0),
+    F0 = LawD,
+    list_elem(Fs, 1, F1),
+    F1 = MphD,
+    list_elem(Fs, 2, JustD),
+    is_constr0(JustD),
+    un_constr_fields(JustD, JFs),
+    length(JFs, 1),
+    list_elem(JFs, 0, VotingD),
+    is_constr0(VotingD),
+    un_constr_fields(VotingD, VFs),
+    length(VFs, 2),
+    list_elem(VFs, 0, P2),
+    P2 = PropD,
+    list_elem(VFs, 1, M2),
+    serialise_data(M2, MS),
+    MS = bytes('a0').
+
+% GovState law mph (Just (Voting p newMap)) (:198, :202).
+vote_recorded(Raw, LawD, MphD, PropD, OldMap, TnD, VoteD) :-
+    is_constr0(Raw),
+    un_constr_fields(Raw, Fs),
+    length(Fs, 3),
+    list_elem(Fs, 0, F0),
+    F0 = LawD,
+    list_elem(Fs, 1, F1),
+    F1 = MphD,
+    list_elem(Fs, 2, JustD),
+    is_constr0(JustD),
+    un_constr_fields(JustD, JFs),
+    length(JFs, 1),
+    list_elem(JFs, 0, VotingD),
+    is_constr0(VotingD),
+    un_constr_fields(VotingD, VFs),
+    length(VFs, 2),
+    list_elem(VFs, 0, P2),
+    P2 = PropD,
+    list_elem(VFs, 1, NewMapD),
+    is_map(NewMapD),
+    decode_data(VotingD, raw_voting(_, NewMap)),
+    map_inserted(OldMap, TnD, VoteD, NewMap).
+
+% AssocMap.insert k v m replaces the FIRST entry of key k in place, or
+% appends (k, v) at the end when k is absent.
+map_inserted(Old, TnD, VoteD, New) :-
+    map_entry(Old, J, K, _),
+    K = TnD,
+    \+ earlier_key(Old, J, TnD),
+    count_all(I, (map_entry(Old, I, _, _)), N),
+    count_all(I2, (map_entry(New, I2, _, _)), N),
+    \+ replaced_wrong(Old, New, J, TnD, VoteD).
+map_inserted(Old, TnD, VoteD, New) :-
+    \+ has_key(Old, TnD),
+    count_all(I, (map_entry(Old, I, _, _)), N),
+    M is N + 1,
+    count_all(I2, (map_entry(New, I2, _, _)), M),
+    \+ appended_wrong(Old, New, N, TnD, VoteD).
+
+earlier_key(Old, J, TnD) :-
+    map_entry(Old, I, K, _),
+    I < J,
+    K = TnD.
+
+has_key(Old, TnD) :-
+    map_entry(Old, _, K, _),
+    K = TnD.
+
+replaced_wrong(Old, New, J, TnD, VoteD) :-
+    map_entry(New, I, K2, V2),
+    \+ replaced_ok(Old, I, J, K2, V2, TnD, VoteD).
+
+replaced_ok(_, I, J, K2, V2, TnD, VoteD) :-
+    I =:= J,
+    K2 = TnD,
+    V2 = VoteD.
+replaced_ok(Old, I, J, K2, V2, _, _) :-
+    I =\= J,
+    map_entry(Old, I, K1, V1),
+    K1 = K2,
+    V1 = V2.
+
+appended_wrong(Old, New, N, TnD, VoteD) :-
+    map_entry(New, I, K2, V2),
+    \+ appended_ok(Old, I, N, K2, V2, TnD, VoteD).
+
+appended_ok(_, I, N, K2, V2, TnD, VoteD) :-
+    I =:= N,
+    K2 = TnD,
+    V2 = VoteD.
+appended_ok(Old, I, N, K2, V2, _, _) :-
+    I < N,
+    map_entry(Old, I, K1, V1),
+    K1 = K2,
+    V1 = V2.
+
+% GovState law' mph Nothing (:206).
+voting_closed(Raw, LawD, MphD) :-
+    is_constr0(Raw),
+    un_constr_fields(Raw, Fs),
+    length(Fs, 3),
+    list_elem(Fs, 0, F0),
+    F0 = LawD,
+    list_elem(Fs, 1, F1),
+    F1 = MphD,
+    list_elem(Fs, 2, NoneD),
+    serialise_data(NoneD, NS),
+    NS = bytes('d87a80').
+
+% mustValidateInTimeRange (Interval.lessThan (deadline - 1)) (:199, :201):
+% the transaction upper bound must lie strictly below s = deadline - 1, or
+% equal it and be open; the lower bound is unconstrained.
+in_window(Tx, Deadline) :-
+    S is Deadline - 1,
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(_, time_bound(Up, UpClosure))),
+    upper_ok(Up, UpClosure, S).
+
+upper_ok(neg_inf, _, _).
+upper_ok(finite(V), _, S) :-
+    V < S.
+upper_ok(finite(V), open_b, S) :-
+    V =:= S.

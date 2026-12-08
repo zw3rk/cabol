@@ -5,104 +5,151 @@
 % source-path: auction/onchain/aiken/validators/auction.ak
 % source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
 % license: MIT
-% purpose: minting/spending
+% purpose: minting+spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: pilot-cu-005-cardalog
-% reviewer: queued
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% English auction (source auction.ak): the auctioned NFT is locked at the
-% script address next to the current best bid in lovelace. mint = START mints
-% the auction identity token and creates the initial auction UTxO; spend then
-% drives BID (strictly higher bid, previous bidder refunded inline, seller,
-% asset and expiration unchanged), WITHDRAW (always fail - refunds happen
-% inline in BID), and END (settle strictly after expiration: asset to the
-% winner, or back to the seller when nobody bid, seller paid the highest bid).
-% Any other script purpose fails (source else(_) -> fail); here that is the
-% ordinary clause failure of the spending_script head (LD-D1).
+% English auction (auction.ak): the auctioned NFT is locked at the script
+% address next to the current best bid. The datum AuctionDatum is Constr 0
+% [seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name]
+% (:21-30); highest_bidder = "" is the no-bids sentinel (:24-25). The
+% redeemer Action is the nullary BID | WITHDRAW | END = Constr 0 | 1 | 2
+% (:32-36). Two entry clauses render the dual-purpose validator; any other
+% purpose has no clause and rejects, as `else(_) fail` does (:245-247).
 %
-% This locked-surface translation covers the spending validator. The minting
-% START leg has no attested purpose constructor in the head schema, and the
-% transaction-output shape checks (continuing output, new-datum comparisons,
-% bidder refunds, asset-presence in values, lovelace amounts, validity upper
-% bound) have no attested relations; they are recorded capability gaps
-% (CLG-15), never silent drops.
-
-:- module(cu005_cardano_foundation_template_auction_aike, [auction_spend/1]).
+% START (mint, :43-83): exactly one output at from_script(policy_id)
+% (:47-53) whose inline datum decodes as AuctionDatum (:57-65); the seller
+% signed (:74), the bidder is the sentinel (:75), the bid is >= 0 (:76), the
+% validity range ends before the expiration (:80) and the auction policy is
+% a key of the output value (:67-71). The redeemer is ignored (:43).
+%
+% Spend (:85-241): the spent input is the UTxO named by the ScriptInfo
+% out-ref (find_input, :94): own_out_ref/3 matched against tx_input/3. Its
+% address is the script address (:95-96); the datum is required (:98).
+% BID (:114-173): exactly one output at the full script address (Data
+% equality, :115-121) with an inline datum decoding as AuctionDatum
+% (:126-127); the validity ends before the expiration (:160), the new bid is
+% strictly higher (:161), the new bidder signed (:162), seller, policy, name
+% and expiration are unchanged (:163-165,169), the policy is in the input and
+% in the continuing output value (:131-141,166-167), the previous bidder is
+% refunded exactly highest_bid at the bare key address unless the sentinel is
+% set (:145-157) and the continuing lovelace is not below the input's (:172).
+% WITHDRAW always fails (:179). END (:184-238): exactly one output carries the
+% policy (:185-201), no output sits at the script address (:196-200) and the
+% validity starts after the expiration (:210,231); with the sentinel the item
+% output is the seller's key address and the seller signed (:203-215);
+% otherwise the item goes to the winner's key address and the FIRST output at
+% the seller's key address exists and pays at least highest_bid (:216-237),
+% with no signature required. Key addresses are Address(VerificationKey(h),
+% None) built with constr_data/3 and compared as whole Data (stake parts must
+% match, as `from_verification_key` equality does).
+:- module(cu005_auction, [auction/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(auction_datum_v1).
 
-:- plutus(v3).
-:- export_validator(auction_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data auction_datum/6 = [auction_datum(bytes, bytes, integer, integer, bytes, bytes) -> constr(0)].
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data staking/0 = [staking_hash(cred) -> constr(0), staking_ptr(integer, integer, integer) -> constr(1)].
+:- data stake/0 = [some_stake(staking) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(cred, stake) -> constr(0)].
+:- data action/0 = [bid -> constr(0), withdraw -> constr(1), settle -> constr(2)].
 
-% Tag-only Action redeemer: BID = Constr 0, WITHDRAW = Constr 1, END =
-% Constr 2. Dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09) over
-% the tx_redeemer_constr relation; pending-route on the locked surface.
-:- predicate(bid_tag/1).
-:- argument(bid_tag/1, 1, integer, in).
-:- determinism(bid_tag/1, semidet).
-:- predicate(withdraw_tag/1).
-:- argument(withdraw_tag/1, 1, integer, in).
-:- determinism(withdraw_tag/1, semidet).
-:- predicate(end_tag/1).
-:- argument(end_tag/1, 1, integer, in).
-:- determinism(end_tag/1, semidet).
-:- predicate(selected_bid/1).
-:- argument(selected_bid/1, 1, integer, out).
-:- determinism(selected_bid/1, semidet).
-:- predicate(selected_end/1).
-:- argument(selected_end/1, 1, integer, out).
-:- determinism(selected_end/1, semidet).
+% START: the mint handler.
+auction(script_context(Tx, _, minting_script(Policy))) :-
+    count_all(I, (tx_output(Tx, I, O), out_address(O, A), script_address(A, Policy)), 1),
+    tx_output(Tx, _, Auction),
+    out_address(Auction, AA),
+    script_address(AA, Policy),
+    out_inline_datum(Auction, Raw),
+    decode_data(Raw, auction_datum(Seller, Bidder, Bid, Expiration, AssetPolicy, _)),
+    tx_signed_by(Tx, Seller),
+    Bidder = bytes(''),
+    Bid >= 0,
+    validity_ends_before(Tx, Expiration),
+    out_has_policy(Auction, AssetPolicy).
 
-bid_tag(0).
-withdraw_tag(1).
-end_tag(2).
+% Spend: the spent input, its datum and the redeemer.
+auction(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
+    decode_data(RawDatum, auction_datum(Seller, Bidder, Bid, Expiration, AssetPolicy, AssetName)),
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnR),
+    OwnR = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, Self),
+    step(Tx, Action, OwnOut, Self,
+         auction_datum(Seller, Bidder, Bid, Expiration, AssetPolicy, AssetName)).
 
-selected_bid(Action) :- tx_redeemer_constr(Action), bid_tag(Action).
-selected_end(Action) :- tx_redeemer_constr(Action), end_tag(Action).
+% BID.
+step(Tx, bid, OwnOut, Self,
+     auction_datum(Seller, Bidder, Bid, Expiration, AssetPolicy, AssetName)) :-
+    count_all(I, (tx_output(Tx, I, O), out_address(O, A), A = Self), 1),
+    tx_output(Tx, _, Cont),
+    out_address(Cont, CA),
+    CA = Self,
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, auction_datum(Seller, NewBidder, NewBid, Expiration, AssetPolicy, AssetName)),
+    validity_ends_before(Tx, Expiration),
+    NewBid > Bid,
+    tx_signed_by(Tx, NewBidder),
+    out_has_policy(OwnOut, AssetPolicy),
+    out_has_policy(Cont, AssetPolicy),
+    refunded(Tx, Bidder, Bid),
+    out_lovelace(Cont, OutLov),
+    out_lovelace(OwnOut, InLov),
+    OutLov >= InLov.
+% END.
+step(Tx, settle, _, Self,
+     auction_datum(Seller, Bidder, Bid, Expiration, AssetPolicy, _)) :-
+    count_all(I, (tx_output(Tx, I, O), out_has_policy(O, AssetPolicy)), 1),
+    count_all(J, (tx_output(Tx, J, P), out_address(P, PA), PA = Self), 0),
+    validity_starts_after(Tx, Expiration),
+    tx_output(Tx, _, Item),
+    out_has_policy(Item, AssetPolicy),
+    out_address(Item, ItemAddr),
+    settled(Tx, Seller, Bidder, Bid, ItemAddr).
 
-% The head exposes the complete outer V3 path used by this validator: spending
-% purpose, just-present inline datum, and the full six-field AuctionDatum in
-% source order (seller, highest_bidder, highest_bid, expiration, asset_policy,
-% asset_name). The imported datum schema checks the constructor and every
-% field position completely (LD-D1); a wrong datum shape is clause failure.
+% WITHDRAW has no clause: it always fails (:179).
 
-% BID: the source rebuilds the auction UTxO with a strictly higher bid, the
-% asset still present, the previous bidder refunded their stake, unchanged
-% seller/asset/expiration, and non-decreasing lovelace. All of those are
-% output-shape checks with no locked-surface spelling, so this clause carries
-% the expressible subset: the datum-shape head plus the BID redeemer
-% selection. WITHDRAW (Constr 1) is always-fail: it has its tag fact but no
-% clause selects it - no solution rejects (LD-D1), matching source
-% WITHDRAW -> fail.
-auction_spend(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef,
-                                   just(auction_datum(_Seller, _HighestBidder,
-                                                      _HighestBid, _Expiration,
-                                                      _AssetPolicy, _AssetName))))
-) :-
-    selected_bid(Action).
+% from_verification_key(H): the bare key address Constr 0 [Constr 0 [H], Constr 1 []],
+% and from_script(H) the enterprise script address; both test whole-address
+% equality by decoding the output's address Data (a stake part never matches).
+key_address(AddrData, H) :-
+    decode_data(AddrData, address(key_cred(H), no_stake)).
+script_address(AddrData, H) :-
+    decode_data(AddrData, address(script_cred(H), no_stake)).
 
-% END (source auction.ak:184-238): settle strictly after expiration. The source
-% splits on the empty-bytes sentinel highest_bidder == "" (ak:203) and requires
-% the seller signature only on the no-bid branch (ak:214); the sentinel test and
-% its negation are both inexpressible (no bytestring literal for a
-% PaymentKeyHash position per FAM-2/LD-D4, no negation per CLG-15), so the two
-% sub-branches collapse into one clause that requires the seller signature
-% unconditionally - a recorded fail-closed tightening, not a silent drop. The
-% item routing, seller payment, single-asset-output and no-continuing-output
-% checks remain recorded output-shape gaps (ak:184-238).
-auction_spend(
-    script_context(TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef,
-                                   just(auction_datum(Seller, _HighestBidder,
-                                                      _HighestBid, Expiration,
-                                                      _AssetPolicy, _AssetName))))
-) :-
-    selected_end(Action),
-    tx_validity_strict_after(Expiration),
-    tx_signer(TxInfo, Seller).
+% policies(value) contains the policy: a key of the raw Value map (the ada
+% policy "" included, as in aiken/assets.policies).
+out_has_policy(O, Policy) :-
+    out_value_data(O, V),
+    map_lookup(V, Policy, _).
+
+% The refund (:145-157): skipped on the first-bid sentinel; otherwise some
+% output pays exactly highest_bid lovelace at the previous bidder's key address.
+refunded(_, Bidder, _) :-
+    Bidder = bytes('').
+refunded(Tx, Bidder, Bid) :-
+    \+ Bidder = bytes(''),
+    tx_output(Tx, _, R),
+    out_address(R, RA),
+    key_address(RA, Bidder),
+    out_lovelace(R, Bid).
+
+% END without bids (:203-215): item to the seller, seller signed.
+settled(Tx, Seller, Bidder, _, ItemAddr) :-
+    Bidder = bytes(''),
+    key_address(ItemAddr, Seller),
+    tx_signed_by(Tx, Seller).
+% END with a bid (:216-237): item to the winner, the FIRST seller-address
+% output pays at least highest_bid, no signature.
+settled(Tx, Seller, Bidder, Bid, ItemAddr) :-
+    \+ Bidder = bytes(''),
+    key_address(ItemAddr, Bidder),
+    tx_output(Tx, K, S),
+    out_address(S, SA),
+    key_address(SA, Seller),
+    count_all(L, (tx_output(Tx, L, E), L < K, out_address(E, EA), key_address(EA, Seller)), 0),
+    out_lovelace(S, Paid),
+    Paid >= Bid.

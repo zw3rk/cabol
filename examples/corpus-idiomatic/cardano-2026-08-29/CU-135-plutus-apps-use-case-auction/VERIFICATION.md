@@ -22,10 +22,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check` and `cardalog compile` (default and `-O 1`) with `--params test/cardalog/corpus_batteries/CU-135-plutus-apps-use-case-auction.params.json`, then `CU-135-plutus-apps-use-case-auction_battery.py` under pinned pluc
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: auction_spend/1 | clauses: 4
+- mechanical state: faithful
+- diagnostic: BATTERY-RESULT PASS rows=30 b=8 d=22 disclosed=0 dflt_o1_agree=True
 
 ## karda
 

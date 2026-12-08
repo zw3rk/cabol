@@ -6,75 +6,203 @@
 % source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-10-13
-% lane: rc-cc0125-cardalog
-% reviewer: queued
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression, pass 3)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Hydra deposit (deposit.ak), round 2. The spending head binds the
-% datum. Claim reads head_id with datum_field_bytes(D, 0, Head) and
-% the deadline with datum_field_integer(D, 1, Deadline), then requires
-% a finite raw upper bound <= that deadline. Recover requires a finite
-% raw lower bound > that deadline. Both bounds come from a helper
-% clause over tx_info_range/2; the closure flag is the anonymous
-% second field of bound/2 and is not compared. tx_redeemer_constr/1
-% tests the tag only. claim_increment/2 and recover_outputs/1 have no
-% clause, so a fence that holds still has no solution. There is no
-% installed deposit or Commit schema, and datum_field_data/3 is not a
-% relation, so commits are not decoded.
-
-:- module(cu125_hydra_on_chain_scripts, [deposit/1]).
+% Hydra deposit validator (deposit.ak), FAITHFUL on the original wire shape.
+% Datum Constr 0 [head_id, deadline, commits] (deposit.ak:19-23), each commit
+% Constr 0 [OutputReference, preSerializedOutput] (:12-17); redeemer Claim =
+% Constr 0 [], Recover(n) = Constr 1 [I n] (:25-28). No parameters. The head
+% token name is util.ak:3 hydra_head_v2 = "HydraHeadV2" (hex 4879647261486561645632).
+% A missing datum, an unknown redeemer tag and every non-spending purpose
+% reject (:65, :66-77, the else(_) { fail } arm :80-82).
+%
+% CLAIM (:67-71, both legs):
+% - before_deadline (:170-175): the raw finite upper bound is <= deadline;
+%   closure is not read; a non-finite bound rejects.
+% - expect_increment_redeemer (:85-114): the FIRST input holding exactly one
+%   (head_id, HydraHeadV2) token (list.find, :86-91) is spent with a redeemer
+%   found under its Spend purpose (pairs.get_first, :98), built here with
+%   in_out_ref/2 + constr_data/3 and read with tx_redeemer_lookup/3. That
+%   redeemer is constr tag 0 (:118-120) with exactly one field (:135), whose
+%   constr fields start [_signature, _snapshot, claimed, ..] (:136) with
+%   claimed an OutputReference (:137) equal to the own reference (:138).
+%   "First" is spelled with an earlier-match count of zero, so a later head
+%   input never rescues a first one without a redeemer.
+%
+% RECOVER (:72-76, three legs):
+% - after_deadline (:177-182): the raw finite lower bound is > deadline.
+% - only_own_deposit_spent (:160-168): the own input is found by reference
+%   (first match, list.find), and exactly one input has its payment
+%   credential. Credentials are compared as whole Data, so the staking part
+%   cannot hide a copy and a key credential works too.
+% - recover_outputs (:184-199): sha2_256 of the concatenated serialise_data of
+%   the first n outputs (take: n <= 0 gives none, n beyond the length gives
+%   all; hash_tx_outs :217-222) equals sha2_256 of the concatenated
+%   preSerializedOutput of the commits sorted by output reference
+%   (hashPreSerializedCommits :204-214).
+%
+% HOW THE CONCATENATION AND THE SORT ARE SPELLED (no sort, no bytes fold in
+% Prolog; every loop is a structural fold):
+% - A concatenation S_0 ++ ... ++ S_(k-1) is the integer sum over i of
+%   int(S_i ++ zeros(suffix_i)) with suffix_i the total length of the pieces
+%   after i. The byte windows are disjoint, so the sum has no carries, and
+%   integer_to_bytestring(true, total_length, sum) gives the bytes back with
+%   leading zero bytes preserved. The same builtin pair limits a
+%   concatenation (and a padding run) to 8192 bytes: a larger one traps and
+%   the script rejects (see the corner list).
+% - The sorted order of stdlib list.sort over output_reference.compare
+%   (list.ak:1077-1096, output_reference.ak:5-10): insert puts e before x only
+%   when compare(e, x) == Less, so EQUAL references keep the LATER list
+%   element first. Commit j therefore sorts after commit i exactly when
+%   txid_j > txid_i, or the ids are equal and idx_j > idx_i, or both are equal
+%   and j < i (position). Total order, so the sorted concatenation puts commit
+%   i's bytes followed by the bytes of exactly those commits that sort after
+%   it: suffix_i is a sum_all over the commits that sort after i.
+% - Transaction ids compare as stdlib bytearray.compare (less_than_bytearray,
+%   bytearray.ak:410-418, lexicographic, a proper prefix sorts first): both ids
+%   are padded with the other id's length of zero bytes to a common width and
+%   compared as big-endian integers, ties broken by length. Exact for every id
+%   length.
+%
+% Corner list, out of battery: (1) the datum's commits are decoded with
+% strict casts at Recover only (the source reads them only there) and a
+% malformed commit traps where the source also traps; (2) any concatenation
+% or zero-padding run over 8192 bytes rejects where the source would hash it
+% (integer_to_bytestring width limit); (3) the nested sum_all folds run
+% quadratic in the number of recovered outputs and commits, against the
+% source's n log n sort (execution cost was not measured for large lists); (4) a
+% duplicated own out-ref (ledger-unreachable) takes the first match like
+% list.find; (5) the Hydra trace error codes D01-D10 have no reject-message
+% channel here.
+:- module(cu125_hydra_deposit, [deposit/1]).
 :- use_module(cardano_plutus_v3).
 
-:- plutus(v3).
-:- export_validator(deposit/1).
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data out_ref/2 = [out_ref(bytes, integer) -> constr(0)].
+:- data commit/2 = [commit(out_ref, bytes) -> constr(0)].
+:- data deposit_datum/3 = [deposit_datum(bytes, integer, data) -> constr(0)].
+:- data deposit_action/0 = [claim -> constr(0), recover(integer) -> constr(1)].
+:- data spend_key/1 = [spend_key(data) -> constr(1)].
+:- data address/2 = [address(data, data) -> constr(0)].
 
-:- predicate(source_upper_bound/2).
-:- argument(source_upper_bound/2, 1, validity_range, in).
-:- argument(source_upper_bound/2, 2, integer, out).
-:- determinism(source_upper_bound/2, semidet).
+deposit(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
+    decode_data(RawDatum, deposit_datum(HeadId, Deadline, Commits)),
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, Ref, OwnRef),
+    allowed(Tx, OwnRef, HeadId, Deadline, Commits, Action).
 
-:- predicate(source_lower_bound/2).
-:- argument(source_lower_bound/2, 1, validity_range, in).
-:- argument(source_lower_bound/2, 2, integer, out).
-:- determinism(source_lower_bound/2, semidet).
+% Claim, deposit.ak:67-71.
+allowed(Tx, OwnRef, HeadId, Deadline, _Commits, claim) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(Upper), _))),
+    Upper =< Deadline,
+    tx_input(Tx, HeadIdx, HeadIn),
+    in_output(HeadIn, HeadOut),
+    out_asset(HeadOut, HeadId, bytes('4879647261486561645632'), 1),
+    count_all(K, (tx_input(Tx, K, Earlier), K < HeadIdx,
+                  in_output(Earlier, EarlierOut),
+                  out_asset(EarlierOut, HeadId, bytes('4879647261486561645632'), 1)), 0),
+    in_out_ref(HeadIn, HeadRef),
+    tx_redeemer_lookup(Tx, spend_key(HeadRef), just(HeadRed)),
+    claims_deposit(HeadRed, OwnRef).
 
-:- predicate(claim_increment/2).
-:- argument(claim_increment/2, 1, tx_info, in).
-:- argument(claim_increment/2, 2, string, in).
-:- determinism(claim_increment/2, semidet).
-
-:- predicate(recover_outputs/1).
-:- argument(recover_outputs/1, 1, tx_info, in).
-:- determinism(recover_outputs/1, semidet).
-
-% r7 (lane 91, B4/CLOG-E3013): a called relation needs a clause (or a
-% unary :- param deployment fact, which binary claim_increment/2 cannot
-% use). These helpers are not ported from deposit.ak (no installed
-% schema), so their clauses are explicitly empty: the port still has
-% no solution, exactly as the header documents, and the emptiness is
-% now loud instead of a silent false leg.
-claim_increment(_, _) :- 1 = 0.
-
-recover_outputs(_) :- 1 = 0.
-
-source_upper_bound(interval(_, bound(finite(Bound), _)), Bound).
-
-source_lower_bound(interval(bound(finite(Bound), _), _), Bound).
-
-deposit(script_context(Tx, _, spending_script(_, just(D)))) :-
-    tx_redeemer_constr(0),
-    tx_info_range(Tx, Range),
-    source_upper_bound(Range, Upper),
-    datum_field_integer(D, 1, Deadline),
-    Upper <= Deadline,
-    datum_field_bytes(D, 0, Head),
-    claim_increment(Tx, Head).
-
-deposit(script_context(Tx, _, spending_script(_, just(D)))) :-
-    tx_redeemer_constr(1),
-    tx_info_range(Tx, Range),
-    source_lower_bound(Range, Lower),
-    datum_field_integer(D, 1, Deadline),
+% Recover, deposit.ak:72-76.
+allowed(Tx, OwnRef, _HeadId, Deadline, Commits, recover(N)) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(Lower), _), _)),
     Lower > Deadline,
-    recover_outputs(Tx).
+    only_own_deposit_spent(Tx, OwnRef),
+    recover_outputs(Tx, N, Commits).
+
+% is_head_increment :118-120 and is_claimed_deposit :131-139.
+claims_deposit(HeadRed, OwnRef) :-
+    un_constr_tag(HeadRed, 0),
+    un_constr_fields(HeadRed, Wrapped),
+    length(Wrapped, 1),
+    list_elem(Wrapped, 0, IncRed),
+    un_constr_fields(IncRed, IncFields),
+    list_elem(IncFields, 2, Claimed),
+    decode_data(Claimed, out_ref(ClaimedTx, ClaimedIdx)),
+    decode_data(OwnRef, out_ref(OwnTx, OwnIdx)),
+    ClaimedTx = OwnTx,
+    ClaimedIdx =:= OwnIdx.
+
+% only_own_deposit_spent, :160-168.
+only_own_deposit_spent(Tx, OwnRef) :-
+    tx_input(Tx, OwnIdx, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    count_all(K, (tx_input(Tx, K, Earlier), K < OwnIdx,
+                  in_out_ref(Earlier, ER), ER = OwnRef), 0),
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, OwnAddr),
+    decode_data(OwnAddr, address(OwnCred, _)),
+    count_all(J, (tx_input(Tx, J, Other), in_output(Other, OtherOut),
+                  out_address(OtherOut, OtherAddr),
+                  decode_data(OtherAddr, address(OtherCred, _)),
+                  OtherCred = OwnCred), 1).
+
+% recover_outputs, :184-199.
+recover_outputs(Tx, N, Commits) :-
+    sum_all(L, (tx_output(Tx, I, O), I < N, serialise_data(O, S), byte_length(S, L)), OutLen),
+    sum_all(V, (tx_output(Tx, I2, O2), I2 < N, serialise_data(O2, S2),
+                sum_all(L3, (tx_output(Tx, I3, O3), I3 > I2, I3 < N,
+                             serialise_data(O3, S3), byte_length(S3, L3)), Suffix),
+                shifted_int(S2, Suffix, V)), OutInt),
+    integer_to_bytestring(true, OutLen, OutInt, OutBytes),
+    sha2_256(OutBytes, OutHash),
+    un_list_data(Commits, CommitList),
+    sum_all(CL, (list_elem(CommitList, CI, CE),
+                 decode_data(CE, commit(_, CPre)), byte_length(CPre, CL)), CommitLen),
+    sum_all(CV, (list_elem(CommitList, I4, E4),
+                 decode_data(E4, commit(out_ref(T4, X4), Pre4)),
+                 sum_all(L5, (list_elem(CommitList, J5, E5),
+                              decode_data(E5, commit(out_ref(T5, X5), Pre5)),
+                              sorts_after(T5, X5, J5, T4, X4, I4),
+                              byte_length(Pre5, L5)), Suffix4),
+                 shifted_int(Pre4, Suffix4, CV)), CommitInt),
+    integer_to_bytestring(true, CommitLen, CommitInt, CommitBytes),
+    sha2_256(CommitBytes, CommitHash),
+    OutHash = CommitHash.
+
+% The integer of Piece followed by Suffix zero bytes (the piece's byte window
+% inside the concatenation).
+shifted_int(Piece, Suffix, V) :-
+    integer_to_bytestring(true, Suffix, 0, Zeros),
+    append_bytes(Piece, Zeros, Padded),
+    bytestring_to_integer(true, Padded, V).
+
+% Commit J (txid TJ, index XJ) sorts after commit I in list.sort over
+% output_reference.compare; equal references keep the later element first.
+sorts_after(TJ, _, _, TI, _, _) :-
+    bytes_greater(TJ, TI).
+sorts_after(TJ, XJ, _, TI, XI, _) :-
+    TJ = TI,
+    XJ > XI.
+sorts_after(TJ, XJ, PJ, TI, XI, PI) :-
+    TJ = TI,
+    XJ =:= XI,
+    PJ < PI.
+
+% A > B in bytearray.compare order: pad each with the other's length of zero
+% bytes, compare as integers, break an exact tie by length.
+bytes_greater(A, B) :-
+    byte_length(A, LA),
+    byte_length(B, LB),
+    integer_to_bytestring(true, LB, 0, ZB),
+    integer_to_bytestring(true, LA, 0, ZA),
+    append_bytes(A, ZB, PA),
+    append_bytes(B, ZA, PB),
+    bytestring_to_integer(true, PA, IA),
+    bytestring_to_integer(true, PB, IB),
+    padded_greater(IA, IB, LA, LB).
+
+padded_greater(IA, IB, _, _) :-
+    IA > IB.
+padded_greater(IA, IB, LA, LB) :-
+    IA =:= IB,
+    LA > LB.

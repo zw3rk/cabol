@@ -6,35 +6,62 @@
 % source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
 % license: BSD-3-Clause
 % purpose: certifying
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3d3-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% RECORDED GAP. Plinth certifying gate (Certifying.hs:83-90). The redeemer
-% is the expiration threshold (pasInt, :85); the script info is
+% Certifying gate (Certifying.hs:83-90). The expiration threshold rides the
+% redeemer as a raw integer (pasInt, :85); the script info is
 % CertifyingScript idx cert (:88). The policy dispatches on the CERTIFICATE
-% constructor index (:61-77): 0 registration accepts (:66); 1 deregistration
-% needs the validity range entirely after the threshold (:67, :30-40); 2 and
-% 3 delegation need an always-abstain DRep delegatee (:69-75, :42-53); any
-% other index rejects.
+% constructor index (pcertifyingValidator, :61-77): 0 registration accepts
+% (:66); 1 deregistration needs the validity range entirely after the
+% threshold (:67, pisEntirelyAfter :30-40); 2 and 3 delegation need a
+% Constr-1 delegatee in the certificate's second field
+% (pisDelegateToAbstain :42-53); any other index rejects (pcond default).
 %
-% The open-world surface does not expose the certificate: the second argument
-% of certifying_script/2 must be written `_` (CLOG-E3011), so the
-% constructor index and the delegatee cannot be read. Every leg of the
-% source is a function of the certificate, so no accept leg can be written
-% without failing open (a gate that vetoes stake deregistrations and
-% voting-power delegations would accept them all). The attempt below reads
-% the certificate through decode_data, as the source does, and is refused
-% with a located diagnostic. The threshold half (a bare integer redeemer
-% compared with validity_starts_after) does compile, but is useless alone.
+% The certificate is the ScriptInfo payload, which the ledger defines as
+% the transaction's certs[scriptIndex]; the artifact reads it as
+% tx_certs/2 projected by list_elem/3 at certifying_idx/2 (Wave 3d-3), so
+% the checked bytes are the purpose-committed certificate. The redeemer
+% threshold is decoded as an integer via un_i_data/2. pisEntirelyAfter is
+% the raw finite lower bound via tx_validity/2: closed bounds need time >
+% threshold, open bounds time >= threshold, negative infinity rejects,
+% positive infinity accepts. Any other script purpose has no clause and
+% rejects.
 :- module(cu166_certifying, [certify/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data cert/0 = [reg_staking(data) -> constr(0), unreg_staking(data) -> constr(1)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-certify(script_context(Tx, Redeemer, certifying_script(_Index, Cert))) :-
-    decode_data(Redeemer, Expiration),
-    decode_data(Cert, Kind),
-    allowed(Tx, Expiration, Kind).
+certify(script_context(Tx, Redeemer, certifying_script(I, _))) :-
+    decode_data(Redeemer, RWhole),
+    un_i_data(RWhole, Expiration),
+    tx_certs(Tx, Certs),
+    certifying_idx(Tx, J),
+    J = I,
+    list_elem(Certs, J, Cert),
+    un_constr_tag(Cert, Tag),
+    cert_allowed(Tx, Tag, Cert, Expiration).
 
-allowed(_Tx, _Expiration, reg_staking(_)).
-allowed(Tx, Expiration, unreg_staking(_)) :-
-    validity_starts_after(Tx, Expiration).
+cert_allowed(_, 0, _, _).
+cert_allowed(Tx, 1, _, Expiration) :-
+    tx_validity(Tx, RawV),
+    after_expiry(RawV, Expiration).
+cert_allowed(_, 2, Cert, _) :- constr1_delegatee(Cert).
+cert_allowed(_, 3, Cert, _) :- constr1_delegatee(Cert).
+
+after_expiry(RawV, Expiration) :-
+    decode_data(RawV, time_interval(time_bound(finite(T), closed_b), _)),
+    T > Expiration.
+after_expiry(RawV, Expiration) :-
+    decode_data(RawV, time_interval(time_bound(finite(T), open_b), _)),
+    T >= Expiration.
+after_expiry(RawV, _) :-
+    decode_data(RawV, time_interval(time_bound(pos_inf, _), _)).
+
+constr1_delegatee(Cert) :-
+    un_constr_fields(Cert, Fs),
+    list_elem(Fs, 1, D),
+    un_constr_tag(D, 1).

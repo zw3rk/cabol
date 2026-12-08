@@ -52,17 +52,9 @@ Lane uncertainties for the reviewer: Three reviewer-facing calls: (1) fail-close
 
 ## cardalog
 
-- mustMintValue (inv ucToken) token burn (source:74) has no locked-surface relation (TxInfo mint field unexposed; CU-084/CU-014/CU-016/CU-020 sweeps) — carried by clauseless carrier credential_token_burned/1; the RevokeCredential leg is permanently fail-closed (CLG-17 b).
-- Validator parameters have no locked construct (CLG-19.3): ucAddress/credAuthority become clauseless deployment relations credential_holder/1 and credential_authority/1 (values fixed at deployment, no literals fabricated) — instance/trust-model disclosure: per-credential compile-time constants move to deployment configuration. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): both relations' values are key hashes — SUB-PARAM-1 forbids identity literals in source AND sidecars — so the clauseless deployment relations remain the honest homes even under CLG-28; this accepted artifact stays byte-frozen (goal §0.7).
-- credName/ucToken have no cardalog call site (they feed only the gapped burn) — no deployment fact fabricated (CU-019 no-call-site convention).
-- State-machine continuation/value write-back (pinned OnChain.hs S3/S5) has no per-clause counterpart — framework mechanics described in header prose only.
-- tx_redeemer_constr/1 tag dispatch is pre-lock attested (FC05/FC06 dispatch.clog), pending-route on the locked surface.
-- LD-D3 directive forms (:- predicate/argument/determinism) are authority-sanctioned supplemental forms, not fixture-attested.
-- Datum module credential_state_v1 is lane-declared; schema modules are not resolvable products at the base commit — artifact is accepted-pending-route (A6).
-- Net acceptance relation (header, CLG-17): stronger than the source today — all clauses yield no solutions; per leg, PresentCredential is weaker once deployment values are filled (the framework's S5 continuation re-lock, OnChain.hs:137-139, is the recorded framework-mechanics gap — a holder-signed present-tagged spend that does not re-lock Active passes here and fails in the source), RevokeCredential stays fail-closed.
-- No builds, parsers, or compilers were run by this lane (work order); self-checks were read-only greps plus a paren/terminator scan — the controller verifies.
 
-Lane uncertainties for the reviewer: Constructor indices 0/1 for IDState/IDAction assume unstableMakeIsData declaration order (source:118-119); the derivation is not executable here (no builds per work order) — the same assumption was recorded and accepted at CU-135/CU-138. Framework internals (OnChain.hs mkValidator/smCheck/mkStateMachine) were read from the same pinned commit for header accuracy; the pinned unit remains StateMachine.hs only. The 'payment_key_hash' type atom in :argument directives is attested by the CLG-12 sanctioned example and wave usage (CU-014/CU-138), not by today's check route — accepted-pending-route.
+- FAITHFUL (Wave 3d-3 pass 3, ledger `test/cardalog/corpus_ledger_r29.jsonl`). Both live arms are rendered: (Active, RevokeCredential) (StateMachine.hs:71-76) with the `holder`/`authority`/`cred_sym`/`cred_name` deployment sidecar params, and (Active, PresentCredential) (:66-69) as the two framework halves of OnChain.hs:132-139 read as CU-146 reads them (every asset of the spent value covered at the spent address; some output carries the Active datum inline).
+- Oracle assumption: the plutus-apps constraint checker is not in the pinned file; the family reading of CU-146 is used.
 
 ## r29 (lane 94, ADDENDUM 16)
 - Class: PARTIAL, rows=6 accepts=1/1 rejects=4/5 dflt_o1_agree=True.

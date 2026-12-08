@@ -21,10 +21,14 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: reveal/1 | clauses: 1
+- mechanical state: checked-clean
+- diagnostic: CU-001-cardano-foundation-template-anonymous-da.clog: ok (Minting, 1 predicate(s))
+- command: `cardalog compile <artifact> [-O 1]` (default and -O1, no sidecar)
+- exit: 0 (both levels)
+- mechanical state: compiled-clean
+- battery: test/cardalog/corpus_batteries/CU-001-cardano-foundation-template-anonymous-da_battery.py, 11 rows (2 accept/accept, 8 reject/reject, 1 disclosed fail-closed), approved pluc, default and -O1 agree
 
 ## karda
 

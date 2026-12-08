@@ -51,25 +51,11 @@ Lane uncertainties for the reviewer: purpose token: source file carries BOTH end
 
 ## cardalog
 
-- Minting policy (validateCreate/validateDestroy) has no locked purpose entry: spending_script/2 is the only attested purpose constructor (fixture; CU-201) — no-export posture (CLG-17); that script accepts nothing here.
-- validateCreate seed-consumed check tx.inputs.exists(_.outRef === seedUtxo) (Factory.scala:96) untranslated: no attested inputs-membership relation.
-- validateCreate token-name derivation blake2b_256(serialiseData(seedUtxo)) (Factory.scala:62-63,99) untranslated: no hash/serialisation relation (pkh/1 validates without hashing; sha256_eq/2 is pre-lock FC06, wrong family).
-- validateCreate exactly-one-mint under the policy with expected name, qty 1 (Factory.scala:102-107) untranslated: no attested mint relation.
-- validateCreate product-output search at spendingScriptHash with NFT qty 1 (Factory.scala:110-116) untranslated: no output-enumeration/script-credential relation.
-- validateCreate inline-datum decode + tag match (Factory.scala:121-124) untranslated: continuing-output datum unreachable.
-- validateCreate creator-signs (Factory.scala:125) untranslated as written: tx_signer/2 is attested but its operand (creator from the gapped output-datum decode) is unreachable.
-- validateDestroy exactly-one-burn qty -1 (Factory.scala:150-154) untranslated: no mint relation.
-- validateSpend own-input exactly-one-factory-token extraction (Factory.scala:182-186) untranslated: no own-input value relation.
-- validateSpend burn qty -1 of the extracted token name (Factory.scala:189-190) untranslated: no mint relation.
-- factoryPolicyId/spendingScriptHash validator parameters have no locked spelling; they feed only gapped checks so they have no call site and no literal is fabricated (CU-019 precedent, CLG-19.3).
-- Create redeemer payload (tag, seedUtxo) unbindable: no redeemer-pattern head on the locked surface (CLG-15); only the Constr tags are preserved as facts.
-- Source require/fail message strings (Factory.scala:193-204) have no message channel; failures are ordinary clause failure (LD-D1).
-- Net acceptance (CLG-17): the spending entry is weaker than the source's spending validator (strict superset — dropped own-input/burn checks only widen, nothing strengthened); the minting policy is absent (accepts nothing — strictly stronger on that script).
-- LD-D3 directive declarations (:- predicate/argument/determinism) used for the local tag relations: authority-sanctioned supplemental forms not yet fixture-attested (CLG-12); pending-route with the artifact.
-- Whole artifact accepted-pending-route (A6): today's check route rejects even the byte-locked fixture; no parser/build run by this lane (lane law; controller verifies).
-
-Lane uncertainties for the reviewer: 1. The spend-validator wiring is outside the pinned file: validateSpend takes datum: ProductDatum directly, so the artifact requires a present, decoded datum via just(...); whether the real wiring demands inline vs checksum OutputDatum is unknowable from this file. 2. The spending validator's own redeemer shape is not in view; the source never reads it, so it rides as _Redeemer either way. 3. Scalus enum ToData constructor numbering assumed declaration-order (Create=Constr 0, Destroy=Constr 1) per the CU-018/CU-006 precedent. 4. product_datum_v1 is a named-but-unbuilt convention import (CU-018/CU-019 precedent); its tag field type (opaque bytes) is unresolvable at the base commit. 5. No parser/check run by this lane (lane law) — expect accepted-pending-route per A6, like the byte-locked fixture itself.
-
+- Wave 3d-3 open-world re-expression (FAITHFUL, 48 rows: 14 accept, 34 reject, 0 disclosed; default and -O1). The v0.1.0 recorded gap and the `product_datum_v1` sibling module are retired.
+- The source is a library of three functions (Factory.scala:62-155, :172-191) whose wiring is outside the file. The artifact is one validator with a spending clause (validateSpend) and a minting clause that dispatches on the FactoryAction redeemer (Create Constr 0 / Destroy Constr 1, :33-35). Other purposes have no clause. `factory_policy` (:174) and `spending_hash` (:92) are `:- param` sidecar values; the minting clause takes its own policy id from the purpose.
+- Spend: ProductDatum is required and decoded (:173), creator signs (:179), the spent input is bound with `own_out_ref/3` + `tx_input/3`, its factory-policy entry holds exactly one name (:182-186, quantity unchecked), and `tx_mint/5` requires quantity -1 (:189-190).
+- Create: the seed output reference is kept as opaque Data and must equal a spent input reference (:96); token name `blake2b_256(serialise_data(seed))` (:62-63); exactly one mint entry under the policy at quantity one (:102-107); the first output at the product script holding the token at quantity one is the product output (:110-116, expressed as a zero-count of earlier matches); inline `product_datum(tag, creator)` with the redeemer's tag and a signing creator (:121-126). Destroy: exactly one mint entry under the policy at quantity -1 (:150-154).
+- A creator that is not a 28-byte key hash rejects (`pkh` field), matching the Scalus PubKeyHash decode. The Scalus enum constructor order (Create 0, Destroy 1) is assumed from declaration order.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

@@ -48,7 +48,8 @@
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: pool_evolve/1 | clauses: 1
+- diagnostic: CU-082-wingriders-parsing-comparison.clog: ok (Spending, 13 predicate(s))
+- Wave 3d-3 pass 3 battery: 74 rows, 19 original accepts, 55 original rejects, all matched, default and -O1 agree under the pinned pluc (FAITHFUL).
 
 ## R4-P2 R4P2K provenance
 

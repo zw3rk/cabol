@@ -12,29 +12,42 @@
 #   classes: ClosedRange{lower,upper} / FromNegInf{upper} / ToPosInf{lower} / Always / InvalidRange (:16-22)
 # WIRE-DATUM: none @ validity-range-normalization.ak:27-28
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ validity-range-normalization.ak:27-28
-#   row 1: validity-range-normalization.ak:43-57 (finite closed [100,200] -> ClosedRange; probe accepts)
-#   row 2: validity-range-normalization.ak:62-68 (finite open lower (100,200] -> resolve_lower +1; probe accepts)
-#   row 3: validity-range-normalization.ak:42-43 (NegativeInfinity lower -> FromNegInf; from_neg_inf arm accepts)
-#   row 4: validity-range-normalization.ak:47-54 (inclusive [t,t] normalizes to InvalidRange; Lower < Upper guard rejects)
-#   row 5: validity-range-normalization.ak:56-57 (finite lower, +inf upper -> ToPosInf; to_pos_inf arm accepts)
-#   row 6: validity-range-normalization.ak:41 (unbounded both ends -> Always; always arm accepts)
+#   row 1: validity-range-normalization.ak:43-54 (finite closed [100,200], ClosedRange: both ACCEPT)
+#   row 2: validity-range-normalization.ak:62-68 (open lower (100,200], resolve_lower adds 1: ClosedRange: both ACCEPT)
+#   row 3: validity-range-normalization.ak:70-76 (open upper [100,200), resolve_upper subtracts 1: ClosedRange: both ACCEPT)
+#   row 4: validity-range-normalization.ak:44-54 (both open (100,200), 101 < 199: ClosedRange: both ACCEPT)
+#   row 5: validity-range-normalization.ak:47-54 (closed [100,100], lower >= upper: InvalidRange: both REJECT)
+#   row 6: validity-range-normalization.ak:47-54 (open lower (100,101], 101 >= 101: InvalidRange: both REJECT)
+#   row 7: validity-range-normalization.ak:47-54 (open upper [100,101), 100 >= 100: InvalidRange: both REJECT)
+#   row 8: validity-range-normalization.ak:47-54 (closed [100,101], 100 < 101: ClosedRange: both ACCEPT)
+#   row 9: validity-range-normalization.ak:47-54 (both open (100,102), 101 >= 101: InvalidRange: both REJECT)
+#   row 10: validity-range-normalization.ak:47-54 (both open (100,103), 101 < 102: ClosedRange: both ACCEPT)
+#   row 11: validity-range-normalization.ak:47-54 (inverted [200,100], lower > upper: InvalidRange: both REJECT)
+#   row 12: validity-range-normalization.ak:43-54 (negative finite [-5,5], ClosedRange over negatives: both ACCEPT)
+#   row 13: validity-range-normalization.ak:47-54 (negative closed [-5,-5], InvalidRange over negatives: both REJECT)
+#   row 14: validity-range-normalization.ak:55-57 (finite closed lower, +inf upper, ToPosInf: both ACCEPT)
+#   row 15: validity-range-normalization.ak:55-57 (finite open lower, +inf open upper, ToPosInf ignores the infinite closure: both ACCEPT)
+#   row 16: validity-range-normalization.ak:42-43 (-inf lower, finite upper, FromNegInf: both ACCEPT)
+#   row 17: validity-range-normalization.ak:42-43 (-inf open lower, finite open upper, FromNegInf ignores the infinite closure: both ACCEPT)
+#   row 18: validity-range-normalization.ak:41 (-inf lower, +inf upper, Always: both ACCEPT)
+#   row 19: validity-range-normalization.ak:41 (-inf open lower, +inf open upper, Always ignores closures: both ACCEPT)
+#   row 20: validity-range-normalization.ak:58 (+inf lower, finite upper, fallback arm: InvalidRange: both REJECT)
+#   row 21: validity-range-normalization.ak:58 (+inf lower, +inf upper, fallback arm: InvalidRange: both REJECT)
+#   row 22: validity-range-normalization.ak:58 (finite lower, -inf upper, fallback arm: InvalidRange: both REJECT)
+#   row 23: validity-range-normalization.ak:58 (-inf lower, -inf upper, fallback arm: InvalidRange: both REJECT)
+#   row 24: validity-range-normalization.ak:58 (+inf lower, -inf upper, fallback arm: InvalidRange: both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-089-validity-range-handling (PARTIAL: boolean-probe rendering).
+"""Battery CU-089-validity-range-handling (FAITHFUL for the consumer rendering).
 
 Oracle: pinned original lib/aiken-design-patterns/validity-range-normalization.ak
 @ dab0594 (fetched 6d8e3379... bytes). The source is a TOTAL pure library
-function `normalize_time_range` (:27-28), aborting for no input; the
-artifact renders its accept/reject-grade image for a hypothetical
-InvalidRange-rejecting consumer: finite-finite ranges via the
-tx_validity_start/2 (resolve_lower :62-68) and tx_validity_end/2
-(resolve_upper :70-76) normalized reads with the :50 Lower < Upper
-re-check, and the three infinite-bound arms via raw-interval
-constructor matches (tx_info_range/2).
-
-All six rows match the hypothetical consumer exactly (cites kept):
-ClosedRange (rows 1-2), FromNegInf (row 3), InvalidRange (row 4,
-rejected by the guard), ToPosInf (row 5), Always (row 6).
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+function `normalize_time_range` (:27-60) with no validator. The artifact is
+the consumer that rejects exactly the InvalidRange class (resolved lower
+>= upper after resolve_lower/resolve_upper, :47-54, or a fallback pairing,
+:58) and accepts ClosedRange, FromNegInf, ToPosInf and Always. Every row
+verdict is derived from the `when` arms (:30-58) and the two resolvers
+(:62-76), including the off-by-one boundaries of open bounds.
+Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -53,15 +66,15 @@ TXID = bytes.fromhex("aa" * 32)
 UNIT_DATA = C.Constr(0, ())
 
 
-def neg_inf_bound(closed=True):
+def neginf(closed=True):
     return C.Constr(0, (C.Constr(0, ()), C.boolean(closed)))
 
 
-def finite_bound(t, closed=True):
+def fin(t, closed=True):
     return C.Constr(0, (C.Constr(1, (C.i(t),)), C.boolean(closed)))
 
 
-def pos_inf_bound(closed=True):
+def posinf(closed=True):
     return C.Constr(0, (C.Constr(2, ()), C.boolean(closed)))
 
 
@@ -77,12 +90,30 @@ def ctx(validity):
 
 
 cases = [
-    ("finite closed [100,200] (source ClosedRange ACCEPT)", ctx(interval(finite_bound(100, True), finite_bound(200, True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:43-57
-    ("finite open lower (100,200] (source ClosedRange ACCEPT)", ctx(interval(finite_bound(100, False), finite_bound(200, True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:62-68
-    ("finite lower +inf upper (source ToPosInf ACCEPT)", ctx(interval(finite_bound(100, True), pos_inf_bound(True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:56-57
-    ("neginf lower (source FromNegInf ACCEPT)", ctx(interval(neg_inf_bound(True), finite_bound(200, True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:42-43
-    ("inclusive [t,t] (source InvalidRange REJECT)", ctx(interval(finite_bound(100, True), finite_bound(100, True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
-    ("unbounded (source Always ACCEPT)", ctx(interval(neg_inf_bound(True), pos_inf_bound(True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:41
+    ("finite closed [100,200] (source ClosedRange)", ctx(interval(fin(100,True), fin(200,True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:43-54
+    ("open lower (100,200] (source resolve_lower adds 1: ClosedRange)", ctx(interval(fin(100,False), fin(200,True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:62-68
+    ("open upper [100,200) (source resolve_upper subtracts 1: ClosedRange)", ctx(interval(fin(100,True), fin(200,False))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:70-76
+    ("both open (100,200) (source 101 < 199: ClosedRange)", ctx(interval(fin(100,False), fin(200,False))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:44-54
+    ("closed [100,100] (source lower >= upper: InvalidRange)", ctx(interval(fin(100,True), fin(100,True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
+    ("open lower (100,101] (source 101 >= 101: InvalidRange)", ctx(interval(fin(100,False), fin(101,True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
+    ("open upper [100,101) (source 100 >= 100: InvalidRange)", ctx(interval(fin(100,True), fin(101,False))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
+    ("closed [100,101] (source 100 < 101: ClosedRange)", ctx(interval(fin(100,True), fin(101,True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:47-54
+    ("both open (100,102) (source 101 >= 101: InvalidRange)", ctx(interval(fin(100,False), fin(102,False))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
+    ("both open (100,103) (source 101 < 102: ClosedRange)", ctx(interval(fin(100,False), fin(103,False))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:47-54
+    ("inverted [200,100] (source lower > upper: InvalidRange)", ctx(interval(fin(200,True), fin(100,True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
+    ("negative finite [-5,5] (source ClosedRange over negatives)", ctx(interval(fin(-5,True), fin(5,True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:43-54
+    ("negative closed [-5,-5] (source InvalidRange over negatives)", ctx(interval(fin(-5,True), fin(-5,True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:47-54
+    ("finite closed lower, +inf upper (source ToPosInf)", ctx(interval(fin(100,True), posinf(True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:55-57
+    ("finite open lower, +inf open upper (source ToPosInf ignores the infinite closure)", ctx(interval(fin(100,False), posinf(False))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:55-57
+    ("-inf lower, finite upper (source FromNegInf)", ctx(interval(neginf(True), fin(200,True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("-inf open lower, finite open upper (source FromNegInf ignores the infinite closure)", ctx(interval(neginf(False), fin(200,False))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("-inf lower, +inf upper (source Always)", ctx(interval(neginf(True), posinf(True))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:41
+    ("-inf open lower, +inf open upper (source Always ignores closures)", ctx(interval(neginf(False), posinf(False))), None, UNIT_DATA, "accept", "accept"),  # validity-range-normalization.ak:41
+    ("+inf lower, finite upper (source fallback arm: InvalidRange)", ctx(interval(posinf(True), fin(200,True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:58
+    ("+inf lower, +inf upper (source fallback arm: InvalidRange)", ctx(interval(posinf(True), posinf(True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:58
+    ("finite lower, -inf upper (source fallback arm: InvalidRange)", ctx(interval(fin(100,True), neginf(True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:58
+    ("-inf lower, -inf upper (source fallback arm: InvalidRange)", ctx(interval(neginf(True), neginf(True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:58
+    ("+inf lower, -inf upper (source fallback arm: InvalidRange)", ctx(interval(posinf(True), neginf(True))), None, UNIT_DATA, "reject", "reject"),  # validity-range-normalization.ak:58
 ]
 
 if __name__ == "__main__":
