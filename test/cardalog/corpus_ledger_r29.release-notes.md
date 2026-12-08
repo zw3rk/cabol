@@ -6,10 +6,10 @@
 
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
-| FAITHFUL | 24 | 361 | 113/113 | 248/248 |
+| FAITHFUL | 27 | 410 | 123/123 | 287/287 |
 | PARTIAL | 12 | 204 | 42/60 | 144/144 |
-| RECORDED-GAP | 119 | 0 | 0/0 | 0/0 |
-| total | 155 | 565 | 155/173 | 392/392 |
+| RECORDED-GAP | 116 | 0 | 0/0 | 0/0 |
+| total | 155 | 614 | 165/183 | 431/431 |
 
 ## RELEASE-NOTES table
 
@@ -27,7 +27,7 @@
 | CU-014-cardano-foundation-template-decentralize | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-016-cardano-foundation-template-editable-nft | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-BYTE-CONCAT |
 | CU-017-cardano-foundation-template-escrow-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
-| CU-018-cardano-foundation-template-escrow-scalu | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
+| CU-018-cardano-foundation-template-escrow-scalu | FAITHFUL | 27 | 6/6 | 21/21 | CAP-DATUM-MODULE-E3102 |
 | CU-019-cardano-foundation-template-factory-aike | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-020-cardano-foundation-template-factory-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-021-cardano-foundation-template-htlc-aiken | FAITHFUL | 23 | 8/8 | 15/15 |  |
@@ -63,7 +63,7 @@
 | CU-055-cardano-options | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REDEEMER-MAP |
 | CU-056-cardano-swaps | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-057-fluidswaps | PARTIAL | 14 | 5/5 | 9/9 |  |
-| CU-058-adasouls-cardano-evm-bridge | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
+| CU-058-adasouls-cardano-evm-bridge | FAITHFUL | 9 | 2/2 | 7/7 |  |
 | CU-059-charli3-pull-oracle-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-060-pyth-crosschain-cardano-components | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUTS |
 | CU-061-aiken-upgradable-multisig | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -111,7 +111,7 @@
 | CU-134-plutus-scaffold | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-135-plutus-apps-use-case-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
 | CU-136-plutus-apps-use-case-crowdfunding | PARTIAL | 19 | 4/5 | 14/14 |  |
-| CU-137-plutus-apps-use-case-currency | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
+| CU-137-plutus-apps-use-case-currency | FAITHFUL | 13 | 2/2 | 11/11 |  |
 | CU-138-plutus-apps-use-case-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-139-plutus-apps-use-case-simple-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-141-plutus-apps-use-case-game | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-PARAM-CLAUSELESS |

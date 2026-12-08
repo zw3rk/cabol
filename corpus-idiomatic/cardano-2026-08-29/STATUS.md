@@ -54,12 +54,13 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/adabasic-r28-fetch.jsonl`;
 batteries: `test/adabasic/corpus_batteries/`.
 
-- **Tallies (AdaBasic): 10 FAITHFUL / 29 PARTIAL / 116 RECORDED-GAP.**
-- FAITHFUL (10): 018, 019, 021, 028, 029, 030, 033, 035, 041, 233.
-- PARTIAL (29): 001, 005, 006, 007, 008, 010, 011, 012, 013, 014, 016, 017, 020, 022, 023, 024, 026, 027, 031, 040, 057, 089, 106, 117, 136, 146, 148, 212, 236.
-- RECORDED-GAP (116): refusing with a located check/compile
+- **Tallies (AdaBasic): 25 FAITHFUL / 36 PARTIAL / 94 RECORDED-GAP.**
+- FAITHFUL (25): 001, 005, 006, 007, 008, 010, 016, 018, 019, 020, 021, 028, 029, 030, 033, 035, 041, 058, 129, 137, 152, 167, 208, 232, 233.
+- PARTIAL (36): 011, 012, 013, 014, 017, 022, 023, 024, 025, 026, 027, 031, 032, 039, 040, 048, 057, 089, 106, 111, 112, 117, 118, 127, 136, 139, 144, 146, 147, 148, 154, 166, 212, 231, 235, 236.
+- RECORDED-GAP (94): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE99-TALLY-END -->
+
 
 
 
@@ -129,14 +130,14 @@ Measure: fidelity on source-shaped data — FAITHFUL/PARTIAL: accept and reject 
 
 | class | units | share | what it means |
 | --- | ---: | ---: | --- |
-| FAITHFUL | 9 | 5.8% | accept AND reject rows match on source-shaped data, default and -O1 |
-| PARTIAL | 26 | 16.8% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
-| RECORDED-GAP | 120 | 77.4% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
+| FAITHFUL | 19 | 12.3% | accept AND reject rows match on source-shaped data, default and -O1 |
+| PARTIAL | 25 | 16.1% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
+| RECORDED-GAP | 111 | 71.6% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
 | total | 155 | 100.0% | |
 
-FAITHFUL (9): CU-018, CU-021, CU-029, CU-033, CU-058, CU-152, CU-167, CU-232, CU-233
-PARTIAL (26): CU-005, CU-007, CU-011, CU-017, CU-022, CU-031, CU-032, CU-035, CU-041, CU-057, CU-089, CU-106, CU-111, CU-112, CU-117, CU-118, CU-136, CU-139, CU-144, CU-146, CU-147, CU-148, CU-154, CU-166, CU-212, CU-236
-RECORDED-GAP (120): see the ledger for the per-unit record
+FAITHFUL (19): CU-001, CU-005, CU-007, CU-018, CU-020, CU-021, CU-029, CU-033, CU-035, CU-058, CU-104, CU-108, CU-134, CU-152, CU-167, CU-204, CU-208, CU-232, CU-233
+PARTIAL (25): CU-011, CU-017, CU-022, CU-031, CU-032, CU-041, CU-057, CU-089, CU-106, CU-111, CU-112, CU-117, CU-118, CU-136, CU-137, CU-139, CU-144, CU-146, CU-147, CU-148, CU-154, CU-166, CU-212, CU-227, CU-236
+RECORDED-GAP (111): see the ledger for the per-unit record
 
 - **Ledger moves:** B1 — CU-106 PARTIAL -> RECORDED-GAP (same-key TearDown: the retired both-signed form wrong-accepted same-key teardowns the source rejects; no key inequality on surface; located [PASC-EP-E008] KeysDiffer refusal, no artifact; r30-batteries/CU-106.json + cu106_samekey.r30.log). B2 — CU-231/235 FAITHFUL -> RECORDED-GAP (bare key-hash wire shape; surface decodes Constr-0 only, scalar bind E005; retired forms rejected every source-shaped datum and accepted Constr-0 datums the source rejects; DatumIsBareKeyHash refusals; r30-batteries/CU-231.json, CU-235.json + cu231_235_bare.r30.log) and CU-118 PARTIAL -> RECORDED-GAP (8-field SubscriptionDatum with Time/Token/Bool; retired 6-field form rejected every source-shaped datum; DatumHasEightFields refusal; r30-batteries/CU-118.json + cu118_sourcedatum.r30.log). CU-208 ledger row caught up to its r28 conversion (PARTIAL -> RECORDED-GAP, battery r28-batteries/CU-208.log). Live split 4/10/141.
 - **B3a (mechanical):** 9 corrupted header pins + CU-012 (49-hex, pre-existing) copied from SOURCE.md; provenance blocks added to CU-150/152/153; 41 battery oracle commits fixed to SOURCE.md; PROBE markers on 10 prefails; r27 CU-208 battery superseded; fetched_blob_sha256 recorded for every FAITHFUL/PARTIAL battery (r30 fetch verification: 9/9 + 11/11 keepers, sha256 == SOURCE.md in all cases; the r27 CU-057 404 does not reproduce); 48 stale accept/fail-open sentences reworded to marked retired form; all re-pins applied.
@@ -735,12 +736,13 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;
 batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.
 
-- **Tallies (Karda): 6 FAITHFUL / 34 PARTIAL / 115 RECORDED-GAP.**
-- FAITHFUL (6): 018, 129, 231, 232, 233, 235.
-- PARTIAL (34): 001, 005, 006, 007, 008, 010, 011, 012, 013, 014, 016, 017, 021, 022, 023, 024, 025, 026, 027, 028, 029, 031, 032, 039, 040, 041, 048, 106, 111, 112, 127, 148, 212, 236.
-- RECORDED-GAP (115): refusing with a located check/compile
+- **Tallies (Karda): 11 FAITHFUL / 31 PARTIAL / 113 RECORDED-GAP.**
+- FAITHFUL (11): 010, 016, 018, 033, 058, 129, 231, 232, 233, 235, 236.
+- PARTIAL (31): 001, 005, 006, 007, 008, 011, 012, 013, 014, 017, 021, 022, 023, 024, 025, 026, 027, 028, 029, 031, 032, 039, 040, 041, 048, 106, 111, 112, 127, 148, 212.
+- RECORDED-GAP (113): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE90-TALLY-END -->
+
 
 
 
