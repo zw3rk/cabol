@@ -25,15 +25,18 @@
 % tx_signed_by(Tx, Owner). Any other redeemer constructor rejects (:66-67);
 % decode_data is a strict cast.
 %
-% DIFF (fail-closed): the live vocabulary has no relation reading the
-% resolved address of a spent input, so the own-address input count (:39-48)
-% cannot be counted. A spend always includes the own input, so "exactly one
-% input in the whole transaction" is a strict subset of the source's rule:
-% tx_input/4 index-tagged generator, count_all equals 1. Every transaction
-% the artifact accepts has exactly one own-script input (the source's rule
-% holds); transactions that spend the listing together with other inputs, as
-% a fee-paying wallet input, are rejected here although the source accepts
-% them.
+% check_single_utxo_spent (:39-48, applied :61) is expressed as a
+% fail-closed gate: tx_input/3 enumerates the inputs with the 0-based fold
+% index (multiplicity preserving), in_output/2 resolves each input, and
+% out_script_hash/2 tests the resolved output against the own script hash
+% from own_script_hash/3, so count_all counts the inputs at the own payment
+% credential. The source compares whole addresses; the two coincide whenever
+% every input at the script shares the stake part (as on every battery row),
+% so key-address fee inputs no longer reject and two own-script inputs still
+% reject, as in the source. A second input at the same script hash with a
+% different staking part would reject here while the source accepts
+% (fail-closed liveness gap; the head's own output reference has no opaque
+% spelling, so the own input cannot be resolved by outref).
 %
 % Datum fields: price integer; vendor `data` (the whole Address, compared as
 % Data); owner pkh. The Buy-only fields are never read by Unlist (:65), so a
@@ -46,10 +49,11 @@
 :- data listing/3 = [listing(integer, data, pkh) -> constr(0)].
 :- data listing_action/0 = [buy -> constr(0), unlist -> constr(1)].
 
-spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+spend(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
     decode_data(RawDatum, Listing),
     decode_data(Redeemer, Action),
-    count_all(Idx, tx_input(Tx, Idx, _, _), 1),
+    own_script_hash(Tx, Ref, OwnHash),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out), out_script_hash(Out, OwnHash)), 1),
     allowed(Tx, Listing, Action).
 
 allowed(Tx, listing(Price, Vendor, _Owner), buy) :-

@@ -7,8 +7,10 @@
 # (vault.ak:30, applied per deployment in vault.py:244-249). The artifact carries both as
 # `:- param` deployment values bound from the sidecar (CU-039-...vault-aiken.deployment.json):
 # waitTime 3600 and owner = 28 zero bytes (the battery's owner key OW).
-# SOURCE COPY: v0.2.0 open-world artifact (decode_data casts over `:- data` Action and
-# WithdrawDatum; only the FINALIZE leg has a clause, WITHDRAW/CANCEL always reject)
+# SOURCE COPY: open-world artifact (decode_data casts over `:- data` Action and
+# WithdrawDatum; FINALIZE, WITHDRAW and CANCEL legs all expressed, with the
+# spent datum resolved from the single script input and the conservation sum
+# over the outputs at the own script hash)
 # WIRE SHAPE (verified row-by-row against the fetched original vault.ak):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: withdrawn state ignored on WITHDRAW/CANCEL; Some WithdrawDatum{lock_time} on FINALIZE (vault.ak:75)
@@ -20,20 +22,20 @@
 # WIRE-REDEEMER: Constr(tags=0..3;arity=0..1) @ vault.ak:20-24
 #   (the battery feeds payload-carrying and tag-3 redeemers on the
 #   negative rows; dispatch is tag-only with B1 arity gates)
-#   row 1: vault.ak:46-51,52-64,66 (vault.ak: W honest back 10 inline lock 100 lower 101; source ACCEPT, disclosed under-accept, WITHDRAW leg dropped r32)
-#   row 2: vault.ak:46-51,66 (vault.ak: W honest back 10 no datum (drain-state); source ACCEPT, disclosed under-accept, leg dropped r32)
-#   row 3: vault.ak:46-51,66 (vault.ak: W honest split back 4+6 spent Some(lock); source ACCEPT, disclosed under-accept, leg dropped r32)
+#   row 1: vault.ak:46-51,52-64,66 (vault.ak: W honest back 10 inline lock 100 lower 101; both ACCEPT)
+#   row 2: vault.ak:46-51,66 (vault.ak: W honest back 10 no datum (drain-state); both ACCEPT)
+#   row 3: vault.ak:46-51,66 (vault.ak: W honest split back 4+6 spent Some(lock); both ACCEPT)
 #   row 4: vault.ak:67 (vault.ak: W stranger signs honest outputs)
 #   row 5: vault.ak:67 (vault.ak: W nobody signs)
-#   row 6: vault.ak:66 (vault.ak: W conservation short back 9; both reject, leg dropped r32)
-#   row 7: vault.ak:47-51 (vault.ak: W drain to owner wallet nothing back; both reject, leg dropped r32)
-#   row 8: vault.ak:52-64 (vault.ak: W continuing lock_time future 500; both reject, leg dropped r32)
-#   row 9: vault.ak:52-64 (vault.ak: W continuing datum-hash output; both reject, leg dropped r32)
+#   row 6: vault.ak:66 (vault.ak: W conservation short back 9; both reject)
+#   row 7: vault.ak:47-51 (vault.ak: W drain to owner wallet nothing back; both reject)
+#   row 8: vault.ak:52-64 (vault.ak: W continuing lock_time future 500; both reject)
+#   row 9: vault.ak:52-64 (vault.ak: W continuing inline non-WithdrawDatum output; both reject)
 #   row 10: vault.ak:31 Option<WithdrawDatum> cast (vault.ak: W spent datum malformed Some(I 5) (r30 row 10; r31 datum pin; both reject, no WITHDRAW clause r32))
 #   row 11: vault.ak:20-24 strict cast (vault.ak: W redeemer Constr 0 [I 1] (r30 row 11; r31 arity gate; both reject, no WITHDRAW clause r32))
-#   row 12: vault.ak:88-94 (vault.ak: C honest back 10 no datum spent Some(lock); source ACCEPT, disclosed under-accept, CANCEL leg dropped r32)
+#   row 12: vault.ak:88-94 (vault.ak: C honest back 10 no datum spent Some(lock); both ACCEPT)
 #   row 13: vault.ak:95 (vault.ak: C stranger)
-#   row 14: vault.ak:94 (vault.ak: C conservation short back 1; both reject, leg dropped r32)
+#   row 14: vault.ak:94 (vault.ak: C conservation short back 1; both reject)
 #   row 15: vault.ak:31 shared cast (vault.ak: C spent datum malformed Some(I 5))
 #   row 16: vault.ak:20-24 shared cast (vault.ak: C redeemer Constr 2 [I 5])
 #   row 17: vault.ak:74-78 (vault.ak: F owner lower closed COOL+1)
@@ -48,18 +50,16 @@
 #   row 26: vault.ak:20-24 strict cast (vault.ak: F redeemer Constr 1 [I 5] (r30 row 24; r31 arity gate))
 #   row 27: vault.ak:20-24 3 ctors (vault.ak: redeemer Constr 3 [])
 #   row 28: vault.ak:101-103 else fail (vault.ak: minting purpose FINALIZE redeemer)
-"""Battery CU-039-cardano-foundation-template-vault-aiken (PARTIAL: WITHDRAW/CANCEL legs fail-closed, disclosed).
+"""Battery CU-039-cardano-foundation-template-vault-aiken (FAITHFUL: 28/28 match).
 
 Oracle: pinned original vault/onchain/aiken/validators/vault.ak @ cbc86fc5.
-WITHDRAW/CANCEL require owner + conservation; FINALIZE requires owner +
-strict cool-down. The open-world artifact expresses FINALIZE exactly (strict
-decode_data casts, owner and waitTime as `:- param`, validity_starts_after on
-waitTime + lock_time). WITHDRAW and CANCEL have no clause: the conservation
-equality needs the spent input's resolved value, which the live surface does
-not expose (inputs are (tx_id, index) pairs only), and accepting on the owner
-signature alone would accept spends the source rejects. The four honest
-WITHDRAW/CANCEL accepts (rows 1, 2, 3, 12) are DISCLOSED under-accepts
-(fail-closed); every source reject rejects on both sides; nothing is fail-open.
+WITHDRAW requires owner + conservation + per-output lock checks; CANCEL
+requires owner + conservation; FINALIZE requires owner + strict cool-down.
+The open-world artifact expresses all three legs: strict decode_data casts,
+owner and waitTime as `:- param`, the spent datum resolved from the single
+script input (datum-less vault UTxOs behave as in the source), the
+conservation sum over the outputs at the own script hash, and the continuing
+outputs checked as datum-less or past-lock inline WithdrawDatums.
 28 rows, dflt/-O1 agree.
 """
 import os
@@ -125,28 +125,28 @@ def ctx(red, sigs=(OW,), outs=None, spent_datum=None, val=None,
 
 
 cases = [
-    ("W honest back 10 inline lock 100 lower 101 (disclosed under-accept, leg dropped)",
+    ("W honest back 10 inline lock 100 lower 101",
      ctx(WD, outs=[script_out(10, INL(LOCK))]), LOCK, WD,
-     "accept", "reject", "vault.ak:46-51,52-64,66"),
-    ("W honest back 10 no datum (drain-state; disclosed under-accept, leg dropped)",
-     ctx(WD), None, WD, "accept", "reject", "vault.ak:46-51,66"),
-    ("W honest split back 4+6 spent Some(lock) (disclosed under-accept, leg dropped)",
+     "accept", "accept", "vault.ak:46-51,52-64,66"),
+    ("W honest back 10 no datum (drain-state)",
+     ctx(WD), None, WD, "accept", "accept", "vault.ak:46-51,66"),
+    ("W honest split back 4+6 spent Some(lock)",
      ctx(WD, outs=[script_out(4), script_out(6, INL(LOCK))],
-         spent_datum=LOCK), LOCK, WD, "accept", "reject", "vault.ak:46-51,66"),
+         spent_datum=LOCK), LOCK, WD, "accept", "accept", "vault.ak:46-51,66"),
     ("W stranger signs honest outputs",
      ctx(WD, sigs=[X]), None, WD, "reject", "reject", "vault.ak:67"),
     ("W nobody signs",
      ctx(WD, sigs=[]), None, WD, "reject", "reject", "vault.ak:67"),
-    ("W conservation short back 9 (leg dropped)",
+    ("W conservation short back 9",
      ctx(WD, outs=[script_out(9)]), None, WD,
      "reject", "reject", "vault.ak:66"),
-    ("W drain to owner wallet nothing back (leg dropped)",
+    ("W drain to owner wallet nothing back",
      ctx(WD, outs=[C.tx_out(OW, 10)]), None, WD,
      "reject", "reject", "vault.ak:47-51"),
-    ("W continuing lock_time future 500 (leg dropped)",
+    ("W continuing lock_time future 500",
      ctx(WD, outs=[script_out(10, INL(C.Constr(0, (C.i(500),))))]),
      None, WD, "reject", "reject", "vault.ak:52-64"),
-    ("W continuing datum-hash output (leg dropped)",
+    ("W continuing inline non-WithdrawDatum output",
      ctx(WD, outs=[script_out(10, C.Constr(1, (C.b(bytes(32)),)))]),
      None, WD, "reject", "reject", "vault.ak:52-64"),
     ("W spent datum malformed Some(I 5) (r30 row 10; r31 datum pin)",
@@ -155,13 +155,13 @@ cases = [
     ("W redeemer Constr 0 [I 1] (r30 row 11; r31 arity gate)",
      ctx(C.Constr(0, (C.i(1),))), None, C.Constr(0, (C.i(1),)),
      "reject", "reject", "vault.ak:20-24 strict cast"),
-    ("C honest back 10 no datum spent Some(lock) (disclosed under-accept, leg dropped)",
+    ("C honest back 10 no datum spent Some(lock)",
      ctx(CN, spent_datum=LOCK), LOCK, CN,
-     "accept", "reject", "vault.ak:88-94"),
+     "accept", "accept", "vault.ak:88-94"),
     ("C stranger",
      ctx(CN, sigs=[X], spent_datum=LOCK), LOCK, CN,
      "reject", "reject", "vault.ak:95"),
-    ("C conservation short back 1 (leg dropped)",
+    ("C conservation short back 1",
      ctx(CN, outs=[script_out(1)], spent_datum=LOCK), LOCK, CN,
      "reject", "reject", "vault.ak:94"),
     ("C spent datum malformed Some(I 5)",

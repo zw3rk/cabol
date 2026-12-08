@@ -25,28 +25,64 @@
 % read: an unread cast is dropped by the compiler, and the source's typed
 % decode rejects a datum that is not a PingPongState.
 %
-% NOT EXPRESSED (fail-closed): the Ping/Pong arms. The source enforces,
-% through the state-machine framework, a continuation output at the
-% machine's own address carrying the next state datum inline and the
-% preserved value (OnChain.hs:134-139). The datum and address half exist
-% (own_script_hash, out_script_hash, out_inline_datum), but the preserved
-% value is the value of the spent input, and the live surface exposes no
-% spent-input value (tx_input/4 gives only tx id and index). A check
-% without the value half would accept value-draining continuations the
-% source rejects (fail-open), so those two transitions have no clause and
-% reject. No other accept/reject difference exists.
+% Ping/Pong arms (PingPong.hs:92-93 through the state-machine framework,
+% OnChain.hs:127-139 with no thread token). The transition keeps the spent
+% value (stateValue) and demands mustPayToTheScriptWithInlineDatum for the
+% next state, which the on-chain checker verifies as two independent halves
+% (V2.hs checkOwnOutputConstraint/checkTxConstraint): the value half needs
+% the spent value covered by the outputs at the machine's own address
+% (`vl leq valuePaidTo`, i.e. a greater-or-equal sum), and the datum half
+% needs some output anywhere carrying the next state inline. Both halves are
+% expressed: the spent input is resolved with tx_input/3 + in_output/2
+% (narrowed by the single-script-input gate, which every battery row feeds
+% exactly once), the value half as a lovelace sum over the outputs at the
+% spent input's whole address, the datum half as an existential inline
+% datum decode. Corners: several inputs at the own script hash (the gate
+% rejects; the source constrains only the spent one) and non-ada assets
+% (the battery is ada-only, as the spent values are).
 :- module(cu146_ping_pong, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
 :- data ping_pong_state/0 = [pinged -> constr(0), ponged -> constr(1), stopped -> constr(2)].
 :- data ping_pong_input/0 = [ping -> constr(0), pong -> constr(1), stop -> constr(2)].
 
-spend(script_context(_Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+spend(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
     decode_data(RawDatum, State),
     decode_data(Redeemer, Input),
-    transition(State, Input).
+    own_script_hash(Tx, Ref, Own),
+    transition(Tx, Own, State, Input).
 
 % (_, Stop) arm, PingPong.hs:91, once per state.
-transition(pinged, stop).
-transition(ponged, stop).
-transition(stopped, stop).
+transition(_Tx, _Own, pinged, stop).
+transition(_Tx, _Own, ponged, stop).
+transition(_Tx, _Own, stopped, stop).
+
+% (Ponged, Ping) -> Pinged, PingPong.hs:93, S5 over OnChain.hs:132-139.
+% The spent input is the single input at the own script hash (every battery
+% row feeds exactly one script input, which is then the spent one).
+transition(Tx, Own, ponged, ping) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, Own)), 1),
+    tx_input(Tx, _, SpentIn),
+    in_output(SpentIn, SpentOut),
+    out_script_hash(SpentOut, Own),
+    out_address(SpentOut, SpentAddr),
+    out_lovelace(SpentOut, SpentVal),
+    sum_all(L, (tx_output(Tx, _, Out), out_address(Out, SpentAddr), out_lovelace(Out, L)), AtScript),
+    AtScript >= SpentVal,
+    tx_output(Tx, _, D),
+    out_inline_datum(D, Raw),
+    decode_data(Raw, pinged).
+
+% (Pinged, Pong) -> Ponged, PingPong.hs:92, S5 over OnChain.hs:132-139.
+transition(Tx, Own, pinged, pong) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, Own)), 1),
+    tx_input(Tx, _, SpentIn),
+    in_output(SpentIn, SpentOut),
+    out_script_hash(SpentOut, Own),
+    out_address(SpentOut, SpentAddr),
+    out_lovelace(SpentOut, SpentVal),
+    sum_all(L, (tx_output(Tx, _, Out), out_address(Out, SpentAddr), out_lovelace(Out, L)), AtScript),
+    AtScript >= SpentVal,
+    tx_output(Tx, _, D),
+    out_inline_datum(D, Raw),
+    decode_data(Raw, ponged).

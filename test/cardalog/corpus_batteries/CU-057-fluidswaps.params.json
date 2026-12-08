@@ -1,1 +1,1 @@
-{"params": [{"name": "owner_ada_pubkey_hash", "data": "581c0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"}, {"name": "deadline", "data": "1864"}]}
+{"params": [{"name": "owner_ada_pubkey_hash", "data": "581c0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"}, {"name": "deadline", "data": "1864"}, {"name": "hashed_password", "data": "5820512a80158f790e78955013c6c2801451cec99a952ab97662f33ac4a39dd78ec0"}, {"name": "external_user_chain_pubkey", "data": "582102bb50e2d89a4ed70663d080659fe0ad4b9bc3e06c17a227433966cb59ceee020d"}]}

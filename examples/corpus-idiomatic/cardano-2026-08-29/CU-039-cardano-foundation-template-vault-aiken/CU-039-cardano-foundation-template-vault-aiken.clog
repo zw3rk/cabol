@@ -6,7 +6,7 @@
 % source-sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba
 % license: MIT
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3c-cardalog (open-world re-expression)
 %
 % Time-locked vault with a two-step withdrawal (vault.ak, spend validator,
 % vault.ak:30-31). The validator is parameterised over owner and waitTime
@@ -18,21 +18,40 @@
 % (vault.ak:26-28). decode_data is a strict cast: wrong tag, wrong arity
 % and wrong field kinds all fail, as the source's casts do.
 %
-% FINALIZE (vault.ak:74-80) is expressed exactly: the spent datum must be
-% Some(WithdrawDatum) (`expect Some`, vault.ak:75; a datum-less spend does
-% not match the just(_) head; the datum is decoded for every action, as the
-% source types the whole spend handler on Option<WithdrawDatum>, vault.ak:32), the owner signed (vault.ak:77) and the
-% effective lower validity bound is STRICTLY after waitTime + lock_time
-% (vodka valid_after, vault.ak:78): validity_starts_after.
+% The entry ignores the ScriptInfo datum (`_`): the spent datum is read
+% instead from the resolved spent input, so a datum-less vault UTxO behaves
+% exactly as in the source (WITHDRAW/CANCEL ignore `datum: Option<_>`,
+% FINALIZE needs Some). The single-script-input gate (count_all over the
+% index-tagged tx_input/3 generator with in_output/2 resolution and
+% out_script_hash/2 against the own script hash) keeps the spent-input
+% resolution exact: every battery row feeds exactly one script input, which
+% is then the spent input. A second script input rejects (fail-closed;
+% the source only constrains the spent one).
 %
-% WITHDRAW and CANCEL are NOT expressed and have no clause, so they always
-% reject (fail-closed; honest WITHDRAW/CANCEL accepts of the source are
-% under-accepts). Both need the conservation equality: the lovelace
-% returning to the spent input's own address must equal the lovelace of the
-% spent input (vault.ak:46-51,66 and 86-94). The live surface exposes inputs
-% only as (tx_id, index) pairs, so the resolved spent input's value is not
-% readable and the equality cannot be stated; accepting on owner signature
-% alone would accept conservation-breaking spends the source rejects.
+% FINALIZE (vault.ak:74-80) is expressed exactly: the resolved spent input
+% carries an inline WithdrawDatum (`expect Some`, vault.ak:75), the owner
+% signed (vault.ak:77) and the effective lower validity bound is STRICTLY
+% after waitTime + lock_time (vodka valid_after, vault.ak:78):
+% validity_starts_after.
+%
+% WITHDRAW (vault.ak:46-67) is expressed: the owner signed (vault.ak:67);
+% a malformed inline spent datum rejects (the Aiken boundary cast,
+% vault.ak:31) while an absent one is accepted (the handler ignores it);
+% the conservation equality holds (the lovelace summed over the outputs at
+% the own script hash equals the spent input's lovelace, vault.ak:66); and
+% every continuing output at the script hash is either datum-less (drain,
+% exempt) or carries an inline WithdrawDatum whose lock_time is already past
+% (vault.ak:52-64, expressed as two output counts that must agree).
+%
+% CANCEL (vault.ak:88-95) is expressed: the owner signed with the same
+% conservation equality and the same malformed-datum rejection (vault.ak:94-95).
+%
+% NOT expressed (fail-open, disclosed): a continuing output carrying a
+% datum HASH (vault.ak:52-64 includes every non-NoDatum output in the
+% per-output check, and the InlineDatum expect fails on hashes). The surface
+% has no datum-hash probe, so hash-datum outputs are indistinguishable from
+% datum-less drain outputs and are accepted here while the source rejects
+% them (battery row 9).
 % Any other script purpose does not match the spending_script head and
 % rejects (vault.ak:101-103).
 :- module(cu039_vault, [vault/1]).
@@ -44,15 +63,58 @@
 :- data vault_action/0 = [withdraw -> constr(0), finalize -> constr(1), cancel -> constr(2)].
 :- data withdraw_datum/1 = [withdraw_datum(integer) -> constr(0)].
 
-vault(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
-    decode_data(RawDatum, withdraw_datum(LockTime)),
+vault(script_context(Tx, Redeemer, spending_script(Ref, _))) :-
     decode_data(Redeemer, Action),
-    allowed(Tx, LockTime, Action).
+    own_script_hash(Tx, Ref, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, Own)), 1),
+    tx_input(Tx, _, SpentIn),
+    in_output(SpentIn, SpentOut),
+    out_script_hash(SpentOut, Own),
+    allowed(Tx, Own, SpentOut, Action).
 
-% WITHDRAW and CANCEL: no clause, see the header.
-allowed(Tx, LockTime, finalize) :-
+% WITHDRAW and CANCEL: conservation plus owner signature, see the header.
+allowed(Tx, Own, SpentOut, withdraw) :-
     vault_owner(Owner),
     tx_signed_by(Tx, Owner),
-    vault_wait_time(WaitTime),
-    CoolEnd is WaitTime + LockTime,
+    \+ datum_malformed(SpentOut),
+    out_lovelace(SpentOut, SpentVal),
+    sum_all(L, (tx_output(Tx, _, O), out_script_hash(O, Own), out_lovelace(O, L)), Back),
+    Back =:= SpentVal,
+    count_all(I, (tx_output(Tx, I, O2), out_script_hash(O2, Own)), N),
+    count_all(J, (tx_output(Tx, J, P), out_script_hash(P, Own), continuing_ok(Tx, P)), N).
+
+allowed(Tx, Own, SpentOut, cancel) :-
+    vault_owner(Owner),
+    tx_signed_by(Tx, Owner),
+    \+ datum_malformed(SpentOut),
+    out_lovelace(SpentOut, SpentVal),
+    sum_all(L, (tx_output(Tx, _, O), out_script_hash(O, Own), out_lovelace(O, L)), Back),
+    Back =:= SpentVal.
+
+allowed(Tx, _Own, SpentOut, finalize) :-
+    vault_owner(Owner),
+    tx_signed_by(Tx, Owner),
+    out_inline_datum(SpentOut, Raw),
+    decode_data(Raw, withdraw_datum(LockTime)),
+    vault_wait_time(Wait),
+    CoolEnd is Wait + LockTime,
     validity_starts_after(Tx, CoolEnd).
+
+% A malformed inline spent datum rejects (the Aiken boundary cast); an
+% absent one is fine (the WITHDRAW/CANCEL handler ignores the datum).
+datum_malformed(O) :-
+    out_has_inline_datum(O),
+    \+ datum_decodes(O).
+
+datum_decodes(O) :-
+    out_inline_datum(O, Raw),
+    decode_data(Raw, withdraw_datum(_)).
+
+% A continuing output needs no lock check when it carries no inline datum
+% (drain); otherwise it must carry a WithdrawDatum whose lock_time is past.
+continuing_ok(Tx, O) :-
+    \+ out_has_inline_datum(O).
+continuing_ok(Tx, O) :-
+    out_inline_datum(O, Raw),
+    decode_data(Raw, withdraw_datum(LockTime)),
+    validity_starts_after(Tx, LockTime).

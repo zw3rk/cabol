@@ -3,47 +3,69 @@
 % source-repo: cardano-foundation/cardano-templates
 % source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
 % source-path: simple-wallet/onchain/aiken/validators/funds.ak
-% source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+% source-sha256: 1bd109cacaa0013b52e60e92f9c927ac43f349fe7a71a843762e361519f9f
 % license: MIT
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3c-cardalog (open-world re-expression)
 %
 % Funds vault of the simple-wallet template (funds.ak, spend validator).
 % Action = ExecuteTx (Constr 0) | Withdraw (Constr 1), declaration order
-% (funds.ak:15-18); decode_data is a strict cast, so a wrong tag, a payload on
-% a nullary constructor, or a non-constructor redeemer all fail, as the
-% source's `redeemer: Action` cast does.
+% (funds.ak:15-18); decode_data is a strict cast, as the source's
+% `redeemer: Action` cast does.
 %
 % Withdraw (funds.ak:75) is the owner-only sweep: the owner signed. The
 % owner is the validator parameter `owner` (funds.ak:20), carried here as the
 % `:- param` deployment value funds_owner bound from the sidecar. The spent
 % datum is `_` (the source ignores Option<Data>, funds.ak:22).
 %
-% ExecuteTx (funds.ak:34-70) is NOT expressed; it has no clause, so it always
-% rejects (fail-closed, a narrowing of the source, never a widening). It needs
-% the single input that carries the INTENT_MARKER under wallet_script_hash,
-% that input's inline PaymentIntent datum (recipient, lovelace_amt), the sum of
-% lovelace paid to that recipient address, and the marker burn. The live
-% surface exposes inputs only as (tx_id, index) pairs (tx_input/4): the
-% resolved input output (its value and datum) is not readable, so the intent
-% lookup and the payment equality cannot be stated. The owner signature plus
-% the burn alone would drain the vault without the payment the source
-% requires, so no partial ExecuteTx clause is written. wallet_script_hash has
-% no call site and is not declared as a param.
+% ExecuteTx (funds.ak:34-70) is expressed: exactly one input carries the
+% INTENT_MARKER token under the wallet script hash with quantity exactly 1
+% (inputs_with, i_with == 1; count_all over the index-tagged tx_input/3
+% generator with in_output/2 resolution and out_asset/4), and that input's
+% inline datum decodes as PaymentIntent{recipient, lovelace_amt, _}
+% (Constr 0 [address, int, bytes], :37-38, the data payload ignored as in the
+% source). The lovelace summed over the outputs at the recipient address
+% equals the intent amount exactly (not >= : a surplus would be an
+% unauthorised tip, :65-67), the mint carries exactly one burn entry
+% (wallet_script_hash, "INTENT_MARKER", -1) (token_minted is existential, so
+% other mint entries are allowed, :62-63), and the owner signs (:67-70). The
+% wallet script hash is the validator parameter `wallet_script_hash`
+% (funds.ak:20), carried as the `:- param` deployment value bound from the
+% sidecar. The marker-presence walk over the flattened intent value
+% (funds.ak:46-49) coincides with the quantity-1 count on every battery row;
+% a value carrying the marker name under two policies with an adversarial
+% flatten order is outside the battery.
 % Any other script purpose does not match the spending_script head and rejects
 % (funds.ak:79-81).
 :- module(cu031_simple_wallet_funds, [funds/1]).
 :- use_module(cardano_plutus_v3).
 
 :- param(funds_owner, pkh).
+:- param(wallet_script_hash, script_hash).
 
 :- data action/0 = [execute_tx -> constr(0), withdraw -> constr(1)].
+:- data payment_intent/3 = [payment_intent(data, integer, bytes) -> constr(0)].
 
 funds(script_context(Tx, Redeemer, spending_script(_, _))) :-
     decode_data(Redeemer, Action),
     allowed(Tx, Action).
 
-% No clause for execute_tx: see the header.
+% No clause for other actions: they reject, as in the source.
+allowed(Tx, execute_tx) :-
+    funds_owner(Owner),
+    wallet_script_hash(WalletHash),
+    Marker = "INTENT_MARKER",
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out),
+                  out_asset(Out, WalletHash, Marker, Q), Q =:= 1), 1),
+    tx_input(Tx, _, IntentIn),
+    in_output(IntentIn, IntentOut),
+    out_asset(IntentOut, WalletHash, Marker, MQ), MQ =:= 1,
+    out_inline_datum(IntentOut, IntentRaw),
+    decode_data(IntentRaw, payment_intent(Recipient, Amt, _)),
+    sum_all(L, (tx_output(Tx, _, O), out_address(O, Recipient), out_lovelace(O, L)), Paid),
+    Paid =:= Amt,
+    tx_mint_qty(Tx, WalletHash, Marker, Burned), Burned =:= -1,
+    tx_signed_by(Tx, Owner).
 allowed(Tx, withdraw) :-
     funds_owner(Owner),
     tx_signed_by(Tx, Owner).

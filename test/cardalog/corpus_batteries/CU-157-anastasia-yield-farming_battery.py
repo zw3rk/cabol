@@ -30,8 +30,8 @@
 #   row 13: YieldFarming.hs:153 (Harvest, continuation datum differs: both REJECT)
 #   row 14: YieldFarming.hs:153 (Harvest, continuation address carries a staking credential the input lacks: both REJECT)
 #   row 15: YieldFarming.hs:149-154 (Harvest ownIndex 1 selects the continuation, which follows a change output: both ACCEPT)
-#   row 16: YieldFarming.hs:153 (Harvest, farm input AND continuation carry the same staking credential: source ACCEPT; artifact REJECT disclosed)
-"""Battery CU-157-anastasia-yield-farming (PARTIAL).
+#   row 16: YieldFarming.hs:153 (Harvest, farm input AND continuation carry the same staking credential: both ACCEPT)
+"""Battery CU-157-anastasia-yield-farming (FAITHFUL: 16/16 match).
 
 Oracle: pinned original src/YieldFarming.hs @ ec10ce6 (fetched e088f24e...
 bytes). Terminate accepts when the owner's pubkey credential signed
@@ -42,12 +42,11 @@ script hash with no staking credential and an inline datum equal to the
 spent datum. The datum is on the ORIGINAL wire shape: owner = full ledger
 Address (Constr 0 [Credential, Maybe StakingCredential]).
 
-DISCLOSED (row 16, fail-closed): a farm input that itself carries a staking
-credential, with a continuation carrying the same credential, is accepted by
-the source and rejected by the artifact, because the live surface does not
-expose the spent input's address and the artifact reconstructs it from the
-own script hash with no staking part. A farm input whose datum is a hash
-rather than inline is rejected the same way (not row-proven).
+The continuation carries the spent input's whole address and whole inline
+datum (resolved with tx_input/3 + in_output/2, narrowed to the own script
+hash), so staked farm inputs match exactly. A farm input whose datum is a
+hash rather than inline is rejected here (not row-proven; the source compares
+datum wrappers).
 AddRewards (batcher authorization, datum/address equality, strict value
 growth, five-token bound, :156-175) has no clause: it needs the value of the
 spent input, which the surface does not expose, so every AddRewards context
@@ -136,7 +135,7 @@ cases = [
     ("harvest continuation datum differs (source REJECT)", hctx([OWNER], [farm_out(farm_script_addr(SH), 5_000_000, DAT_TN)]), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:153
     ("harvest continuation address adds a staking credential (source REJECT)", hctx([OWNER], [farm_out(farm_script_addr(SH, STAKE), 5_000_000, DAT)]), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:153
     ("harvest ownIndex 1 selects the continuation after a change output (source ACCEPT)", hctx([OWNER], [CHANGE, CONT], redeemer=HARVEST1), DAT, HARVEST1, "accept", "accept"),  # YieldFarming.hs:149-154
-    ("harvest input and continuation share a staking credential (source ACCEPT; artifact REJECT: disclosed)", hctx([OWNER], [farm_out(farm_script_addr(SH, STAKE), 5_000_000, DAT)], own_addr=farm_script_addr(SH, STAKE)), DAT, HARVEST, "accept", "reject"),  # YieldFarming.hs:153
+    ("harvest input and continuation share a staking credential (source ACCEPT)", hctx([OWNER], [farm_out(farm_script_addr(SH, STAKE), 5_000_000, DAT)], own_addr=farm_script_addr(SH, STAKE)), DAT, HARVEST, "accept", "accept"),  # YieldFarming.hs:153
 ]
 
 if __name__ == "__main__":

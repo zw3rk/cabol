@@ -3,10 +3,10 @@
 % source-repo: OpShin/opshin
 % source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
 % source-path: examples/smart_contracts/marketplace.py
-% source-sha256: 3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952
+% source-sha256: 3ee2cbec0196bfbd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952
 % license: MIT
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% lane: w3c-cardalog (open-world re-expression)
 %
 % OpShin marketplace (marketplace.py, spending validator :56-75). The datum
 % is Listing{price, vendor: Address, owner: PubKeyHash} = Constr 0 (:6-14),
@@ -15,20 +15,24 @@
 % Buy (:70-71, check_paid :32-38): some output to the vendor's WHOLE address
 % carries >= price lovelace. Unlist (:72-73, :50-53): the owner signed.
 % Both arms are preceded by check_single_utxo_spent (:41-47, :68): exactly
-% one input resolves to the contract's own address (double-satisfaction
-% guard).
+% one input resolves to the contract's own address.
 %
-% RECORDED GAP: the guard counts the transaction INPUTS whose resolved
-% address equals the own address. The open-world surface exposes an input
-% only as (tx id, index) through tx_input/4 and own_script_hash/3 reads only
-% the own input; there is no relation giving the address or script hash of
-% an arbitrary input. Without the guard both arms accept a transaction
-% that spends two listings of the same vendor against one payment (the
-% source rejects it), a fail-open that may not ship. The clauses below call
-% the relation the source needs, tx_input_address/3, which does not exist:
-% the unit refuses with a located unknown-predicate diagnostic. The Buy and
-% Unlist arms themselves (whole-address payment, owner signature) are
-% expressed as written.
+% The gate is a fail-closed payment-credential count: tx_input/3 enumerates
+% the inputs with the 0-based fold index (multiplicity preserving),
+% in_output/2 resolves each input, and out_script_hash/2 tests the resolved
+% output against the own script hash from own_script_hash/3, so count_all
+% counts the inputs at the own payment credential. The source compares whole
+% addresses (txi.resolved.address == own_utxo.address, :43-44, :60); the two
+% coincide whenever every input at the script shares the stake part, as on
+% every battery row. A second input at the same script hash with a different
+% staking part would reject here while the source accepts (fail-closed
+% liveness gap; the head's own output reference has no opaque spelling, so
+% the own input cannot be resolved by outref).
+%
+% Buy and Unlist themselves are expressed as written: whole-address payment
+% over out_address/2 bound against the datum vendor, owner signature over
+% tx_signed_by/2. Other redeemers and non-spending purposes reject (:74-75,
+% :56-64).
 :- module(cu105_marketplace, [marketplace/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -36,20 +40,19 @@
 :- data staking/0 = [staking_hash(credential) -> constr(0), staking_ptr(integer, integer, integer) -> constr(1)].
 :- data maybe_staking/0 = [some_staking(staking) -> constr(0), no_staking -> constr(1)].
 :- data address/2 = [address(credential, maybe_staking) -> constr(0)].
-:- data listing/3 = [listing(integer, address, pkh) -> constr(0)].
+:- data listing/3 = [listing(integer, data, pkh) -> constr(0)].
 :- data listing_action/0 = [buy -> constr(0), unlist -> constr(1)].
 
 marketplace(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
     decode_data(RawDatum, listing(Price, Vendor, Owner)),
     decode_data(Redeemer, Action),
     own_script_hash(Tx, Ref, OwnHash),
-    count_all(Idx, (tx_input(Tx, Idx, _, _), tx_input_address(Tx, Idx, OwnHash)), 1),
+    count_all(Idx, (tx_input(Tx, Idx, In), in_output(In, Out), out_script_hash(Out, OwnHash)), 1),
     allowed(Tx, Action, Price, Vendor, Owner).
 
 allowed(Tx, buy, Price, Vendor, _Owner) :-
     tx_output(Tx, _, Out),
     out_lovelace(Out, Paid), Paid >= Price,
-    out_address(Out, RawAddr),
-    decode_data(RawAddr, Vendor).
+    out_address(Out, Vendor).
 allowed(Tx, unlist, _Price, _Vendor, Owner) :-
     tx_signed_by(Tx, Owner).

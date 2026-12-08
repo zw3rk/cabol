@@ -1,1 +1,1 @@
-{"params": [{"name": "gift_policy", "data": "581ccdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}, {"name": "gift_token_name", "data": "4467696674"}]}
+{"params": [{"name": "gift_policy", "data": "581ccdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}, {"name": "gift_token_name", "data": "4467696674"}, {"name": "gift_utxo_txid", "data": "58201111111111111111111111111111111111111111111111111111111111111111"}, {"name": "gift_utxo_idx", "data": "00"}]}

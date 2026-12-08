@@ -6,10 +6,10 @@
 
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
-| FAITHFUL | 12 | 143 | 49/49 | 94/94 |
-| PARTIAL | 23 | 373 | 67/117 | 253/256 |
-| RECORDED-GAP | 120 | 0 | 0/0 | 0/0 |
-| total | 155 | 516 | 116/166 | 347/350 |
+| FAITHFUL | 21 | 301 | 97/97 | 204/204 |
+| PARTIAL | 15 | 262 | 49/75 | 184/187 |
+| RECORDED-GAP | 119 | 0 | 0/0 | 0/0 |
+| total | 155 | 563 | 146/172 | 388/391 |
 
 ## RELEASE-NOTES table
 
@@ -20,7 +20,7 @@
 | CU-006-cardano-foundation-template-auction-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-007-cardano-foundation-template-bet-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
 | CU-008-cardano-foundation-template-bet-scalus | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
-| CU-010-cardano-foundation-template-constant-pro | PARTIAL | 27 | 4/7 | 20/20 | CAP-INT-SQRT |
+| CU-010-cardano-foundation-template-constant-pro | PARTIAL | 27 | 6/7 | 20/20 | CAP-INT-SQRT |
 | CU-011-cardano-foundation-template-crowdfund-ai | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
 | CU-012-cardano-foundation-template-crowdfund-sc | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-013-cardano-foundation-template-decentralize | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -31,22 +31,22 @@
 | CU-019-cardano-foundation-template-factory-aike | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-020-cardano-foundation-template-factory-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-021-cardano-foundation-template-htlc-aiken | FAITHFUL | 23 | 8/8 | 15/15 |  |
-| CU-022-cardano-foundation-template-htlc-scalus | PARTIAL | 17 | 2/5 | 12/12 |  |
+| CU-022-cardano-foundation-template-htlc-scalus | PARTIAL | 19 | 3/5 | 14/14 |  |
 | CU-023-cardano-foundation-template-lottery-aike | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-024-cardano-foundation-template-lottery-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-025-cardano-foundation-template-payment-spli | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-026-cardano-foundation-template-payment-spli | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-027-cardano-foundation-template-price-bet-ai | PARTIAL | 22 | 3/7 | 15/15 | CAP-REFERENCE-INPUTS,CAP-DATUM-MAP |
+| CU-027-cardano-foundation-template-price-bet-ai | PARTIAL | 28 | 5/7 | 21/21 |  |
 | CU-028-cardano-foundation-template-price-bet-sc | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT,CAP-REFINPUTS |
 | CU-029-cardano-foundation-template-simple-trans | FAITHFUL | 8 | 5/5 | 3/3 |  |
 | CU-030-cardano-foundation-template-simple-trans | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-031-cardano-foundation-template-simple-walle | PARTIAL | 15 | 3/4 | 11/11 |  |
+| CU-031-cardano-foundation-template-simple-walle | FAITHFUL | 22 | 5/5 | 17/17 |  |
 | CU-032-cardano-foundation-template-simple-walle | FAITHFUL | 10 | 5/5 | 5/5 |  |
 | CU-033-cardano-foundation-template-storage-aike | PARTIAL | 3 | 0/0 | 3/3 |  |
 | CU-035-cardano-foundation-template-token-transf | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-037-cardano-foundation-template-upgradable-p | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-BYTES-CONCAT,CAP-REFERENCE-INPUTS |
 | CU-038-cardano-foundation-template-upgradable-p | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
-| CU-039-cardano-foundation-template-vault-aiken | PARTIAL | 28 | 2/6 | 22/22 |  |
+| CU-039-cardano-foundation-template-vault-aiken | FAITHFUL | 28 | 6/6 | 22/22 |  |
 | CU-040-cardano-foundation-template-vault-scalus | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-041-cardano-foundation-template-vesting-aike | FAITHFUL | 18 | 7/7 | 11/11 |  |
 | CU-042-cardano-foundation-template-vesting-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -55,14 +55,14 @@
 | CU-045-minswap-stableswap | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-046-sundaeswap-yield-farming-v2-freezer | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
 | CU-047-jpg-store-contracts-v3 | PARTIAL | 8 | 1/2 | 6/6 |  |
-| CU-048-nebula | PARTIAL | 15 | 4/5 | 10/10 |  |
+| CU-048-nebula | FAITHFUL | 15 | 5/5 | 10/10 |  |
 | CU-050-projected-nft-whirlpool | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-051-encoins-core-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-TX-REDEEMERS |
 | CU-052-cip-113-programmable-tokens-core | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-053-cip-113-programmable-tokens-platform | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-055-cardano-options | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REDEEMER-MAP |
 | CU-056-cardano-swaps | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-057-fluidswaps | PARTIAL | 13 | 3/5 | 8/8 | CAP-ED25519 |
+| CU-057-fluidswaps | PARTIAL | 14 | 4/5 | 9/9 |  |
 | CU-058-adasouls-cardano-evm-bridge | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-059-charli3-pull-oracle-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-060-pyth-crosschain-cardano-components | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUTS |
@@ -79,13 +79,13 @@
 | CU-087-utxo-indexer | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-088-linked-list | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-089-validity-range-handling | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-092-mesh-gift-card | PARTIAL | 11 | 3/4 | 7/7 |  |
+| CU-092-mesh-gift-card | FAITHFUL | 19 | 5/5 | 14/14 |  |
 | CU-094-mesh-marketplace | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-095-mesh-nft-minting-machine | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-BYTE-CONCAT |
 | CU-097-mesh-swap | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
 | CU-103-opshin-example-liquidity-pool | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-104-opshin-example-lp-minting-policy | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-105-opshin-example-marketplace | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
+| CU-105-opshin-example-marketplace | FAITHFUL | 12 | 3/3 | 9/9 |  |
 | CU-106-opshin-example-micropayments | PARTIAL | 11 | 3/4 | 7/7 | CAP-ED25519 |
 | CU-107-opshin-example-nft-marketplace-validator | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-108-opshin-example-nft-minting-policy | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -96,8 +96,8 @@
 | CU-114-steak-protocol | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
 | CU-115-teddyswap-uada | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-116-muesliswap-on-chain-token-verification | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-117-vesting-permissioned-oracle | PARTIAL | 10 | 2/3 | 7/7 |  |
-| CU-118-smart-contracts-for-ai-inference-payments | PARTIAL | 11 | 2/4 | 7/7 |  |
+| CU-117-vesting-permissioned-oracle | FAITHFUL | 12 | 3/3 | 9/9 |  |
+| CU-118-smart-contracts-for-ai-inference-payments | PARTIAL | 16 | 3/4 | 12/12 |  |
 | CU-123-plinth-template-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-PARAM-CLAUSELESS,CAP-DATUM-IMPORT |
 | CU-124-plinth-faucet-validator | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
 | CU-125-hydra-on-chain-scripts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REDEEMER-MAP,CAP-OUTPUT-HASH |
@@ -119,7 +119,7 @@
 | CU-143-plutus-apps-use-case-governance | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MAP,CAP-TX-VOTES |
 | CU-144-plutus-apps-use-case-multisig | FAITHFUL | 13 | 3/3 | 10/10 |  |
 | CU-145-plutus-apps-use-case-multisig-state-mach | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
-| CU-146-plutus-apps-use-case-ping-pong | PARTIAL | 7 | 3/5 | 2/2 |  |
+| CU-146-plutus-apps-use-case-ping-pong | FAITHFUL | 11 | 6/6 | 5/5 |  |
 | CU-147-plutus-apps-use-case-prism | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-148-plutus-apps-use-case-pubkey | FAITHFUL | 11 | 2/2 | 9/9 |  |
 | CU-149-plutus-apps-use-case-sealed-bid-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-PARAM-CLAUSELESS,CAP-DATUM-IMPORT |
@@ -127,7 +127,7 @@
 | CU-152-plutus-apps-use-case-token-account | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-153-plutus-apps-use-case-uniswap | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-INT-SQRT,CAP-BYTES-CONCAT |
 | CU-154-plutus-apps-use-case-vesting | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER |
-| CU-157-anastasia-yield-farming | PARTIAL | 16 | 4/5 | 11/11 |  |
+| CU-157-anastasia-yield-farming | FAITHFUL | 16 | 5/5 | 11/11 |  |
 | CU-159-cardano-open-oracle-protocol | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-160-wsc-programmable-token-proof-of-concept | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-161-plinth-plutarch-comparison-smart-tokens- | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -155,7 +155,7 @@
 | CU-208-helios-time-lock | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102,CAP-DATUM-PRODUCT,CAP-DATUM-LIST-FIELD |
 | CU-210-helios-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-211-pebble-linear-vesting | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-212-pebble-two-party-escrow | PARTIAL | 28 | 3/8 | 20/20 |  |
+| CU-212-pebble-two-party-escrow | PARTIAL | 28 | 4/8 | 20/20 |  |
 | CU-213-cardano-masterpiece | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-214-reward-governance-votes | PARTIAL | 20 | 4/6 | 14/14 | CAP-TX-VOTES |
 | CU-225-hydrozoa | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
@@ -167,7 +167,7 @@
 | CU-231-pluto-assembler-examples | FAITHFUL | 12 | 4/4 | 8/8 |  |
 | CU-232-purus-example-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-233-julc-java-examples | FAITHFUL | 6 | 2/2 | 4/4 |  |
-| CU-234-hebi-example-contracts | PARTIAL | 23 | 5/10 | 13/13 |  |
+| CU-234-hebi-example-contracts | FAITHFUL | 23 | 10/10 | 13/13 |  |
 | CU-235-imperator-proof-of-concept-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-236-pyscc-prototype-example | FAITHFUL | 6 | 3/3 | 3/3 |  |
 

@@ -32,13 +32,19 @@
 #   row 14: bet.ak:15-16 (Join, continuing output without inline datum: both REJECT)
 #   row 15: bet.ak:15 (missing datum: both REJECT)
 #   row 16: bet.ak:11 (redeemer tag 3: both REJECT)
-#   row 17: bet.ak:15-16 (Timeout, owner reclaims past deadline with full payout: source ACCEPT; artifact REJECT: disclosed)
+#   row 17: bet.ak:15-16 (Timeout, owner reclaims past deadline with full payout: both ACCEPT)
 #   row 18: bet.ak:15-16 (Timeout, lower bound exactly the deadline: both REJECT)
 #   row 19: bet.ak:15-16 (Timeout, owner does not sign: both REJECT)
-#   row 20: bet.ak:15-16 (Win, price clears target with fresh oracle: source ACCEPT; artifact REJECT: disclosed)
+#   row 20: bet.ak:15-16 (Win, price clears target with fresh oracle: both ACCEPT)
 #   row 21: bet.ak:15-16 (Join, bet address carries a stake credential on input and output: source ACCEPT; artifact REJECT: disclosed)
 #   row 22: bet.ak:15-16 (Join, closed upper bound exactly the deadline: source ACCEPT; artifact REJECT: disclosed)
-"""Battery CU-027-cardano-foundation-template-price-bet-ai (PARTIAL).
+#   row 23: price_bet.ak:130 (Win, price 40 below the 50 target: both REJECT)
+#   row 24: price_bet.ak:108 (Win, no oracle reference input: both REJECT)
+#   row 25: price_bet.ak:94 (Win, stranger signs instead of the player: both REJECT)
+#   row 26: price_bet.ak:119-122 (Win, payout 199 below the 200 pot: both REJECT)
+#   row 27: price_bet.ak:92 (Win, spent datum player None: both REJECT)
+#   row 28: price_bet.ak:155-158 (Timeout, payout 199 below the 200 pot: both REJECT)
+"""Battery CU-027-cardano-foundation-template-price-bet-ai (PARTIAL: rows 21-22 disclosed).
 
 Oracle: the pinned price-bet source @ cbc86fc5: validators/bet.ak (entry,
 `expect Some(datum)`) over lib/price_bet.ak (validate_bet; the lib file and
@@ -49,25 +55,35 @@ output with an inline PriceBetDatum identical except player = Some(P), P
 signs, pot >= 2 * bet_amount, finite upper bound <= deadline. Rows 1-16 and
 18-19 match.
 
+Timeout (price_bet.ak:143-165) is expressed: lower bound strictly past the
+deadline, owner signs, payout to the owner's stake-less key address covering
+the pot summed over the inputs at the own script hash. Win (price_bet.ak:91-138)
+is expressed: player signs, oracle reference input with the datum script hash
+as payment credential and a GenericData price map, price >= target, oracle
+expiry and bet deadline fences, payout to the player's key address covering
+the pot sum. Rows 17 and 20 now match; rows 23-28 are new Win/Timeout reject
+rows, all matching.
+
 Disclosed rows (artifact REJECTS what the source ACCEPTS; fail-closed):
-  row 17: Timeout (price_bet.ak:143-165). The payout test compares an output's
-    lovelace with the spent input's value (:152-158); the spent input's value
-    is not readable on this surface, so Timeout has no clause.
-  row 20: Win (price_bet.ak:91-138) needs the oracle in the reference inputs
-    and the spent input's value; neither is exposed, so Win has no clause.
+  row 21: a bet address carrying a stake credential. The artifact accepts only
+    the stake-less script address because the spent input's own address is
+    not readable; the source compares whole addresses (:58-60).
   row 22: Join with a CLOSED upper bound exactly equal to the deadline. The
     source compares the raw bound (:80, <= deadline); the strictest library
     fence (validity_ends_before) rejects a closed bound at the deadline.
     Chosen because the looser fence also accepts an open bound at deadline+1,
     which the source rejects (an over-accept).
-  row 21: a bet address carrying a stake credential. The artifact accepts only
-    the stake-less script address because the spent input's own address is
-    not readable; the source compares whole addresses (:58-60).
-No over-accept (source REJECT / artifact ACCEPT) row was found.
+Open-boundary approximation (unwitnessed by the battery): the fences compare
+the effective bound while the source compares the raw bound, so an OPEN bound
+exactly at the boundary value decides differently on Win (:124-127, :133-136),
+Timeout (:145-148, open lower at the deadline) and Join. Closed bounds are
+exact everywhere. No witnessed over-accept (source REJECT / artifact ACCEPT)
+row exists; rows 23-28 pin the Win/Timeout reject legs.
 Row notes (lib/price_bet.ak lines): 1 :53-84, 2 :80, 3 :76, 4 :76, 5 :80,
 6 :81, 7 :70, 8 :67, 9 :71, 10 :74, 11 :54, 12 :61, 13 :61, 14 :63,
-15 bet.ak:15, 16 bet.ak:11, 17 :143-165, 18 :146, 19 :150, 20 :91-138.
-22 rows, dflt/-O1 agree.
+15 bet.ak:15, 16 bet.ak:11, 17 :143-165, 18 :146, 19 :150, 20 :91-138,
+23 :130, 24 :108, 25 :94, 26 :119-122, 27 :92, 28 :155-158.
+28 rows, dflt/-O1 agree.
 """
 import os
 import sys
@@ -157,9 +173,18 @@ def join_case(name, orig, art, cite, datum=DATUM, outs=None, signers=(PLAYER,), 
             datum, redeemer, orig, art, cite)
 
 
-oracle_datum = C.Constr(0, (C.Constr(2, (C.Map(((C.i(0), C.i(60)), (C.i(1), C.i(500)), (C.i(2), C.i(2000)))),)),))
-oracle_ref = C.Constr(0, (C.tx_out_ref(bytes.fromhex("bb" * 32), 0),
-                          txout(addr(ORACLE), ada(2_000_000), oracle_datum)))
+def oracle_datum_at(price, expiry=2000):
+    return C.Constr(0, (C.Constr(2, (C.Map(((C.i(0), C.i(price)), (C.i(1), C.i(500)), (C.i(2), C.i(expiry)))),)),))
+
+
+def oracle_ref_at(price, expiry=2000):
+    return C.Constr(0, (C.tx_out_ref(bytes.fromhex("bb" * 32), 0),
+                        txout(addr(ORACLE), ada(2_000_000), oracle_datum_at(price, expiry))))
+
+
+oracle_datum = oracle_datum_at(60)
+oracle_ref = oracle_ref_at(60)
+oracle_ref_40 = oracle_ref_at(40)
 WIN_DATUM = bet(player=some(PLAYER))
 
 cases = [
@@ -200,7 +225,7 @@ cases = [
     ("Timeout owner reclaims after the deadline, full payout to owner",
      ctx(DATUM, TIMEOUT, [txout(C.Constr(0, (C.Constr(0, (C.b(OWNER),)), NOTHING)), ada(200))],
          [OWNER], interval(DEADLINE + 1, True)),
-     DATUM, TIMEOUT, "accept", "reject", "price_bet.ak:143-165"),
+     DATUM, TIMEOUT, "accept", "accept", "price_bet.ak:143-165"),
     ("Timeout lower bound exactly the deadline",
      ctx(DATUM, TIMEOUT, [txout(C.Constr(0, (C.Constr(0, (C.b(OWNER),)), NOTHING)), ada(200))],
          [OWNER], interval(DEADLINE, True)),
@@ -212,7 +237,31 @@ cases = [
     ("Win player signs, price 60 >= 50, oracle valid to 2000, upper 900, full payout",
      ctx(WIN_DATUM, WIN, [txout(C.Constr(0, (C.Constr(0, (C.b(PLAYER),)), NOTHING)), ada(200))],
          [PLAYER], interval(0, True, 900, False), reference_inputs=[oracle_ref]),
-     WIN_DATUM, WIN, "accept", "reject", "price_bet.ak:91-138"),
+     WIN_DATUM, WIN, "accept", "accept", "price_bet.ak:91-138"),
+    ("Win price 40 below the 50 target",
+     ctx(WIN_DATUM, WIN, [txout(C.Constr(0, (C.Constr(0, (C.b(PLAYER),)), NOTHING)), ada(200))],
+         [PLAYER], interval(0, True, 900, False), reference_inputs=[oracle_ref_40]),
+     WIN_DATUM, WIN, "reject", "reject", "price_bet.ak:130"),
+    ("Win no oracle reference input",
+     ctx(WIN_DATUM, WIN, [txout(C.Constr(0, (C.Constr(0, (C.b(PLAYER),)), NOTHING)), ada(200))],
+         [PLAYER], interval(0, True, 900, False)),
+     WIN_DATUM, WIN, "reject", "reject", "price_bet.ak:108"),
+    ("Win stranger signs instead of the player",
+     ctx(WIN_DATUM, WIN, [txout(C.Constr(0, (C.Constr(0, (C.b(PLAYER),)), NOTHING)), ada(200))],
+         [OTHER], interval(0, True, 900, False), reference_inputs=[oracle_ref]),
+     WIN_DATUM, WIN, "reject", "reject", "price_bet.ak:94"),
+    ("Win payout 199 below the 200 pot",
+     ctx(WIN_DATUM, WIN, [txout(C.Constr(0, (C.Constr(0, (C.b(PLAYER),)), NOTHING)), ada(199))],
+         [PLAYER], interval(0, True, 900, False), reference_inputs=[oracle_ref]),
+     WIN_DATUM, WIN, "reject", "reject", "price_bet.ak:119-122"),
+    ("Win spent datum player None",
+     ctx(DATUM, WIN, [txout(C.Constr(0, (C.Constr(0, (C.b(PLAYER),)), NOTHING)), ada(200))],
+         [PLAYER], interval(0, True, 900, False), reference_inputs=[oracle_ref]),
+     DATUM, WIN, "reject", "reject", "price_bet.ak:92"),
+    ("Timeout payout 199 below the 200 pot",
+     ctx(DATUM, TIMEOUT, [txout(C.Constr(0, (C.Constr(0, (C.b(OWNER),)), NOTHING)), ada(199))],
+         [OWNER], interval(DEADLINE + 1, True)),
+     DATUM, TIMEOUT, "reject", "reject", "price_bet.ak:155-158"),
     join_case("Join, bet address with a stake credential on input and output", "accept", "reject",
               "price_bet.ak:58-60", stake=True,
               outs=[txout(addr(stake=True), ada(200), JOINED)]),

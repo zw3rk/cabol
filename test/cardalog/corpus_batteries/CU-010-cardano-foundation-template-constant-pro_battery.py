@@ -41,28 +41,29 @@
 #   row 21: AmmValidator.scala:95 (redeemer tag 3: both REJECT)
 #   row 22: AmmValidator.scala:58 (continuation at same hash with a stake credential: both REJECT)
 #   row 23: AmmValidator.scala:136 (initial deposit into an empty pool uses Math.sqrt: source ACCEPT; artifact REJECT: disclosed)
-#   row 24: AmmValidator.scala:58 (pool address carries a stake credential, same on input and output: source ACCEPT; artifact REJECT: disclosed)
-#   row 25: AmmValidator.scala:66-86 (LP minting endpoint, delta matches: source ACCEPT; artifact REJECT: disclosed)
+#   row 24: AmmValidator.scala:58 (pool address carries a stake credential, same on input and output: both ACCEPT)
+#   row 25: AmmValidator.scala:66-86 (LP minting endpoint, delta matches: both ACCEPT)
 #   row 26: AmmValidator.scala:85 (LP minting endpoint, delta mismatch: both REJECT)
 #   row 27: AmmValidator.scala:94 (datum of wrong arity: both REJECT)
 """Battery CU-010-cardano-foundation-template-constant-pro (PARTIAL).
 
 Oracle: pinned constant-product-amm AmmValidator.scala @ cbc86fc5. The spend
-leg (87-124) is expressed as an open-world Prolog program: the unique
-continuing pool output with inline AmmDatum (57-63, 51-54), the datum
-transition for Deposit / Redeem / Swap (126-208), and the reserve binding to
-the continuing output's real token quantities (116-123). Rows 1-22, 26, 27 match.
+leg (87-124) is expressed as an open-world Prolog program: the gated
+single script input (ownInput :88-89, via tx_input + in_output +
+out_script_hash), the unique continuing pool output at the spent input's
+whole address with inline AmmDatum (findPoolOutput :57-63, :51-54; the stake
+part is compared, not reconstructed), the datum transition for Deposit /
+Redeem / Swap (126-208), and the reserve binding to the continuing output's
+real token quantities (116-123). The LP minting endpoint (mint, :66-86) is
+the module's second entry clause (multi-purpose EDispatch over
+minting_script(Policy)): the pool input is the first input at the policy
+credential, the continuation is unique at its whole address, and the summed
+minted quantity equals the lpSupply delta (:83-85). Rows 1-22, 24-27 match.
 
-Disclosed rows (artifact REJECTS what the source ACCEPTS; all fail-closed, no
+Disclosed rows (artifact REJECTS what the source ACCEPTS; fail-closed, no
 over-accept found):
-  row 23: deposit into an EMPTY pool mints Math.sqrt(x0*x1) (:136); there is no
-    square-root relation, so that branch has no clause.
-  row 24: the pool address carries a stake credential. The artifact accepts
-    only the stake-less pool address (script hash, no stake credential)
-    because the spent input's own address is not readable; the source
-    compares whole addresses (:58).
-  row 25: the LP minting endpoint (mint, :66-86) is a second endpoint of the
-    same script; this program has one spending entry, so minting rejects.
+  row 23: deposit into an EMPTY pool mints Math.sqrt(x0*x1) (:136); there is
+    no square-root relation, so that branch has no clause.
 Oracle derivation: every row verdict is derived by hand from the cited source
 lines (arithmetic done with Scalus truncating BigInt division); the fee is
 997/1000 from the sidecar. 27 rows, dflt/-O1 agree.
@@ -229,10 +230,10 @@ cases = [
          deposit(100, 100), "accept", "reject", "AmmValidator.scala:136",
          datum=amm_datum(0, 0, 0)),
     case("Redeem 10 LP, pool address with stake credential on input and output",
-         amm_datum(900, 1800, 90), 900, 1800, redeem(10), "accept", "reject",
+         amm_datum(900, 1800, 90), 900, 1800, redeem(10), "accept", "accept",
          "AmmValidator.scala:58", stake=True),
     ("LP minting endpoint, minted +10 = lpSupply' - lpSupply (110-100)", mint_ctx_ok, POOL, deposit(100, 200),
-     "accept", "reject", "AmmValidator.scala:66-86"),
+     "accept", "accept", "AmmValidator.scala:66-86"),
     ("LP minting endpoint, minted +9 vs delta 10", mint_ctx_bad, POOL, deposit(100, 200),
      "reject", "reject", "AmmValidator.scala:85"),
     case("datum of wrong arity Constr 0 [int, int]", amm_datum(1100, 2200, 110), 1100, 2200,

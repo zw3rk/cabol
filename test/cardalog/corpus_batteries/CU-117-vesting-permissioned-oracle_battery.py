@@ -20,7 +20,9 @@
 #   (row 7 negative control: bad redeemer tag 2; row 8 negative control: int redeemer on minting purpose: both REJECT)
 #   row 1: contract.py:92-93 (refund-ok: both ACCEPT)
 #   row 2: contract.py:92-93 (refund-nosig: both REJECT)
-#   row 3: contract.py:56-91 (claim-honest: disclosed fail-closed oracle scan)
+#   row 3: contract.py:56-91 (claim-honest: both ACCEPT)
+#   row 11: contract.py:82-91 (claim, oracle info 5 <= limit 7: both REJECT)
+#   row 12: contract.py:82-91 (claim, no reference inputs: both REJECT)
 #   row 4: contract.py:61-63 (claim-nosig: both REJECT)
 #   row 5: contract.py:64-66 (claim-early: both REJECT)
 #   row 6: contract.py:70-78 (claim-nofee: both REJECT)
@@ -28,20 +30,14 @@
 #   row 8: contract.py:51-55 (minting purpose: both REJECT)
 #   row 9: contract.py:92-93 (refund signed by beneficiary only: both REJECT)
 #   row 10: contract.py:92-93 (refund, datum fee_address 27 bytes: source ignores the field)
-"""Battery CU-117-vesting-permissioned-oracle (PARTIAL: refund exact;
-claim fail-closed on oracle scan).
+"""Battery CU-117-vesting-permissioned-oracle (FAITHFUL: 12/12 match).
 
 Oracle: pinned original contract.py @ 686fa1a8. The artifact is an open-world
 Prolog port: strict-cast VestingParams datum and Claim/Refund redeemer, refund
-leg exact (contract.py:92-93), claim leg expressing signer, deadline and fee
-scan but ending in an unsatisfiable goal because the oracle permission
-(contract.py:82-91, reference inputs + a second datum) has no spelling.
-
-Disclosed row 3 (claim-honest): the source ACCEPTS an honest claim (fee paid,
-oracle info above the limit); the artifact REJECTS it. Fail-closed: every
-claim rejects, so the artifact accepts a strict subset of the source. Rows 4-6
-reject for the right local reasons in the source, but the artifact would reject
-them even without those checks; they do not discriminate the claim conjuncts.
+leg exact (contract.py:92-93), claim leg expressing signer, deadline, fee
+scan and the oracle permission (contract.py:82-91: reference input with an
+inline PublishParams datum whose info exceeds the limit). Rows 11-12 pin the
+oracle reject legs (info below the limit, no reference inputs).
 """
 import os
 import sys
@@ -67,7 +63,9 @@ DAT_SHORTFEE = "Constr 0 [B #%s, B #%s, B #%s, I 500, I %d, I 7]" % (SRCKEY, BEN
 CLAIM = "Constr 0 []"
 REFUND = "Constr 1 []"
 ORACLE_DAT = "Constr 2 [Constr 0 [B #%s, I 500, I 42]]" % ORC
+ORACLE_DAT_LO = "Constr 2 [Constr 0 [B #%s, I 500, I 5]]" % ORC
 REFIN = txin(OTHER, 3, txout(ORC, 2_000_000, datum=ORACLE_DAT))
+REFIN_LO = txin(OTHER, 3, txout(ORC, 2_000_000, datum=ORACLE_DAT_LO))
 SPENT = txin(OWN, 0, txout(SH, 5_000_000, script=True))
 FEE_OUT = txout(FEE, 600)
 FEE_SHORT = txout(FEE, 100)
@@ -86,7 +84,7 @@ def c(red, sigs, validity=None, outputs=None, inputs=None, ref_inputs=(), datum=
 rows = [
   ("refund-ok", "Accept", "Accept", c(REFUND, (SRCKEY,)), ORIG + ":92-93"),
   ("refund-nosig", "Reject", "Reject", c(REFUND, ()), ORIG + ":92-93"),
-  ("claim-honest", "Accept", "Reject", c(CLAIM, (BEN,), validity=rngv(fin(DEADLINE), True), outputs=[FEE_OUT], ref_inputs=[REFIN]), ORIG + ":56-91 oracle-scan fail-closed"),
+  ("claim-honest", "Accept", "Accept", c(CLAIM, (BEN,), validity=rngv(fin(DEADLINE), True), outputs=[FEE_OUT], ref_inputs=[REFIN]), ORIG + ":56-91"),
   ("claim-nosig", "Reject", "Reject", c(CLAIM, (), validity=rngv(fin(DEADLINE), True), outputs=[FEE_OUT], ref_inputs=[REFIN]), ORIG + ":61-63"),
   ("claim-early", "Reject", "Reject", c(CLAIM, (BEN,), validity=rngv(fin(500), True), outputs=[FEE_OUT], ref_inputs=[REFIN]), ORIG + ":64-66"),
   ("claim-nofee", "Reject", "Reject", c(CLAIM, (BEN,), validity=rngv(fin(DEADLINE), True), outputs=[FEE_SHORT], ref_inputs=[REFIN]), ORIG + ":70-78"),
@@ -94,6 +92,8 @@ rows = [
   ("minting-purpose", "Reject", "Reject", c("I 0", (SRCKEY,), purp="Constr 0 [B #%s]" % ("cc" * 28)), ORIG + ":51-55"),
   ("refund-signed-by-beneficiary-only", "Reject", "Reject", c(REFUND, (BEN,)), ORIG + ":92-93"),
   ("refund-fee-address-27-bytes", "Accept", "Accept", c(REFUND, (SRCKEY,), datum=DAT_SHORTFEE), ORIG + ":92-93"),
+  ("claim-oracle-info-below-limit", "Reject", "Reject", c(CLAIM, (BEN,), validity=rngv(fin(DEADLINE), True), outputs=[FEE_OUT], ref_inputs=[REFIN_LO]), ORIG + ":82-91"),
+  ("claim-no-reference-inputs", "Reject", "Reject", c(CLAIM, (BEN,), validity=rngv(fin(DEADLINE), True), outputs=[FEE_OUT]), ORIG + ":82-91"),
 ]
 
 if __name__ == "__main__":

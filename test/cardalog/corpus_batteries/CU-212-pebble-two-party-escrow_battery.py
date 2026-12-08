@@ -31,7 +31,7 @@
 #   row 1: index.pebble:41-70 (accept, seller, closed upper D: source ACCEPT; artifact REJECT disclosed, accept leg not expressed)
 #   row 2: index.pebble:49-50 (accept, closed upper D+1: both REJECT)
 #   row 3: index.pebble:49-50 (accept, open upper D+1: both REJECT, raw fence)
-#   row 4: index.pebble:49-50 (accept, open upper D: source ACCEPT; artifact REJECT disclosed, accept leg not expressed)
+#   row 4: index.pebble:49-50 (accept, open upper D: both ACCEPT)
 #   row 5: index.pebble:48-49 (accept, +inf upper, Finite destructure: both REJECT)
 #   row 6: index.pebble:64 (accept, pay price-1: both REJECT)
 #   row 7: index.pebble:45 (accept, buyer signs: both REJECT)
@@ -64,12 +64,13 @@ sign, :85-89). The artifact reads the effective validity start, so refund
 demands start > deadline+1: row 13 (closed lower D+1) is DISCLOSED as one tick
 narrower (source ACCEPT, artifact REJECT); closed D+2 and open D+1 accept
 (rows 27-28) and open lower D rejects (row 15), as the source does.
-NOT EXPRESSED, fail-closed: the accept leg (:41-70) needs "exactly one input at
-the own payment credential" and the live tx_input/4 hides input addresses, so
-every accept redeemer rejects: rows 1 and 4 (source-accepting accepts) are
-DISCLOSED; and the recover method (:92-95) cannot branch on an absent or
-malformed datum: row 12 (malformed datum) and row 21 (absent datum) are
-DISCLOSED. No row shows the artifact accepting what the source rejects.
+NOT EXPRESSED, fail-closed: the accept leg's closed-upper-bound case (row 1:
+raw bound at the deadline) needs a raw comparison the closest fence cannot
+spell; and the recover method (:92-95) cannot branch on an absent or
+malformed datum (the entry cast fails first): row 12 (malformed datum) and
+row 21 (absent datum) are DISCLOSED. Rows 4 (open upper D) and the accept
+reject legs all match. No row shows the artifact accepting what the source
+rejects.
 """
 import os
 import sys
@@ -113,7 +114,7 @@ rows = [
   ("A1 accept: seller, closed upper D, tagged pay = price", "Accept", "Reject", c(ACC, [SE], win), ORIG + ":41-70"),
   ("A2 accept: closed upper D+1", "Reject", "Reject", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL + 1), True)), ORIG + ":49-50"),
   ("A3 accept: open upper D+1", "Reject", "Reject", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL + 1), False)), ORIG + ":49-50 raw boundary"),
-  ("A4 accept: open upper D", "Accept", "Reject", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL), False)), ORIG + ":49-50 raw boundary"),
+  ("A4 accept: open upper D", "Accept", "Accept", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL), False)), ORIG + ":49-50 raw boundary"),
   ("A5 accept: +inf upper", "Reject", "Reject", c(ACC, [SE], rngv(fin(DL - 500), True)), ORIG + ":48-49 Finite destructure"),
   ("A6 accept: pay price-1", "Reject", "Reject", c(ACC, [SE], win, outputs=[pay(PRICE - 1)]), ORIG + ":64"),
   ("A7 accept: buyer signs not seller", "Reject", "Reject", c(ACC, [BU], win), ORIG + ":45"),

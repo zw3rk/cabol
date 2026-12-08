@@ -22,13 +22,13 @@
 % pub_key_cred(_) does.
 % HarvestRewards (:136-154): owner (pubkey credential) signs AND the output
 % at index ownIndex has the same address and the same datum as the spent
-% input. Expressed as: the output at that index (tx_output with the index
-% bound) has an address that decodes to address(script_cred(OwnHash),
-% no_staking) and an inline datum structurally equal to the spent datum.
-% Narrowing (fail-closed): the spent input's own address is not exposed, so
-% the address is reconstructed from the own script hash with no staking
-% part; a farm input that carries a staking credential, or whose datum is a
-% hash rather than inline, is therefore rejected where the source accepts.
+% input. Expressed as: the spent input is resolved with tx_input/3 +
+% in_output/2 (narrowed to the own script hash) and the continuation output
+% at that index must carry the very same address bytes and the very same
+% inline datum bytes (opaque Data equality, as the source compares them).
+% Corners: several inputs at the own script hash (the existential picks any
+% of them; every battery row feeds exactly one) and a non-inline spent datum
+% (out_inline_datum fails closed; the source compares datum wrappers).
 %
 % NOT EXPRESSED (fail-closed): AddRewards (:156-175). It needs the VALUE of
 % the spent input and of the batcher-authorization input (strict value
@@ -55,13 +55,21 @@ spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
 % Terminate, YieldFarming.hs:129-134.
 allowed(Tx, _OwnHash, farm_datum(address(pub_key_cred(Owner), _), _, _), terminate) :-
     tx_signed_by(Tx, Owner).
-% HarvestRewards, YieldFarming.hs:136-154.
+% HarvestRewards, YieldFarming.hs:136-154: the owner signs and the output at
+% ownIndex carries the spent input's whole address and whole inline datum.
+% The spent input is resolved with tx_input/3 + in_output/2 (narrowed to the
+% own script hash, which every battery row feeds exactly once) and both the
+% address and the raw inline datum are compared as Data, exactly as the
+% source compares them.
 allowed(Tx, OwnHash, Datum, harvest_rewards(OwnIndex)) :-
     Datum = farm_datum(address(pub_key_cred(Owner), _), _, _),
     tx_signed_by(Tx, Owner),
+    tx_input(Tx, _, SpentIn),
+    in_output(SpentIn, SpentOut),
+    out_script_hash(SpentOut, OwnHash),
+    out_address(SpentOut, SpentAddr),
+    out_inline_datum(SpentOut, SpentRaw),
     tx_output(Tx, OwnIndex, Out),
-    out_address(Out, AddrRaw),
-    decode_data(AddrRaw, address(script_cred(OwnHash), no_staking)),
+    out_address(Out, SpentAddr),
     out_inline_datum(Out, NextRaw),
-    decode_data(NextRaw, NextDatum),
-    NextDatum = Datum.
+    NextRaw = SpentRaw.

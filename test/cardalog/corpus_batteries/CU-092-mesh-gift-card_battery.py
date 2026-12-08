@@ -5,15 +5,17 @@
 #   fetched blob sha: 4089af17ce2a06450cbfe40ad0fe66e7c88f51dd (origin: github)
 #   source sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
 #     (== SOURCE.md cardalog pin and fetch.jsonl pin)
-# DEPLOYMENT: gift policy id + gift token name bound from the sidecar
-# CU-092-mesh-gift-card.params.json (deployment placeholders).
-# SOURCE COPY: repo artifact (w3a open-world re-expression: Prolog clause over
-# `:- param(gift_policy, policy_id)` / `:- param(gift_token_name, asset_name)`,
-# count_all/3 over tx_mint/5 for the one-pair rule). Covers the `redeem` spend
-# validator (:10-23) only; the `gift_card` mint validator (:30-50, Mint needs
-# the pinned utxo + amount == 1, Burn needs amount == -1) is a second script of
-# the source file and is NOT part of this artifact (one purpose per CardaLog
-# entry); row 11 discloses it. Class: PARTIAL.
+# DEPLOYMENT: gift policy id + gift token name + pinned utxo_ref
+# (txid + index) bound from the sidecar CU-092-mesh-gift-card.params.json
+# (deployment placeholders).
+# SOURCE COPY: repo artifact (open-world re-expression: one entry predicate
+# with a spending clause for the `redeem` validator (:10-23) and a minting
+# clause for the `gift_card` validator (:30-50), over
+# `:- param(gift_policy, policy_id)` / `:- param(gift_token_name, asset_name)`
+# plus the pinned utxo_ref params, count_all/3 over tx_mint/5 for the
+# one-pair rule, strict gift_action cast (Mint Constr 0 / Burn Constr 1),
+# pinned-input location via tx_input/3 + in_out_ref_txid/2 + in_out_ref_idx/2).
+# Class: FAITHFUL.
 # WIRE SHAPE (verified row-by-row against the fetched original oneshot.ak):
 # ENCODER (original type definitions fixing tag/arity/field order): spend(_d: Option<Data>, _r: Data) (oneshot.ak:11); else fail (oneshot.ak:20-22)
 #   spend(_d: Option<Data>, _r: Data, _input: OutputReference, tx)
@@ -41,19 +43,25 @@
 #     fail_redeem_without_correct_name, :136-149)
 #   row 8: oneshot.ak:13 (two P pairs: both REJECT, exactly one pair)
 #   row 9: oneshot.ak:15 (only Q burns: both REJECT, tokens(P) is empty)
-#   row 10: oneshot.ak:20-22 (minting purpose: both REJECT, else fail)
-#   row 11: oneshot.ak:46 (gift_card Burn arm: source ACCEPT, redeem artifact rejects the minting purpose)
-"""Battery CU-092-mesh-gift-card (PARTIAL: redeem spend leg exact; gift_card mint validator not expressed).
+#   row 10: oneshot.ak:35-38 (minting purpose under a foreign policy: both REJECT, expect [Pair] on empty)
+#   row 11: oneshot.ak:25-28,46 (gift_card Burn arm: both ACCEPT)
+#   row 12: oneshot.ak:25-28,40-44 (gift_card Mint arm, pinned utxo spent: both ACCEPT)
+#   row 13: oneshot.ak:40-41 (Mint, pinned utxo not spent: both REJECT)
+#   row 14: oneshot.ak:43 (Mint, amount -1: both REJECT)
+#   row 15: oneshot.ak:43 (Mint, wrong name: both REJECT)
+#   row 16: oneshot.ak:35-38 (Mint, two pairs under the own policy: both REJECT)
+#   row 17: oneshot.ak:46 (Burn, amount +1: both REJECT)
+#   row 18: oneshot.ak:46 (Burn, wrong name: both REJECT)
+#   row 19: oneshot.ak:40-41 (Mint, pinned txid spent at the wrong index: both REJECT)
+"""Battery CU-092-mesh-gift-card (FAITHFUL: 19/19 match).
 
 Oracle: pinned original oneshot.ak @ bb18f61. `redeem` spend leg: exactly
 one (policy, gift-name, -1) mint entry, datum/redeemer ignored, anything
-else rejects (rows 1-10 match the original). The source file holds a second
-validator, `gift_card` (mint purpose, :30-50); a CardaLog module has one
-entry with one purpose, so the artifact is the `redeem` script only.
-Row 11 (gift_card Burn, orig accept, art reject) is the DISCLOSED difference:
-the source accepts a burn under the gift_card mint validator, the artifact
-(a spending script) rejects every minting-purpose context. That row is
-fail-closed. dflt/-O1 agree.
+else rejects (rows 1-10 match the original). `gift_card` mint leg: exactly
+one pair under the own policy with the deployed name; Mint (Constr 0)
+additionally requires amount == 1 and the pinned utxo_ref spent, Burn
+(Constr 1) requires amount == -1 (rows 11-19 match the original).
+dflt/-O1 agree. Zero over-accepts.
 """
 import os
 import sys
@@ -77,8 +85,15 @@ IN = [txin(OWN, 0, txout(SCRIPT, 5_000_000, script=True, datum="Constr 0 []"))]
 OUT = [txout("52" * 28, 4_000_000)]
 
 
-def c(mint, purpose=None, datum="Constr 0 []", red="Constr 0 []"):
-    return (ctx(IN, OUT, mint=mint, redeemer=red, purpose=purpose or spend(datum=datum)), datum, red)
+def c(mint, purpose=None, datum="Constr 0 []", red="Constr 0 []", inputs=None):
+    return (ctx(inputs if inputs is not None else IN, OUT, mint=mint, redeemer=red, purpose=purpose or spend(datum=datum)), datum, red)
+
+
+MINT_P = "Constr 0 [B #%s]" % P
+MINT = "Constr 0 []"
+BURN = "Constr 1 []"
+NOPIN = [txin(OTHER, 9, txout(SCRIPT, 5_000_000, script=True, datum="Constr 0 []"))]
+WRONGIDX = [txin(OWN, 1, txout(SCRIPT, 5_000_000, script=True, datum="Constr 0 []"))]
 
 
 rows = [
@@ -91,8 +106,16 @@ rows = [
   ("(P, other, -1)", "Reject", "Reject", c({(P, "6f74686572"): -1}), ORIG + ":17 name"),
   ("(P, gift, -1) + (P, x, -1)", "Reject", "Reject", c({(P, TNM): -1, (P, "78"): -1}), ORIG + ":13 exactly one pair"),
   ("only Q burns (Q, gift, -1)", "Reject", "Reject", c({(Q, TNM): -1}), ORIG + ":15 wrong policy"),
-  ("minting purpose with correct burn", "Reject", "Reject", c({(P, TNM): -1}, purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":20-22 else fail"),
-  ("gift_card Burn redeemer, minting purpose, burn (P,gift,-1)", "Accept", "Reject", c({(P, TNM): -1}, purpose="Constr 0 [B #%s]" % P, red="Constr 1 []"), ORIG + ":46 Burn -> amount == -1 && asset_name == token_name"),
+  ("minting purpose under foreign policy with correct burn", "Reject", "Reject", c({(P, TNM): -1}, purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":35-38 expect [Pair] on empty"),
+  ("gift_card Burn (P,gift,-1)", "Accept", "Accept", c({(P, TNM): -1}, purpose=MINT_P, red=BURN), ORIG + ":25-28,46 Burn -> amount == -1 && asset_name == token_name"),
+  ("gift_card Mint, pinned utxo spent, (P,gift,+1)", "Accept", "Accept", c({(P, TNM): 1}, purpose=MINT_P, red=MINT), ORIG + ":25-28,40-44"),
+  ("gift_card Mint, pinned utxo not spent", "Reject", "Reject", c({(P, TNM): 1}, purpose=MINT_P, red=MINT, inputs=NOPIN), ORIG + ":40-41 expect Some on None"),
+  ("gift_card Mint, amount -1", "Reject", "Reject", c({(P, TNM): -1}, purpose=MINT_P, red=MINT), ORIG + ":43 amount == 1"),
+  ("gift_card Mint, wrong name", "Reject", "Reject", c({(P, "6f74686572"): 1}, purpose=MINT_P, red=MINT), ORIG + ":43 asset_name == token_name"),
+  ("gift_card Mint, two pairs under own policy", "Reject", "Reject", c({(P, TNM): 1, (P, "78"): 1}, purpose=MINT_P, red=MINT), ORIG + ":35-38 exactly one pair"),
+  ("gift_card Burn, amount +1", "Reject", "Reject", c({(P, TNM): 1}, purpose=MINT_P, red=BURN), ORIG + ":46 amount == -1"),
+  ("gift_card Burn, wrong name", "Reject", "Reject", c({(P, "6f74686572"): -1}, purpose=MINT_P, red=BURN), ORIG + ":46 asset_name == token_name"),
+  ("gift_card Mint, pinned txid at wrong index", "Reject", "Reject", c({(P, TNM): 1}, purpose=MINT_P, red=MINT, inputs=WRONGIDX), ORIG + ":40-41 output_reference =="),
 ]
 
 if __name__ == "__main__":

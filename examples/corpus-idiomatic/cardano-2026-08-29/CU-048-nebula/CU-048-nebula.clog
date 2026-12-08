@@ -30,10 +30,11 @@
 % satisfy tx_signed_by_address (utils.ak:43-49); a verification-key owner
 % holds iff that key signed (utils.ak:46), the tx_signed_by relation.
 %
+% Cancel with a script-credential owner (utils.ak:47,51-66) is expressed:
+% that arm holds iff some input comes from the owner script, matched on the
+% payment credential exactly as the source compares it.
+%
 % NOT expressed, no clause, so these reject (fail-closed):
-% - Cancel with a script-credential owner (utils.ak:47,51-66): that arm
-%   holds iff some input comes from the owner script; tx_input/4 exposes
-%   inputs only as (tx_id, index), not their addresses.
 % - Sell (nebula.ak:21-31) and Buy (nebula.ak:32-47): paid_fee reads a royalty
 %   token from reference inputs and divides by the fee (validation.ak:18-102,
 %   multiplication/division), paid_protocol / paid_buyer / paid_seller scan
@@ -72,7 +73,14 @@ allowed(Tx, listing(listing_details(Owner, _, _)), cancel) :-
 allowed(Tx, bid(bidding_details(Owner, _)), cancel) :-
     signed_by_address(Tx, Owner).
 
-% tx_signed_by_address, key-credential arm (utils.ak:46). The script arm has
-% no clause, see the header.
+% tx_signed_by_address (utils.ak:43-49): the key-credential arm holds iff
+% the key signed (utils.ak:46); the script-credential arm holds iff some
+% input comes from the owner script (signed_with_input, utils.ak:51-66),
+% matched here on the payment credential with tx_input/3 + in_output/2 +
+% out_script_hash/2, exactly as the source compares it.
 signed_by_address(Tx, address(vk_cred(Key), _)) :-
     tx_signed_by(Tx, Key).
+signed_by_address(Tx, address(script_cred(Hash), _)) :-
+    tx_input(Tx, _, In),
+    in_output(In, Out),
+    out_script_hash(Out, Hash).

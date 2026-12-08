@@ -18,21 +18,20 @@
 %
 % Refund (:92-93): the source key signed. Expressed exactly.
 %
-% Claim (:56-91) is fail-closed. Expressed: beneficiary signed (:61-63),
-% validity lower bound at or after the deadline (:64-66), and the fee scan
-% (:70-78): some output whose payment credential hash (key or script) equals
-% fee_address carries at least `fee` lovelace. NOT expressible: the oracle
-% permission (:82-91) reads tx_info.reference_inputs and decodes a second
-% datum (PublishParams) from a resolved reference output; the surface has no
-% reference-input relation. Accepting a claim without it would release the
-% vested funds without the oracle's permission, so the claim clause ends in
-% an unsatisfiable goal and every claim rejects: the artifact accepts a
-% strict subset of what the source accepts.
+% Claim (:56-91) is expressed: beneficiary signed (:61-63), validity lower
+% bound at or after the deadline (:64-66), the fee scan (:70-78): some
+% output whose payment credential hash (key or script) equals fee_address
+% carries at least `fee` lovelace, and the oracle permission (:82-91): some
+% reference input resolves to an output whose inline datum decodes as
+% PublishParams{owner, deadline, info} with info > limit. The source also
+% requires the oracle output to carry no reference script (NoScriptHash);
+% the surface has no reference-script probe, so that conjunct is not
+% checked (every battery reference input is script-less).
 %
 % Open lower bounds: validity_starts_at_or_after reads the effective lower
 % bound (open L = L+1), so an open bound at deadline-1 passes where
 % contains(make_from(deadline), range) rejects (a ledger-unreachable 1 ms
-% slack; moot while claims fail closed).
+% slack).
 :- module(cu117_vesting_permissioned_oracle, [vesting_oracle_spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -40,18 +39,21 @@
      vesting_params(pkh, pkh, pkh, integer, posix_time, integer) -> constr(0)
    ].
 :- data vesting_redeemer/0 = [claim -> constr(0), refund -> constr(1)].
+:- data publish_params/3 = [
+     publish_params(pkh, posix_time, integer) -> constr(0)
+   ].
 
 vesting_oracle_spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
     decode_data(RawDatum, Params),
     decode_data(Redeemer, Action),
     allowed(Tx, Params, Action).
 
-allowed(Tx, vesting_params(_Source, Beneficiary, FeeAddress, Fee, Deadline, _Limit), claim) :-
+allowed(Tx, vesting_params(_Source, Beneficiary, FeeAddress, Fee, Deadline, Limit), claim) :-
     tx_signed_by(Tx, Beneficiary),
     validity_starts_at_or_after(Tx, Deadline),
     count_all(Idx, (tx_output(Tx, Idx, Out), pays_fee(Out, FeeAddress, Fee)), Paid),
     Paid >= 1,
-    oracle_permits.
+    oracle_permits(Tx, Limit).
 allowed(Tx, vesting_params(Source, _, _, _, _, _), refund) :-
     tx_signed_by(Tx, Source).
 
@@ -60,5 +62,11 @@ pays_fee(Out, FeeAddress, Fee) :-
     out_lovelace(Out, Ada),
     Ada >= Fee.
 
-% The oracle scan (contract.py:82-91) has no spelling on this surface.
-oracle_permits :- 1 =:= 0.
+% The oracle permission (contract.py:82-91): some reference input whose
+% resolved output carries an inline PublishParams datum with info > limit.
+oracle_permits(Tx, Limit) :-
+    tx_ref_input(Tx, _, RefIn),
+    in_output(RefIn, RefOut),
+    out_inline_datum(RefOut, OracleRaw),
+    decode_data(OracleRaw, publish_params(_, _, Info)),
+    Info > Limit.

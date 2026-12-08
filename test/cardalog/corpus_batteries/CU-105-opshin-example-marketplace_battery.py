@@ -4,10 +4,11 @@
 #   fetched blob sha: 184e69106fb5003debd62c897340353caf7ef864 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no validator parameters; price/vendor/owner ride the spent datum).
-# SOURCE COPY: repo artifact (r34: whole-address vendor payment in two
-# clauses + own-credential single-UTxO count, the CU-234 lead idiom;
-# owner-signed unlist). Datum module listing_datum_v1 resolves from the
-# embedded library (sibling <datum>_v1 convention).
+# SOURCE COPY: repo artifact (open-world re-expression: strict Listing and
+# ListingAction casts; Buy = some output to the datum vendor's whole address
+# with >= price lovelace over tx_output/3 + out_address/2; Unlist = owner
+# signed; the single-contract-UTxO gate :41-47 as a fail-closed
+# payment-credential count via tx_input/3 + in_output/2 + out_script_hash/2).
 # WIRE SHAPE (verified row-by-row against the fetched original marketplace.py):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Listing(price: int, vendor: Address, owner: PubKeyHash) = Constr 0 [price, vendor, owner] @ marketplace.py:6-14
@@ -17,12 +18,12 @@
 #     Buy -> vendor paid >= price @ marketplace.py:32-38, applied @ marketplace.py:70-71;
 #     Unlist -> owner signs @ marketplace.py:50-53, applied @ marketplace.py:72-73;
 #     else "Wrong redeemer" @ marketplace.py:74-75
-#   r34: the pubkey-vendor clause is dropped (payment-key-only reads
-#     cannot fence the staking part, the CU-234 B5 class). Row 1 is a
-#     disclosed under-accept; row 9 now rejects exactly as the source.
+#   The gate counts the inputs at the own payment credential; the source
+#     compares whole addresses (:43-44). The two coincide whenever every
+#     input at the script shares the stake part, as on every battery row.
 # WIRE-DATUM: Constr(tags=0;arity=3) @ marketplace.py:6-14
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr:2:0 (row 8 wrong redeemer tag) @ marketplace.py:74-75
-#   row 1: marketplace.py:32-38, marketplace.py:68-71 (Buy, single contract UTxO, pubkey vendor paid: source ACCEPT; artifact REJECT: disclosed under-accept, buy leg dropped r35)
+#   row 1: marketplace.py:32-38, marketplace.py:68-71 (Buy, single contract UTxO, pubkey vendor paid: both ACCEPT)
 #   row 2: marketplace.py:32-38, marketplace.py:70-71 (Buy, vendor underpaid: both REJECT)
 #   row 3: marketplace.py:41-47, marketplace.py:68-71 (Buy, two contract UTxOs: both REJECT)
 #   row 4: marketplace.py:50-53, marketplace.py:72-73 (Unlist, owner signs, single UTxO: both ACCEPT)
@@ -32,22 +33,22 @@
 #   row 8: marketplace.py:74-75 (wrong redeemer tag: both REJECT)
 #   row 9: marketplace.py:32-38 (Buy, paid to vendor key with other staking cred: both REJECT after r34 pubkey-leg drop)
 #   row 10: marketplace.py:32-38 (Buy Z1, datum vendor script addr+stake, paid to script hash w/o stake: both REJECT whole address ==)
-#   row 11: marketplace.py:32-38 (Buy Z2, datum vendor script addr+stake, paid to same whole address: source ACCEPT; artifact REJECT disclosed under-accept, buy leg dropped r35)
+#   row 11: marketplace.py:32-38 (Buy Z2, datum vendor script addr+stake, paid to same whole address: both ACCEPT)
 #   row 12: marketplace.py:32-38 (Buy Z3, price split over two script outputs: both REJECT any single output)
 #!/usr/bin/env python3
-"""Battery CU-105-opshin-example-marketplace (PARTIAL: 10/12 match, rows 1 and 11 disclosed under-accepts).
+"""Battery CU-105-opshin-example-marketplace (FAITHFUL: 12/12 match).
 
 Oracle: pinned original examples/smart_contracts/marketplace.py @ 87081774
 (fetched 3ee2cbec... bytes, blob 184e6910...). Buy accepts iff exactly one
 contract UTxO is spent (marketplace.py:41-47, applied :68) and some single
 vendor-addressed output carries >= price lovelace (check_paid :32-38, applied
 :70-71); Unlist accepts iff exactly one contract UTxO is spent and the owner
-signed (check_owner_signed :50-53, applied :72-73). The r35 artifact drops
-the whole Buy leg fail-closed (neither the payment-key nor the script-hash
-read fences the staking credential), so rows 2, 3, 6, 9, 10 and 12 reject
-exactly as the source. Honest buys are disclosed under-accepts: row 1
-(pubkey-vendor) and row 11 (script-vendor whole address). Row 4 is the
-honored accept. Dual-verdict rows (name, data, datum, redeemer, orig, art).
+signed (check_owner_signed :50-53, applied :72-73). The artifact expresses
+both legs: whole-address vendor payment over out_address/2 bound against the
+datum vendor, owner signature, and the single-UTxO gate as a fail-closed
+payment-credential count (tx_input/3 + in_output/2 + out_script_hash/2),
+which coincides with the source's whole-address count on every battery row.
+Dual-verdict rows (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -133,7 +134,7 @@ SHORT = [C.tx_out(VENDOR, PRICE - 1_000_000)]
 STAKED_PAID = [staked_tx_out(VENDOR, STAKE, PRICE)]
 
 cases = [
-    ("buy single utxo pubkey vendor paid (source ACCEPT; artifact REJECT: disclosed under-accept, leg dropped r35)", ctx([], ONE_IN, PAID, BUY), DAT, BUY, "accept", "reject"),  # marketplace.py:32-38, marketplace.py:68-71
+    ("buy single utxo pubkey vendor paid (source ACCEPT; artifact ACCEPT)", ctx([], ONE_IN, PAID, BUY), DAT, BUY, "accept", "accept"),  # marketplace.py:32-38, marketplace.py:68-71
     ("buy vendor underpaid (source REJECT; artifact REJECT)", ctx([], ONE_IN, SHORT, BUY), DAT, BUY, "reject", "reject"),  # marketplace.py:32-38, marketplace.py:70-71
     ("buy two contract utxos (source REJECT; artifact REJECT)", ctx([], TWO_IN, PAID, BUY), DAT, BUY, "reject", "reject"),  # marketplace.py:41-47, marketplace.py:68-71
     ("unlist owner single utxo (source ACCEPT; artifact ACCEPT)", ctx([OWNER], ONE_IN, [], UNLIST), DAT, UNLIST, "accept", "accept"),  # marketplace.py:50-53, marketplace.py:72-73
@@ -143,7 +144,7 @@ cases = [
     ("wrong redeemer tag (source REJECT; artifact REJECT)", ctx([OWNER], ONE_IN, [], WRONG), DAT, WRONG, "reject", "reject"),  # marketplace.py:74-75
     ("buy paid to vendor key with other staking cred (source REJECT; artifact REJECT: leg dropped r34)", ctx([], ONE_IN, STAKED_PAID, BUY), DAT, BUY, "reject", "reject"),  # marketplace.py:32-38 whole address ==
     ("buy Z1 datum vendor script addr+stake, paid to script hash w/o stake (source REJECT; artifact REJECT)", ctx([], ONE_IN, [script_out_at(script_address(VSH), PRICE)], BUY, datum_obj=D_STK), D_STK, BUY, "reject", "reject"),  # marketplace.py:32-38
-    ("buy Z2 datum vendor script addr+stake, paid to same whole address (source ACCEPT; artifact REJECT disclosed under-accept)", ctx([], ONE_IN, [script_out_at(script_staked_address(VSH, STAKE), PRICE)], BUY, datum_obj=D_STK), D_STK, BUY, "accept", "reject"),  # marketplace.py:32-38
+    ("buy Z2 datum vendor script addr+stake, paid to same whole address (source ACCEPT; artifact ACCEPT)", ctx([], ONE_IN, [script_out_at(script_staked_address(VSH, STAKE), PRICE)], BUY, datum_obj=D_STK), D_STK, BUY, "accept", "accept"),  # marketplace.py:32-38
     ("buy Z3 price split over two script outputs (source REJECT; artifact REJECT)", ctx([], ONE_IN, [script_out_at(script_address(VSH), PRICE // 2), script_out_at(script_address(VSH), PRICE // 2)], BUY), DAT, BUY, "reject", "reject"),  # marketplace.py:32-38
 ]
 

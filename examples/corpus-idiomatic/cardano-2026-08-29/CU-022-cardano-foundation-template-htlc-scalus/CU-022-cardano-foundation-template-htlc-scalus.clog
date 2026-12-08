@@ -31,11 +31,13 @@
 % used. An unbounded lower bound rejects (the source's finite(0) sentinel
 % accepts only when timeout <= 0; fail-closed).
 % Reveal leg (:61-66): validTo <= timeout, the receiver signed and
-% sha3_256(preimage) == image. NOT EXPRESSED: the open-world vocabulary has no
-% sha3_256 (only sha2_256), so the preimage check cannot be written, and
-% accepting without it would release funds unchecked. The Reveal constructor
-% is declared (it fixes the wire shape) but no clause selects it, so a Reveal
-% redeemer always rejects (fail-closed; narrower than the source).
+% sha3_256(preimage) == image. EXPRESSED here as
+% validity_ends_at_or_before(Tx, Timeout) + tx_signed_by receiver +
+% sha3_256(Preimage) compared against the image bytes. The fence reads the
+% effective upper bound while the source compares the raw bound, so an open
+% upper bound exactly one tick past the timeout is accepted here while the
+% source rejects it (same one-tick open-bound class as the Timeout leg, in
+% the other direction); closed bounds are exact.
 :- module(htlc_scalus, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -50,3 +52,8 @@ spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
 allowed(Tx, htlc_config(Committer, _, _, Timeout), timeout) :-
     validity_starts_after(Tx, Timeout),
     tx_signed_by(Tx, Committer).
+
+allowed(Tx, htlc_config(_, Receiver, Image, Timeout), reveal(Preimage)) :-
+    validity_ends_at_or_before(Tx, Timeout),
+    tx_signed_by(Tx, Receiver),
+    sha3_256(Preimage, Image).
