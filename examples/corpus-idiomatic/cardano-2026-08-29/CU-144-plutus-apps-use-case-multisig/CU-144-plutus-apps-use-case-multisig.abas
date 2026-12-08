@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) validate needs the count of present signatories against minNumSignatures (MultiSig.hs:62-65); the surface refuses the projection below.
 ' unit-id: CU-144-plutus-apps-use-case-multisig
 ' corpus-row: CC-0144
 ' source-repo: IntersectMBO/plutus-apps
@@ -9,18 +8,51 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-23
-' lane: w1-cu-144-adabasic
+' lane: w3c3-cu-144-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMultiSig
-TARGET PlutusV3
 
-VALIDATOR Unlock
-    SPENDING CONTEXT Ctx
-    DIM PresentCount AS Integer = Ctx.SignerCount
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' plutus-apps n-out-of-m multisig (MultiSig.hs:62-65):
+'   validate MultiSig{signatories, minNumSignatures} _ _ p =
+'     present >= minNumSignatures, where present counts the entries of
+'     signatories that signed the transaction (txSignedBy), one count per
+'     list entry.
+' The MultiSig value is the validator parameter applied per instance
+' (MultiSig.hs:46-56, typedValidator MultiSig.hs:71-76), so it travels in
+' the --params sidecar and never in the datum or in source text. The
+' sidecar applies only ByteString and Integer values, so this instance
+' shape fixes the signatories list at three entries: PARAMETER S1, S2, S3
+' (list positions; a key listed twice counts per position, as in the
+' source filter) and PARAMETER MinNumSignatures. A different list length
+' needs its own artifact. Datum and redeemer are both () (MultiSig.hs:67-69),
+' read as the zero-field CONSTR 0 record. A failed REQUIRE aborts without the
+' traceIfFalse message text (MultiSig.hs:65). The off-chain lock and unlock
+' endpoints (MultiSig.hs:79-100) are PAB client code.
+CONTRACT PlutusAppsUseCaseMultiSig
+TARGET Cardano.PlutusV3
 
-    REJECT "n-of-m signature threshold cannot be verified on this surface"
+' The source's () type (MultiSig.hs:67-69): Constr tag 0, no fields.
+TYPE Unit CONSTR 0
+END TYPE
+
+VALIDATOR MultiSig SPENDING CONTEXT Ctx
+  PARAMETER S1 AS PaymentKeyHash
+  PARAMETER S2 AS PaymentKeyHash
+  PARAMETER S3 AS PaymentKeyHash
+  PARAMETER MinNumSignatures AS Integer
+  DIM D AS Unit = Ctx.Datum
+  DIM R AS Unit = Ctx.Redeemer
+  DIM Present AS Integer = 0
+  IF S1 IN Ctx.Signers THEN
+    Present = Present + 1
+  END IF
+  IF S2 IN Ctx.Signers THEN
+    Present = Present + 1
+  END IF
+  IF S3 IN Ctx.Signers THEN
+    Present = Present + 1
+  END IF
+  REQUIRE Present >= MinNumSignatures
+  ACCEPT
 END VALIDATOR
 END CONTRACT

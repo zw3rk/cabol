@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): closed-set + equal-split legs need output-credential scan, input/lovelace folds and fee-payer change correction (payment-splitter.ak:33 tx inputs/outputs/fee destructure, :36-41 closed set, :51-81 folds, :87-94 equal split); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-025-cardano-foundation-template-payment-spli
 ' corpus-row: CC-0025
 ' source-repo: cardano-foundation/cardano-templates
@@ -9,20 +8,102 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
-' lane: w1-cu-025-adabasic
+' lane: w3c3-cu-025-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPaymentSplit
-TARGET PlutusV3
-USES PaymentSplitterDatumV1
 
-VALIDATOR Split
-    SPENDING CONTEXT Ctx
-    DIM FeeInputs AS Integer = Ctx.Inputs
-    DIM SplitDatum AS PaymentSplitterDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Cardano Foundation payment splitter (validator split_payment/spend,
+' payment-splitter.ak:23-100). Any payee can trigger settlement; the
+' transaction must satisfy two legs:
+'   closed set (:35-41): every output pays a payee key;
+'   equal split (:47-94): every payee's net equals the first payee's net,
+'     net = lovelace paid to the payee, less (the payee's own input
+'     lovelace - the transaction fee) when the payee funds the
+'     transaction (the payee's input sum is above zero, :77-84).
+' The fee is the transaction's own fee field (Ctx.Fee, destructured at
+' :33), so a context whose fee does not balance the transaction is judged
+' on that field, exactly as the source does.
+'
+' PARAMETER Payees is the source's script_hashes list (:23) as the
+' concatenation of 28-byte key hashes, applied from the --params sidecar
+' (SUB-PARAM-1 applies bytes and integers). The artifact serves 0 to 8
+' payees (static unroll bound); a repeated payee needs no special case
+' because the source maps over the list (:47-86) and a repeat yields the
+' same net as its first occurrence. An empty list accepts only a
+' transaction with no outputs (:41, :87-94 over an empty list).
+'
+' Datum (Option<Datum>, :25) and redeemer (:26) are never read by the
+' source, so the artifact reads neither. The source's else handler
+' (:102-104) fails every other purpose, which the SPENDING validator
+' boundary realises.
+CONTRACT FamilyPaymentSplitter
+TARGET Cardano.PlutusV3
 
-    REJECT "payment split cannot be verified"
+CONST KeyLen AS Integer = 28
+CONST MaxPayees AS Integer = 8
+
+' Lovelace paid to Key by the outputs (payee_output_sum, :51-62).
+FUNCTION PaidSum(Outs AS TxOutList, Key AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Key) THEN
+      Total = Total + O.Lovelace
+    END IF
+  NEXT O
+  RETURN Total
+END FUNCTION
+
+' Lovelace held by the spent inputs owned by Key (payee_input_sum, :64-75).
+FUNCTION HeldSum(Ins AS TxInList, Key AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    IF IN_PAYS_PKH(I, Key) THEN
+      Total = Total + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Total
+END FUNCTION
+
+' One payee's net (:77-84): the fee payer's own change is subtracted.
+FUNCTION Net(Outs AS TxOutList, Ins AS TxInList, Key AS ByteString, Fee AS Integer) AS Integer
+  DIM Paid AS Integer = PaidSum(Outs, Key)
+  DIM Held AS Integer = HeldSum(Ins, Key)
+  DIM Result AS Integer = Paid
+  IF Held > 0 THEN
+    Result = Paid - (Held - Fee)
+  END IF
+  RETURN Result
+END FUNCTION
+
+VALIDATOR Split SPENDING CONTEXT Ctx
+  PARAMETER Payees AS ByteString
+  DIM Count AS Integer = LENGTH(Payees) \ KeyLen
+  REQUIRE LENGTH(Payees) MOD KeyLen = 0
+  REQUIRE Count <= MaxPayees
+
+  ' Closed-set rule (:38-41): every output credential is a payee key.
+  FOR EACH Out IN Ctx.Outputs
+    DIM Known AS Boolean = FALSE
+    FOR I = 0 TO 7
+      IF (I < Count) AND OUTPUT_PAYS_PKH(Out, SLICE(Payees, I * KeyLen, KeyLen)) THEN
+        Known = TRUE
+      END IF
+    NEXT I
+    REQUIRE Known
+  NEXT Out
+
+  ' Equal split (:87-94): every payee's net equals the first payee's.
+  DIM First AS Integer = 0
+  FOR I = 0 TO 7
+    IF I < Count THEN
+      DIM Value AS Integer = Net(Ctx.Outputs, Ctx.Inputs, SLICE(Payees, I * KeyLen, KeyLen), Ctx.Fee)
+      IF I = 0 THEN
+        First = Value
+      ELSE
+        REQUIRE Value = First
+      END IF
+    END IF
+  NEXT I
+  ACCEPT
 END VALIDATOR
 END CONTRACT

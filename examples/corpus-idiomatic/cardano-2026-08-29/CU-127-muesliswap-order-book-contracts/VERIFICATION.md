@@ -31,10 +31,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-127-muesliswap-order-book-contracts.abas:24:6: error: [ABAS-E2301]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-127, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 62-row original-shaped wire battery PASS with the approved pluc (22 accept/accept, 40 reject/reject, 0 disclosed); every row is cited to OrderValidator.hs lines and carries the source-derived verdict of the Plutus V1 original (PARTIAL: the V1 script was not executed on this V3 wire).
 
 ## karda
 

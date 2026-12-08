@@ -32,10 +32,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-118-smart-contracts-for-ai-inference-payments.abas:18:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-118, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 87-row wire battery PASS with the approved pluc (26 accept/accept, 53 reject/reject, 8 disclosed: hash-witnessed continuation datums, a PosInf unlock lower bound, two open-lower-bound pause rows, and the source's tag-only datum and redeemer reads); every row is cited to contract.py lines and carries a source-derived verdict (the original is a V2-style OpShin validator fed V3 contexts).
 
 ## karda
 

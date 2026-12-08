@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-039-cardano-foundation-template-vault-aiken.abas:18:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-039, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 49-row original-shaped wire battery PASS with the approved pluc (13 accept/accept, 31 reject/reject, 5 disclosed: 2 datum-less WITHDRAW/CANCEL spends and 3 strict-shape rows); every row is cited to vault.ak lines and carries the original's verdict.
 
 ## cabol
 

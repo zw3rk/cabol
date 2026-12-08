@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r30 B3): the source datum nests the order record inside the datum record.
 ' unit-id: CU-127-muesliswap-order-book-contracts
 ' corpus-row: CC-0127
 ' source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
@@ -11,38 +10,209 @@
 ' date: 2026-09-30
 ' lane: w7-cu-0127-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMuesliSwapOrderBook
-TARGET PlutusV3
-USES OrderDatumV1
 
-TYPE CancelOrder AS CONSTR 0 ()
-TYPE FullMatch AS CONSTR 1 ()
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' MuesliSwap order-book validator (OrderValidator.hs:84-156), spending only.
+'   Datum  OrderDatum = Constr 0 [Order]                       (:72-76)
+'          Order = Constr 0 [creator, buyCurrency, buyToken, buyAmount] (:48-64)
+'   Redeemer OrderAction: CancelOrder = Constr 0, FullMatch = Constr 1 (:67-69)
+'   CancelOrder: the creator signs                              (:87-88, :148-149)
+'   FullMatch:   correctFull AND twoParties                     (:89-91)
+'     correctFull leg 1 (:143-144): the outputs paid to the creator's key carry
+'       the ordered amount plus 1.5 ADA. Every output is read as a key address
+'       (resolvePubKeyHash traceErrors on any other, :108-118), which is
+'       OUTPUT_PAYMENT_PKH failing closed on a script credential.
+'     correctFull leg 2 (:145-146): the value of the own-script inputs covers
+'       ordered <> ownInValue <> 1.5 ADA asset by asset (Value.geq).
+'     twoParties (:151-156): exactly two own-script inputs.
+'     isOwnScriptInput (:124-129): the input output carries a datum and sits
+'       at the address of the spent input (findOwnInput, :105, :121).
+' The source is a Plutus V1 script; the ScriptContext here is the V3 shape,
+' where "has a datum hash" (:127-129) is read as "carries a datum" (a datum
+' hash or an inline datum).
+CONTRACT MuesliSwapOrderBook
+TARGET Cardano.PlutusV3
 
-TYPE Order AS RECORD
-  oCreator AS PaymentKeyHash
-  oBuyCurrency AS ByteString
-  oBuyToken AS ByteString
-  oBuyAmount AS Integer
+' Order (:48-54); PubKeyHash, CurrencySymbol, TokenName are plain
+' bytes in the source, so no width is imposed.
+TYPE OrderInfo CONSTR 0
+  Creator AS ByteString
+  BuyCurrency AS ByteString
+  BuyToken AS ByteString
+  BuyAmount AS Integer
 END TYPE
-TYPE OrderDatum AS RECORD
-  odOrder AS Order
+
+' OrderDatum (:72-74)
+TYPE OrderDatum CONSTR 0
+  OdInfo AS OrderInfo
 END TYPE
 
-VALIDATOR Order
-    SPENDING CONTEXT Ctx
-    DIM State AS OrderDatum = Ctx.Datum
+' OrderAction (:67)
+CHOICE OrderAction
+  CASE CancelOrder CONSTR 0
+  CASE FullMatch CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE CancelOrder
-            REQUIRE OrderState.Creator IN Ctx.Signers
-            ACCEPT
-        CASE FullMatch
-            REJECT "full match cannot be verified"
+' Ledger shapes the source reads: TxInInfo, TxOut, OutputDatum.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(DHash AS ByteString) CONSTR 1
+  CASE InlineDatum(Body AS Data) CONSTR 2
+END CHOICE
+
+TYPE ChainOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE ChainIn CONSTR 0
+  Ref AS Data
+  Resolved AS ChainOut
+END TYPE
+
+' Quantity of one asset class in a value, 0 when absent (the Value
+' semantics geq relies on). Keys stay Data so a fold can read them back.
+FUNCTION QtyOf(V AS MAP OF Data TO MAP OF Data TO Integer, P AS Data, T AS Data) AS Integer
+  SELECT CASE LOOKUP(V, P)
+    CASE Some(Toks)
+      SELECT CASE LOOKUP(Toks, T)
+        CASE Some(Q)
+          RETURN Q
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          RETURN 0
+      END SELECT
+    CASE ELSE
+      RETURN 0
+  END SELECT
+END FUNCTION
+
+' isOwnScriptInput (:124-129): a datum on the input and the spent address.
+FUNCTION IsOwnScriptInput(I AS ChainIn, Own AS Data) AS Boolean
+  SELECT CASE I.Resolved.Datum
+    CASE NoDatum
+      RETURN FALSE
+    CASE ELSE
+      RETURN I.Resolved.Address = Own
+  END SELECT
+END FUNCTION
+
+VALIDATOR OrderBook SPENDING CONTEXT Ctx
+  DIM Od AS OrderDatum = Ctx.Datum
+  DIM Act AS OrderAction = Ctx.Redeemer
+  DIM Info AS OrderInfo = Od.OdInfo
+
+  ' The source decodes every strict field of the datum before either
+  ' branch runs (:48-54, :64): a field of the wrong type rejects even a
+  ' cancel. The comparisons below read each field once so the decode runs.
+  REQUIRE (Info.BuyCurrency = Info.BuyCurrency) AND (Info.BuyToken = Info.BuyToken)
+  REQUIRE Info.BuyAmount = Info.BuyAmount
+
+  SELECT CASE Act
+    CASE CancelOrder
+      REQUIRE Info.Creator IN Ctx.Signers
+      ACCEPT
+
+    CASE FullMatch
+      ' The 1.5 ADA floor (:144, :146) joins the ordered asset in the
+      ' Value semigroup: on an ADA-priced order the lovelace entries add.
+      DIM Floor AS Integer = 1500000
+      DIM IsAda AS Boolean = (Info.BuyCurrency = ByteString("")) AND (Info.BuyToken = ByteString(""))
+      DIM AssetExtra AS Integer = 0
+      DIM LovExtra AS Integer = 0
+      IF IsAda THEN
+        AssetExtra = Floor
+        LovExtra = Info.BuyAmount
+      END IF
+
+      ' correctFull leg 1 (:143-144): getsValue of the creator.
+      DIM GetLov AS Integer = 0
+      DIM GetAsset AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        DIM Who AS ByteString = OUTPUT_PAYMENT_PKH(O)
+        IF Who = Info.Creator THEN
+          GetLov = GetLov + OUTPUT_LOVELACE(O)
+          GetAsset = GetAsset + OUTPUT_ASSET(O, Info.BuyCurrency, Info.BuyToken)
+        END IF
+      NEXT O
+      REQUIRE GetAsset >= Info.BuyAmount + AssetExtra
+      REQUIRE GetLov >= Floor + LovExtra
+
+      ' findOwnInput (:105, :121): the first input with the spent ref; its
+      ' address is scriptAddress and its value is ownInValue.
+      DIM Found AS Integer = 0
+      DIM OwnAddr AS Data = Ctx.OwnRef
+      DIM OwnLov AS Integer = 0
+      DIM OwnAsset AS Integer = 0
+      FOR EACH Spent IN Ctx.Inputs
+        DIM Inp AS ChainIn = Spent
+        IF Inp.Ref = Ctx.OwnRef AND Found = 0 THEN
+          Found = 1
+          OwnAddr = Inp.Resolved.Address
+          OwnLov = IN_LOVELACE(Spent)
+          OwnAsset = IN_ASSET(Spent, Info.BuyCurrency, Info.BuyToken)
+        END IF
+      NEXT Spent
+      REQUIRE Found = 1
+
+      ' inputValueFromScript (:131-136) and twoParties (:151-156).
+      DIM Count AS Integer = 0
+      DIM SumLov AS Integer = 0
+      DIM SumAsset AS Integer = 0
+      FOR EACH Scr IN Ctx.Inputs
+        DIM In2 AS ChainIn = Scr
+        IF IsOwnScriptInput(In2, OwnAddr) THEN
+          Count = Count + 1
+          SumLov = SumLov + IN_LOVELACE(Scr)
+          SumAsset = SumAsset + IN_ASSET(Scr, Info.BuyCurrency, Info.BuyToken)
+        END IF
+      NEXT Scr
+      REQUIRE Count = 2
+
+      ' correctFull leg 2 (:145-146): geq over ordered <> ownInValue <> floor.
+      REQUIRE SumAsset >= Info.BuyAmount + OwnAsset + AssetExtra
+      REQUIRE SumLov >= Floor + OwnLov + LovExtra
+
+      ' Every other asset of ownInValue must also be covered (geq compares
+      ' each key of the right value), asset by asset.
+      DIM Covered AS Boolean = TRUE
+      DIM Seen AS Integer = 0
+      FOR EACH Spent3 IN Ctx.Inputs
+        DIM In3 AS ChainIn = Spent3
+        IF In3.Ref = Ctx.OwnRef AND Seen = 0 THEN
+          Seen = 1
+          DIM OwnVal AS MAP OF Data TO MAP OF Data TO Integer = In3.Resolved.Value
+          FOR EACH PE IN OwnVal
+            SELECT CASE LOOKUP(OwnVal, PE.Credential)
+              CASE Some(Toks)
+                FOR EACH TE IN Toks
+                  DIM Have AS Integer = 0
+                  FOR EACH Scr3 IN Ctx.Inputs
+                    DIM In4 AS ChainIn = Scr3
+                    IF IsOwnScriptInput(In4, OwnAddr) THEN
+                      Have = Have + QtyOf(In4.Resolved.Value, PE.Credential, TE.Credential)
+                    END IF
+                  NEXT Scr3
+                  DIM PolB AS ByteString = PE.Credential
+                  DIM TokB AS ByteString = TE.Credential
+                  DIM Need AS Integer = TE.Amount
+                  IF PolB = Info.BuyCurrency AND TokB = Info.BuyToken THEN
+                    Need = Need + Info.BuyAmount
+                  END IF
+                  IF PolB = ByteString("") AND TokB = ByteString("") THEN
+                    Need = Need + Floor
+                  END IF
+                  Covered = Covered AND (Have >= Need)
+                NEXT TE
+              CASE ELSE
+                REQUIRE TRUE
+            END SELECT
+          NEXT PE
+        END IF
+      NEXT Spent3
+      REQUIRE Covered
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

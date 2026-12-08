@@ -10,30 +10,156 @@
 ' date: 2026-09-30
 ' lane: w7-cu-0118-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' OpShin subscription escrow for AI inference payments (contract.py:58-179),
+' SPENDING (contract.py:66). The datum is SubscriptionDatum with eight
+' fields (contract.py:43-52); FinitePOSIXTime is Constr 1 [time] and Token is
+' Constr 0 [policy, name]. The redeemer is UnlockPayment (Constr 0, two
+' indices), UpdateSubscription (Constr 1) or PauseResumeSubscription
+' (Constr 2, a Bool) (contract.py:8-40).
+'   Update (:68-73): the subscription owner signs.
+'   Unlock (:75-116): the model owner signs, the subscription is not paused,
+'   the validity range starts strictly after next_payment_date (after_ext,
+'   :90-92), the indexed output keeps more than input minus payment_amount of
+'   the payment token (:94-100), and the indexed output carries a resolvable
+'   datum (:116; no equality is asserted on it, a source-side no-op).
+'   PauseResume (:118-175): the model owner signs; input 0 and output 0 are
+'   the pair (:127-128); the output datum equals the datum with the pause
+'   flag flipped and the stamp / extended date updated (:133-170); the
+'   payment-token amount is unchanged (:172-175).
+' current_time is the lower-bound time of the validity range (:131). The
+' surface reads a lower bound only through fences, so each stamp or date is
+' read from the output datum and the lower bound is required to equal the
+' value the source computes from current_time: fence StartsAtOrAfter and not
+' StartsAfter pin the (normalised) lower bound to that integer.
 CONTRACT FamilyAiInferencePayments
-TARGET PlutusV3
-USES SubscriptionDatumV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR Subscription
-    SPENDING CONTEXT Ctx
-    DIM SubscriptionState AS SubscriptionDatum = Ctx.Datum
+TYPE FinitePosix CONSTR 1
+  T AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE UpdateSubscription
-            REQUIRE SubscriptionState.OwnerPubKeyHash IN Ctx.Signers
-            ACCEPT
-        CASE UnlockPayment
-            REQUIRE SubscriptionState.ModelOwnerPubKeyHash IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart > SubscriptionState.NextPaymentDate
-            REJECT "unlock payment cannot be verified"
-        CASE PauseResumeSubscription
-            REQUIRE SubscriptionState.ModelOwnerPubKeyHash IN Ctx.Signers
-            REJECT "pause resume cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Token CONSTR 0
+  PolicyId AS ByteString
+  TokenName AS ByteString
+END TYPE
+
+TYPE SubscriptionDatum CONSTR 0
+  OwnerPkh AS ByteString
+  ModelOwnerPkh AS ByteString
+  NextPaymentDate AS FinitePosix
+  PaymentIntervall AS Integer
+  PaymentAmount AS Integer
+  PaymentToken AS Token
+  IsPaused AS Boolean
+  PauseStartTime AS FinitePosix
+END TYPE
+
+CHOICE PaymentRedeemer
+  CASE UnlockPayment(InputIndex AS Integer, OutputIndex AS Integer) CONSTR 0
+  CASE UpdateSubscription CONSTR 1
+  CASE PauseResumeSubscription(Pause AS Boolean) CONSTR 2
+END CHOICE
+
+VALIDATOR Subscription SPENDING CONTEXT Ctx
+  DIM Sd AS SubscriptionDatum = Ctx.Datum
+  DIM Act AS PaymentRedeemer = Ctx.Redeemer
+  DIM Pol AS ByteString = Sd.PaymentToken.PolicyId
+  DIM Tok AS ByteString = Sd.PaymentToken.TokenName
+
+  SELECT CASE Act
+    CASE UpdateSubscription
+      ' contract.py:71-73
+      REQUIRE Sd.OwnerPkh IN Ctx.Signers
+      ACCEPT
+
+    CASE UnlockPayment(InIdx, OutIdx)
+      ' contract.py:82-92: model owner signs, not paused, due date passed.
+      REQUIRE Sd.ModelOwnerPkh IN Ctx.Signers
+      REQUIRE NOT Sd.IsPaused
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Sd.NextPaymentDate.T)
+
+      ' contract.py:78, :95-97: the indexed input's resolved token amount.
+      DIM InFound AS Boolean = FALSE
+      DIM InAmt AS Integer = 0
+      FOR EACH I AT N IN Ctx.Inputs
+        IF N = InIdx THEN
+          InFound = TRUE
+          InAmt = IN_ASSET(I, Pol, Tok)
+        END IF
+      NEXT I
+      REQUIRE InFound
+
+      ' contract.py:79, :98, :116: the indexed output's amount and datum.
+      DIM OutFound AS Boolean = FALSE
+      DIM OutAmt AS Integer = 0
+      DIM OutResolves AS Boolean = FALSE
+      FOR EACH O AT M IN Ctx.Outputs
+        IF M = OutIdx THEN
+          OutFound = TRUE
+          OutAmt = OUTPUT_ASSET(O, Pol, Tok)
+          OutResolves = OUTPUT_HAS_INLINE_DATUM(O)
+        END IF
+      NEXT O
+      REQUIRE OutFound
+
+      ' contract.py:99-100
+      REQUIRE OutAmt > InAmt - Sd.PaymentAmount
+      REQUIRE OutResolves
+      ACCEPT
+
+    CASE PauseResumeSubscription(Pause)
+      ' contract.py:121-124
+      REQUIRE Sd.ModelOwnerPkh IN Ctx.Signers
+
+      ' contract.py:127, :173: input 0 token amount.
+      DIM InAmt AS Integer = 0
+      DIM InFound AS Boolean = FALSE
+      FOR EACH I AT N IN Ctx.Inputs
+        IF N = 0 THEN
+          InFound = TRUE
+          InAmt = IN_ASSET(I, Pol, Tok)
+        END IF
+      NEXT I
+      REQUIRE InFound
+
+      ' contract.py:128, :169-170, :174: output 0 amount and datum equality.
+      ' Cur is current_time (:131), recovered from the output datum and then
+      ' pinned to the validity lower bound below.
+      DIM OutFound AS Boolean = FALSE
+      DIM OutAmt AS Integer = 0
+      DIM DatumOk AS Boolean = FALSE
+      DIM Cur AS Integer = 0
+      FOR EACH O AT M IN Ctx.Outputs
+        IF M = 0 THEN
+          OutFound = TRUE
+          OutAmt = OUTPUT_ASSET(O, Pol, Tok)
+          IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+            DIM Od AS SubscriptionDatum = OUTPUT_INLINE_DATUM(O, SubscriptionDatum)
+            IF Pause THEN
+              ' contract.py:135-146: pausing stamps current_time.
+              Cur = Od.PauseStartTime.T
+              DatumOk = (NOT Sd.IsPaused) AND (Od = SubscriptionDatum(Sd.OwnerPkh, Sd.ModelOwnerPkh, Sd.NextPaymentDate, Sd.PaymentIntervall, Sd.PaymentAmount, Sd.PaymentToken, TRUE, FinitePosix(Cur)))
+            ELSE
+              ' contract.py:149-166: resuming extends the date by the pause
+              ' duration current_time - pause_start_time.
+              Cur = Od.NextPaymentDate.T - Sd.NextPaymentDate.T + Sd.PauseStartTime.T
+              DatumOk = Sd.IsPaused AND (Od = SubscriptionDatum(Sd.OwnerPkh, Sd.ModelOwnerPkh, FinitePosix(Sd.NextPaymentDate.T + (Cur - Sd.PauseStartTime.T)), Sd.PaymentIntervall, Sd.PaymentAmount, Sd.PaymentToken, FALSE, FinitePosix(0)))
+            END IF
+          END IF
+        END IF
+      NEXT O
+      REQUIRE OutFound
+      REQUIRE DatumOk
+
+      ' contract.py:131: the lower-bound time equals Cur.
+      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Cur)
+      REQUIRE NOT VALIDITY_STARTS_AFTER(Ctx.Validity, Cur)
+
+      ' contract.py:175
+      REQUIRE InAmt = OutAmt
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

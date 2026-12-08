@@ -24,10 +24,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-166-plinth-plutarch-comparison-certifying-vo.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-166, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 50-row original-shaped wire battery PASS with the approved pluc (14 accept/accept, 31 reject/reject, 5 disclosed: a positive-infinite lower bound and four arity-strict certificate shapes, none ledger-reachable); every row is cited to Certifying.hs lines and carries the original's verdict.
 
 ## karda
 
