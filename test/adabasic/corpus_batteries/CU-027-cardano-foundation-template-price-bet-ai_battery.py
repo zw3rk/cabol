@@ -101,10 +101,9 @@ the deadline, the owner's signature and a payout of at least the pot to
 the owner's key address. No else handler: other purposes fail.
 
 The price_bet.ak comparisons use the RAW bound (tx_upper <= limit,
-tx_lower > deadline). The artifact reads the effective bounds
-(VALIDITY_ENDS_BEFORE, VALIDITY_STARTS_AFTER): equal for the ledger's
-open upper and closed lower bounds, one tick apart for a closed upper
-or an open lower bound. Those corners are the disclosed rows below.
+tx_lower > deadline). Wave 3d-2: the artifact reads Ctx.RawValidity and
+compares the finite endpoint exactly, so the closed-upper and open-lower
+corner rows agree with the source (no disclosed rows).
 """
 import os
 import sys
@@ -278,7 +277,7 @@ cases = [
     ("join: upper bound one past the deadline", ctx(D0, JOIN, [PLAYER], [cont()], validity=iv(LOWER, DEADLINE + 1)), D0, JOIN, "reject", "reject"),  # bet.ak:16 price_bet.ak:80 tx_upper <= deadline
     ("join: unbounded upper bound", ctx(D0, JOIN, [PLAYER], [cont()], validity=iv(LOWER, None)), D0, JOIN, "reject", "reject"),  # bet.ak:16 price_bet.ak:81 non-finite upper bound
     ("join: spent input missing", ctx(D0, JOIN, [PLAYER], [cont()], inputs=[PK_IN]), D0, JOIN, "reject", "reject"),  # bet.ak:16 price_bet.ak:56 expect Some(own_input)
-    ("join: closed upper bound exactly the deadline", ctx(D0, JOIN, [PLAYER], [cont()], validity=iv(LOWER, DEADLINE, hi_closed=True)), D0, JOIN, "accept", "reject"),  # bet.ak:16 price_bet.ak:80 raw tx_upper <= deadline; the effective closed bound is not below the deadline
+    ("join: closed upper bound exactly the deadline", ctx(D0, JOIN, [PLAYER], [cont()], validity=iv(LOWER, DEADLINE, hi_closed=True)), D0, JOIN, "accept", "accept"),  # bet.ak:16 price_bet.ak:80 raw tx_upper <= deadline; the effective closed bound is not below the deadline
     ("win: player signs, oracle price clears target, fresh, paid, in time", ctx(DP, WIN, [PLAYER], WIN_OUTS, refs=[ORACLE_OK]), DP, WIN, "accept", "accept"),  # bet.ak:16 price_bet.ak:91-137 all win legs hold
     ("win: price exactly the target and a larger payout", ctx(DP, WIN, [PLAYER], [pay(PLAYER, POT + 1)], refs=[ref_oracle(oracle_datum(price=TARGET))]), DP, WIN, "accept", "accept"),  # bet.ak:16 price_bet.ak:130 current_price >= target
     ("win: expiry exactly the upper bound", ctx(DP, WIN, [PLAYER], WIN_OUTS, refs=[ref_oracle(oracle_datum(expiry=UPPER))]), DP, WIN, "accept", "accept"),  # bet.ak:16 price_bet.ak:125 tx_upper <= expiry
@@ -307,7 +306,7 @@ cases = [
     ("win: upper bound past the deadline", ctx(DP, WIN, [PLAYER], WIN_OUTS, refs=[ref_oracle(oracle_datum(expiry=20_000))], validity=iv(LOWER, DEADLINE + 1)), DP, WIN, "reject", "reject"),  # bet.ak:16 price_bet.ak:134 tx_upper <= deadline
     ("win: unbounded upper bound", ctx(DP, WIN, [PLAYER], WIN_OUTS, refs=[ORACLE_OK], validity=iv(LOWER, None)), DP, WIN, "reject", "reject"),  # bet.ak:16 price_bet.ak:126 non-finite upper bound
     ("win: spent input missing", ctx(DP, WIN, [PLAYER], WIN_OUTS, inputs=[PK_IN], refs=[ORACLE_OK]), DP, WIN, "reject", "reject"),  # bet.ak:16 price_bet.ak:114 expect Some(own_input)
-    ("win: closed upper bound exactly the oracle expiry", ctx(DP, WIN, [PLAYER], WIN_OUTS, refs=[ORACLE_OK], validity=iv(LOWER, UPPER, hi_closed=True)), DP, WIN, "accept", "reject"),  # bet.ak:16 price_bet.ak:125 raw tx_upper <= expiry; the effective closed bound is not below the expiry
+    ("win: closed upper bound exactly the oracle expiry", ctx(DP, WIN, [PLAYER], WIN_OUTS, refs=[ORACLE_OK], validity=iv(LOWER, UPPER, hi_closed=True)), DP, WIN, "accept", "accept"),  # bet.ak:16 price_bet.ak:125 raw tx_upper <= expiry; the effective closed bound is not below the expiry
     ("timeout: owner signs after the deadline and is paid the pot", ctx(DP, TMO, [OWNER], [pay(OWNER)], validity=TMO_IV), DP, TMO, "accept", "accept"),  # bet.ak:16 price_bet.ak:143-164 all timeout legs hold
     ("timeout: owner paid more than the pot, extra signer", ctx(DP, TMO, [OTHER, OWNER], [pay(OWNER, POT + 5)], validity=TMO_IV), DP, TMO, "accept", "accept"),  # bet.ak:16 price_bet.ak:157 lovelace >= pot
     ("timeout: unjoined bet reclaimed by the owner", ctx(D0, TMO, [OWNER], [pay(OWNER)], validity=TMO_IV), D0, TMO, "accept", "accept"),  # bet.ak:16 price_bet.ak:143-164 timeout ignores the player field
@@ -318,7 +317,7 @@ cases = [
     ("timeout: payout address carries a staking credential", ctx(DP, TMO, [OWNER], [pay(OWNER, POT, STAKE)], validity=TMO_IV), DP, TMO, "reject", "reject"),  # bet.ak:16 price_bet.ak:156 out.address == from_verification_key(owner)
     ("timeout: unbounded lower bound", ctx(DP, TMO, [OWNER], [pay(OWNER)], validity=iv(None, None)), DP, TMO, "reject", "reject"),  # bet.ak:16 price_bet.ak:147 non-finite lower bound
     ("timeout: spent input missing", ctx(DP, TMO, [OWNER], [pay(OWNER)], inputs=[PK_IN], validity=TMO_IV), DP, TMO, "reject", "reject"),  # bet.ak:16 price_bet.ak:152 expect Some(own_input)
-    ("ledger-unreachable open lower bound (LD-A3): timeout: open lower bound exactly the deadline", ctx(DP, TMO, [OWNER], [pay(OWNER)], validity=iv(DEADLINE, None, lo_closed=False)), DP, TMO, "reject", "accept"),  # bet.ak:16 price_bet.ak:146 raw tx_lower > deadline; the effective open bound is one tick later
+    ("ledger-unreachable open lower bound (LD-A3): timeout: open lower bound exactly the deadline", ctx(DP, TMO, [OWNER], [pay(OWNER)], validity=iv(DEADLINE, None, lo_closed=False)), DP, TMO, "reject", "reject"),  # bet.ak:16 price_bet.ak:146 raw tx_lower > deadline; the effective open bound is one tick later
     ("spent datum missing", ctx(None, JOIN, [PLAYER], [cont()]), None, JOIN, "reject", "reject"),  # bet.ak:15 expect Some(datum)
     ("redeemer is an integer", ctx(D0, RED_INT, [PLAYER], [cont()]), D0, RED_INT, "reject", "reject"),  # bet.ak:16 price_bet.ak:28-32 redeemer cast
     ("redeemer is a fourth constructor", ctx(D0, RED_BAD, [PLAYER], [cont()]), D0, RED_BAD, "reject", "reject"),  # bet.ak:16 price_bet.ak:49 when redeemer is

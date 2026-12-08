@@ -37,8 +37,14 @@
 #   row 25: StateMachine.hs:66-69
 #   row 26: StateMachine.hs:69
 #   row 27: StateMachine.hs:73-75
+#   row 28: StateMachine.hs:66-69
+#   row 29: StateMachine.hs:66-69
+#   row 30: StateMachine.hs:66-69
+#   row 31: StateMachine.hs:66-69
+#   row 32: StateMachine.hs:66-69
+#   row 33: StateMachine.hs:66-69
 #!/usr/bin/env python3
-"""Battery CU-147 plutus-apps Prism credential state machine (Wave 3c-3 open-world re-expression, PARTIAL).
+"""Battery CU-147 plutus-apps Prism credential state machine (Wave 3d-2 open-world re-expression).
 
 Oracle: pinned original StateMachine.hs @ dbafa0ff, the transition function
 (:62-77) run by the library mkValidator (:92) as a spending validator
@@ -53,10 +59,9 @@ RevokeCredential = Constr 1 [] (:42-46, :119).
   (Active, PresentCredential) (:66-69): the holder signs and the machine
   re-locks Active with the same value in an output at the own script address.
   Every other (state, input) pair is Nothing (:77) and rejects.
-The instance (authority, credential policy, token name) is the typed PARAMETER
-triple of the artifact, delivered through the --params sidecar (generated here
-at runtime); the holder (ucAddress, :51) is the oracle's instance holder and
-is not a parameter of the artifact.
+The instance (authority, holder, credential policy, token name) is the typed
+PARAMETER set of the artifact, delivered through the --params sidecar
+(generated here at runtime).
 
 Oracle limits (disclosed): (1) the original is a Plutus V2 script
 (Scripts.ScriptContextV2, :93) that was not executed on the V3 wire fed, so
@@ -66,13 +71,15 @@ quantity of the token equals the required one) and the continuing-output
 check of mkValidator belong to the plutus-apps library, which is outside the
 pinned file; the oracle takes them as such and uses only rows whose verdict
 does not depend on whether other assets are minted alongside.
-Disclosed differences: rows 22 and 23 (PresentCredential, StateMachine.hs:66-69)
-are fail-closed: the artifact does not render the continuing-output rule and
-rejects where the original accepts.
+PresentCredential (StateMachine.hs:66-69) is rendered: the holder (the
+PARAMETER Holder, ucAddress :51) signs and the outputs at the own input's
+address cover the own input's value per (policy, token) while some output
+carries the inline datum Active (the library non-final step, as CU-146).
+No row is disclosed.
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
-denominators count honored rows only: acc=3/3 rej=22/22 disclosed=2 rows=27.
+denominators count honored rows only.
 """
 import json
 import os
@@ -103,7 +110,7 @@ TXID = bytes.fromhex("54" * 32)
 os.makedirs(ART, exist_ok=True)
 _sidecar = os.path.join(ART, "cu147.params.json")
 with open(_sidecar, "w") as _f:
-    json.dump({"Authority": AUTH.hex(), "CredSym": CRED_SYM.hex(),
+    json.dump({"Authority": AUTH.hex(), "Holder": HOLDER.hex(), "CredSym": CRED_SYM.hex(),
                "CredName": CRED_NAME.hex()}, _f)
 
 ACTIVE = C.Constr(0, ())
@@ -160,12 +167,18 @@ cases = [
     ("datum absent on the spent input", sctx([AUTH], REVOKE, None, BURN), None, REVOKE, "reject", "reject"),  # StateMachine.hs:36-40 the typed validator decodes the state datum
     ("minting purpose", sctx([AUTH], REVOKE, None, BURN, purpose=C.minting_script_info(CRED_SYM)), None, REVOKE, "reject", "reject"),  # StateMachine.hs:87-94 typedValidator is a spending validator
     ("rewarding purpose", sctx([AUTH], REVOKE, None, BURN, purpose=C.rewarding_script_info()), None, REVOKE, "reject", "reject"),  # StateMachine.hs:87-94 typedValidator is a spending validator
-    ("present: holder signs, Active re-locked with the same value", sctx([HOLDER], PRESENT, ACTIVE, outputs=[CHANGE, CONT]), ACTIVE, PRESENT, "accept", "reject"),  # StateMachine.hs:66-69 mustBeSignedBy ucAddress, State{Active, currentValue}
-    ("present: holder among several signers, continuing output first", sctx([OTHER, HOLDER], PRESENT, ACTIVE, outputs=[CONT, CHANGE]), ACTIVE, PRESENT, "accept", "reject"),  # StateMachine.hs:66-69 the holder only needs to be among the signatories
+    ("present: holder signs, Active re-locked with the same value", sctx([HOLDER], PRESENT, ACTIVE, outputs=[CHANGE, CONT]), ACTIVE, PRESENT, "accept", "accept"),  # StateMachine.hs:66-69 mustBeSignedBy ucAddress, State{Active, currentValue}
+    ("present: holder among several signers, continuing output first", sctx([OTHER, HOLDER], PRESENT, ACTIVE, outputs=[CONT, CHANGE]), ACTIVE, PRESENT, "accept", "accept"),  # StateMachine.hs:66-69 the holder only needs to be among the signatories
     ("present: holder does not sign", sctx([OTHER], PRESENT, ACTIVE, outputs=[CHANGE, CONT]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:68 mustBeSignedBy ucAddress unmet
     ("present: holder signs, no continuing output", sctx([HOLDER], PRESENT, ACTIVE, outputs=[CHANGE]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:66-69 the Active state must be re-locked (library continuing-output rule)
     ("present: holder signs, continuing output lacks the token", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (SCRIPT_ADDR, value(), C.Constr(2, (ACTIVE,)), C.nothing()))]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:69 stateValue=currentValue must be carried over
     ("revoke: authority signs, token burned, holder also signs", sctx([HOLDER, AUTH], REVOKE, ACTIVE, BURN), ACTIVE, REVOKE, "accept", "accept"),  # StateMachine.hs:73-75 extra signers do not matter
+    ("present: continuing output carries the token and extra ada", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (SCRIPT_ADDR, value(TOKEN, lovelace=12_000_000), C.Constr(2, (ACTIVE,)), C.nothing()))]), ACTIVE, PRESENT, "accept", "accept"),  # StateMachine.hs:69 Value leq: more ada than locked is covered
+    ("present: continuing output with less ada", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (SCRIPT_ADDR, value(TOKEN, lovelace=9_000_000), C.Constr(2, (ACTIVE,)), C.nothing()))]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:69 stateValue = currentValue must be carried over
+    ("present: continuing output re-locks Revoked", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (SCRIPT_ADDR, STATE_VALUE, C.Constr(2, (REVOKED,)), C.nothing()))]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:69 the next state is Active
+    ("present: value at the script, datum on another output", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (SCRIPT_ADDR, STATE_VALUE, C.Constr(0, ()), C.nothing())), C.Constr(0, (WALLET_ADDR, value(), C.Constr(2, (ACTIVE,)), C.nothing()))]), ACTIVE, PRESENT, "accept", "accept"),  # StateMachine.hs:69 library checks the value at the address and the datum on any output independently
+    ("present: continuing output at another script address", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (C.Constr(0, (C.Constr(1, (C.b(bytes.fromhex("5d" * 28)),)), C.nothing())), STATE_VALUE, C.Constr(2, (ACTIVE,)), C.nothing()))]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:69 the value must be paid to the own input address
+    ("present: continuing output with a hash datum", sctx([HOLDER], PRESENT, ACTIVE, outputs=[C.Constr(0, (SCRIPT_ADDR, STATE_VALUE, C.Constr(1, (C.b(bytes(32)),)), C.nothing()))]), ACTIVE, PRESENT, "reject", "reject"),  # StateMachine.hs:69 the new state must be carried inline
 ]
 
 if __name__ == "__main__":

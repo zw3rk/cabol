@@ -8,24 +8,346 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
-' lane: w7-cu-0082-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyWingridersPool
-TARGET PlutusV3
-USES PoolDatumV1
+' lane: w3d3-cu-082-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Pool
-    SPENDING CONTEXT Ctx
-    DIM PoolState AS PoolDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' WingRiders parsing-education pool validator, pool(config: PoolConfig)
+' (pool.ak:19-37; (:N) cites are pool.ak unless a file is named: types.ak,
+' utils.ak and constants.ak sit next to it in aiken/lib at the pinned commit).
+' The pool UTxO is spent by an "evolve" transaction that settles one or more
+' request UTxOs (pool.ak:39-41). Datum PoolDatum (types.ak:23-36) is
+' Constr 0 [request_hash, a_policy, a_name, b_policy, b_name]; the redeemer
+' PoolRedeemer (types.ak:18-20) is Constr 0 [List<Int> request_indices]
+' (pool.ak:29-30). Both casts are strict, an absent datum and every other
+' purpose reject (pool.ak:27, :34-36).
+'
+' The settlement (pool.ak:42-94) accepts exactly when
+'   - the validity interval has a Finite lower AND a Finite upper bound
+'     (utils.ak:135-148, closure ignored; the upper end is read raw);
+'   - no request index repeats (:60, utils.ak:119-133) and at least one
+'     request is processed (:92);
+'   - for the k-th index i in the redeemer, the input at position i of the
+'     transaction inputs (list.at, :62-69; an out-of-range or negative index
+'     fails) is paired with the k-th output after the first (tail_list, :71;
+'     zip fails when the outputs run short, utils.ak:77-91; surplus outputs
+'     are free) and passes the nine conjuncts of :165-184:
+'       1. the output address is the request's beneficiary (:167);
+'       2. validity end < request deadline, strict (:169);
+'       3. the input's payment credential is a script credential equal to the
+'          pool datum's request_hash (:137, :171; utils.ak:65-68 fails on a
+'          key credential, the stake part is ignored);
+'       4-7. the request's A/B policy and asset names equal the pool's (:173-179);
+'       8. the output datum is DatumHash(enforced_script_output_datum_hash)
+'          when the beneficiary is a script address, else NoDatum (:139-146, :181);
+'       9. the action gate (:148-163, :201-220): ExtractTreasury needs a script
+'          beneficiary equal to treasury_holder_script_hash; AddStakingRewards
+'          needs an ADA pool (a_policy = ada) and exactly one reward token
+'          (staking_rewards_policy_id, share asset name) in BOTH the request
+'          input and the compensation output; every other action passes.
+'     The request datum is read from the input's own datum (inline, or by hash
+'     through the witness datums, :222-238; no datum, an unresolved hash and a
+'     datum that is not a RequestDatum all fail). The oil checks of
+'     flat_assets_from_value (utils.ak:15-63) also fail the request: the
+'     input must hold >= 4000000 lovelace when A is ada (exactly 4000000
+'     otherwise), the compensation >= 2000000 (exactly 2000000 otherwise)
+'     (constants.ak:2-5, pool.ak:123, :134). The other flat-asset quantities
+'     never fail and feed only the unused ParsedRequest, so are not rendered.
+'
+' Deployment: three PoolConfig fields (types.ak:6-15) are PARAMETERs bound
+' from the --params sidecar (staking_rewards_policy_id, enforced datum hash,
+' treasury holder script hash). validity_policy_id (the share currency symbol)
+' reaches only the unused flt_shares quantity (utils.ak:28), so it is not
+' declared.
+'
+' Loops are structural FOR EACH folds over the redeemer list, the inputs and
+' the outputs (statically bounded by the transaction); the duplicate check is
+' the quadratic pair scan. Disclosed differences: see LIMITATIONS.md ## adabasic.
+CONTRACT WingridersPool
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Evolve
-            REJECT "pool evolve cannot be verified"
-        CASE ELSE
-            REJECT "invalid redeemer"
-    END SELECT
+' Interval bound extent: NegInf 0 | Finite 1 | PosInf 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Plutus Credential: key 0 | script 1.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' StakeCredential: Inline(Credential) 0 | Pointer(slot, tx index, cert index) 1.
+CHOICE StakeRef
+  CASE InlineStake(StakeCred AS Cred) CONSTR 0
+  CASE PointerStake(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE MaybeStake
+  CASE SomeStake(Reference AS StakeRef) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Address CONSTR 0
+  Payment AS Cred
+  Stake AS MaybeStake
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+' The ledger Maybe ScriptHash of a TxOut reference script.
+CHOICE ScriptRef
+  CASE HasScript(H AS ByteString) CONSTR 0
+  CASE NoScript CONSTR 1
+END CHOICE
+
+TYPE ReqOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS ScriptRef
+END TYPE
+
+' types.ak:50-55 SwapDirection and :57-68 RequestAction.
+CHOICE SwapDirection
+  CASE SwapAToB CONSTR 0
+  CASE SwapBToA CONSTR 1
+END CHOICE
+
+CHOICE RequestAction
+  CASE Swap(Direction AS SwapDirection, MinWantedTokens AS Integer) CONSTR 0
+  CASE AddLiquidity(MinWantedShares AS Integer) CONSTR 1
+  CASE WithdrawLiquidity(MinWantedA AS Integer, MinWantedB AS Integer) CONSTR 2
+  CASE ExtractTreasury CONSTR 3
+  CASE AddStakingRewards CONSTR 4
+END CHOICE
+
+' types.ak:70-89 RequestDatum.
+TYPE RequestDatum CONSTR 0
+  Beneficiary AS Address
+  OwnerAddress AS Address
+  Deadline AS Integer
+  APolicy AS ByteString
+  AName AS ByteString
+  BPolicy AS ByteString
+  BName AS ByteString
+  Action AS RequestAction
+END TYPE
+
+' types.ak:23-36 PoolDatum.
+TYPE PoolDatum CONSTR 0
+  RequestHash AS ByteString
+  APolicy AS ByteString
+  AName AS ByteString
+  BPolicy AS ByteString
+  BName AS ByteString
+END TYPE
+
+' types.ak:18-20 PoolRedeemer.
+TYPE PoolRedeemer CONSTR 0
+  RequestIndices AS LIST OF Integer
+END TYPE
+
+' finite_tx_validity_range_timestamps (utils.ak:135-148): both bounds must be
+' Finite; the upper time is returned.
+FUNCTION FiniteEnd(V AS Span) AS Integer
+  DIM Lo AS Integer = 0
+  DIM Hi AS Integer = 0
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T0)
+      Lo = T0
+    CASE NegInf
+      REJECT "no finite validity lower bound"
+    CASE PosInf
+      REJECT "no finite validity lower bound"
+  END SELECT
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T1)
+      Hi = T1
+    CASE NegInf
+      REJECT "no finite validity upper bound"
+    CASE PosInf
+      REJECT "no finite validity upper bound"
+  END SELECT
+  RETURN Hi
+END FUNCTION
+
+' assets.quantity_of: 0 when the (policy, name) pair is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        IF T.Key = N THEN
+          Q = Q + T.Value
+        END IF
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Q
+END FUNCTION
+
+' quantity_of_with_oil_check (utils.ak:36-63): an ADA asset keeps at least
+' Oil lovelace, any other asset exactly Oil.
+FUNCTION OilOk(AIsAda AS Boolean, Lovelace AS Integer, Oil AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF AIsAda THEN
+    Ok = Lovelace - Oil >= 0
+  ELSE
+    Ok = Lovelace - Oil = 0
+  END IF
+  RETURN Ok
+END FUNCTION
+
+' share_class_asset_name (utils.ak:155-171):
+' sha3_256(sha3_256(a_pol) ++ sha3_256(a_name) ++ sha3_256(b_pol) ++ sha3_256(b_name)).
+FUNCTION ShareClass(P AS PoolDatum) AS ByteString
+  DIM HA AS ByteString = SHA3_256(P.APolicy) & SHA3_256(P.AName)
+  DIM HB AS ByteString = SHA3_256(P.BPolicy) & SHA3_256(P.BName)
+  RETURN SHA3_256(HA & HB)
+END FUNCTION
+
+' The nine conjuncts of pool.ak:165-184 for one request, plus the oil checks
+' of utils.ak:15-63 and the action gate (:148-163, :201-220). The caller has
+' resolved the request datum Rq, the request input record In and the
+' compensation output record Out.
+FUNCTION Settles(Pool AS PoolDatum, Rq AS RequestDatum, TxEnd AS Integer, ReqIn AS ReqOut, InLovelace AS Integer, Comp AS ReqOut, OutLovelace AS Integer, RewardPolicy AS ByteString, EnforcedHash AS ByteString, Treasury AS ByteString) AS Boolean
+  DIM AIsAda AS Boolean = LENGTH(Pool.APolicy) = 0
+  IF NOT OilOk(AIsAda, InLovelace, 4000000) THEN
+    REJECT "request input oil check (utils.ak:36-63)"
+  END IF
+  IF NOT OilOk(AIsAda, OutLovelace, 2000000) THEN
+    REJECT "compensation oil check (utils.ak:36-63)"
+  END IF
+
+  ' :137, :171 the input sits at the request script (expect Script(hash)).
+  DIM InAddr AS Address = ReqIn.Address
+  DIM AtRequestScript AS Boolean = FALSE
+  SELECT CASE InAddr.Payment
+    CASE KeyCred(K)
+      REJECT "the request input is not at a script address"
+    CASE ScriptCred(S)
+      AtRequestScript = S = Pool.RequestHash
+  END SELECT
+
+  ' :139-146, :181 the expected compensation datum.
+  DIM DatumOk AS Boolean = FALSE
+  SELECT CASE Rq.Beneficiary.Payment
+    CASE ScriptCred(BS)
+      SELECT CASE Comp.Datum
+        CASE DatumHash(OH)
+          DatumOk = OH = EnforcedHash
+        CASE NoDatum
+          DatumOk = FALSE
+        CASE Inline(OD)
+          DatumOk = FALSE
+      END SELECT
+    CASE KeyCred(BK)
+      SELECT CASE Comp.Datum
+        CASE NoDatum
+          DatumOk = TRUE
+        CASE DatumHash(OH2)
+          DatumOk = FALSE
+        CASE Inline(OD2)
+          DatumOk = FALSE
+      END SELECT
+  END SELECT
+
+  ' :148-163 the action gate.
+  DIM Allowed AS Boolean = FALSE
+  SELECT CASE Rq.Action
+    CASE ExtractTreasury
+      SELECT CASE Rq.Beneficiary.Payment
+        CASE ScriptCred(TH)
+          Allowed = TH = Treasury
+        CASE KeyCred(TK)
+          REJECT "the treasury beneficiary is not a script address"
+      END SELECT
+    CASE AddStakingRewards
+      DIM Id AS ByteString = ShareClass(Pool)
+      Allowed = AIsAda AND (QuantityOf(ReqIn.Value, RewardPolicy, Id) = 1) AND (QuantityOf(Comp.Value, RewardPolicy, Id) = 1)
+    CASE Swap(Dir, MinTokens)
+      Allowed = TRUE
+    CASE AddLiquidity(MinShares)
+      Allowed = TRUE
+    CASE WithdrawLiquidity(MinA, MinB)
+      Allowed = TRUE
+  END SELECT
+
+  RETURN (Comp.Address = Rq.Beneficiary) AND (TxEnd < Rq.Deadline) AND AtRequestScript AND (Rq.APolicy = Pool.APolicy) AND (Rq.AName = Pool.AName) AND (Rq.BPolicy = Pool.BPolicy) AND (Rq.BName = Pool.BName) AND DatumOk AND Allowed
+END FUNCTION
+
+VALIDATOR Pool SPENDING CONTEXT Ctx
+  PARAMETER RewardPolicy AS ByteString
+  PARAMETER EnforcedHash AS ByteString
+  PARAMETER Treasury AS ByteString
+  DIM Pool AS PoolDatum = Ctx.Datum
+  DIM Red AS PoolRedeemer = Ctx.Redeemer
+  DIM Range AS Span = Ctx.RawValidity
+  DIM TxEnd AS Integer = FiniteEnd(Range)
+
+  ' at least one request is processed (:92).
+  REQUIRE LIST_LEN(Red.RequestIndices) > 0
+
+  FOR EACH Idx AT K IN Red.RequestIndices
+    ' contains_duplicate (:60, utils.ak:119-133): no later repeat.
+    FOR EACH Other AT J IN Red.RequestIndices
+      IF J > K THEN
+        REQUIRE Other <> Idx
+      END IF
+    NEXT Other
+
+    ' list.at(inputs, i) (:62-69) paired with the (k+1)-th output (:71).
+    DIM Done AS Boolean = FALSE
+    FOR EACH X AT P IN Ctx.Inputs
+      IF P = Idx THEN
+        FOR EACH O AT Q IN Ctx.Outputs
+          IF Q = K + 1 THEN
+            DIM InTx AS TxOut = IN_OUTPUT(X)
+            DIM InRec AS ReqOut = InTx
+            DIM OutRec AS ReqOut = O
+
+            ' unsafe_request_datum (:222-238): inline, or by witness hash.
+            DIM ReqRaw AS Data = I_DATA(0)
+            SELECT CASE InRec.Datum
+              CASE Inline(ID)
+                ReqRaw = ID
+              CASE DatumHash(IH)
+                SELECT CASE TX_DATUM_BY_HASH(Ctx, IH)
+                  CASE Some(WD)
+                    ReqRaw = WD
+                  CASE None
+                    REJECT "request datum hash not in the witness set"
+                END SELECT
+              CASE NoDatum
+                REJECT "request input has no datum"
+            END SELECT
+            DIM Rq AS RequestDatum = ReqRaw
+            REQUIRE Settles(Pool, Rq, TxEnd, InRec, InTx.Lovelace, OutRec, O.Lovelace, RewardPolicy, EnforcedHash, Treasury)
+            Done = TRUE
+          END IF
+        NEXT O
+      END IF
+    NEXT X
+    REQUIRE Done
+  NEXT Idx
+  ACCEPT
 END VALIDATOR
 END CONTRACT

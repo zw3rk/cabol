@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-112, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 37-row original-shaped wire battery PASS with the approved pluc (11 accept/accept, 19 reject/reject, 7 disclosed differences); every row is cited to vesting.py lines and carries the original's verdict. Class: PARTIAL.
+- mechanical state: compiled clean at default and -O1; 37-row dual-verdict battery PASS with the approved pluc (17 accept/accept, 20 reject/reject, 0 disclosed; Wave 3d-3 tag gate closes the 4 off-tag positional-read rows)
 
 ## cabol
 

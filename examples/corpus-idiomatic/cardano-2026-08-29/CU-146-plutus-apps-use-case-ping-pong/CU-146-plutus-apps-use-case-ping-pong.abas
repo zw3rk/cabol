@@ -27,11 +27,14 @@
 ' own input's address carry at least the own input's value, and some
 ' output (any address) carries the new state as inline datum.
 '
-' The artifact states each leg directly. Continues() finds the own input
-' (its TxOutRef equals Ctx.OwnRef), sums the lovelace of the outputs at
-' the own input's address, and looks for an output whose inline datum is
-' the next state. A token-bearing own input (more than one value entry)
-' is rejected: native-asset preservation is not stated (disclosed).
+' The artifact states each leg directly, dispatching on UN_CONSTR_TAG of
+' the raw datum and redeemer Data (the CU-234 idiom): the source's
+' TH-derived decode tests the constructor index only (PingPong.hs:53,
+' :62), so field-carrying Constr values take the same arm as their bare
+' tag. Continues() finds the own input (its TxOutRef equals Ctx.OwnRef),
+' checks per (policy, token) that the outputs at the own input's address
+' pay at least the own input's amount (the Value leq), and looks for an
+' output whose inline datum is the next state.
 CONTRACT PingPong
 TARGET Cardano.PlutusV3
 
@@ -62,75 +65,87 @@ TYPE InputInfo CONSTR 0
   Out AS ResolvedOut
 END TYPE
 
-' Lovelace entry of a Value (empty policy, empty token name); 0 if absent.
-FUNCTION AdaOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
-  DIM Q AS Integer = 0
-  SELECT CASE LOOKUP(V, ByteString(""))
-    CASE Some(Inner)
-      SELECT CASE LOOKUP(Inner, ByteString(""))
-        CASE Some(N)
-          Q = N
-        CASE ELSE
-          Q = 0
-      END SELECT
-    CASE ELSE
-      Q = 0
-  END SELECT
-  RETURN Q
-END FUNCTION
-
 ' Non-final step (OnChain.hs:132-139): the outputs at the own address hold
-' at least the own input's lovelace and an output carries Want inline.
+' at least the own input's value and an output carries Want inline.
 FUNCTION Continues(Ins AS TxInList, Outs AS TxOutList, Own AS Data, Want AS PingPongState) AS Boolean
   DIM Ok AS Boolean = FALSE
   FOR EACH I IN Ins
     DIM A AS InputInfo = I
     IF A.Ref = Own THEN
-      DIM Kinds AS Integer = 0
-      FOR EACH E AT N IN A.Out.Value
-        Kinds = Kinds + 1
+      DIM Covered AS Boolean = TRUE
+      FOR EACH E IN A.Out.Value
+        FOR EACH Q IN E.Value
+          DIM Held AS Integer = 0
+          FOR EACH Out IN Outs
+            IF Out.Address = A.Out.Address THEN
+              Held = Held + OUTPUT_ASSET(Out, E.Key, Q.Key)
+            END IF
+          NEXT Out
+          IF Held < Q.Value THEN
+            Covered = FALSE
+          END IF
+        NEXT Q
       NEXT E
-      DIM Paid AS Lovelace = 0
       DIM Tagged AS Boolean = FALSE
       FOR EACH Out IN Outs
-        IF Out.Address = A.Out.Address THEN
-          Paid = Paid + Out.Lovelace
-        END IF
         IF OUTPUT_HAS_INLINE_DATUM(Out) THEN
           IF OUTPUT_INLINE_DATUM(Out, PingPongState) = Want THEN
             Tagged = TRUE
           END IF
         END IF
       NEXT Out
-      Ok = Kinds <= 1 AND Paid >= AdaOf(A.Out.Value) AND Tagged
+      Ok = Covered AND Tagged
     END IF
   NEXT I
   RETURN Ok
 END FUNCTION
 
 VALIDATOR Machine SPENDING CONTEXT Ctx
-  DIM State AS PingPongState = Ctx.Datum
-  DIM Act AS Input = Ctx.Redeemer
-  SELECT CASE Act
-    CASE Stop
-      ' (_, Stop) -> Stopped with an empty value (PingPong.hs:91).
-      ACCEPT
-    CASE Pong
-      SELECT CASE State
-        CASE Pinged
+  ' The source's TH-derived decode (unsafeFromBuiltinData through
+  ' mkUntypedValidator, PingPong.hs:111) tests the constructor index only:
+  ' Constr 0 [B] still decodes to Pinged (PingPong.hs:53) and Constr 2 [B]
+  ' still decodes to Stop (PingPong.hs:62). The artifact therefore
+  ' dispatches on UN_CONSTR_TAG of the raw Data (the CU-234 idiom) instead
+  ' of an arity-exact CHOICE cast, so field-carrying Constr values take the
+  ' same arm as their bare tag. Non-Constr Data fails the unConstrData
+  ' builtin and a missing datum fails Ctx.Datum, both fail-closed exactly
+  ' like the source's strict decode (PingPong.hs:53).
+  DIM RawD AS Data = Ctx.Datum
+  DIM RawR AS Data = Ctx.Redeemer
+  SELECT CASE UN_CONSTR_TAG(RawR)
+    CASE 2
+      ' (_, Stop) -> Stopped with an empty value (PingPong.hs:91); accepted
+      ' from every decoded state (OnChain.hs:130-131).
+      SELECT CASE UN_CONSTR_TAG(RawD)
+        CASE 0
+          ACCEPT
+        CASE 1
+          ACCEPT
+        CASE 2
+          ACCEPT
+        CASE ELSE
+          REJECT "no such state"
+      END SELECT
+    CASE 1
+      ' (Pinged, Pong) -> Ponged (PingPong.hs:92).
+      SELECT CASE UN_CONSTR_TAG(RawD)
+        CASE 0
           REQUIRE Continues(Ctx.Inputs, Ctx.Outputs, Ctx.OwnRef, Ponged)
           ACCEPT
         CASE ELSE
           REJECT "no such transition"
       END SELECT
-    CASE Ping
-      SELECT CASE State
-        CASE Ponged
+    CASE 0
+      ' (Ponged, Ping) -> Pinged (PingPong.hs:93).
+      SELECT CASE UN_CONSTR_TAG(RawD)
+        CASE 1
           REQUIRE Continues(Ctx.Inputs, Ctx.Outputs, Ctx.OwnRef, Pinged)
           ACCEPT
         CASE ELSE
           REJECT "no such transition"
       END SELECT
+    CASE ELSE
+      REJECT "no such input"
   END SELECT
 END VALIDATOR
 END CONTRACT

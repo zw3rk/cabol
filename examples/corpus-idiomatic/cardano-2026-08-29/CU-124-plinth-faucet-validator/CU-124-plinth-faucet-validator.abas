@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): spent-value currency-symbol scan needs Ctx.Inputs (FaucetValidator.hs:122-126); the surface refuses the projection below.
 ' unit-id: CU-124-plinth-faucet-validator
 ' corpus-row: CC-0124
 ' source-repo: lley154/cardano-plinth-examples
@@ -8,28 +7,136 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0124-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-124-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlinthFaucet
-TARGET PlutusV3
-USES FaucetDatumV1
 
-TYPE FaucetRedeemer AS CONSTR 0 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' PPBL faucet validator (FaucetValidator.hs:115-197), spending. FaucetParams
+' (accessTokenSymbol, faucetTokenSymbol; :82-85) are applied at deployment
+' (:194-197) and ride the --params sidecar as two PARAMETERs. The datum is
+' FaucetDatum = Constr 0 [withdrawalAmount, faucetTokenName] (:92-95,103)
+' and the redeemer FaucetRedeemer = Constr 0 [senderPkh, accessTokenName]
+' (:105-112); the untyped wrapper needs a spend with a datum (:182-186) and
+' decodes datum and redeemer with unsafeFromBuiltinData (:190), so a
+' malformed shape rejects. {-# LANGUAGE Strict #-} makes every let binding
+' strict, so each binding below must be well defined for an accept.
+'
+' The five traceIfFalse conjuncts (:171-175):
+'  1. inputHasAccessToken (:122-126): the access policy is a currency symbol
+'     of the summed value of every input (valueSpent), the faucet input
+'     included, reference inputs excluded.
+'  2. outputHasAccessToken (:128-132): valuePaidTo the redeemer's sender key
+'     (the SUM over every output at that PubKeyCredential, any staking part)
+'     holds at least one access token named accessTokenName.
+'  3. outputHasFaucetToken (:134-135): the same sum holds at least
+'     withdrawalAmount faucet tokens named faucetTokenName.
+'  4. faucetContractGetsRemainingTokens (:137-157): findOwnInput is the
+'     first input named by the spent out-ref (:138-140); getContinuingOutputs
+'     (:143-146) must return exactly one output, the outputs at the input's
+'     WHOLE address; input faucet tokens minus withdrawalAmount equals the
+'     continuing output's faucet tokens.
+'  5. checkDatum (:159-169): the continuing output carries an inline datum
+'     decoding to a FaucetDatum equal to the spent datum (amount and token
+'     name).
+CONTRACT PlinthFaucet
+TARGET Cardano.PlutusV3
 
-VALIDATOR Faucet
-    SPENDING CONTEXT Ctx
-    DIM FaucetState AS FaucetDatum = Ctx.Datum
-    DIM SpentSymbols AS Integer = Ctx.Inputs
+TYPE FaucetDatum CONSTR 0
+  WithdrawalAmount AS Integer
+  FaucetTokenName AS ByteString
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE FaucetRedeemer
-            REJECT "faucet withdrawal cannot be verified on this surface"
-        CASE ELSE
-            REJECT "unsupported redeemer"
+TYPE FaucetRedeemer CONSTR 0
+  SenderPkh AS ByteString
+  AccessTokenName AS ByteString
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' The access policy is a currency symbol of some input's value (valueSpent,
+' :122-126).
+FUNCTION SpentHasPolicy(Ins AS TxInList, Pol AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH I IN Ins
+    SELECT CASE LOOKUP(IN_VALUE_DATA(I), Pol)
+      CASE Some(Inner)
+        Ok = TRUE
+      CASE None
+        Ok = Ok
     END SELECT
+  NEXT I
+  RETURN Ok
+END FUNCTION
+
+' valueOf (valuePaidTo info pkh) policy name (:128-135): the SUM of the
+' token over every output at payment key Who, any staking part.
+FUNCTION PaidTo(Outs AS TxOutList, Who AS ByteString, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Who) THEN
+      Total = Total + OUTPUT_ASSET(O, Pol, Tok)
+    END IF
+  NEXT O
+  RETURN Total
+END FUNCTION
+
+VALIDATOR Faucet SPENDING CONTEXT Ctx
+  PARAMETER AccessTokenSymbol AS ByteString
+  PARAMETER FaucetTokenSymbol AS ByteString
+  DIM Datum AS FaucetDatum = Ctx.Datum
+  DIM Claim AS FaucetRedeemer = Ctx.Redeemer
+  REQUIRE SpentHasPolicy(Ctx.Inputs, AccessTokenSymbol)
+  REQUIRE PaidTo(Ctx.Outputs, Claim.SenderPkh, AccessTokenSymbol, Claim.AccessTokenName) >= 1
+  REQUIRE PaidTo(Ctx.Outputs, Claim.SenderPkh, FaucetTokenSymbol, Datum.FaucetTokenName) >= Datum.WithdrawalAmount
+  ' findOwnInput (:138-140): the first input named by the spent out-ref.
+  DIM OwnFound AS Boolean = FALSE
+  DIM OwnAddr AS Data = Ctx.OwnRef
+  DIM InTokens AS Integer = 0
+  FOR EACH J IN Ctx.Inputs
+    IF (NOT OwnFound) AND (IN_REF(J) = Ctx.OwnRef) THEN
+      DIM OwnOut AS LedgerOut = IN_OUTPUT(J)
+      OwnFound = TRUE
+      OwnAddr = OwnOut.Address
+      InTokens = IN_ASSET(J, FaucetTokenSymbol, Datum.FaucetTokenName)
+    END IF
+  NEXT J
+  REQUIRE OwnFound
+  ' getContinuingOutputs (:143-146): exactly one output at the whole address.
+  DIM N AS Integer = 0
+  DIM OutTokens AS Integer = 0
+  DIM DatumSame AS Boolean = FALSE
+  FOR EACH O IN Ctx.Outputs
+    DIM P AS LedgerOut = O
+    IF P.Address = OwnAddr THEN
+      N = N + 1
+      OutTokens = OUTPUT_ASSET(O, FaucetTokenSymbol, Datum.FaucetTokenName)
+      SELECT CASE P.Datum
+        CASE Inline(ND)
+          DIM NewDatum AS FaucetDatum = ND
+          DatumSame = (NewDatum.WithdrawalAmount = Datum.WithdrawalAmount) AND (NewDatum.FaucetTokenName = Datum.FaucetTokenName)
+        CASE DatumHash(DH)
+          DatumSame = FALSE
+        CASE NoDatum
+          DatumSame = FALSE
+      END SELECT
+    END IF
+  NEXT O
+  REQUIRE N = 1
+  REQUIRE InTokens - Datum.WithdrawalAmount = OutTokens
+  REQUIRE DatumSame
+  ACCEPT
 END VALIDATOR
 END CONTRACT

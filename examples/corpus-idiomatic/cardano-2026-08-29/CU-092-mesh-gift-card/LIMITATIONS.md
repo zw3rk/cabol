@@ -44,9 +44,8 @@ Lane uncertainties for the reviewer: Three items flagged for the controller/revi
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-092-mesh-gift-card.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-092-mesh-gift-card.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-spend-mint-watch.abas (ABA-20).
+- FAITHFUL (Wave 3d-2 open-world re-expression, ADDENDUM 13(3)): the unit is the open-world Structured BASIC MULTI validator (`VALIDATOR Gift MULTI`, `CASE SPENDING` + `CASE MINTING`) compiled through the shared `Cardano_ir` lowering; the retired v0.1.0 closed-world spelling (refused with [ABAS-E2107]) is replaced. The Wave 3d-2 battery has 17 original-shaped rows: 5 accept/accept, 12 reject/reject, 0 disclosed, at default and -O1 (approved pluc).
+- The `redeem` spend arm (oneshot.ak:10-23) counts the mint entries under the `GiftPolicy` deployment param and requires exactly one pair whose token is `GiftName` with quantity -1 (:13-17); the datum (`Option<Data>`) and redeemer (`Data`) are ignored (:11), so datum-less, datum-carrying and non-Constr redeemers are admitted exactly as the source admits them. The `gift_card` mint arm (:25-50) counts the same single pair under the `Ctx.Subject` own policy (:35-38) and dispatches on the `Action` CHOICE (Mint `Constr 0` / Burn `Constr 1`, :25-28): Mint additionally requires some input whose out-ref equals the `UtxoTxId`/`UtxoIdx` deployment params with quantity 1 (:40-43), Burn requires quantity -1 (:46). A `Constr 2` redeemer fails the strict `CHOICE` cast on both sides, like the source typed decode. Any other purpose fails the dispatch (else fail, :20-22, :48-50).
 
 ## karda
 

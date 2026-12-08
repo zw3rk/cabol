@@ -54,15 +54,20 @@ utils.ak:51-66, the own input included).
 
 The original is an Aiken V2-layout validator and is not executed here: every
 ORIGINAL verdict is a source-derived oracle (file:line cites), and the
-contexts fed are V3 ScriptContexts. Hence the class is PARTIAL.
-Deployment instance for the two source-accept rows only: protocol_key = None
-(nebula.ak:11, validation.ak:61,72) and royalty_token = (CS, ROY); the Cancel
-verdicts and the matched Sell/Buy rejects do not depend on the instance.
+contexts fed are V3 ScriptContexts.
+Deployment instance for every parameterized row: protocol_key = None
+(nebula.ak:11, validation.ak:61,72) and royalty_token = (ROY_CS, ROY_TN);
+applied from the --params sidecar generated here. The Cancel verdicts and
+the matched rejects do not depend on the instance.
 
-Disclosed (rows 24-25): Sell (nebula.ak:21-31) and Buy (nebula.ak:32-47) demand
-the royalty fee trail, protocol payment and payment legs; the artifact states
-none of them and rejects both arms, so these two source-accepted transactions
-are fail-closed differences (source ACCEPT, artifact REJECT).
+Stated narrow slice: Sell over a Bid with a SpecificValue request and Buy
+over a Listing verify when the royalty reference input carries an inline
+RoyaltyInfo with an empty recipient list. Fail-closed without a battery row
+(hence no disclosure entry): a DatumHash royalty datum (needs the
+transaction datums dictionary), a non-empty recipient list (recipient wire
+order not re-verified), SpecificPolicyIdWithConstraints arms 2-3 (CIP-68
+metadata dictionary keys not re-verified), and a Some protocol key at a
+script address (OUTPUT_PAYS_PKH covers key credentials only).
 Dual-verdict rows: (name, ctx, datum, redeemer, orig, art).
 """
 import json
@@ -91,6 +96,11 @@ ROY_CS = bytes.fromhex("dd" * 28)
 ROY_TN = b"roy"
 TXID = bytes.fromhex("e3" * 32)
 OTHER_TX = bytes.fromhex("e4" * 32)
+os.makedirs(ART, exist_ok=True)
+_sidecar = os.path.join(ART, "cu048.params.json")
+with open(_sidecar, "w") as _f:
+    json.dump({"RoyaltyPolicy": ROY_CS.hex(), "RoyaltyName": ROY_TN.hex(),
+               "ProtocolKey": ""}, _f)
 
 
 def paddr(k, stake=None):
@@ -162,6 +172,21 @@ def paid_out(val):
     return C.Constr(0, (paddr(OWNER), val, PAY_DATUM, C.nothing()))
 
 
+def bare_out(val):
+    return C.Constr(0, (paddr(OWNER), val, C.Constr(0, ()), C.nothing()))
+
+
+BUYER_VAL = C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))),
+                 (C.b(CS), C.Map(((C.b(TN), C.i(1)),)))))
+
+
+def roy_ref_qty(q):
+    return txin(OTHER_TX, 7, paddr(X),
+                C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))),
+                       (C.b(ROY_CS), C.Map(((C.b(ROY_TN), C.i(q)),))))),
+                C.Constr(2, (C.Constr(0, (C.List(()), C.i(1), C.i(0))),)))
+
+
 SCRIPT_OWNER_L = listing(saddr(OSH))
 SCRIPT_OWNER_B = bid(saddr(OSH))
 STAKED = listing(paddr(OWNER, C.just(C.Constr(0, (C.Constr(0, (C.Constr(0, (C.b(X),)),)),)))))
@@ -193,10 +218,19 @@ cases = [
     ("Cancel, redeemer constructor tag 3", c(L, C.Constr(3, ()), [OWNER]), L, C.Constr(3, ()), "reject", "reject"),  # nebula.ak:20 TradeAction has three constructors
     ("Cancel, no datum", c(None, CANCEL, [OWNER]), None, CANCEL, "reject", "reject"),  # nebula.ak:14 the datum argument is required
     ("Cancel, rewarding purpose", c(L, CANCEL, [OWNER], purpose=C.rewarding_script_info()), None, CANCEL, "reject", "reject"),  # nebula.ak:16 get_own_input demands a Spend purpose
-    ("Sell over a Bid, royalty reference input, buyer paid (protocol_key None)", c(BID, SELL, [], refs=[ROY_REF], outputs=[paid_out(C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))), (C.b(CS), C.Map(((C.b(TN), C.i(1)),))))))]), BID, SELL, "accept", "reject"),  # nebula.ak:21-31 fee trail, protocol and buyer payment all hold
-    ("Buy over a Listing, royalty reference input, seller paid (protocol_key None)", c(L, BUY, [], refs=[ROY_REF], outputs=[paid_out(UNIT_MAP)]), L, BUY, "accept", "reject"),  # nebula.ak:32-47 fee trail, protocol and seller payment all hold
+    ("Sell over a Bid, royalty reference input, buyer paid (protocol_key None)", c(BID, SELL, [], refs=[ROY_REF], outputs=[paid_out(C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))), (C.b(CS), C.Map(((C.b(TN), C.i(1)),))))))]), BID, SELL, "accept", "accept"),  # nebula.ak:21-31 fee trail, protocol and buyer payment all hold
+    ("Buy over a Listing, royalty reference input, seller paid (protocol_key None)", c(L, BUY, [], refs=[ROY_REF], outputs=[paid_out(UNIT_MAP)]), L, BUY, "accept", "accept"),  # nebula.ak:32-47 fee trail, protocol and seller payment all hold
+    ("Buy over a private Listing, royalty reference input, private signer pays seller", c(PRIV, BUY, [X], refs=[ROY_REF], outputs=[paid_out(UNIT_MAP)]), PRIV, BUY, "accept", "accept"),  # nebula.ak:34-36 private listing holds for the private signer
+    ("Buy over a private Listing, royalty reference input, owner signs instead", c(PRIV, BUY, [OWNER], refs=[ROY_REF], outputs=[paid_out(UNIT_MAP)]), PRIV, BUY, "reject", "reject"),  # nebula.ak:34-36 the private address must sign
+    ("Sell over a Bid, royalty token quantity 2", c(BID, SELL, [], refs=[roy_ref_qty(2)], outputs=[paid_out(C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))), (C.b(CS), C.Map(((C.b(TN), C.i(1)),))))))]), BID, SELL, "reject", "reject"),  # nebula.ak:24-25 paid_fee expects exactly one royalty token
+    ("Sell over a Bid, royalty reference input, buyer paid wrong value", c(BID, SELL, [], refs=[ROY_REF], outputs=[paid_out(C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))), (C.b(CS), C.Map(((C.b(b"zz"), C.i(1)),))))))]), BID, SELL, "reject", "reject"),  # validation.ak:130-167 requested value differs from paid value (nebula.ak:21-31 Sell leg)
+    ("Sell over a Bid, royalty reference input, payment carries no datum", c(BID, SELL, [], refs=[ROY_REF], outputs=[bare_out(C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))), (C.b(CS), C.Map(((C.b(TN), C.i(1)),))))))]), BID, SELL, "reject", "reject"),  # utils.ak:91-107 the payment must carry the inline PaymentDatum (nebula.ak:21-31 Sell leg)
+    ("Sell over a Bid, royalty reference input, buyer paid twice", c(BID, SELL, [], refs=[ROY_REF], outputs=[paid_out(BUYER_VAL), paid_out(BUYER_VAL)]), BID, SELL, "reject", "reject"),  # utils.ak:91-107 the paid value must be the single match (nebula.ak:21-31 Sell leg)
+    ("Buy over a Listing, royalty reference input, seller underpaid", c(L, BUY, [], refs=[ROY_REF], outputs=[paid_out(C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(4_999_999)),))),)))]), L, BUY, "reject", "reject"),  # nebula.ak:37-40 paid_seller needs the full remaining amount
+    ("Buy over a Listing, royalty reference input, payment carries no datum", c(L, BUY, [], refs=[ROY_REF], outputs=[bare_out(UNIT_MAP)]), L, BUY, "reject", "reject"),  # nebula.ak:37-40 seller payment needs the inline PaymentDatum
 ]
 
 if __name__ == "__main__":
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W,
+                            extra=["--params", _sidecar])
     raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))

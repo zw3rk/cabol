@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): spend needs oracle reference lookup, own-input value + single-token burn (spend.ak:16-23); the surface refuses the projection below.
 ' unit-id: CU-064-cardano-ambassador-tool-validators
 ' corpus-row: CC-0064
 ' source-repo: cardano-foundation/cardano-ambassador-tool
@@ -8,19 +7,240 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-29
-' lane: w5-cu-064-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyAmbassadorProposal
-TARGET PlutusV3
+' date: 2026-09-27
+' lane: w3d3-b5-cu-064-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Proposal
-    SPENDING CONTEXT Ctx
-    DIM ProposalInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Cardano Ambassador Tool proposal spend, validator proposal(oracle_nft:
+' PolicyId) (spend.ak:7). A proposal UTxO is spent only when its proposal
+' token is burnt in the same transaction. The spend handler (spend.ak:8-13)
+' reads neither its datum (Option<ProposalDatum>) nor its redeemer, so the
+' artifact leaves both undecoded; every other purpose reaches else(_) {
+' fail } (spend.ak:26-28) and is rejected because the validator is a
+' SPENDING validator. oracle_nft is the PARAMETER OracleNft.
+'
+' Source policy, in source order:
+' - Oracle lookup (spend.ak:16-17, lib/utils.ak:13-33 get_oracle_nft_datum):
+'   the FIRST reference input (list.find) holding exactly 1 of the
+'   oracle_nft token under the empty asset name (utils.ak:21); its datum must
+'   be inline (NoDatum and DatumHash fail, utils.ak:25-30) and cast to
+'   OracleDatum (utils.ak:31, lib/types.ak:19-39: 19 fields, nested Address
+'   shapes). expect checks every field of the cast, so the artifact reads all
+'   19 fields and both shapes of every Address; proposal_token is the field
+'   spend.ak:18 keeps. Later reference inputs never rescue a first match that
+'   fails.
+' - Own input (spend.ak:19): find_input over the purpose output reference.
+' - Token identification (spend.ak:21-22): value_policy_info(own value,
+'   proposal_token) must yield (policy_id, asset_name, _). The cocktail
+'   helper is outside the pinned snapshot and is read as "exactly one asset
+'   name under that policy in the own input value".
+' - Burn (spend.ak:23): policy_only_minted_token(mint, policy_id, asset_name,
+'   -1): the mint holds exactly that one token under the policy at -1 (other
+'   policies in the mint are unconstrained). Also read from the helper's
+'   name, outside the pinned snapshot.
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT AmbassadorProposalSpend
+TARGET Cardano.PlutusV3
 
-    REJECT "proposal burn cannot be verified on this surface"
+' Plutus Credential: key 0 | script 1.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' StakeCredential: Inline(Credential) 0 | Pointer(slot, tx index, cert index) 1.
+CHOICE StakeRef
+  CASE InlineStake(StakeCred AS Cred) CONSTR 0
+  CASE PointerStake(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE MaybeStake
+  CASE SomeStake(Reference AS StakeRef) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Address CONSTR 0
+  Payment AS Cred
+  Stake AS MaybeStake
+END TYPE
+
+' lib/types.ak:19-39.
+TYPE OracleDatum CONSTR 0
+  Admins AS LIST OF Address
+  AdminTenure AS ByteString
+  Threshold AS Integer
+  OracleNft AS ByteString
+  OracleAddress AS Address
+  CounterNft AS ByteString
+  CounterAddress AS Address
+  MembershipIntentToken AS ByteString
+  MembershipIntentAddress AS Address
+  MemberToken AS ByteString
+  MemberAddress AS Address
+  ProposeIntentToken AS ByteString
+  ProposeIntentAddress AS Address
+  ProposalToken AS ByteString
+  ProposalAddress AS Address
+  SignOffApprovalToken AS ByteString
+  SignOffApprovalAddress AS Address
+  TreasuryAddress AS Address
+  TreasuryWithdrawalScriptHash AS ByteString
+END TYPE
+
+' OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | InlineDatum 2.
+CHOICE OutDatum
+  CASE NoOutDatum CONSTR 0
+  CASE HashOutDatum(DatumHash AS ByteString) CONSTR 1
+  CASE InlineOutDatum(Inline AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Addr AS Data
+  Val AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Dat AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE LedgerIn CONSTR 0
+  Ref AS Data
+  Out AS LedgerOut
+END TYPE
+
+' assets.quantity_of: 0 when the (policy, name) pair is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        IF T.Key = N THEN
+          Q = Q + T.Value
+        END IF
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Q
+END FUNCTION
+
+' The number of names under the policy (dict.size(tokens(value, policy))).
+FUNCTION OwnTokens(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        N = N + 1
+      NEXT T
+    END IF
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' The name of the (last) token under the policy; the sole one when
+' OwnTokens is 1.
+FUNCTION OwnName(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString) AS ByteString
+  DIM Name AS ByteString = ByteString("")
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        Name = T.Key
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Name
+END FUNCTION
+
+' Both shapes of an Address are read: the credential and the optional stake
+' reference (expect OracleDatum checks the nested structure).
+FUNCTION ValidAddress(A AS Address) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE A.Payment
+    CASE KeyCred(K)
+      Ok = LENGTH(K) >= 0
+    CASE ScriptCred(S)
+      Ok = LENGTH(S) >= 0
+  END SELECT
+  DIM StakeOk AS Boolean = FALSE
+  SELECT CASE A.Stake
+    CASE NoStake
+      StakeOk = TRUE
+    CASE SomeStake(Ref)
+      SELECT CASE Ref
+        CASE InlineStake(C)
+          SELECT CASE C
+            CASE KeyCred(K2)
+              StakeOk = LENGTH(K2) >= 0
+            CASE ScriptCred(S2)
+              StakeOk = LENGTH(S2) >= 0
+          END SELECT
+        CASE PointerStake(Sl, Tx, Ce)
+          StakeOk = (Sl >= Sl) AND (Tx >= Tx) AND (Ce >= Ce)
+      END SELECT
+  END SELECT
+  RETURN Ok AND StakeOk
+END FUNCTION
+
+' expect oracle_input_datum: OracleDatum = data (utils.ak:31) reads every
+' field of the record, used or not.
+FUNCTION WellFormedOracle(O AS OracleDatum) AS Boolean
+  DIM AdminsOk AS Boolean = TRUE
+  FOR EACH Adm IN O.Admins
+    AdminsOk = AdminsOk AND ValidAddress(Adm)
+  NEXT Adm
+  RETURN AdminsOk AND (LENGTH(O.AdminTenure) >= 0) AND (O.Threshold >= O.Threshold) AND (LENGTH(O.OracleNft) >= 0) AND ValidAddress(O.OracleAddress) AND (LENGTH(O.CounterNft) >= 0) AND ValidAddress(O.CounterAddress) AND (LENGTH(O.MembershipIntentToken) >= 0) AND ValidAddress(O.MembershipIntentAddress) AND (LENGTH(O.MemberToken) >= 0) AND ValidAddress(O.MemberAddress) AND (LENGTH(O.ProposeIntentToken) >= 0) AND ValidAddress(O.ProposeIntentAddress) AND (LENGTH(O.ProposalToken) >= 0) AND ValidAddress(O.ProposalAddress) AND (LENGTH(O.SignOffApprovalToken) >= 0) AND ValidAddress(O.SignOffApprovalAddress) AND ValidAddress(O.TreasuryAddress) AND (LENGTH(O.TreasuryWithdrawalScriptHash) >= 0)
+END FUNCTION
+
+VALIDATOR ProposalSpend SPENDING CONTEXT Ctx
+  PARAMETER OracleNft AS ByteString
+
+  ' get_oracle_nft_datum: the first reference input holding exactly one
+  ' oracle NFT under the empty asset name decides.
+  DIM Found AS Boolean = FALSE
+  DIM ProposalToken AS ByteString = ByteString("")
+  FOR EACH X IN Ctx.RefInputs
+    DIM Ref AS LedgerIn = X
+    IF (NOT Found) AND (QuantityOf(Ref.Out.Val, OracleNft, ByteString("")) = 1) THEN
+      Found = TRUE
+      SELECT CASE Ref.Out.Dat
+        CASE InlineOutDatum(Inl)
+          DIM Oracle AS OracleDatum = Inl
+          REQUIRE WellFormedOracle(Oracle)
+          ProposalToken = Oracle.ProposalToken
+        CASE ELSE
+          REJECT "the oracle datum must be inline"
+      END SELECT
+    END IF
+  NEXT X
+  REQUIRE Found
+
+  ' find_input over the purpose output reference, then value_policy_info.
+  DIM OwnFound AS Boolean = FALSE
+  DIM TokenCount AS Integer = 0
+  DIM TokenName AS ByteString = ByteString("")
+  FOR EACH Y IN Ctx.Inputs
+    DIM Inp AS LedgerIn = Y
+    IF (NOT OwnFound) AND (Inp.Ref = Ctx.OwnRef) THEN
+      OwnFound = TRUE
+      TokenCount = OwnTokens(Inp.Out.Val, ProposalToken)
+      TokenName = OwnName(Inp.Out.Val, ProposalToken)
+    END IF
+  NEXT Y
+  REQUIRE OwnFound
+  REQUIRE TokenCount = 1
+
+  ' policy_only_minted_token(mint, policy_id, asset_name, -1)
+  DIM MintCount AS Integer = 0
+  DIM MintName AS ByteString = ByteString("")
+  DIM MintQty AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    IF M.Policy = ProposalToken THEN
+      MintCount = MintCount + 1
+      MintName = ByteString(M.Token)
+      MintQty = M.Quantity
+    END IF
+  NEXT M
+  REQUIRE MintCount = 1
+  REQUIRE MintName = TokenName
+  REQUIRE MintQty = -1
+  ACCEPT
 END VALIDATOR
 END CONTRACT

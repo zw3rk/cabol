@@ -60,14 +60,15 @@ parameters travel in the --params deployment sidecar generated here at
 runtime. The instance is the source's own test fixture (swap.ak:103-112:
 preimage 123456789, hashed_password = its sha2_256, the external pubkey
 and the signature), so the real Claim rows are accepts of the original
-(test validation, :114-129). The datum is never read. The only
-difference from the source is an open lower bound sitting exactly on the
-deadline (decided LD-A3 corner), disclosed in the last row.
+(test validation, :114-129). The datum is never read. Cancel reads
+the raw lower bound (Ctx.RawValidity, Wave 3d-2), so the open lower bound
+sitting exactly on the deadline now rejects like the source: no disclosed
+row.
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict and the
 ARTIFACT's documented verdict; the harness asserts the artifact behaves
 as documented at default and -O1.
-12 accepts matched, 16 rejects matched, 1 disclosed, rows=29.
+12 accepts matched, 17 rejects matched, 0 disclosed, rows=29.
 """
 import hashlib, json, os, subprocess, sys
 import os as _os
@@ -162,7 +163,7 @@ cases = [
     ("claim test vector certifying purpose", ctx([], CLV, None, iv(5, True, 1000005, False), purpose=C.certifying_script_info()), None, CLV, "reject", "reject"),  # swap.ak:52-54 else(_) fail
     ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C1I, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C1I, "reject", "reject"),  # swap.ak:25 redeemer dispatch rejects Constr 1 [I 0]: Aiken expects an empty field list (gen_uplc.rs); oracle R09
     ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C2, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C2, "reject", "reject"),  # swap.ak:25 dispatch has Claim and Cancel only (redeemer.ak:16-19); oracle R11
-    ("ledger-unreachable open lower bound (LD-A3): cancel open lower (D,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARK, ivo(D, False, D + 1000000, False)), MARK, CANCEL, "reject", "accept"),  # swap.ak:59-61 raw begin D > D is false; the checked view normalises an open lower bound to D+1 (decided LD-A3 corner, disclosed)
+    ("cancel open lower (D,False) raw begin D not above D datum=Some(bytes)", ctx([K_A], CANCEL, MARK, ivo(D, False, D + 1000000, False)), MARK, CANCEL, "reject", "reject"),  # swap.ak:59-61 raw begin D > D is false; the raw lower bound ignores the closure flag, so the open bound at D rejects
 ]
 
 if __name__ == "__main__":

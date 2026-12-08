@@ -10,7 +10,7 @@
  (public_name cabol.adabasic)
  (libraries cabol.backend cabol.common cabol.kernel cabol.cps cabol.midnight unix
   zarith)
- (modules adabasic basic_ast basic_lex basic_parse basic_check basic_lower
+ (modules adabasic basic_ast basic_lex basic_parse basic_check basic_v3 basic_lower
   midnight_syntax midnight_check midnight_privacy_syntax
   midnight_privacy_check midnight_map_syntax midnight_map_check
   midnight_bounded_vector syntax syntax_ast syntax_nongoal syntax_parser
@@ -22,6 +22,6 @@
 (executable
  (public_name adabasic)
  (name adabasic_main)
- (libraries cabol.adabasic cabol.backend cabol.common cabol.uplc
+ (libraries cabol.adabasic cabol.backend cabol.common cabol.kernel cabol.uplc
   cabol.midnight.frontend yojson unix)
  (modules adabasic_main))

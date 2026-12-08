@@ -23,15 +23,14 @@
 #   row 7: SimpleWalletTransactions.scala:55-59
 #   row 8: SimpleWalletTransactions.scala:55-59
 #   row 9: SimpleWalletTransactions.scala:55-59
-#   row 10: SimpleWalletTransactions.scala:79-86
+#   row 10: SimpleWalletTransactions.scala:11-13
 #   row 11: SimpleWalletTransactions.scala:11-13
-#   row 12: SimpleWalletTransactions.scala:11-13
+#   row 12: SimpleWalletTransactions.scala:82
 #   row 13: SimpleWalletTransactions.scala:82
-#   row 14: SimpleWalletTransactions.scala:82
+#   row 14: SimpleWalletTransactions.scala:68-86
 #   row 15: SimpleWalletTransactions.scala:68-86
-#   row 16: SimpleWalletTransactions.scala:68-86
 #!/usr/bin/env python3
-"""Battery CU-032 simple wallet, MultiSigWallet native script (Wave 3c-3).
+"""Battery CU-032 simple wallet, MultiSigWallet native script (Wave 3d-3).
 
 Oracle: SimpleWalletTransactions.scala @ cbc86fc5d (sha256 689b3c2f...). The
 source ships no Plutus validator ("No Plutus contract is required", :11-13);
@@ -40,17 +39,19 @@ owners.map(Timelock.Signature)) (:55-59): "just signature checking" (:53),
 satisfied when any `required` of the `owners` sign (:51-52, :68-70).
 The original is a Scala off-chain library and was NOT executed on this
 wire: every <orig> verdict is a source-derived oracle from the MOf
-semantics at the cited lines, so the unit's honest class is PARTIAL.
+semantics at the cited lines.
 
 The artifact is open-world Structured BASIC: `PARAMETER Required AS
 Integer` and three PaymentKeyHash owners are applied from the --params
 sidecar; it counts enrolled owners found in the signatory list
 (`Ctx.Signers`, the required-signers field) and requires the count to reach
-Required. It never reads datum or redeemer. Disclosed row 10: a native script
-is satisfied by vkey witnesses, which source-built spends
-(`.sign(signer)`, :86) provide even with an empty required-signers set; the
-artifact reads only required signers, so it rejects such a spend
-(fail-closed, stricter). Dual-verdict rows:
+Required. It never reads datum or redeemer. A native script is satisfied by
+vkey witnesses, which a Plutus ScriptContext does not carry (TxInfo has only
+the required-signers field), so the battery varies the required signers
+alone: a witness-signed spend with empty required signers has the same
+ScriptContext as the "nobody signs" row and cannot be a distinct wire row
+(disclosed in LIMITATIONS.md as a native-script versus Plutus-script
+plumbing difference, not a row). Dual-verdict rows:
 (name, data, datum, redeemer, orig, art).
 """
 import os, sys
@@ -98,7 +99,6 @@ cases = [
     ("nobody signs (source REJECT 0<2)", ctx([]), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:55-59
     ("only a non-owner signs (source REJECT 0<2)", ctx([SX]), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:55-59
     ("one owner plus a non-owner (source REJECT 1<2)", ctx([O2, SX]), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:55-59
-    ("witness-signed spend with empty required signers (source ACCEPT via vkey witnesses; artifact reads required signers only)", ctx([], lovelace=7_000_000), None, C.i(0), "accept", "reject"),  # SimpleWalletTransactions.scala:79-86 signers sign, requiredSigners may be empty
     ("unit datum present, two owners sign (native MOf never reads a datum)", ctx([O1, O2], datum=D0), D0, C.i(0), "accept", "accept"),  # SimpleWalletTransactions.scala:11-13
     ("integer datum present, two owners sign", ctx([O2, O3], datum=C.i(7)), C.i(7), C.i(0), "accept", "accept"),  # SimpleWalletTransactions.scala:11-13
     ("redeemer C1[] supplied, two owners sign (native witness carries no redeemer)", ctx([O1, O3], redeemer=C.Constr(1, ())), None, C.Constr(1, ()), "accept", "accept"),  # SimpleWalletTransactions.scala:82

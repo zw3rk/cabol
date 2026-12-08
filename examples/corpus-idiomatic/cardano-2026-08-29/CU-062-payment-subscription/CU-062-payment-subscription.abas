@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): subscription legs need indexed input/output/reference reads, token proofs + installment arithmetic (payment-multi-validator.ak:48-144; validation.ak:223-686); the surface refuses the projection below.
 ' unit-id: CU-062-payment-subscription
 ' corpus-row: CC-0062
 ' source-repo: Anastasia-Labs/payment-subscription
@@ -6,37 +5,692 @@
 ' source-path: validators/payment-multi-validator.ak
 ' source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
 ' license: Apache-2.0
-' purpose: spending/minting (dual-purpose; built as spending)
+' purpose: spending/minting (dual-purpose MULTI validator)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
-' lane: w7-cu-0062-adabasic
+' lane: w3d3-b6-cu-062-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPaymentSubscription
-TARGET PlutusV3
 
-TYPE Extend AS CONSTR 0 ()
-TYPE MerchantWithdraw AS CONSTR 1 ()
-TYPE Unsubscribe AS CONSTR 2 ()
-TYPE SubscriberWithdraw AS CONSTR 3 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Payment subscription multi-validator (payment-multi-validator.ak:13-149),
+' parameterised over service_policy_id and account_policy_id (:13, the
+' PARAMETERs below). A mint handler (:14-46) and a spend handler (:48-144)
+' are the two arms of one MULTI validator; an unmatched purpose
+' fails closed, as `else(_) { fail }` does (:146-148). The checks live in
+' lib/payment-subscription/payment-multi-validator/validation.ak (V:) and
+' utils.ak (U:), the Data types in common/types.ak (T:), the token-name
+' conversion in common/utils.ak and the CIP-68 prefixes in common/cip68.ak
+' (outside the fetched bytes: reference prefix 000643b0, user prefix 000de140,
+' length 4).
+'
+' Data (T:30-90): PaymentDatum = Constr 0 [service_ref_tn, subscriber_ref_tn,
+' start, end, original_end, List<Installment>], Installment = Constr 0
+' [claimable_at, claimable_amount], PaymentValidatorDatum = Payment (Constr 0
+' [PaymentDatum]) | Penalty (Constr 1 [PenaltyDatum = Constr 0 [service_ref_tn,
+' subscriber_ref_tn]]). MintPayment = InitSubscripton (Constr 0, three
+' indexes) | TerminateSubscription (Constr 1). SpendPayment = Extend (Constr 0,
+' four) | MerchantWithdraw (Constr 1, five) | Unsubscribe (Constr 2, four) |
+' SubscriberWithdraw (Constr 3, three). ServiceDatum (T:94-104) = Constr 0
+' [fee_policy, fee_asset, fee, penalty_policy, penalty_asset, penalty_fee,
+' interval_length, num_intervals, is_active (Bool: False 0, True 1)]. Every
+' datum and redeemer is a strict typed cast (Aiken `expect`), the installment
+' list elements included.
+'
+' Indexed access `list.at(xs, i)` is a scan with the redeemer index; an
+' out-of-range or negative index finds nothing and rejects, as
+' `expect Some(..) = list.at(..)` traps. `quantity_of` is QuantityOf (an
+' absent policy or name counts as 0).
+'
+' Mint (:14-46). InitSubscripton (V:96-211): the subscriber input holds the
+' account-policy user token (the subscriber reference token name with the
+' CIP-68 prefix swapped for the user prefix); the service reference input's
+' inline ServiceDatum is active and its value holds the service-policy
+' reference token named by the output datum; the payment output sits at
+' Script(own_policy) with an inline Payment datum; the validity upper bound is
+' finite (raw bound, closure unread) and the datum start is not before it; the
+' subscription length is num_intervals * interval_length, the original end
+' equals the end and the installments are the schedule ending at `end` in
+' steps of interval_length, each paying service_fee (U:21-35, the foldr
+' evaluated exactly, including its restart at -1). The output value has
+' exactly the entries ada, own policy and (unless the fee is ada) the fee
+' policy: the fee policy holds one token, the fee asset, with exactly
+' num_intervals * service_fee, the own policy exactly one `subscription`, ada
+' unconstrained (V:167-197); the mint under own policy is exactly one
+' `subscription` at +1 (V:199-200). TerminateSubscription (V:214-220): the
+' mint under own policy is exactly one `subscription` at -1.
+'
+' Spend (:48-144). The datum is required (:54). The spent input is the input
+' at the redeemer's payment_input_index and must be the own output reference
+' at a script credential (that credential is own_policy). A Penalty datum
+' rejects Extend and Unsubscribe (V:310, V:602).
+'   Extend (V:223-312): the service reference input holds the service token
+'   and an active ServiceDatum; the output at payment_output_index is at the
+'   same credential with an inline Payment datum that is the old datum with
+'   end moved by additional_intervals * interval_length (installments free);
+'   its value has the entry shape above (fee policy: one fee-asset token of any
+'   amount); the fee-asset gain over the input is positive, additional_intervals
+'   is positive, the gain is at least additional_intervals * service_fee, and
+'   the new installments beyond the old length are the schedule from the old
+'   end to the new end (U:44-103).
+'   MerchantWithdraw (V:315-480): the merchant input holds the service-owner
+'   token (service reference token name swapped to its user name); the input
+'   holds one payment token; the service reference input is active. With a
+'   Payment datum: the service token is held, the output at payment_output_index
+'   is at the same credential with a Payment datum equal to the old one with the
+'   first installments_withdrawn installments dropped, the count is positive,
+'   every withdrawn installment is claimable strictly before the (raw) lower
+'   validity bound and the fee-asset decrease is at most their sum. With a
+'   Penalty datum: the service token is held and the payment token is burnt
+'   (mint -1).
+'   Unsubscribe (V:483-604): the subscriber input holds the user token and the
+'   payment input one payment token, the service token is held; with the
+'   original end at or before the raw lower bound, or an inactive service, the
+'   payment token is the only own-policy mint entry at -1; otherwise the output
+'   at penalty_output_index is at the same credential with a Penalty datum equal
+'   to (service_ref_tn, subscriber_ref_tn) and holds at least penalty_fee of the
+'   penalty asset.
+'   SubscriberWithdraw (V:607-686): either datum form; the subscriber input
+'   holds the user token, the payment input one payment token, the service
+'   token is held, the service is inactive and the payment token is burnt.
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT PaymentSubscription
+TARGET Cardano.PlutusV3
 
-VALIDATOR Payment
-    SPENDING CONTEXT Ctx
-    DIM SubscriptionInputs AS Integer = Ctx.Inputs
+TYPE Installment CONSTR 0
+  ClaimableAt AS Integer
+  ClaimableAmount AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Extend
-            REJECT "extend subscription cannot be verified"
-        CASE MerchantWithdraw
-            REJECT "merchant withdraw cannot be verified"
-        CASE Unsubscribe
-            REJECT "unsubscribe cannot be verified"
-        CASE SubscriberWithdraw
-            REJECT "subscriber withdraw cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE PaymentDatum CONSTR 0
+  ServiceRefTn AS ByteString
+  SubscriberRefTn AS ByteString
+  StartTime AS Integer
+  EndTime AS Integer
+  OriginalEnd AS Integer
+  Installments AS LIST OF Installment
+END TYPE
+
+TYPE PenaltyDatum CONSTR 0
+  ServiceRefTn AS ByteString
+  SubscriberRefTn AS ByteString
+END TYPE
+
+CHOICE PayDatum
+  CASE Payment(Body AS PaymentDatum) CONSTR 0
+  CASE Penalty(Pen AS PenaltyDatum) CONSTR 1
+END CHOICE
+
+TYPE ServiceDatum CONSTR 0
+  FeePolicy AS ByteString
+  FeeAsset AS ByteString
+  Fee AS Integer
+  PenaltyPolicy AS ByteString
+  PenaltyAsset AS ByteString
+  PenaltyFee AS Integer
+  IntervalLength AS Integer
+  NumIntervals AS Integer
+  IsActive AS Boolean
+END TYPE
+
+CHOICE MintAction
+  CASE InitSubscripton(SvcIdx AS Integer, SubIdx AS Integer, OutIdx AS Integer) CONSTR 0
+  CASE TerminateSubscription CONSTR 1
+END CHOICE
+
+CHOICE SpendAction
+  CASE Extend(SvcIdx AS Integer, PinIdx AS Integer, PoutIdx AS Integer, Added AS Integer) CONSTR 0
+  CASE MerchantWithdraw(SvcIdx AS Integer, MerIdx AS Integer, PinIdx AS Integer, PoutIdx AS Integer, Withdrawn AS Integer) CONSTR 1
+  CASE Unsubscribe(SvcIdx AS Integer, SubIdx AS Integer, PinIdx AS Integer, PenIdx AS Integer) CONSTR 2
+  CASE SubscriberWithdraw(SvcIdx AS Integer, SubIdx AS Integer, PinIdx AS Integer) CONSTR 3
+END CHOICE
+
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The payment token name (validation.ak:22).
+FUNCTION PaymentToken() AS ByteString
+  RETURN TextBytes("subscription")
+END FUNCTION
+
+' convert_ref_tn_to_user (common/utils.ak:4-18): the CIP-68 reference prefix
+' (4 bytes, dropped) is replaced by the user-token prefix 000de140. The same
+' swap names the subscriber token and the service-owner token.
+FUNCTION UserName(RefTn AS ByteString) AS ByteString
+  RETURN ByteString("000de140") & SLICE_BYTES(RefTn, 4, LENGTH(RefTn))
+END FUNCTION
+
+' tx_time_upperbound (V:24-27): the raw upper bound must be Finite.
+FUNCTION UpperTime(V AS Span) AS Integer
+  DIM T AS Integer = 0
+  SELECT CASE V.Upper.Pos
+    CASE Finite(U)
+      T = U
+    CASE NegInf
+      REJECT "the upper bound is not finite"
+    CASE PosInf
+      REJECT "the upper bound is not finite"
+  END SELECT
+  RETURN T
+END FUNCTION
+
+' tx_time_lowerbound (V:29-32): the raw lower bound must be Finite.
+FUNCTION LowerTime(V AS Span) AS Integer
+  DIM T AS Integer = 0
+  SELECT CASE V.Lower.Pos
+    CASE Finite(L)
+      T = L
+    CASE NegInf
+      REJECT "the lower bound is not finite"
+    CASE PosInf
+      REJECT "the lower bound is not finite"
+  END SELECT
+  RETURN T
+END FUNCTION
+
+' quantity_of: 0 when the policy or the name is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, P)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, N)
+        CASE Some(Amount)
+          Q = Amount
+        CASE None
+          Q = 0
+      END SELECT
+    CASE None
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' list.at on the inputs: quantity_of of the value of the input at K; no input
+' at K is the trapping `expect Some(..)`.
+FUNCTION InQty(Ins AS TxInList, K AS Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT J IN Ins
+    IF J = K THEN
+      Found = TRUE
+      Q = QuantityOf(IN_VALUE_DATA(X), P, N)
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN Q
+END FUNCTION
+
+' The input at K carries the purpose reference (output_reference == own).
+FUNCTION InIsOwn(Ins AS TxInList, K AS Integer, Ref AS Data) AS Boolean
+  DIM Same AS Boolean = FALSE
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT J IN Ins
+    IF J = K THEN
+      Found = TRUE
+      Same = IN_REF(X) = Ref
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN Same
+END FUNCTION
+
+' `expect Script(own_policy) = payment_credential` of the input at K.
+FUNCTION InScriptHash(Ins AS TxInList, K AS Integer) AS ByteString
+  DIM H AS ByteString = ByteString("")
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT J IN Ins
+    IF J = K THEN
+      Found = TRUE
+      DIM O AS TxOut = IN_OUTPUT(X)
+      H = ByteString(OUTPUT_SCRIPT_HASH(O))
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN H
+END FUNCTION
+
+' list.at on the reference inputs: quantity_of of the value at K.
+FUNCTION RefQty(Refs AS TxRefInList, K AS Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT J IN Refs
+    IF J = K THEN
+      Found = TRUE
+      Q = QuantityOf(IN_VALUE_DATA(X), P, N)
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN Q
+END FUNCTION
+
+' `datum: InlineDatum(d)` of an output: the datum must be inline.
+FUNCTION InlineOf(O AS TxOut) AS Data
+  DIM D AS Data = Nth(UN_CONSTR_FIELDS(O), 2)
+  REQUIRE UN_CONSTR_TAG(D) = 2
+  RETURN Nth(UN_CONSTR_FIELDS(D), 0)
+END FUNCTION
+
+' Item N of a positional field list; a missing field is an error.
+FUNCTION Nth(L AS LIST OF Data, N AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT K IN L
+    IF K = N THEN
+      R = X
+      Found = TRUE
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN R
+END FUNCTION
+
+' The inline datum of the reference input at K.
+FUNCTION RefDatum(Refs AS TxRefInList, K AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT J IN Refs
+    IF J = K THEN
+      Found = TRUE
+      DIM O AS TxOut = IN_OUTPUT(X)
+      R = InlineOf(O)
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN R
+END FUNCTION
+
+' The inline datum of the output at K.
+FUNCTION OutDatum(Outs AS TxOutList, K AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH O AT J IN Outs
+    IF J = K THEN
+      Found = TRUE
+      R = InlineOf(O)
+    END IF
+  NEXT O
+  REQUIRE Found
+  RETURN R
+END FUNCTION
+
+' The output at K is at Script(Hash).
+FUNCTION OutAtScript(Outs AS TxOutList, K AS Integer, Hash AS ByteString) AS Boolean
+  DIM Same AS Boolean = FALSE
+  DIM Found AS Boolean = FALSE
+  FOR EACH O AT J IN Outs
+    IF J = K THEN
+      Found = TRUE
+      Same = OUTPUT_AT_SCRIPT(O, Hash)
+    END IF
+  NEXT O
+  REQUIRE Found
+  RETURN Same
+END FUNCTION
+
+' quantity_of of the value of the output at K.
+FUNCTION OutQty(Outs AS TxOutList, K AS Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  DIM Found AS Boolean = FALSE
+  FOR EACH O AT J IN Outs
+    IF J = K THEN
+      Found = TRUE
+      Q = QuantityOf(OUT_VALUE_DATA(O), P, N)
+    END IF
+  NEXT O
+  REQUIRE Found
+  RETURN Q
+END FUNCTION
+
+' The entry count of a payment value when every entry is allowed, else -1
+' (V:50-93 and V:167-197, whose foldr latches -1 on the first bad entry):
+' the fee policy holds exactly one token, the fee asset (with exactly Need
+' when Exact), the own policy exactly one `subscription` at 1, ada anything;
+' any other policy is bad. The fee policy is tested before the own policy and
+' before ada, as the source tests it.
+FUNCTION ValueShape(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, FeePol AS ByteString, FeeAsset AS ByteString, Own AS ByteString, Exact AS Boolean, Need AS Integer) AS Integer
+  DIM Good AS Integer = 0
+  DIM Bad AS Integer = 0
+  FOR EACH E IN V
+    DIM Count AS Integer = 0
+    FOR EACH C IN E.Value
+      Count = Count + 1
+    NEXT C
+    IF E.Key = FeePol THEN
+      IF Count = 1 THEN
+        FOR EACH T IN E.Value
+          IF (T.Key = FeeAsset) AND ((NOT Exact) OR (T.Value = Need)) THEN
+            Good = Good + 1
+          ELSE
+            Bad = Bad + 1
+          END IF
+        NEXT T
+      ELSE
+        Bad = Bad + 1
+      END IF
+    ELSEIF E.Key = Own THEN
+      IF Count = 1 THEN
+        FOR EACH T IN E.Value
+          IF (T.Key = PaymentToken()) AND (T.Value = 1) THEN
+            Good = Good + 1
+          ELSE
+            Bad = Bad + 1
+          END IF
+        NEXT T
+      ELSE
+        Bad = Bad + 1
+      END IF
+    ELSEIF E.Key = ByteString("") THEN
+      Good = Good + 1
+    ELSE
+      Bad = Bad + 1
+    END IF
+  NEXT E
+  DIM R AS Integer = Good
+  IF Bad > 0 THEN
+    R = -1
+  END IF
+  RETURN R
+END FUNCTION
+
+' The entry count a correct payment value has: ada and the own policy, plus
+' the fee policy unless the fee is ada (V:191-197, V:84-90).
+FUNCTION ExpectedEntries(FeePol AS ByteString) AS Integer
+  DIM N AS Integer = 3
+  IF FeePol = ByteString("") THEN
+    N = 2
+  END IF
+  RETURN N
+END FUNCTION
+
+' ValueShape of the value of the output at K.
+FUNCTION OutShape(Outs AS TxOutList, K AS Integer, FeePol AS ByteString, FeeAsset AS ByteString, Own AS ByteString, Exact AS Boolean, Need AS Integer) AS Integer
+  DIM R AS Integer = -1
+  DIM Found AS Boolean = FALSE
+  FOR EACH O AT J IN Outs
+    IF J = K THEN
+      Found = TRUE
+      R = ValueShape(OUT_VALUE_DATA(O), FeePol, FeeAsset, Own, Exact, Need)
+    END IF
+  NEXT O
+  REQUIRE Found
+  RETURN R
+END FUNCTION
+
+' The tokens minted under Own are exactly one pair (Name, Qty)
+' (`dict.to_pairs(tokens(mint, own)) == [Pair(Name, Qty)]`).
+FUNCTION MintedOnly(M AS MAP OF ByteString TO MAP OF ByteString TO Integer, Own AS ByteString, Name AS ByteString, Qty AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE LOOKUP(M, Own)
+    CASE Some(Names)
+      DIM Count AS Integer = 0
+      FOR EACH E IN Names
+        Count = Count + 1
+      NEXT E
+      SELECT CASE LOOKUP(Names, Name)
+        CASE Some(Q)
+          Ok = (Count = 1) AND (Q = Qty)
+        CASE None
+          Ok = FALSE
+      END SELECT
+    CASE None
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' Aiken's foldr over the installments (U:21-35, U:81-95), evaluated exactly
+' from the last element to the first: starting from Init, each element at or
+' after index Skip (list.drop) that claims Acc for the fee leaves Acc - IL,
+' any other element latches -1 (and later elements are compared with the
+' latched value, so a restart is possible exactly as in the source).
+FUNCTION ScheduleFold(L AS LIST OF Installment, Skip AS Integer, Init AS Integer, IL AS Integer, Fee AS Integer) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH A IN L
+    N = N + 1
+  NEXT A
+  DIM Acc AS Integer = Init
+  DIM Done AS Integer = 0
+  FOR EACH B IN L
+    DIM Want AS Integer = N - 1 - Done
+    IF Want >= Skip THEN
+      FOR EACH X AT K IN L
+        IF K = Want THEN
+          IF (X.ClaimableAt = Acc) AND (X.ClaimableAmount = Fee) THEN
+            Acc = Acc - IL
+          ELSE
+            Acc = -1
+          END IF
+        END IF
+      NEXT X
+    END IF
+    Done = Done + 1
+  NEXT B
+  RETURN Acc
+END FUNCTION
+
+' The number of installments.
+FUNCTION Len(L AS LIST OF Installment) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH A IN L
+    N = N + 1
+  NEXT A
+  RETURN N
+END FUNCTION
+
+' New == list.drop(Old, N) for N > 0 (V:422): New keeps the Old elements from
+' index N on, in order.
+FUNCTION DroppedEq(Old AS LIST OF Installment, New AS LIST OF Installment, N AS Integer) AS Boolean
+  DIM OldLen AS Integer = Len(Old)
+  DIM Want AS Integer = OldLen - N
+  IF Want < 0 THEN
+    Want = 0
+  END IF
+  DIM Bad AS Integer = 0
+  IF Len(New) <> Want THEN
+    Bad = Bad + 1
+  END IF
+  FOR EACH X AT K IN New
+    FOR EACH Y AT J IN Old
+      IF (J = K + N) AND ((X.ClaimableAt <> Y.ClaimableAt) OR (X.ClaimableAmount <> Y.ClaimableAmount)) THEN
+        Bad = Bad + 1
+      END IF
+    NEXT Y
+  NEXT X
+  RETURN Bad = 0
+END FUNCTION
+
+' foldr over list.take(installments, N): every withdrawn installment is
+' claimable strictly before Now (`expect claimable_at < current_time`) and the
+' amounts are summed (V:430-440).
+FUNCTION RemovalSum(L AS LIST OF Installment, N AS Integer, Now AS Integer) AS Integer
+  DIM Sum AS Integer = 0
+  FOR EACH X AT K IN L
+    IF K < N THEN
+      REQUIRE X.ClaimableAt < Now
+      Sum = Sum + X.ClaimableAmount
+    END IF
+  NEXT X
+  RETURN Sum
+END FUNCTION
+
+' The two ScriptInfo arms: minting (:14-46) and spending (:48-144).
+VALIDATOR Payment MULTI CONTEXT Ctx
+  PARAMETER ServicePolicyId AS ByteString
+  PARAMETER AccountPolicyId AS ByteString
+  SELECT CASE Ctx.Purpose
+    CASE MINTING
+      DIM OwnPolicy AS ByteString = Ctx.Subject
+      DIM Act AS MintAction = Ctx.Redeemer
+      SELECT CASE Act
+        CASE InitSubscripton(SvcIdx, SubIdx, OutIdx)
+          ' validate_initial_subscription (V:96-211).
+          DIM PayD AS PayDatum = OutDatum(Ctx.Outputs, OutIdx)
+          SELECT CASE PayD
+            CASE Penalty(Pn)
+              REJECT "the payment output datum is a Penalty"
+            CASE Payment(Pd)
+              DIM Svc AS ServiceDatum = RefDatum(Ctx.RefInputs, SvcIdx)
+              DIM Iv AS Span = Ctx.RawValidity
+              DIM Now AS Integer = UpperTime(Iv)
+              REQUIRE InQty(Ctx.Inputs, SubIdx, AccountPolicyId, UserName(Pd.SubscriberRefTn)) = 1
+              REQUIRE RefQty(Ctx.RefInputs, SvcIdx, ServicePolicyId, Pd.ServiceRefTn) = 1
+              REQUIRE Svc.IsActive
+              REQUIRE OutAtScript(Ctx.Outputs, OutIdx, OwnPolicy)
+              REQUIRE Pd.StartTime >= Now
+              REQUIRE Pd.EndTime - Pd.StartTime = Svc.NumIntervals * Svc.IntervalLength
+              REQUIRE Pd.OriginalEnd = Pd.EndTime
+              REQUIRE ScheduleFold(Pd.Installments, 0, Pd.EndTime, Svc.IntervalLength, Svc.Fee) = Pd.StartTime
+              REQUIRE OutShape(Ctx.Outputs, OutIdx, Svc.FeePolicy, Svc.FeeAsset, OwnPolicy, TRUE, Svc.NumIntervals * Svc.Fee) = ExpectedEntries(Svc.FeePolicy)
+              REQUIRE MintedOnly(Ctx.MintData, OwnPolicy, PaymentToken(), 1)
+              ACCEPT
+          END SELECT
+        CASE TerminateSubscription
+          ' validate_terminate_subscription (V:214-220).
+          REQUIRE MintedOnly(Ctx.MintData, OwnPolicy, PaymentToken(), -1)
+          ACCEPT
+      END SELECT
+    CASE SPENDING
+      DIM Datum AS PayDatum = Ctx.Datum
+      DIM Act AS SpendAction = Ctx.Redeemer
+      SELECT CASE Act
+        CASE Extend(SvcIdx, PinIdx, PoutIdx, Added)
+          ' validate_extend_subscription (V:223-312).
+          SELECT CASE Datum
+            CASE Penalty(Pn)
+              REJECT "a Penalty datum cannot be extended"
+            CASE Payment(Old)
+              REQUIRE InIsOwn(Ctx.Inputs, PinIdx, Ctx.OwnRef)
+              DIM Own AS ByteString = InScriptHash(Ctx.Inputs, PinIdx)
+              DIM Svc AS ServiceDatum = RefDatum(Ctx.RefInputs, SvcIdx)
+              REQUIRE RefQty(Ctx.RefInputs, SvcIdx, ServicePolicyId, Old.ServiceRefTn) = 1
+              DIM NewD AS PayDatum = OutDatum(Ctx.Outputs, PoutIdx)
+              SELECT CASE NewD
+                CASE Penalty(Pn2)
+                  REJECT "the extended payment output datum is a Penalty"
+                CASE Payment(New)
+                  REQUIRE OutAtScript(Ctx.Outputs, PoutIdx, Own)
+                  REQUIRE Svc.IsActive
+                  REQUIRE OutShape(Ctx.Outputs, PoutIdx, Svc.FeePolicy, Svc.FeeAsset, Own, FALSE, 0) = ExpectedEntries(Svc.FeePolicy)
+                  DIM Gain AS Integer = OutQty(Ctx.Outputs, PoutIdx, Svc.FeePolicy, Svc.FeeAsset) - InQty(Ctx.Inputs, PinIdx, Svc.FeePolicy, Svc.FeeAsset)
+                  DIM NewEnd AS Integer = Old.EndTime + Added * Svc.IntervalLength
+                  REQUIRE (Gain > 0) AND (Added > 0)
+                  REQUIRE New.ServiceRefTn = Old.ServiceRefTn
+                  REQUIRE New.SubscriberRefTn = Old.SubscriberRefTn
+                  REQUIRE New.StartTime = Old.StartTime
+                  REQUIRE New.EndTime = NewEnd
+                  REQUIRE New.OriginalEnd = Old.OriginalEnd
+                  REQUIRE Gain >= Added * Svc.Fee
+                  REQUIRE ScheduleFold(New.Installments, Len(Old.Installments), NewEnd, Svc.IntervalLength, Svc.Fee) = Old.EndTime
+                  ACCEPT
+              END SELECT
+          END SELECT
+        CASE MerchantWithdraw(SvcIdx, MerIdx, PinIdx, PoutIdx, Withdrawn)
+          ' validate_merchant_withdraw (V:315-480).
+          REQUIRE InIsOwn(Ctx.Inputs, PinIdx, Ctx.OwnRef)
+          DIM Own AS ByteString = InScriptHash(Ctx.Inputs, PinIdx)
+          REQUIRE InQty(Ctx.Inputs, PinIdx, Own, PaymentToken()) = 1
+          DIM Svc AS ServiceDatum = RefDatum(Ctx.RefInputs, SvcIdx)
+          REQUIRE Svc.IsActive
+          SELECT CASE Datum
+            CASE Payment(Old)
+              REQUIRE RefQty(Ctx.RefInputs, SvcIdx, ServicePolicyId, Old.ServiceRefTn) = 1
+              REQUIRE InQty(Ctx.Inputs, MerIdx, ServicePolicyId, UserName(Old.ServiceRefTn)) = 1
+              DIM NewD AS PayDatum = OutDatum(Ctx.Outputs, PoutIdx)
+              SELECT CASE NewD
+                CASE Penalty(Pn2)
+                  REJECT "the withdrawn payment output datum is a Penalty"
+                CASE Payment(New)
+                  REQUIRE OutAtScript(Ctx.Outputs, PoutIdx, Own)
+                  DIM FeeOld AS Integer = InQty(Ctx.Inputs, PinIdx, Svc.FeePolicy, Svc.FeeAsset)
+                  REQUIRE OutShape(Ctx.Outputs, PoutIdx, Svc.FeePolicy, Svc.FeeAsset, Own, FALSE, 0) = ExpectedEntries(Svc.FeePolicy)
+                  DIM FeeNew AS Integer = OutQty(Ctx.Outputs, PoutIdx, Svc.FeePolicy, Svc.FeeAsset)
+                  REQUIRE Withdrawn > 0
+                  REQUIRE New.ServiceRefTn = Old.ServiceRefTn
+                  REQUIRE New.SubscriberRefTn = Old.SubscriberRefTn
+                  REQUIRE New.StartTime = Old.StartTime
+                  REQUIRE New.EndTime = Old.EndTime
+                  REQUIRE New.OriginalEnd = Old.OriginalEnd
+                  REQUIRE DroppedEq(Old.Installments, New.Installments, Withdrawn)
+                  DIM Iv AS Span = Ctx.RawValidity
+                  DIM Removal AS Integer = RemovalSum(Old.Installments, Withdrawn, LowerTime(Iv))
+                  REQUIRE FeeOld - FeeNew <= Removal
+                  ACCEPT
+              END SELECT
+            CASE Penalty(Pen)
+              REQUIRE RefQty(Ctx.RefInputs, SvcIdx, ServicePolicyId, Pen.ServiceRefTn) = 1
+              REQUIRE InQty(Ctx.Inputs, MerIdx, ServicePolicyId, UserName(Pen.ServiceRefTn)) = 1
+              REQUIRE QuantityOf(Ctx.MintData, Own, PaymentToken()) = -1
+              ACCEPT
+          END SELECT
+        CASE Unsubscribe(SvcIdx, SubIdx, PinIdx, PenIdx)
+          ' validate_unsubscribe (V:483-604).
+          SELECT CASE Datum
+            CASE Penalty(Pn)
+              REJECT "a Penalty datum cannot unsubscribe"
+            CASE Payment(Old)
+              REQUIRE InQty(Ctx.Inputs, SubIdx, AccountPolicyId, UserName(Old.SubscriberRefTn)) = 1
+              REQUIRE InIsOwn(Ctx.Inputs, PinIdx, Ctx.OwnRef)
+              DIM Own AS ByteString = InScriptHash(Ctx.Inputs, PinIdx)
+              REQUIRE InQty(Ctx.Inputs, PinIdx, Own, PaymentToken()) = 1
+              DIM Svc AS ServiceDatum = RefDatum(Ctx.RefInputs, SvcIdx)
+              REQUIRE RefQty(Ctx.RefInputs, SvcIdx, ServicePolicyId, Old.ServiceRefTn) = 1
+              DIM Iv AS Span = Ctx.RawValidity
+              DIM Now AS Integer = LowerTime(Iv)
+              IF (Old.OriginalEnd <= Now) OR (NOT Svc.IsActive) THEN
+                REQUIRE MintedOnly(Ctx.MintData, Own, PaymentToken(), -1)
+                ACCEPT
+              ELSE
+                DIM NewD AS PayDatum = OutDatum(Ctx.Outputs, PenIdx)
+                SELECT CASE NewD
+                  CASE Payment(Pd2)
+                    REJECT "the penalty output datum is a Payment"
+                  CASE Penalty(Pen)
+                    REQUIRE OutAtScript(Ctx.Outputs, PenIdx, Own)
+                    REQUIRE Pen.ServiceRefTn = Old.ServiceRefTn
+                    REQUIRE Pen.SubscriberRefTn = Old.SubscriberRefTn
+                    REQUIRE OutQty(Ctx.Outputs, PenIdx, Svc.PenaltyPolicy, Svc.PenaltyAsset) >= Svc.PenaltyFee
+                    ACCEPT
+                END SELECT
+              END IF
+          END SELECT
+        CASE SubscriberWithdraw(SvcIdx, SubIdx, PinIdx)
+          ' validate_subscriber_withdraw (V:607-686): either datum form names
+          ' the service and subscriber reference tokens.
+          DIM SvcTn AS ByteString = ByteString("")
+          DIM SubTn AS ByteString = ByteString("")
+          SELECT CASE Datum
+            CASE Payment(Pd)
+              SvcTn = Pd.ServiceRefTn
+              SubTn = Pd.SubscriberRefTn
+            CASE Penalty(Pen)
+              SvcTn = Pen.ServiceRefTn
+              SubTn = Pen.SubscriberRefTn
+          END SELECT
+          REQUIRE InQty(Ctx.Inputs, SubIdx, AccountPolicyId, UserName(SubTn)) = 1
+          REQUIRE InIsOwn(Ctx.Inputs, PinIdx, Ctx.OwnRef)
+          DIM Own AS ByteString = InScriptHash(Ctx.Inputs, PinIdx)
+          REQUIRE InQty(Ctx.Inputs, PinIdx, Own, PaymentToken()) = 1
+          DIM Svc AS ServiceDatum = RefDatum(Ctx.RefInputs, SvcIdx)
+          REQUIRE RefQty(Ctx.RefInputs, SvcIdx, ServicePolicyId, SvcTn) = 1
+          REQUIRE NOT Svc.IsActive
+          REQUIRE QuantityOf(Ctx.MintData, Own, PaymentToken()) = -1
+          ACCEPT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

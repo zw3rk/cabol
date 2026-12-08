@@ -11,7 +11,7 @@
 ' lane: w5-cu-0166-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
 ' Plinth/Plutarch certifying delegation (Certifying.hs:83-90):
 ' mkCertifyingValidator runs only for a certifying ScriptInfo (:88-89, every
 ' other purpose is perror, :90) and dispatches the carried certificate by
@@ -24,65 +24,102 @@
 ' :84-85) is the applied-validator PARAMETER Expiration, valued from the
 ' --params sidecar. The certificate is Ctx.Cert, the certificate carried by
 ' the ScriptInfo (PCertifyingScript idx certData, :88-89).
+'
+' Wave 3d-3: the certificate and the delegatee are read as raw Data, exactly
+' as the source reads them (pasConstr, then the constructor index and the
+' positional fields it cites, :44-51, :61-63, :70, :74). Nothing else about
+' a certificate's arity is checked, so a registration with extra fields, a
+' deregistration with no fields, an abstain DRep carrying a field and a
+' registration with delegation lacking the deposit all pass or fail as the
+' source does. A missing cited field (phead / ptail of too short a list) or a
+' non-Constr certificate, delegatee or DRep fails closed, as the source
+' errors.
 CONTRACT CertifyingDelegation
 TARGET Cardano.PlutusV3
 
-' PlutusLedgerApi.V3 DRep: DRepCredential 0, DRepAlwaysAbstain 1,
-' DRepAlwaysNoConfidence 2.
-CHOICE DRep
-  CASE DRepCred(Cred AS Data) CONSTR 0
-  CASE DRepAbstain CONSTR 1
-  CASE DRepNoConfidence CONSTR 2
+' The raw validity interval (Ctx.RawValidity, Wave 3d-2): Constr 0
+' [LowerBound, UpperBound], each bound Constr 0 [Extended, closure flag]
+' with Extended = NegInf (0) | Finite t (1) | PosInf (2).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
 END CHOICE
 
-' PlutusLedgerApi.V3 Delegatee: DelegStake 0, DelegVote 1, DelegStakeVote 2.
-CHOICE Delegatee
-  CASE DelegStake(Pool AS Data) CONSTR 0
-  CASE DelegVote(Drep AS DRep) CONSTR 1
-  CASE DelegStakeVote(Pool AS Data, Drep AS DRep) CONSTR 2
-END CHOICE
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-' PlutusLedgerApi.V3 TxCert, constructors 0-3 (Certifying.hs:66-76); any
-' other constructor index fails the decode and so rejects, like the source
-' default arm (:77).
-CHOICE TxCert
-  CASE CertRegStaking(Cred AS Data, Deposit AS Data) CONSTR 0
-  CASE CertUnRegStaking(Cred AS Data, Refund AS Data) CONSTR 1
-  CASE CertDelegStaking(Cred AS Data, Deleg AS Delegatee) CONSTR 2
-  CASE CertRegDeleg(Cred AS Data, Deleg AS Delegatee, Deposit AS Data) CONSTR 3
-END CHOICE
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
 
-' pisDelegateToAbstain (Certifying.hs:42-53): the delegatee is a vote
-' delegation (index 1) to the abstain DRep (index 1).
-FUNCTION DelegatesToAbstain(D AS Delegatee) AS Boolean
-  SELECT CASE D
-    CASE DelegVote(R)
-      SELECT CASE R
-        CASE DRepAbstain
-          RETURN TRUE
-        CASE ELSE
-          RETURN FALSE
-      END SELECT
-    CASE ELSE
+' pisEntirelyAfter (Certifying.hs:30-40) on the raw lower bound: a finite
+' closed bound needs time > threshold, an open one time >= threshold,
+' NegInf is False and PosInf is True.
+FUNCTION EntirelyAfter(V AS Span, Threshold AS Integer) AS Boolean
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      IF V.Lower.Closed THEN
+        RETURN T > Threshold
+      END IF
+      RETURN T >= Threshold
+    CASE NegInf
       RETURN FALSE
+    CASE PosInf
+      RETURN TRUE
   END SELECT
 END FUNCTION
 
+' The Nth constructor field (phead of N ptails): fails closed when the
+' list is too short, as the source's phead / ptail do (:49, :70, :74).
+FUNCTION NthField(Fs AS LIST OF Data, N AS Integer) AS Data
+  DIM I AS Integer = 0
+  DIM Out AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH F IN Fs
+    IF I = N THEN
+      Out = F
+      Found = TRUE
+    END IF
+    I = I + 1
+  NEXT F
+  REQUIRE Found
+  RETURN Out
+END FUNCTION
+
+' pisDelegateToAbstain (Certifying.hs:42-53): pasConstr of the delegatee
+' (a non-Constr fails); a vote delegation (index 1) to the abstain DRep
+' (pasConstr of field 0, index 1); any other delegatee index is False.
+FUNCTION DelegatesToAbstain(Deleg AS Data) AS Boolean
+  IF UN_CONSTR_TAG(Deleg) = 1 THEN
+    RETURN UN_CONSTR_TAG(NthField(UN_CONSTR_FIELDS(Deleg), 0)) = 1
+  END IF
+  RETURN FALSE
+END FUNCTION
+
+' pcertifyingValidator (Certifying.hs:59-77): dispatch on the certificate's
+' constructor index; index 2 and 3 read field 1 (:70, :74).
 VALIDATOR Certifying CERTIFYING CONTEXT Ctx
   PARAMETER Expiration AS Integer
-  DIM Cert AS TxCert = Ctx.Cert
-  SELECT CASE Cert
-    CASE CertRegStaking(C, Dep)
+  DIM Cert AS Data = Ctx.Cert
+  SELECT CASE UN_CONSTR_TAG(Cert)
+    CASE 0
       ACCEPT
-    CASE CertUnRegStaking(C, Rf)
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Expiration)
+    CASE 1
+      DIM Iv AS Span = Ctx.RawValidity
+      REQUIRE EntirelyAfter(Iv, Expiration)
       ACCEPT
-    CASE CertDelegStaking(C, Dg)
-      REQUIRE DelegatesToAbstain(Dg)
+    CASE 2
+      REQUIRE DelegatesToAbstain(NthField(UN_CONSTR_FIELDS(Cert), 1))
       ACCEPT
-    CASE CertRegDeleg(C, Dg, Dep)
-      REQUIRE DelegatesToAbstain(Dg)
+    CASE 3
+      REQUIRE DelegatesToAbstain(NthField(UN_CONSTR_FIELDS(Cert), 1))
       ACCEPT
+    CASE ELSE
+      REJECT "unsupported certificate"
   END SELECT
 END VALIDATOR
 END CONTRACT

@@ -51,9 +51,11 @@ Lane uncertainties for the reviewer: resolved in W3 round 1 - the round-1 uncert
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-131-littercoin.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-131-littercoin.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-16-const-bytes.abas (ABA-16), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-let-arith.abas (ABA-20).
+- Wave 3d-3 state: FAITHFUL. 65-row dual-verdict battery at default and -O1 (approved pluc, default and -O1 agree): 15 accept/accept, 50 reject/reject, 0 disclosed. Open-world Structured BASIC (`VALIDATOR Littercoin SPENDING CONTEXT Ctx`) through the shared `Cardano_ir` lowering; the Wave 3a refusal of the retired v0.1.0 spelling is superseded.
+- Wire shape (lcValidator.hl:3-19): the Helios struct Datum is a bare list [adaAmount, lcAmount], read by position (a `Nth` helper over `UN_LIST_DATA`); the redeemer is `CHOICE Action` AddAda = Constr 0, Mint = Constr 1, Burn = Constr 2 [pkhBA, tnBA]. The five policy ids, the three token names and the owner key are the source constants.
+- Every arm needs exactly one output locked at the validator (script credential only; `Ctx.OwnScriptHash`) with an inline datum, whose raw value (`OUT_VALUE_DATA`) is exactly the thread token plus the datum ada (`ValueIs`, Helios quantity-wise Value equality), and `tx.minted` is the exact whole mint (`MintIs` over `Ctx.MintData`). AddAda: at least minAda added and exactly added/1000000 rewards minted. Mint: ada unchanged, exactly the littercoin increase minted, owner signs, 0 < increase < ada. Burn: ratio = ada / littercoin (Helios Int division is quotientInteger, a backslash), withdraw = removed littercoin * ratio, exact burn, the first output to the redeemer key is exactly minAda + the merchant token and the second exactly the withdraw lovelace, owner signs. Other purposes reject (no validator hash).
+- Not battery-witnessed and not claimed: an out-of-range redeemer tag (the Helios exhaustive switch may take its last arm as the fallback; the artifact decodes the redeemer strictly); over-long or ill-typed datum lists (fields are read by position); duplicate-key Value maps and a duplicated own out-ref (ledger-unreachable); a datum-less spend.
+- Fail-open audit: no battery row where the original rejects and the artifact accepts; no row where the original accepts and the artifact rejects.
 
 ## karda
 

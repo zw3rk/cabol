@@ -7,29 +7,109 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-205-adabasic
+' date: 2026-12-08
+' lane: w3d3-b8-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyHeliosDonation
-TARGET PlutusV3
-USES DonationDatumV1
 
-VALIDATOR Donation
-    SPENDING CONTEXT Ctx
-    DIM DonationState AS DonationDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Helios donation split (donation.hl:45-69). The datum is the Helios struct
+' Datum { orderAmount, orderId, adaUsdPrce } (donation.hl:3-7), a bare Data
+' list on the wire of which only the head, the Integer orderAmount, is ever
+' read (donation.hl:47, :61); the artifact reads it positionally through
+' UN_LIST_DATA and leaves the other two items unread, as the source does.
+' The redeemer is the enum Spend = Constr 0 | Refund = Constr 1
+' (donation.hl:9-12). The four key hashes are the source constants
+' (donation.hl:14-27).
+'   Spend (donation.hl:46-60): donationAmt = 10 percent of orderAmount by
+'     integer division, at least minAda = 1000000 (getDonationAmt,
+'     donation.hl:36-43); merchantAmt = orderAmt - donationAmt. The admin
+'     key signs (DN1), the HEAD output sent to the merchant key holds
+'     exactly Value::lovelace(merchantAmt) (DN2) and the HEAD output sent to
+'     the donor key exactly Value::lovelace(donationAmt) (DN3).
+'   Refund (donation.hl:61-68): the admin key signs (DN4) and the HEAD
+'     output sent to the refund key holds exactly Value::lovelace(orderAmt)
+'     (DN5).
+' outputs_sent_to(key) keeps the outputs whose payment credential is that
+' pubkey hash, in transaction order, and ignores the staking part and a
+' script credential with the same hash; .head is the first of them and an
+' empty list fails, so FirstPaidExactly scans for the first such output and
+' rejects when none exists. Value == is quantity-wise (absent equals zero),
+' so a lovelace-only Value::lovelace(n) equals an output exactly when the
+' lovelace quantity is n and every other entry is zero (a negative n, which
+' an order below minAda produces for merchantAmt, equals no output). Helios
+' trace labels DN1..DN5 are cosmetic and have no surface form.
+CONTRACT HeliosDonation
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Spend
-            REQUIRE DonationState.AdminPkh IN Ctx.Signers
-            REJECT "payment split cannot be verified"
-        CASE Refund
-            REQUIRE DonationState.AdminPkh IN Ctx.Signers
-            REJECT "refund cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CONST MerchantPkh AS ByteString = ByteString("3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c")
+CONST DonorPkh AS ByteString = ByteString("b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f")
+CONST RefundPkh AS ByteString = ByteString("a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9")
+CONST AdminPkh AS ByteString = ByteString("b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682")
+CONST Split AS Integer = 90
+CONST MinAda AS Integer = 1000000
+
+CHOICE Action
+  CASE Spend CONSTR 0
+  CASE Refund CONSTR 1
+END CHOICE
+
+' output.value == Value::lovelace(Amount) (quantity-wise, absent = zero).
+FUNCTION ExactLovelace(O AS TxOut, Amount AS Integer) AS Boolean
+  DIM Ok AS Boolean = OUTPUT_LOVELACE(O) = Amount
+  FOR EACH P IN OUT_VALUE_DATA(O)
+    FOR EACH T IN P.Value
+      Ok = Ok AND ((T.Value = 0) OR ((P.Key = ByteString("")) AND (T.Key = ByteString("")) AND (T.Value = Amount)))
+    NEXT T
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' outputs_sent_to(Key).head.value == Value::lovelace(Amount): the first
+' output paying the key; no such output fails like head of an empty list.
+FUNCTION FirstPaidExactly(Outs AS TxOutList, Key AS ByteString, Amount AS Integer) AS Boolean
+  DIM Seen AS Boolean = FALSE
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF (NOT Seen) AND OUTPUT_PAYS_PKH(O, Key) THEN
+      Seen = TRUE
+      Ok = ExactLovelace(O, Amount)
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+' getDonationAmt (donation.hl:36-43).
+FUNCTION DonationFor(OrderAmt AS Integer) AS Integer
+  DIM Raw AS Integer = (OrderAmt * (100 - Split)) \ 100
+  DIM R AS Integer = Raw
+  IF Raw < MinAda THEN
+    R = MinAda
+  END IF
+  RETURN R
+END FUNCTION
+
+VALIDATOR Donation SPENDING CONTEXT Ctx
+  DIM Raw AS Data = Ctx.Datum
+  DIM Items AS LIST OF Data = UN_LIST_DATA(Raw)
+  DIM HaveHead AS Boolean = FALSE
+  DIM OrderAmt AS Integer = 0
+  FOR EACH It IN Items
+    IF NOT HaveHead THEN
+      HaveHead = TRUE
+      OrderAmt = UN_I_DATA(It)
+    END IF
+  NEXT It
+  REQUIRE HaveHead
+  DIM Act AS Action = Ctx.Redeemer
+  REQUIRE AdminPkh IN Ctx.Signers
+  SELECT CASE Act
+    CASE Spend
+      DIM Donation AS Integer = DonationFor(OrderAmt)
+      REQUIRE FirstPaidExactly(Ctx.Outputs, MerchantPkh, OrderAmt - Donation)
+      REQUIRE FirstPaidExactly(Ctx.Outputs, DonorPkh, Donation)
+    CASE Refund
+      REQUIRE FirstPaidExactly(Ctx.Outputs, RefundPkh, OrderAmt)
+  END SELECT
+  ACCEPT
 END VALIDATOR
 END CONTRACT

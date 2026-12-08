@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-138-plutus-apps-use-case-escrow.abas:19:13: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile --params <sidecar> [-O 1] <artifact>` (battery CU-138, default and -O1)
+- exit: 0
+- mechanical state: 44-row wire battery PASS with the approved pluc at default and -O1 (16 accept/accept, 28 reject/reject, 0 disclosed, dflt_o1_agree)
+- diagnostic: historical closed-world refusal [ABAS-E2103] at CU-138-plutus-apps-use-case-escrow.abas:19:13
 
 ## cabol
 

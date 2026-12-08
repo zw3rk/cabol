@@ -28,10 +28,10 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-052-cip-113-programmable-tokens-core.abas:20:15: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1, `--params` sidecar)
+- exit: 0
+- mechanical state: compiled (FAITHFUL)
+- diagnostic: none. 100-row battery at default and -O1: 24 accept/accept, 76 reject/reject, 0 disclosed, dflt/o1 agree.
 
 ## karda
 

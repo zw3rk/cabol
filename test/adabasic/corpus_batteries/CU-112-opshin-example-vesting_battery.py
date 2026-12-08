@@ -48,7 +48,7 @@
 #   row 36: vesting.py:15-20
 #   row 37: vesting.py:15-20
 #!/usr/bin/env python3
-"""Battery CU-112 OpShin vesting (Wave 3c-3 open-world re-expression, PARTIAL).
+"""Battery CU-112 OpShin vesting (Wave 3d-3, FAITHFUL: 0 disclosed rows).
 
 Oracle: pinned original examples/smart_contracts/vesting.py @ 87081774,
 validator (vesting.py:31-38): the purpose must be Spending (:33); the
@@ -68,16 +68,17 @@ ScriptContext the original itself decodes; rows carry the resolved input
 datum (inline or hash + tx datums map) the original reads, plus the same
 datum in the ScriptInfo the artifact reads.
 
-The datum record tag is the OpShin record hash tag 1441327542 (not
-spelled in the source bytes: derived by the compiler; value-checked by the
-PasCard and Karda siblings of this unit). The artifact decodes exactly
-that tag with two fields; the original reads fields positionally with no
-tag or arity check (type_impls.py:596-611 ConstantNthFieldFast), so
-off-tag and extra-field datums are source accepts the artifact rejects:
-disclosed rows (decided family datum-shape strictness). The open lower
-bound at deadline-1 and the PosInf lower bound are ledger-unreachable
-validity shapes where the artifact's effective-lower-bound fence differs
-from the source's compare walk: disclosed rows.
+The datum record tag is usually the OpShin record hash tag 1441327542
+(not spelled in the source bytes: derived by the compiler; value-checked
+by the PasCard and Karda siblings of this unit), but the original reads
+fields positionally with no tag check at all (type_impls.py:596-611
+ConstantNthFieldFast). The artifact gates tags 0, 1 and 1441327542
+explicitly via UN_CONSTR_TAG and retags the positional fields into the
+OPEN `VestingParams` (the CU-234/CU-024 idiom): beneficiary-signed datums
+of tag 0, tag 1, tag 0 with a trailing field, and tag 0 by hash accept
+exactly like the original. Disclosed differences: none (0 rows). The
+lower-bound test reads Ctx.RawValidity, so the open lower bound at
+deadline-1 and the PosInf lower bound match the source's compare walk.
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
@@ -196,13 +197,13 @@ cases = [
     ("one-field datum", sctx([BEN], AFTER, datum=C.Constr(HTAG, (C.b(BEN),))), C.Constr(HTAG, (C.b(BEN),)), U, "reject", "reject"),  # vesting.py:5-8 deadline field missing
     ("swapped field order", sctx([BEN], AFTER, datum=C.Constr(HTAG, (C.i(DEADLINE), C.b(BEN)))), C.Constr(HTAG, (C.i(DEADLINE), C.b(BEN))), U, "reject", "reject"),  # vesting.py:5-8 field order beneficiary then deadline
     ("tag-0 datum, stranger signs", sctx([STR], AFTER, datum=vd(tag=0)), vd(tag=0), U, "reject", "reject"),  # vesting.py:5-8 the signature leg fails whatever the tag
-    ("tag-0 datum, beneficiary signs (disclosed strictness)", sctx([BEN], AFTER, datum=vd(tag=0)), vd(tag=0), U, "accept", "reject"),  # vesting.py:5-8 fields read by position, tag unchecked; artifact decodes the record tag exactly
-    ("tag-1 datum, beneficiary signs (disclosed strictness)", sctx([BEN], AFTER, datum=vd(tag=1)), vd(tag=1), U, "accept", "reject"),  # vesting.py:5-8 fields read by position, tag unchecked; artifact decodes the record tag exactly
-    ("record tag with trailing field (disclosed strictness)", sctx([BEN], AFTER, datum=C.Constr(HTAG, (C.b(BEN), C.i(DEADLINE), C.i(0)))), C.Constr(HTAG, (C.b(BEN), C.i(DEADLINE), C.i(0))), U, "accept", "reject"),  # vesting.py:5-8 positional read, no arity check; artifact decodes exact arity
-    ("tag-0 datum with trailing field (disclosed strictness)", sctx([BEN], AFTER, datum=C.Constr(0, (C.b(BEN), C.i(DEADLINE), C.i(0)))), C.Constr(0, (C.b(BEN), C.i(DEADLINE), C.i(0))), U, "accept", "reject"),  # vesting.py:5-8 positional read, no tag or arity check; artifact decodes tag and arity exactly
-    ("tag-0 datum by hash (disclosed strictness)", sctx([BEN], AFTER, datum=vd(tag=0), mode="hash"), vd(tag=0), U, "accept", "reject"),  # vesting.py:35 hash-resolved datum with an off tag; artifact decodes the record tag exactly
-    ("open lower bound one before deadline (disclosed, ledger-unreachable)", sctx([BEN], lower(DEADLINE - 1, False)), D, U, "reject", "accept"),  # vesting.py:15-20 compare walk orders deadline-1 before the deadline; the fence reads effective lower bound t+1
-    ("positive-infinite lower bound (disclosed, ledger-unreachable)", sctx([BEN], POSINF), D, U, "accept", "reject"),  # vesting.py:15-20 degenerate PosInf lower bound compares after the deadline; the fence rejects a non-finite lower bound
+    ("tag-0 datum, beneficiary signs (disclosed strictness)", sctx([BEN], AFTER, datum=vd(tag=0)), vd(tag=0), U, "accept", "accept"),  # vesting.py:5-8 fields read by position, tag unchecked; artifact gates tags 0/1/1441327542 and retags positionally
+    ("tag-1 datum, beneficiary signs (disclosed strictness)", sctx([BEN], AFTER, datum=vd(tag=1)), vd(tag=1), U, "accept", "accept"),  # vesting.py:5-8 fields read by position, tag unchecked; artifact gates tags 0/1/1441327542 and retags positionally
+    ("record tag with trailing field (OPEN positional read)", sctx([BEN], AFTER, datum=C.Constr(HTAG, (C.b(BEN), C.i(DEADLINE), C.i(0)))), C.Constr(HTAG, (C.b(BEN), C.i(DEADLINE), C.i(0))), U, "accept", "accept"),  # vesting.py:5-8 positional read, no arity check; artifact decodes exact arity
+    ("tag-0 datum with trailing field (disclosed strictness)", sctx([BEN], AFTER, datum=C.Constr(0, (C.b(BEN), C.i(DEADLINE), C.i(0)))), C.Constr(0, (C.b(BEN), C.i(DEADLINE), C.i(0))), U, "accept", "accept"),  # vesting.py:5-8 positional read, no tag check; artifact gates tags 0/1/1441327542 and retags positionally
+    ("tag-0 datum by hash (disclosed strictness)", sctx([BEN], AFTER, datum=vd(tag=0), mode="hash"), vd(tag=0), U, "accept", "accept"),  # vesting.py:35 hash-resolved datum with an off tag; artifact gates tags 0/1/1441327542 and retags positionally
+    ("open lower bound one before deadline (raw bound, ledger-unreachable)", sctx([BEN], lower(DEADLINE - 1, False)), D, U, "reject", "reject"),  # vesting.py:15-20 compare walk orders deadline-1 before the deadline; the fence reads effective lower bound t+1
+    ("positive-infinite lower bound (raw bound, ledger-unreachable)", sctx([BEN], POSINF), D, U, "accept", "accept"),  # vesting.py:15-20 degenerate PosInf lower bound compares after the deadline; the fence rejects a non-finite lower bound
 ]
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): one-shot UTxO-consumed leg needs input outRef scan Ctx.Inputs (ExampleContracts.hs:27-29); password guard needs SHA3-256 (:75-78); the surface refuses the projection below.
 ' unit-id: CU-134-plutus-scaffold
 ' corpus-row: CC-0134
 ' source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
@@ -6,21 +5,49 @@
 ' source-path: onchain/src/Plutarch/ExampleContracts.hs
 ' source-sha256: 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b
 ' license: unknown
-' purpose: mixed (spending x2 + minting x2; built as spending)
+' purpose: minting (rendered subject nftMp; the source file mixes two spending validators and two minting policies - selection disclosed below)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w7-cu-0134-adabasic
+' date: 2026-12-08
+' lane: w3d2-cu-134-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPasswordCheck
-TARGET PlutusV3
 
-VALIDATOR PasswordCheck
-    SPENDING CONTEXT Ctx
-    DIM SpentOutRef AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' The nftMp one-shot UTxO-anchored mint policy (ExampleContracts.hs:20-32):
+'   nftMp _ ref tn _ ctx'  (the leading PScriptHash parameter is bound _
+'   (:21) and ignored, as is the redeemer (:21), which is never read).
+' The purpose must be PMinting carrying the own symbol (:24, :30-31);
+' any other purpose fails the pmatch, exactly like the source.
+' - Anchor-consumed leg (ExampleContracts.hs:27-29): the pguardC
+'   "UTxO not consumed" leg requires the pany hit - some txInfo.inputs
+'   element whose outRef equals ref. The artifact requires the anchor
+'   output spent (IN_TXID/IN_INDEX against the AnchorTxId/AnchorIdx
+'   deployment params, SUB-PARAM-1 sidecar): extra unrelated inputs are
+'   accepted, as the source pany also accepts them.
+' - Exact-quantity leg (ExampleContracts.hs:30-31): the pguardC "Wrong
+'   NFT mint amount" leg requires PValue.pvalueOf of mint under ownSym
+'   for tn == 1. The artifact requires MINT_QTY of the Ctx.Subject own
+'   symbol for Tok == 1 - the same point query, with the same
+'   missing-pair-is-zero reading; co-minted extras are accepted exactly
+'   as the source accepts them (:30-31 only constrains the one pair).
+' The sibling validators/policies in the file (alwaysSucceeds :17-18,
+' PMintRedeemer/pmkSimpleMP/mkSimpleMP :34-58, mkPasswordValidator and
+' mkSimpleMP) are different entry points and are not part of this unit.
+CONTRACT PlutusScaffoldNftMp
+TARGET Cardano.PlutusV3
 
-    REJECT "password authorization cannot be verified on this surface"
+VALIDATOR NftMp MINTING CONTEXT Ctx
+  PARAMETER AnchorTxId AS TxId
+  PARAMETER AnchorIdx AS Integer
+  PARAMETER Tok AS ByteString
+  DIM Policy AS PolicyId = Ctx.Subject
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF IN_TXID(I) = AnchorTxId AND IN_INDEX(I) = AnchorIdx THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  REQUIRE Found
+  REQUIRE MINT_QTY(Policy, Tok) = 1
+  ACCEPT
 END VALIDATOR
 END CONTRACT

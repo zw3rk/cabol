@@ -39,6 +39,17 @@
 ' finite bounds and reject infinite ones. The source has no other
 ' handler, so other purposes reject (the SPENDING purpose of this
 ' VALIDATOR).
+'
+' Decoding. The derived Scalus decoders (scalus-core FromDataMacros.scala:
+' 56-58, :187-195) read a case class POSITIONALLY from unConstrData(d).snd,
+' never looking at its constructor tag or at trailing fields, and pick an
+' enum case by the tag alone, handing the case its field list (trailing
+' fields ignored, a nullary case ignores all). ParseState and ParseAction
+' do the same with UN_CONSTR_TAG / UN_CONSTR_FIELDS / UN_B_DATA /
+' UN_I_DATA, so a tag-1 datum or a Timeout redeemer with a trailing field
+' accepts exactly where the source does; missing fields, wrongly typed
+' fields and unknown enum tags fail closed where the source's head/tail,
+' unBData/unIData and "Invalid tag" fail.
 CONTRACT FamilyLotteryScalus
 TARGET Cardano.PlutusV3
 
@@ -63,28 +74,24 @@ TYPE LedgerAddress CONSTR 0
   Staking AS Data
 END TYPE
 
-' LotteryValidator.scala:23-26.
-CHOICE LotteryState
-  CASE Empty CONSTR 0
-  CASE PlayerOneRevealed(Length AS Integer, Pkh AS ByteString) CONSTR 1
-  CASE PlayerTwoRevealed(Length AS Integer, Pkh AS ByteString) CONSTR 2
+' The decoded datum (LotteryValidator.scala:15-26): both secrets, the
+' reveal deadline and the lottery state as Kind 0 = Empty, 1 =
+' PlayerOneRevealed, 2 = PlayerTwoRevealed with its length and key hash
+' (zero / empty for Empty). Not a wire type: ParseState builds it.
+CHOICE Parsed
+  CASE StateOf(One AS ByteString, Two AS ByteString, Deadline AS Integer, Kind AS Integer, Len AS Integer, Pkh AS ByteString) CONSTR 0
 END CHOICE
 
-' LotteryValidator.scala:15-21.
-TYPE State CONSTR 0
-  PlayerOneSecret AS ByteString
-  PlayerTwoSecret AS ByteString
-  RevealDeadline AS PosixTime
-  Progress AS LotteryState
+' The decoded redeemer (LotteryValidator.scala:29-33): Tag 0 RevealPlayerOne,
+' 1 RevealPlayerTwo, 2 Lose (with Idx), 3 Timeout; Pre is the preimage.
+CHOICE Acted
+  CASE ActOf(Tag AS Integer, Pre AS ByteString, Idx AS Integer) CONSTR 0
+END CHOICE
+
+' Any inline datum, left raw for ParseState.
+TYPE Blob CONSTR 0 OPEN
+  Head AS Data
 END TYPE
-
-' LotteryValidator.scala:29-33.
-CHOICE Action
-  CASE RevealPlayerOne(Preimage AS ByteString) CONSTR 0
-  CASE RevealPlayerTwo(Preimage AS ByteString) CONSTR 1
-  CASE Lose(Preimage AS ByteString, WinnerOutputIdx AS Integer) CONSTR 2
-  CASE Timeout(Preimage AS ByteString) CONSTR 3
-END CHOICE
 
 CHOICE OwnInput
   CASE OwnAt(Addr AS Data, Lovelace AS Integer) CONSTR 0
@@ -96,6 +103,79 @@ CHOICE Continuation
   CASE NotSingle CONSTR 1
 END CHOICE
 
+' State, positionally (LotteryValidator.scala:15-26): the first four fields
+' of any Constr, the lottery state by its tag (0 Empty; 1/2 carry length
+' and key hash; any other tag fails like the derived enum decoder).
+FUNCTION ParseState(Raw AS Data) AS Parsed
+  DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Raw)
+  DIM N AS Integer = 0
+  DIM One AS ByteString = ByteString("")
+  DIM Two AS ByteString = ByteString("")
+  DIM Deadline AS Integer = 0
+  DIM Prog AS Data = Raw
+  FOR EACH F AT I IN Fs
+    IF I = 0 THEN
+      One = UN_B_DATA(F)
+    END IF
+    IF I = 1 THEN
+      Two = UN_B_DATA(F)
+    END IF
+    IF I = 2 THEN
+      Deadline = UN_I_DATA(F)
+    END IF
+    IF I = 3 THEN
+      Prog = F
+    END IF
+    N = N + 1
+  NEXT F
+  REQUIRE N >= 4
+  DIM Kind AS Integer = UN_CONSTR_TAG(Prog)
+  REQUIRE (Kind >= 0) AND (Kind <= 2)
+  DIM Pfs AS LIST OF Data = UN_CONSTR_FIELDS(Prog)
+  DIM M AS Integer = 0
+  DIM Len AS Integer = 0
+  DIM Pkh AS ByteString = ByteString("")
+  FOR EACH G AT J IN Pfs
+    IF Kind > 0 THEN
+      IF J = 0 THEN
+        Len = UN_I_DATA(G)
+      END IF
+      IF J = 1 THEN
+        Pkh = UN_B_DATA(G)
+      END IF
+    END IF
+    M = M + 1
+  NEXT G
+  IF Kind > 0 THEN
+    REQUIRE M >= 2
+  END IF
+  RETURN StateOf(One, Two, Deadline, Kind, Len, Pkh)
+END FUNCTION
+
+' Action, by tag with positional fields (LotteryValidator.scala:29-33).
+FUNCTION ParseAction(Raw AS Data) AS Acted
+  DIM Tag AS Integer = UN_CONSTR_TAG(Raw)
+  REQUIRE (Tag >= 0) AND (Tag <= 3)
+  DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Raw)
+  DIM N AS Integer = 0
+  DIM Pre AS ByteString = ByteString("")
+  DIM Idx AS Integer = 0
+  FOR EACH F AT I IN Fs
+    IF I = 0 THEN
+      Pre = UN_B_DATA(F)
+    END IF
+    IF (I = 1) AND (Tag = 2) THEN
+      Idx = UN_I_DATA(F)
+    END IF
+    N = N + 1
+  NEXT F
+  REQUIRE N >= 1
+  IF Tag = 2 THEN
+    REQUIRE N >= 2
+  END IF
+  RETURN ActOf(Tag, Pre, Idx)
+END FUNCTION
+
 ' LotteryValidator.scala:91-98, 136-143: the outputs at the own address;
 ' exactly one must exist and its datum is read inline.
 FUNCTION SingleContinuation(Outs AS TxOutList, Addr AS Data) AS Continuation
@@ -104,7 +184,7 @@ FUNCTION SingleContinuation(Outs AS TxOutList, Addr AS Data) AS Continuation
   FOR EACH Out IN Outs
     IF Out.Address = Addr THEN
       Count = Count + 1
-      Picked = Single(OUTPUT_INLINE_DATUM(Out, State))
+      Picked = Single(OUTPUT_INLINE_DATUM(Out, Blob))
     END IF
   NEXT Out
   DIM Result AS Continuation = NotSingle
@@ -116,27 +196,24 @@ END FUNCTION
 
 ' LotteryValidator.scala:88-128, 132-172: a reveal from the Empty state.
 ' Second is TRUE for RevealPlayerTwo.
-SUB RevealStep(Outs AS TxOutList, Sigs AS SignerList, Addr AS Data, Old AS State, Pre AS ByteString, Second AS Boolean)
+SUB RevealStep(Outs AS TxOutList, Sigs AS SignerList, Addr AS Data, OldOne AS ByteString, OldTwo AS ByteString, OldDeadline AS Integer, Pre AS ByteString, Second AS Boolean)
   SELECT CASE SingleContinuation(Outs, Addr)
     CASE NotSingle
       REJECT "must have exactly one continuation output"
     CASE Single(Raw)
-      DIM Ns AS State = Raw
-      SELECT CASE Ns.Progress
-        CASE PlayerOneRevealed(Len, Pkh)
-          REQUIRE NOT Second
+      SELECT CASE ParseState(Raw)
+        CASE StateOf(NewOne, NewTwo, NewDeadline, Kind, Len, Pkh)
+          IF Second THEN
+            REQUIRE Kind = 2
+          ELSE
+            REQUIRE Kind = 1
+          END IF
           REQUIRE Len = LENGTH(Pre)
           REQUIRE Pkh IN Sigs
-        CASE PlayerTwoRevealed(Len, Pkh)
-          REQUIRE Second
-          REQUIRE Len = LENGTH(Pre)
-          REQUIRE Pkh IN Sigs
-        CASE ELSE
-          REJECT "invalid state transition"
+          REQUIRE NewOne = OldOne
+          REQUIRE NewTwo = OldTwo
+          REQUIRE NewDeadline = OldDeadline
       END SELECT
-      REQUIRE Ns.PlayerOneSecret = Old.PlayerOneSecret
-      REQUIRE Ns.PlayerTwoSecret = Old.PlayerTwoSecret
-      REQUIRE Ns.RevealDeadline = Old.RevealDeadline
   END SELECT
 END SUB
 
@@ -170,8 +247,10 @@ FUNCTION PaysAtLeast(Outs AS TxOutList, Pkh AS ByteString, Amt AS Integer) AS Bo
 END FUNCTION
 
 VALIDATOR Lottery SPENDING CONTEXT Ctx
-  DIM S AS State = Ctx.Datum
-  DIM Act AS Action = Ctx.Redeemer
+  DIM RawDatum AS Data = Ctx.Datum
+  DIM RawAct AS Data = Ctx.Redeemer
+  DIM A AS Acted = ParseAction(RawAct)
+  DIM S AS Parsed = ParseState(RawDatum)
   DIM Me AS OutRef = Ctx.OwnRef
   DIM Own AS OwnInput = NoOwn
   FOR EACH Raw IN Ctx.Inputs
@@ -185,57 +264,64 @@ VALIDATOR Lottery SPENDING CONTEXT Ctx
     CASE NoOwn
       REJECT "own input not found"
     CASE OwnAt(OwnAddr, Amount)
-      SELECT CASE S.Progress
-        CASE Empty
-          SELECT CASE Act
-            CASE RevealPlayerOne(Pre)
-              REQUIRE SHA2_256(Pre) = S.PlayerOneSecret
-              CALL RevealStep(Ctx.Outputs, Ctx.Signers, OwnAddr, S, Pre, FALSE)
-              ACCEPT
-            CASE RevealPlayerTwo(Pre)
-              REQUIRE SHA2_256(Pre) = S.PlayerTwoSecret
-              CALL RevealStep(Ctx.Outputs, Ctx.Signers, OwnAddr, S, Pre, TRUE)
-              ACCEPT
-            CASE ELSE
-              REJECT "too early to give up or claim a timeout"
-          END SELECT
-        CASE PlayerOneRevealed(LenOne, PkhOne)
-          SELECT CASE Act
-            CASE RevealPlayerOne(Pre)
-              REJECT "player one already revealed"
-            CASE RevealPlayerTwo(Pre)
-              REQUIRE SHA2_256(Pre) = S.PlayerTwoSecret
-              REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, S.RevealDeadline)
-              REQUIRE FLOORMOD(LenOne + LENGTH(Pre), 2) = 0
-              ACCEPT
-            CASE Lose(Pre, Idx)
-              REQUIRE SHA2_256(Pre) = S.PlayerTwoSecret
-              REQUIRE PaidAtIndex(Ctx.Outputs, Idx, PkhOne, Amount)
-              ACCEPT
-            CASE Timeout(Pre)
-              REQUIRE SHA2_256(Pre) = S.PlayerOneSecret
-              REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, S.RevealDeadline)
-              REQUIRE PaysAtLeast(Ctx.Outputs, PkhOne, Amount)
-              ACCEPT
-          END SELECT
-        CASE PlayerTwoRevealed(LenTwo, PkhTwo)
-          SELECT CASE Act
-            CASE RevealPlayerTwo(Pre)
-              REJECT "player two already revealed"
-            CASE RevealPlayerOne(Pre)
-              REQUIRE SHA2_256(Pre) = S.PlayerOneSecret
-              REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, S.RevealDeadline)
-              REQUIRE FLOORMOD(LenTwo + LENGTH(Pre), 2) = 0
-              ACCEPT
-            CASE Lose(Pre, Idx)
-              REQUIRE SHA2_256(Pre) = S.PlayerOneSecret
-              REQUIRE PaidAtIndex(Ctx.Outputs, Idx, PkhTwo, Amount)
-              ACCEPT
-            CASE Timeout(Pre)
-              REQUIRE SHA2_256(Pre) = S.PlayerTwoSecret
-              REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, S.RevealDeadline)
-              REQUIRE PaysAtLeast(Ctx.Outputs, PkhTwo, Amount)
-              ACCEPT
+      SELECT CASE S
+        CASE StateOf(One, Two, Deadline, Kind, Len, Pkh)
+          SELECT CASE A
+            CASE ActOf(Tag, Pre, Idx)
+              IF Kind = 0 THEN
+                ' Empty: only a first reveal is possible (:84-176).
+                IF Tag = 0 THEN
+                  REQUIRE SHA2_256(Pre) = One
+                  CALL RevealStep(Ctx.Outputs, Ctx.Signers, OwnAddr, One, Two, Deadline, Pre, FALSE)
+                  ACCEPT
+                END IF
+                IF Tag = 1 THEN
+                  REQUIRE SHA2_256(Pre) = Two
+                  CALL RevealStep(Ctx.Outputs, Ctx.Signers, OwnAddr, One, Two, Deadline, Pre, TRUE)
+                  ACCEPT
+                END IF
+                REJECT "too early to give up or claim a timeout"
+              END IF
+              IF Kind = 1 THEN
+                ' Player one revealed (:186-238).
+                SELECT CASE Tag
+                  CASE 0
+                    REJECT "player one already revealed"
+                  CASE 1
+                    REQUIRE SHA2_256(Pre) = Two
+                    REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Deadline)
+                    REQUIRE FLOORMOD(Len + LENGTH(Pre), 2) = 0
+                    ACCEPT
+                  CASE 2
+                    REQUIRE SHA2_256(Pre) = Two
+                    REQUIRE PaidAtIndex(Ctx.Outputs, Idx, Pkh, Amount)
+                    ACCEPT
+                  CASE ELSE
+                    REQUIRE SHA2_256(Pre) = One
+                    REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+                    REQUIRE PaysAtLeast(Ctx.Outputs, Pkh, Amount)
+                    ACCEPT
+                END SELECT
+              END IF
+              ' Player two revealed (:241-294).
+              SELECT CASE Tag
+                CASE 1
+                  REJECT "player two already revealed"
+                CASE 0
+                  REQUIRE SHA2_256(Pre) = One
+                  REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Deadline)
+                  REQUIRE FLOORMOD(Len + LENGTH(Pre), 2) = 0
+                  ACCEPT
+                CASE 2
+                  REQUIRE SHA2_256(Pre) = One
+                  REQUIRE PaidAtIndex(Ctx.Outputs, Idx, Pkh, Amount)
+                  ACCEPT
+                CASE ELSE
+                  REQUIRE SHA2_256(Pre) = Two
+                  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+                  REQUIRE PaysAtLeast(Ctx.Outputs, Pkh, Amount)
+                  ACCEPT
+              END SELECT
           END SELECT
       END SELECT
   END SELECT

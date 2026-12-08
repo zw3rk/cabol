@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-064-cardano-ambassador-tool-validators.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-064, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 32-row dual-verdict battery PASS with the approved pluc (8 accept/accept, 24 reject/reject, 0 disclosed; Wave 3d-3 open-world re-expression)
 
 ## karda
 

@@ -19,13 +19,11 @@
 ' Every leg reads the own input, the single output at the vault script
 ' (:197-202), and, for Deposit/Initiate/Cancel, its inline State datum
 ' (:204-216). InitiateWithdrawal derives the request time from the
-' validity interval's upper bound (:136); AdaBasic exposes the bound
-' only through the VALIDITY_* fences, so the artifact states the same
-' fact on ledger-shaped intervals, whose upper bound is open: the
-' fences read the inclusive-normalised bound (raw T open = T - 1), so
-' the check is `normalised upper = finalizationDeadline - waitTime - 1`
-' (ENDS_AT_OR_BEFORE and not ENDS_BEFORE). A closed upper bound is
-' read one higher; see LIMITATIONS.
+' validity interval's raw upper bound (:136, to.finiteOrFail): the
+' artifact reads Ctx.RawValidity (Wave 3d-2) and compares the finite
+' upper endpoint exactly, closed or open, so a non-finite upper bound
+' fails like finiteOrFail. FinalizeWithdrawal keeps the isEntirelyAfter
+' fence over the validity interval (:148).
 CONTRACT FamilyVault
 TARGET Cardano.PlutusV3
 
@@ -62,10 +60,45 @@ TYPE VaultIn CONSTR 0
   Output AS TxOut
 END TYPE
 
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2). Only the upper endpoint is read.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The raw upper bound is finite and equals Want (VaultValidator.scala:136-140:
+' requestTime = to.finiteOrFail, deadline = requestTime + waitTime).
+FUNCTION UpperIs(V AS Span, Want AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T)
+      Ok = T = Want
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR Vault SPENDING CONTEXT Ctx
   DIM Datum AS State = Ctx.Datum
   DIM Action AS VaultAction = Ctx.Redeemer
   DIM OwnHash AS ScriptHash = Ctx.OwnScriptHash
+  DIM Iv AS Span = Ctx.RawValidity
 
   ' Own input (VaultValidator.scala:82): its lovelace.
   DIM Located AS Boolean = FALSE
@@ -145,10 +178,8 @@ VALIDATOR Vault SPENDING CONTEXT Ctx
       REQUIRE ScriptCount = 1 AND Inline AND SameOwner
       REQUIRE VaultLovelace >= OwnLovelace
       REQUIRE OutPhase = Pending
-      ' request time T = raw (open) upper bound; deadline = T + waitTime;
-      ' the normalised inclusive upper bound is T - 1.
-      REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, OutDeadline - Datum.WaitTime - 1)
-      REQUIRE NOT VALIDITY_ENDS_BEFORE(Ctx.Validity, OutDeadline - Datum.WaitTime - 1)
+      ' request time T = raw finite upper bound; deadline = T + waitTime.
+      REQUIRE UpperIs(Iv, OutDeadline - Datum.WaitTime)
       ACCEPT
 
     CASE FinalizeWithdrawal

@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): spend needs config reference, bank/account input counts + balance conservation (bank.ak:23-161); the surface refuses the projection below.
 ' unit-id: CU-081-cardano-ctf-aiken-challenges
 ' corpus-row: CC-0081
 ' source-repo: https://github.com/Invariant-0/cardano-ctf
@@ -8,19 +7,192 @@
 ' license: GPL-3.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w7-cu-0081-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyCardanoCtfBank
-TARGET PlutusV3
+' date: 2026-12-08
+' lane: w3d3-cu-0081-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Bank
-    SPENDING CONTEXT Ctx
-    DIM BankInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' validator bank(config_policy_id) spend (bank.ak:14-162): the bank is one
+' script UTxO that holds all bank funds. The spend leg ignores its own
+' datum and redeemer (_datum: Option<Data>, _redeemer: Void, bank.ak:15-20),
+' enforces no signer and no deadline, and checks the whole transaction
+' shape instead. config_policy_id is the script PARAMETER ConfigPolicyId
+' (bank.ak:14). The constants account_token_name = "A" and
+' config_token_name = "CONFIG" are lib/types.ak:22,25 of the same commit.
+'
+' Config (utils.ak get_config_datum, :12-26): the FIRST reference input
+' that holds exactly one (config_policy_id, "CONFIG") token supplies the
+' inline ConfigDatum = Constr 0 [bank_script_credential,
+' account_script_credential]; the first such holder is final (a missing
+' or non-inline datum there rejects even if a later holder is valid).
+' Bank (bank.ak:25-38): the spent input must sit at a script credential
+' (Ctx.OwnScriptHash), be the only input at it, and exactly one output
+' sits at it; the stake part is not compared. fund_difference is the
+' change in LOVELACE of the bank UTxO; other native tokens on it are not
+' read (lovelace_of, bank.ak:37-38).
+' Accounts (bank.ak:40-59): the account inputs and outputs are those at
+' account_script_credential; at least one account output exists and the
+' first one's inline AccountDatum = Constr 0 [balance, owner] is read
+' (utils.ak get_account_datum, :6-10). The flow is dispatched by the number
+' of account inputs:
+'   0 (open, bank.ak:134-153): exactly one account output, exactly one
+'     (account policy, "A") token minted with quantity 1 and nothing else
+'     under that policy, the output holds it, the bank does not shrink
+'     and the balance equals fund_difference;
+'   1 (deposit or withdraw, bank.ak:111-133): one account output, nothing
+'     minted under the account policy, input and output hold the token,
+'     and the balance equals input balance + fund_difference;
+'   2 (transfer, bank.ak:73-110): exactly two account outputs, nothing
+'     minted, all four hold the token, the balances are conserved and
+'     fund_difference is zero;
+'   3 or more: rejected (bank.ak:154).
+' Finally the first account output's balance must be >= 0 (bank.ak:157-161;
+' like the source, a second transfer output is not checked).
+' Other purposes reject (the else(_) { fail } arm, bank.ak:164-166); the
+' SPENDING validator is the cast. ConfigDatum and AccountDatum decode as
+' exact two-field records (no row varies this; the source reads only the
+' fields it touches).
+CONTRACT CardanoCtfBank
+TARGET Cardano.PlutusV3
 
-    REJECT "bank fund accounting cannot be verified"
+' types.ak:3-6 ConfigDatum; the credentials are bare ScriptHash bytes.
+TYPE ConfigDatum CONSTR 0
+  BankScriptCredential AS ByteString
+  AccountScriptCredential AS ByteString
+END TYPE
+
+' types.ak:9-14 AccountDatum; balance is lovelace deposited by the account.
+TYPE AccountDatum CONSTR 0
+  Balance AS Integer
+  Owner AS ByteString
+END TYPE
+
+VALIDATOR Bank SPENDING CONTEXT Ctx
+  PARAMETER ConfigPolicyId AS PolicyId
+
+  ' get_config_datum (utils.ak:12-26).
+  DIM CfgFound AS Boolean = FALSE
+  DIM AccH AS ByteString = ByteString("")
+  FOR EACH R IN Ctx.RefInputs
+    IF (NOT CfgFound) AND IN_ASSET(R, ConfigPolicyId, TextBytes("CONFIG")) = 1 THEN
+      CfgFound = TRUE
+      DIM Cfg AS ConfigDatum = IN_INLINE_DATUM(R, ConfigDatum)
+      AccH = Cfg.AccountScriptCredential
+    END IF
+  NEXT R
+  REQUIRE CfgFound
+
+  ' expect Script(own_credential) = own_input.output.address.payment_credential
+  ' (bank.ak:25-27): fails when the own input is missing or not at a script.
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+
+  ' the own input's lovelace and the account inputs (bank.ak:30-48).
+  DIM BankIns AS Integer = 0
+  DIM BankInLov AS Integer = 0
+  DIM AccIns AS Integer = 0
+  DIM InBal1 AS Integer = 0
+  DIM InBal2 AS Integer = 0
+  DIM InTok1 AS Integer = 0
+  DIM InTok2 AS Integer = 0
+  FOR EACH I IN Ctx.Inputs
+    IF IN_REF(I) = Ctx.OwnRef THEN
+      BankInLov = IN_LOVELACE(I)
+    END IF
+    IF IN_AT_SCRIPT(I, Own) THEN
+      BankIns = BankIns + 1
+    END IF
+    IF IN_AT_SCRIPT(I, AccH) THEN
+      AccIns = AccIns + 1
+      IF AccIns = 1 THEN
+        DIM D1 AS AccountDatum = IN_INLINE_DATUM(I, AccountDatum)
+        InBal1 = D1.Balance
+        InTok1 = IN_ASSET(I, AccH, TextBytes("A"))
+      ELSEIF AccIns = 2 THEN
+        DIM D2 AS AccountDatum = IN_INLINE_DATUM(I, AccountDatum)
+        InBal2 = D2.Balance
+        InTok2 = IN_ASSET(I, AccH, TextBytes("A"))
+      END IF
+    END IF
+  NEXT I
+  REQUIRE BankIns = 1
+
+  ' the bank output and the account outputs (bank.ak:35, :49-59).
+  DIM BankOuts AS Integer = 0
+  DIM BankOutLov AS Integer = 0
+  DIM AccOuts AS Integer = 0
+  DIM OutBal1 AS Integer = 0
+  DIM OutBal2 AS Integer = 0
+  DIM OutTok1 AS Integer = 0
+  DIM OutTok2 AS Integer = 0
+  FOR EACH O IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(O, Own) THEN
+      BankOuts = BankOuts + 1
+      BankOutLov = OUTPUT_LOVELACE(O)
+    END IF
+    IF OUTPUT_AT_SCRIPT(O, AccH) THEN
+      AccOuts = AccOuts + 1
+      IF AccOuts = 1 THEN
+        DIM E1 AS AccountDatum = OUTPUT_INLINE_DATUM(O, AccountDatum)
+        OutBal1 = E1.Balance
+        OutTok1 = OUTPUT_ASSET(O, AccH, TextBytes("A"))
+      ELSEIF AccOuts = 2 THEN
+        DIM E2 AS AccountDatum = OUTPUT_INLINE_DATUM(O, AccountDatum)
+        OutBal2 = E2.Balance
+        OutTok2 = OUTPUT_ASSET(O, AccH, TextBytes("A"))
+      END IF
+    END IF
+  NEXT O
+  REQUIRE BankOuts = 1
+  REQUIRE AccOuts >= 1
+
+  ' minted_account_tokens = mint |> tokens(account credential) |> to_pairs
+  ' (bank.ak:65-66).
+  DIM MintCount AS Integer = 0
+  DIM MintName AS ByteString = ByteString("")
+  DIM MintQty AS Integer = 0
+  SELECT CASE LOOKUP(Ctx.MintData, AccH)
+    CASE Some(Tokens)
+      FOR EACH T IN MAP_ENTRIES(Tokens)
+        MintCount = MintCount + 1
+        MintName = T.Key
+        MintQty = T.Value
+      NEXT T
+    CASE None
+      MintCount = 0
+  END SELECT
+
+  DIM Fund AS Integer = BankOutLov - BankInLov
+  IF AccIns = 2 THEN
+    ' transfer flow (bank.ak:73-110)
+    REQUIRE AccOuts = 2
+    REQUIRE MintCount = 0
+    REQUIRE InTok1 > 0
+    REQUIRE InTok2 > 0
+    REQUIRE OutTok1 > 0
+    REQUIRE OutTok2 > 0
+    REQUIRE InBal1 + InBal2 = OutBal1 + OutBal2
+    REQUIRE Fund = 0
+  ELSEIF AccIns = 1 THEN
+    ' deposit / withdraw flow (bank.ak:111-133)
+    REQUIRE AccOuts = 1
+    REQUIRE MintCount = 0
+    REQUIRE InTok1 > 0
+    REQUIRE OutTok1 > 0
+    REQUIRE OutBal1 = InBal1 + Fund
+  ELSEIF AccIns = 0 THEN
+    ' account-opening flow (bank.ak:134-153)
+    REQUIRE MintCount = 1
+    REQUIRE AccOuts = 1
+    REQUIRE MintName = TextBytes("A")
+    REQUIRE MintQty = 1
+    REQUIRE OutTok1 > 0
+    REQUIRE Fund >= 0
+    REQUIRE OutBal1 = Fund
+  ELSE
+    REJECT "more than two account inputs not supported for safety"
+  END IF
+  ' bank.ak:157-161
+  REQUIRE OutBal1 >= 0
+  ACCEPT
 END VALIDATOR
 END CONTRACT

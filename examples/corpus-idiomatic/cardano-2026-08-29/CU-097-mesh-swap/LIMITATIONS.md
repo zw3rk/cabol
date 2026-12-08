@@ -6,9 +6,11 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-097-mesh-swap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-097-mesh-swap.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-function-helper.abas (ABA-20), ABA-20-infile-type.abas (ABA-20).
+- Wave 3d-3 state: FAITHFUL. 30-row dual-verdict battery at default and -O1 (approved pluc, default and -O1 agree): 11 accept/accept, 19 reject/reject, 0 disclosed. Open-world Structured BASIC (`VALIDATOR Swap SPENDING CONTEXT Ctx`) through the shared `Cardano_ir` lowering, with no per-contract recognizer.
+- Datum and redeemer: `SwapDatum` is Constr 0 [initiator Address, to_provide, to_receive] with the full ledger Address and `MValue = Pairs<PolicyId, Pairs<AssetName, Int>>` decoded as nested maps (swap.ak:17-22); `SwapRedeemer` is Cancel Constr 0 | Swap Constr 1 (swap.ak:24-27). The datum is required (expect Some, swap.ak:36) and the cast reads the initiator Address and every entry of both bundles. Other purposes fail (swap.ak:63-65).
+- Swap (swap.ak:38-55): the own input is the first input carrying the purpose reference; exactly one input sits at that input's full Address; both bundles survive `assets.from_asset_list` (stdlib v2: no repeated policy, a non-empty token list with strictly ascending names, no zero quantity), the byte order spelled by zero-padding to the longer length with INT_TO_BYTES and comparing big-endian integers; the lovelace-and-token quantities of the outputs at the initiator Address cover to_receive and those of the inputs at the own Address cover to_provide, asset by asset.
+- Cancel (swap.ak:56-59): the initiator Address must be a key credential and that key must be an extra signatory; the staking part and the bundles do not take part in the decision.
+- Disclosed differences: none (0 rows). Not battery-witnessed and not claimed: the vodka helpers (inputs_at, get_all_value_to, get_all_value_from, value_geq, address_pub_key, key_signed) are outside the pinned snapshot and are read as their documented meaning (address-equality filters, value sums, quantity-wise comparison over the flattened asset list; a negative required quantity is not carried), and the cast depth of unread datum fields is read as full.
 
 ## cabol
 

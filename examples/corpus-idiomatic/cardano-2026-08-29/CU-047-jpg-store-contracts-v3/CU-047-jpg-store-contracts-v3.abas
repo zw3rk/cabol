@@ -8,27 +8,201 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-24
-' lane: w2-cu-047-adabasic
+' lane: w3d3-b5-cu-047-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyJpgStoreAsk
-TARGET PlutusV3
-USES AskDatumV1
 
-VALIDATOR Ask
-    SPENDING CONTEXT Ctx
-    DIM Listing AS AskDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' JPG Store contracts-v3 ask (listing) validator, both redeemer legs.
+' Datum (ask.ak:13-20, lib/jpg/types.ak:6-9): Constr 0 [payouts, owner] with
+' payouts a list of Payout = Constr 0 [Address, Int] and Address the full
+' ledger shape (credential, optional stake reference). Redeemer
+' (ask.ak:24-30): Buy {payout_outputs_offset} = Constr 0 [Int] |
+' WithdrawOrUpdate = Constr 1 [].
+'
+' WithdrawOrUpdate (ask.ak:91-93): the datum owner signed.
+'
+' Buy (ask.ak:42-85), purpose Spend (the expect of ask.ak:43):
+' - tag (ask.ak:46-50): blake2b_256 of the CBOR of the spent OutputReference
+'   as the source sees it, d8799f d8799f 5820 <txid> ff <ix> ff (the aiken
+'   TransactionId wrapper); the V3 context hands the reference as
+'   Constr 0 [txid, ix], so the CBOR is assembled from the two fields.
+' - find_payout_outputs (utils.ak:62-83) drops Offset outputs; the walk then
+'   pairs payouts with the following outputs in order. A negative offset
+'   never reaches the end of tail_list, so it fails (REQUIRE Offset >= 0);
+'   the i-th payout is checked against the output at index Offset + i,
+'   surplus outputs are free, and every payout must find its output
+'   (utils.ak:237-279, the expect of a missing first output or payout).
+' - check_payouts (utils.ak:237-279): output address equals the payout
+'   address, the value holds exactly one policy with exactly one token
+'   (utils.ak:255-260) whose policy is the ADA policy (:262), quantity >=
+'   amount and amount > 0 (:266); the first payout output holds the tag as
+'   an inline datum (:246, discount branch), every other payout output and,
+'   without a discount, every payout output holds NoDatum (:286). An empty
+'   payout list fails (the expect of :247).
+' - discount (ask.ak:59-66): either hardcoded authorizer key
+'   (constants.ak:17-22) signed; then check_payouts > 0, which holds
+'   whenever it succeeds.
+' - fee (ask.ak:67-85): the marketplace output is the output at index
+'   Offset (ask.ak:70) with the tag datum, the hardcoded marketplace
+'   address (constants.ak:4-15: script credential with an inline script
+'   stake credential), an ADA-only single-entry value (utils.ak:132-139)
+'   of quantity >= fee = payouts_sum * 50 / 49 / 50 (ask.ak:76, truncating
+'   integer division); the payouts then walk from Offset + 1 with every
+'   output NoDatum (ask.ak:72).
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT JpgStoreAsk
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Buy
-            REJECT "buy cannot be verified"
-        CASE WithdrawOrUpdate
-            REQUIRE Listing.Owner IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' Plutus Credential: key 0 | script 1 (aiken/transaction/credential).
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' StakeCredential: Inline(Credential) 0 | Pointer(slot, tx index, cert index) 1.
+CHOICE StakeRef
+  CASE InlineStake(StakeCred AS Cred) CONSTR 0
+  CASE PointerStake(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE MaybeStake
+  CASE SomeStake(Reference AS StakeRef) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Address CONSTR 0
+  Payment AS Cred
+  Stake AS MaybeStake
+END TYPE
+
+TYPE Payout CONSTR 0
+  Dest AS Address
+  Amount AS Integer
+END TYPE
+
+TYPE AskDatum CONSTR 0
+  Payouts AS LIST OF Payout
+  Owner AS ByteString
+END TYPE
+
+CHOICE AskAction
+  CASE Buy(PayoutOffset AS Integer) CONSTR 0
+  CASE WithdrawOrUpdate CONSTR 1
+END CHOICE
+
+' The spent OutputReference as the V3 context hands it over.
+TYPE SpentRef CONSTR 0
+  Id AS TxId
+  Ix AS Integer
+END TYPE
+
+' OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | InlineDatum 2.
+CHOICE OutDatum
+  CASE NoOutDatum CONSTR 0
+  CASE HashOutDatum(DatumHash AS ByteString) CONSTR 1
+  CASE InlineOutDatum(Inline AS Data) CONSTR 2
+END CHOICE
+
+TYPE AskOut CONSTR 0
+  Addr AS Address
+  Val AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Dat AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' Exactly one policy with exactly one token, the policy is the ADA policy
+' and the quantity is at least Need (utils.ak:132-144, :255-266).
+FUNCTION AdaOnlyAtLeast(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Need AS Integer) AS Boolean
+  DIM Policies AS Integer = 0
+  DIM Ok AS Boolean = FALSE
+  FOR EACH Pol IN V
+    Policies = Policies + 1
+    DIM Tokens AS Integer = 0
+    DIM Qty AS Integer = 0
+    FOR EACH Tok IN Pol.Value
+      Tokens = Tokens + 1
+      Qty = Tok.Value
+    NEXT Tok
+    Ok = (Pol.Key = ByteString("")) AND (Tokens = 1) AND (Qty >= Need)
+  NEXT Pol
+  RETURN Ok AND (Policies = 1)
+END FUNCTION
+
+' The output datum is exactly the inline tag (Tagged) or exactly NoDatum.
+FUNCTION DatumIs(D AS OutDatum, Tagged AS Boolean, Tag AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE D
+    CASE InlineOutDatum(Inl)
+      Ok = Tagged AND (Inl = B_DATA(Tag))
+    CASE NoOutDatum
+      Ok = NOT Tagged
+    CASE HashOutDatum(H)
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' check_payouts for one payout/output pair (utils.ak:242-266, :281-300).
+FUNCTION PaysPayout(O AS TxOut, P AS Payout, Tagged AS Boolean, Tag AS ByteString) AS Boolean
+  DIM R AS AskOut = O
+  RETURN DatumIs(R.Dat, Tagged, Tag) AND (R.Addr = P.Dest) AND (P.Amount > 0) AND AdaOnlyAtLeast(R.Val, P.Amount)
+END FUNCTION
+
+' Every payout is paid by the output at index Base + position, the first
+' with the tag datum when FirstTagged; a non-empty payout list (utils.ak:247).
+FUNCTION PayoutsPaid(Outs AS TxOutList, Payouts AS LIST OF Payout, Base AS Integer, Tag AS ByteString, FirstTagged AS Boolean) AS Boolean
+  DIM Matched AS Integer = 0
+  FOR EACH P AT J IN Payouts
+    FOR EACH O AT I IN Outs
+      IF I = Base + J THEN
+        IF PaysPayout(O, P, FirstTagged AND (J = 0), Tag) THEN
+          Matched = Matched + 1
+        END IF
+      END IF
+    NEXT O
+  NEXT P
+  RETURN (Matched = LIST_LEN(Payouts)) AND (Matched > 0)
+END FUNCTION
+
+FUNCTION PayoutSum(Payouts AS LIST OF Payout) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH P IN Payouts
+    Total = Total + P.Amount
+  NEXT P
+  RETURN Total
+END FUNCTION
+
+' check_marketplace_payout (utils.ak:120-147): the output at index Offset.
+FUNCTION MarketplacePaid(Outs AS TxOutList, Offset AS Integer, Fee AS Integer, Tag AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O AT I IN Outs
+    IF I = Offset THEN
+      DIM R AS AskOut = O
+      Ok = DatumIs(R.Dat, TRUE, Tag) AND (R.Addr = Address(ScriptCred(ByteString("84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab")), SomeStake(InlineStake(ScriptCred(ByteString("2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d")))))) AND AdaOnlyAtLeast(R.Val, Fee)
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Ask SPENDING CONTEXT Ctx
+  DIM Listing AS AskDatum = Ctx.Datum
+  DIM Act AS AskAction = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Buy(Offset)
+      REQUIRE Offset >= 0
+      DIM Ref AS SpentRef = Ctx.OwnRef
+      DIM Tag AS ByteString = BLAKE2B_256(ByteString("d8799fd8799f5820") & Ref.Id & ByteString("ff") & SERIALISE_DATA(Ref.Ix) & ByteString("ff"))
+      DIM Discount AS Boolean = (PaymentKeyHash("15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb") IN Ctx.Signers) OR (PaymentKeyHash("53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4") IN Ctx.Signers)
+      IF Discount THEN
+        REQUIRE PayoutsPaid(Ctx.Outputs, Listing.Payouts, Offset, Tag, TRUE)
+      ELSE
+        REQUIRE PayoutsPaid(Ctx.Outputs, Listing.Payouts, Offset + 1, Tag, FALSE)
+        REQUIRE MarketplacePaid(Ctx.Outputs, Offset, FLOORDIV(FLOORDIV(PayoutSum(Listing.Payouts) * 50, 49), 50), Tag)
+      END IF
+      ACCEPT
+    CASE WithdrawOrUpdate
+      REQUIRE Listing.Owner IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

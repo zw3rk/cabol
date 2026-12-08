@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): proposing envelope + sorted merge-join + ParamValue predicates unobservable (ConstitutionSorted.hs:197-265); the surface refuses the projection below.
 ' unit-id: CU-162-plinth-plutarch-comparison-guardrail-pro
 ' corpus-row: CC-0162
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -6,21 +5,337 @@
 ' source-path: src/Constitution/Contracts/ConstitutionSorted.hs
 ' source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
 ' license: BSD-3-Clause
-' purpose: proposing (the source validator's purpose lies outside spending; the guardrail leg is an unshipped REJECT record on a spending shell; nothing ships)
+' purpose: proposing
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
-' lane: w5-cu-0162-adabasic
+' lane: w3d3-adabasic-pass3 (open-world re-expression)
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyConstitutionGuardrail
-TARGET PlutusV3
 
-VALIDATOR Guardrail
-    SPENDING CONTEXT Ctx
-    DIM ProposalInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Plutarch constitution guardrail (ConstitutionSorted.hs): the Conway
+' PROPOSING-purpose script that vets a governance action when it is
+' proposed. mkConstitutionValidator (:272-276) takes the guardrail
+' configuration as an applied PData parameter (a list of PConfigEntry,
+' :274-275) and fails (pcheck, :32-33) unless pwithChangedParams
+' (:238-266) holds. Only PProposingScript passes (:248; every other
+' ScriptInfo hits perror at :266). The governance action is read as raw
+' Constr Data (pasConstr, :250) and its constructor index selects the leg:
+'   0 (ParameterChange): field 1 is ChangedParameters (:256); run the
+'      sorted merge-join prunRules (:197-232) of the config against it;
+'   2 (TreasuryWithdrawals): accepted outright (:263);
+'   any other index: perror (:265).
+'
+' Wire shapes (Constitution/Types/ConstitutionConfig.hs): PredKey = Constr
+' 0/1/2 [] (MinValue/MaxValue/NotEqual); ParamValue = Constr 0 [list of
+' (PredKey, [Integer])] (ParamInteger) | Constr 1 [list of (PredKey,
+' [(num, den)])] (ParamRational) | Constr 2 [list ParamValue] (ParamList)
+' | Constr 3 [] (ParamAny); PConfigEntry = Constr 0 [Integer paramId,
+' ParamValue]. Conway ProposalProcedure = Constr 0 [deposit, returnAddr,
+' GovernanceAction]; ParameterChange = Constr 0 [Maybe GovActionId,
+' ChangedParameters (Map Integer Data), Maybe ScriptHash]; the redeemer is
+' never read (:272-276).
+'
+' Rendering. prunRules is a two-pointer merge-join over config entries and
+' changed parameters, both ascending by parameter id. For a configuration
+' that is strictly ascending (the documented precondition of the sorted
+' join) the join is exactly: (a) the changed parameter ids are strictly
+' ascending (a non-ascending id lands below the config pointer, :225, or
+' after the config is exhausted, :231, and fails), and (b) every changed
+' (id, value) has the config entry with that id and the value passes that
+' entry's ParamValue predicate (:213-221); a changed id with no config
+' entry fails (:225, :231); unchanged config entries are skipped
+' (:222-224); an empty changed side succeeds (:228). pvalidateParamValue
+' (:156-187): ParamInteger decodes the actual as an Integer first (:161)
+' and requires every expected e of every entry to satisfy MinValue e <= a
+' (:56), MaxValue e >= a (:57), NotEqual e /= a (:58); ParamRational
+' decodes the actual as a list and reads its first two elements (:163-165)
+' and compares by cross-multiplication with no division (:110-112);
+' ParamList requires equal list lengths and elementwise validation
+' (:167-186; False at :181 and :184); ParamAny always holds (:187). A
+' decode of the wrong data shape fails closed, which rejects exactly as the
+' source's pasInt / pasList / phead errors do.
+'
+' Static termination bound. ParamList recurses without bound in the
+' source; the artifact unrolls ParamList nesting to three list levels
+' (Valid0..Valid2, with the leaf in Valid3). A ParamList nested deeper has
+' no arm and is rejected. The battery configuration nests ParamList exactly
+' three deep, the bound. List lengths are unbounded structural folds.
+' Deviation on ledger-impossible shapes only: none known.
+'
+' Parameters. The guardrail configuration is the applied PData argument of
+' the source; here it is PARAMETER Config, bound at compile time from the
+' --params sidecar (Plutus Data CBOR hex), never a source literal.
+CONTRACT ConstitutionGuardrail
+TARGET Cardano.PlutusV3
 
-    REJECT "constitution guardrail cannot be verified on this surface"
+' PredKey (ConstitutionConfig.hs): the comparison of an expected value.
+CHOICE PredKey
+  CASE MinValue CONSTR 0
+  CASE MaxValue CONSTR 1
+  CASE NotEqual CONSTR 2
+END CHOICE
+
+TYPE IntPred CONSTR 0
+  Key AS PredKey
+  Exps AS LIST OF Integer
+END TYPE
+
+TYPE RatPair CONSTR 0
+  Num AS Integer
+  Den AS Integer
+END TYPE
+
+TYPE RatPred CONSTR 0
+  Key AS PredKey
+  Exps AS LIST OF RatPair
+END TYPE
+
+CHOICE ParamValue
+  CASE ParamInteger(IntPreds AS LIST OF IntPred) CONSTR 0
+  CASE ParamRational(RatPreds AS LIST OF RatPred) CONSTR 1
+  CASE ParamList(Pvs AS LIST OF Data) CONSTR 2
+  CASE ParamAny CONSTR 3
+END CHOICE
+
+TYPE ConfigEntry CONSTR 0
+  Pid AS Integer
+  Val AS Data
+END TYPE
+
+' ProposalProcedure (Conway): read by position, as the source's pmatch does.
+TYPE Procedure CONSTR 0 OPEN
+  Deposit AS Data
+  Returned AS Data
+  Action AS Data
+END TYPE
+
+' ParameterChange: the changed parameters are field 1 (:256); fields 0 and
+' 2 are never read.
+TYPE ParamChange CONSTR 0 OPEN
+  Previous AS Data
+  Changed AS MAP OF Integer TO Data
+END TYPE
+
+' pintPredAllExpected over every entry (:42-88): every expected value of
+' every predicate. The actual is decoded as an Integer first (:161).
+FUNCTION IntLeaf(Preds AS LIST OF IntPred, Actual AS Data) AS Boolean
+  DIM A AS Integer = UN_I_DATA(Actual)
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Preds
+    FOR EACH E IN P.Exps
+      SELECT CASE P.Key
+        CASE MinValue
+          IF NOT (E <= A) THEN
+            Ok = FALSE
+          END IF
+        CASE MaxValue
+          IF NOT (E >= A) THEN
+            Ok = FALSE
+          END IF
+        CASE NotEqual
+          IF E = A THEN
+            Ok = FALSE
+          END IF
+      END SELECT
+    NEXT E
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' pratPredAllExpected over every entry (:94-146): the actual is [num, den]
+' (only the first two elements are read, :163-165); compare by
+' cross-multiplication.
+FUNCTION RatLeaf(Preds AS LIST OF RatPred, Actual AS Data) AS Boolean
+  DIM Items AS LIST OF Data = UN_LIST_DATA(Actual)
+  DIM Idx AS Integer = 0
+  DIM Num AS Integer = 0
+  DIM Den AS Integer = 0
+  FOR EACH X IN Items
+    IF Idx = 0 THEN
+      Num = UN_I_DATA(X)
+    END IF
+    IF Idx = 1 THEN
+      Den = UN_I_DATA(X)
+    END IF
+    Idx = Idx + 1
+  NEXT X
+  REQUIRE Idx >= 2
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Preds
+    FOR EACH E IN P.Exps
+      SELECT CASE P.Key
+        CASE MinValue
+          IF NOT ((E.Num * Den) <= (Num * E.Den)) THEN
+            Ok = FALSE
+          END IF
+        CASE MaxValue
+          IF NOT ((E.Num * Den) >= (Num * E.Den)) THEN
+            Ok = FALSE
+          END IF
+        CASE NotEqual
+          IF (E.Num * Den) = (Num * E.Den) THEN
+            Ok = FALSE
+          END IF
+      END SELECT
+    NEXT E
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' pvalidateParamValue (:156-187), unrolled: Valid3 is the innermost level
+' and has no ParamList arm. Each ParamList arm requires equal lengths and
+' elementwise validation at the next level.
+FUNCTION Valid3(PvData AS Data, Actual AS Data) AS Boolean
+  DIM Pv AS ParamValue = PvData
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Pv
+    CASE ParamAny
+      Ok = TRUE
+    CASE ParamInteger(Ip)
+      Ok = IntLeaf(Ip, Actual)
+    CASE ParamRational(Rp)
+      Ok = RatLeaf(Rp, Actual)
+    CASE ParamList(Ls)
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION Valid2(PvData AS Data, Actual AS Data) AS Boolean
+  DIM Pv AS ParamValue = PvData
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Pv
+    CASE ParamAny
+      Ok = TRUE
+    CASE ParamInteger(Ip)
+      Ok = IntLeaf(Ip, Actual)
+    CASE ParamRational(Rp)
+      Ok = RatLeaf(Rp, Actual)
+    CASE ParamList(Ls)
+      DIM Acts AS LIST OF Data = UN_LIST_DATA(Actual)
+      Ok = LIST_LEN(Ls) = LIST_LEN(Acts)
+      DIM I AS Integer = 0
+      FOR EACH Elem IN Ls
+        DIM J AS Integer = 0
+        FOR EACH A IN Acts
+          IF J = I THEN
+            IF NOT Valid3(Elem, A) THEN
+              Ok = FALSE
+            END IF
+          END IF
+          J = J + 1
+        NEXT A
+        I = I + 1
+      NEXT Elem
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION Valid1(PvData AS Data, Actual AS Data) AS Boolean
+  DIM Pv AS ParamValue = PvData
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Pv
+    CASE ParamAny
+      Ok = TRUE
+    CASE ParamInteger(Ip)
+      Ok = IntLeaf(Ip, Actual)
+    CASE ParamRational(Rp)
+      Ok = RatLeaf(Rp, Actual)
+    CASE ParamList(Ls)
+      DIM Acts AS LIST OF Data = UN_LIST_DATA(Actual)
+      Ok = LIST_LEN(Ls) = LIST_LEN(Acts)
+      DIM I AS Integer = 0
+      FOR EACH Elem IN Ls
+        DIM J AS Integer = 0
+        FOR EACH A IN Acts
+          IF J = I THEN
+            IF NOT Valid2(Elem, A) THEN
+              Ok = FALSE
+            END IF
+          END IF
+          J = J + 1
+        NEXT A
+        I = I + 1
+      NEXT Elem
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION Valid0(PvData AS Data, Actual AS Data) AS Boolean
+  DIM Pv AS ParamValue = PvData
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Pv
+    CASE ParamAny
+      Ok = TRUE
+    CASE ParamInteger(Ip)
+      Ok = IntLeaf(Ip, Actual)
+    CASE ParamRational(Rp)
+      Ok = RatLeaf(Rp, Actual)
+    CASE ParamList(Ls)
+      DIM Acts AS LIST OF Data = UN_LIST_DATA(Actual)
+      Ok = LIST_LEN(Ls) = LIST_LEN(Acts)
+      DIM I AS Integer = 0
+      FOR EACH Elem IN Ls
+        DIM J AS Integer = 0
+        FOR EACH A IN Acts
+          IF J = I THEN
+            IF NOT Valid1(Elem, A) THEN
+              Ok = FALSE
+            END IF
+          END IF
+          J = J + 1
+        NEXT A
+        I = I + 1
+      NEXT Elem
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' prunRules (:197-232) over a strictly ascending configuration: the changed
+' ids are strictly ascending and each has a config entry whose ParamValue
+' accepts the changed value.
+FUNCTION Joined(Cfg AS LIST OF ConfigEntry, Changed AS MAP OF Integer TO Data) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  DIM First AS Boolean = TRUE
+  DIM Last AS Integer = 0
+  FOR EACH C IN Changed
+    IF (NOT First) AND (C.Key <= Last) THEN
+      Ok = FALSE
+    END IF
+    First = FALSE
+    Last = C.Key
+    DIM Found AS Boolean = FALSE
+    FOR EACH E IN Cfg
+      IF E.Pid = C.Key THEN
+        Found = TRUE
+        IF NOT Valid0(E.Val, C.Value) THEN
+          Ok = FALSE
+        END IF
+      END IF
+    NEXT E
+    IF NOT Found THEN
+      Ok = FALSE
+    END IF
+  NEXT C
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Guardrail PROPOSING CONTEXT Ctx
+  PARAMETER Config AS LIST OF ConfigEntry
+  ' pwithChangedParams (:245-266): the proposal of the ScriptInfo, never
+  ' the transaction's proposal list.
+  DIM Proc AS Procedure = Ctx.Proposal
+  SELECT CASE UN_CONSTR_TAG(Proc.Action)
+    CASE 2
+      ' TreasuryWithdrawals is accepted outright (:263).
+      ACCEPT
+    CASE 0
+      ' ParameterChange (:255-262).
+      DIM Change AS ParamChange = Proc.Action
+      REQUIRE Joined(Config, Change.Changed)
+      ACCEPT
+    CASE ELSE
+      REJECT "governance action is neither ParameterChange nor TreasuryWithdrawals"
+  END SELECT
 END VALIDATOR
 END CONTRACT

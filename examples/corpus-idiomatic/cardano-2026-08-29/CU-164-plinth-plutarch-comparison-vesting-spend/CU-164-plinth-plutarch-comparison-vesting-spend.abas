@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): release needs beneficiary-amount math + value/fee/output legs (Vesting.hs:199-246); the surface refuses the projection below.
 ' unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
 ' corpus-row: CC-0164
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -8,28 +7,172 @@
 ' license: BSD-3-Clause
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-22
-' lane: w1-cu-164-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlinthVesting
-TARGET PlutusV3
-USES VestingDatumV1
+' date: 2026-12-08
+' lane: w3d3-cu-0164-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-TYPE Release AS CONSTR 0 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Plutarch linear vesting, spend leg (Vesting.hs:159-251). A UTxO at the
+' validator carries the four-field VestingDatum Constr 0 [beneficiary,
+' startTimestamp, duration, amount] (decoded :171-188; the type is the
+' sibling module Types/VestingState.hs:51-59) and is spent with the
+' redeemer Release declaredAmount = Constr 0 [int] (:209-210). A spend
+' without a datum or any other purpose rejects (:250-251). The validator
+' accepts iff
+'   (1) the beneficiary key signs (pmustBeSignedBy, :198-199, 115-121);
+'   (2) declaredAmount == plinearVesting(start, duration, amount, t) -
+'       released, released = amount - contractAmount, contractAmount the
+'       spent input's lovelace (own input found by output reference,
+'       :203-220, 36-44, 52-64); t is the raw finite lower bound of the
+'       validity interval, closure unread, or 0 for a non-finite bound
+'       (pgetEarliestTime, :123-129); plinearVesting (:143-153) is 0 before
+'       start, the full amount after start + duration and the FLOORING
+'       division (pdiv is divideInteger) of amount * (t - start) by
+'       duration between; a zero duration at t = start divides by zero and
+'       rejects;
+'   (3) the beneficiary's net lovelace is exact: the sum over every output
+'       at the beneficiary's payment key (any staking part) equals
+'       declaredAmount + the sum over every spent input at that key - fee
+'       (:221-222, 243-246, folds 67-99); and
+'   (4) either the declared amount equals the whole contract holding, or
+'       exactly one output sits at the spent input's full address (stake
+'       part included) and carries an inline datum equal to the spent datum
+'       (checkContractOutput, :223-238, helpers 101-113, 131-137).
+' Lovelace reads take the ada entry of the value (pgetLovelaceAmount reads
+' the first entry of a sorted value, which on a ledger value is ada).
+'
+' Disclosed out-of-battery corners: the datum and the redeemer decode as
+' exact Constr 0 records where the source reads them positionally through
+' unsafe coercion (an extra-field datum is read leniently there); no row
+' asserts it. The datum type lives outside the pinned bytes
+' (Types/VestingState.hs, same repo and commit).
+CONTRACT PlutarchVestingSpend
+TARGET Cardano.PlutusV3
 
-VALIDATOR Vesting
-    SPENDING CONTEXT Ctx
-    DIM VestingState AS VestingDatum = Ctx.Datum
-    DIM ReleaseInputs AS Integer = Ctx.Inputs
+' VestingState.hs:51-59 PVestingDatum (DeriveAsDataStruct = Constr 0).
+TYPE VestingDatum CONSTR 0
+  Beneficiary AS ByteString
+  StartTimestamp AS Integer
+  Duration AS Integer
+  Amount AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Release
-            REJECT "release cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' VestingState.hs:70 PVestingRedeemer: Release declaredAmount = Constr 0 [int].
+TYPE Release CONSTR 0
+  Declared AS Integer
+END TYPE
+
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+VALIDATOR Vesting SPENDING CONTEXT Ctx
+  DIM D AS VestingDatum = Ctx.Datum
+  DIM R AS Release = Ctx.Redeemer
+  ' pmustBeSignedBy (:198-199)
+  REQUIRE D.Beneficiary IN Ctx.Signers
+
+  ' pfindOwnInput (:36-44, 203-206): the own input by output reference.
+  DIM OwnFound AS Boolean = FALSE
+  DIM Holding AS Integer = 0
+  DIM OwnAddr AS Data = I_DATA(0)
+  FOR EACH I IN Ctx.Inputs
+    IF (NOT OwnFound) AND IN_REF(I) = Ctx.OwnRef THEN
+      OwnFound = TRUE
+      Holding = IN_LOVELACE(I)
+      DIM Own AS ResolvedOut = IN_OUTPUT(I)
+      OwnAddr = Own.Address
+    END IF
+  NEXT I
+  REQUIRE OwnFound
+
+  ' pgetEarliestTime (:123-129): raw finite lower bound, 0 otherwise.
+  DIM Iv AS Interval = Ctx.RawValidity
+  DIM T AS Integer = 0
+  SELECT CASE Iv.Lower.Pos
+    CASE Finite(X)
+      T = X
+    CASE NegInf
+      T = 0
+    CASE PosInf
+      T = 0
+  END SELECT
+
+  ' plinearVesting (:143-153)
+  DIM Vested AS Integer = 0
+  IF T < D.StartTimestamp THEN
+    Vested = 0
+  ELSEIF T > D.StartTimestamp + D.Duration THEN
+    Vested = D.Amount
+  ELSE
+    ' pdiv is divideInteger (floors). The surface division is truncating
+    ' (quotientInteger), so the floor is the truncated quotient less one for
+    ' a negative inexact quotient. Here start <= T <= start + duration, so
+    ' duration >= 0 and a zero duration (T = start) divides by zero.
+    DIM Num AS Integer = D.Amount * (T - D.StartTimestamp)
+    DIM Quot AS Integer = Num \ D.Duration
+    IF Num < 0 AND Quot * D.Duration <> Num THEN
+      Vested = Quot - 1
+    ELSE
+      Vested = Quot
+    END IF
+  END IF
+  DIM Released AS Integer = D.Amount - Holding
+  REQUIRE R.Declared = Vested - Released
+
+  ' pfoldAdaByVkhOutputs / pfoldAdaByVkhInputs (:67-99): ada at the
+  ' beneficiary's payment key, any staking part.
+  DIM BeneOut AS Integer = 0
+  FOR EACH O IN Ctx.Outputs
+    IF OUTPUT_PAYS_PKH(O, D.Beneficiary) THEN
+      BeneOut = BeneOut + OUTPUT_LOVELACE(O)
+    END IF
+  NEXT O
+  DIM BeneIn AS Integer = 0
+  FOR EACH J IN Ctx.Inputs
+    IF IN_PAYS_PKH(J, D.Beneficiary) THEN
+      BeneIn = BeneIn + IN_LOVELACE(J)
+    END IF
+  NEXT J
+  REQUIRE BeneOut = R.Declared + BeneIn - Ctx.Fee
+
+  ' checkContractOutput (:223-238): unless the whole holding is released,
+  ' exactly one output at the full own address with an inline datum equal to
+  ' the spent datum.
+  IF R.Declared <> Holding THEN
+    DIM Conts AS Integer = 0
+    DIM SameDatum AS Boolean = FALSE
+    FOR EACH C IN Ctx.Outputs
+      DIM P AS ResolvedOut = C
+      IF P.Address = OwnAddr THEN
+        Conts = Conts + 1
+        IF Conts = 1 THEN
+          SameDatum = (OUTPUT_INLINE_DATUM(C, VestingDatum) = D)
+        END IF
+      END IF
+    NEXT C
+    REQUIRE Conts = 1
+    REQUIRE SameDatum
+  END IF
+  ACCEPT
 END VALIDATOR
 END CONTRACT

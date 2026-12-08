@@ -8,7 +8,7 @@
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: OrderValidator.hs:72-77 KIND Constr 0 [Order] (OrderDatum { odOrder }), Order = OrderValidator.hs:48-54 KIND Constr 0 [oCreator: B, oBuyCurrency: B, oBuyToken: B, oBuyAmount: I]
 #   redeemer: OrderValidator.hs:67-70 KIND OrderAction = CancelOrder = Constr 0 [] | FullMatch = Constr 1 []
-# WIRE-DATUM: Constr(tags=0|1;arity=1|4)|int @ OrderValidator.hs:72-77
+# WIRE-DATUM: Constr(tags=0|1;arity=1|4)|int|none @ OrderValidator.hs:72-77
 # WIRE-REDEEMER: Constr(tags=0|1|2;arity=0)|int @ OrderValidator.hs:67-70
 #   row 1: OrderValidator.hs:87-88,148-149
 #   row 2: OrderValidator.hs:149
@@ -44,36 +44,42 @@
 #   row 32: OrderValidator.hs:101-102,139
 #   row 33: OrderValidator.hs:101-102,144
 #   row 34: OrderValidator.hs:127-128,145-146
-#   row 35: OrderValidator.hs:143-144
-#   row 36: OrderValidator.hs:144
+#   row 35: OrderValidator.hs:127-128
+#   row 36: OrderValidator.hs:104-106,127-128
 #   row 37: OrderValidator.hs:143-144
 #   row 38: OrderValidator.hs:144
-#   row 39: OrderValidator.hs:113-118,143
-#   row 40: OrderValidator.hs:102
-#   row 41: OrderValidator.hs:102
-#   row 42: OrderValidator.hs:117
-#   row 43: OrderValidator.hs:108-118
-#   row 44: OrderValidator.hs:111,117
-#   row 45: OrderValidator.hs:109-111
-#   row 46: OrderValidator.hs:151-156
-#   row 47: OrderValidator.hs:155-156
-#   row 48: OrderValidator.hs:145-146
-#   row 49: OrderValidator.hs:145-146
+#   row 39: OrderValidator.hs:143-144
+#   row 40: OrderValidator.hs:144
+#   row 41: OrderValidator.hs:113-118,143
+#   row 42: OrderValidator.hs:102
+#   row 43: OrderValidator.hs:102
+#   row 44: OrderValidator.hs:117
+#   row 45: OrderValidator.hs:108-118
+#   row 46: OrderValidator.hs:111,117
+#   row 47: OrderValidator.hs:109-111
+#   row 48: OrderValidator.hs:151-156
+#   row 49: OrderValidator.hs:155-156
 #   row 50: OrderValidator.hs:145-146
 #   row 51: OrderValidator.hs:145-146
-#   row 52: OrderValidator.hs:105-106,121-122
-#   row 53: OrderValidator.hs:105,121
-#   row 54: OrderValidator.hs:127-128,145-146
-#   row 55: OrderValidator.hs:143
-#   row 56: OrderValidator.hs:101-102,144
-#   row 57: OrderValidator.hs:145-146
-#   row 58: OrderValidator.hs:144
-#   row 59: OrderValidator.hs:72-76
-#   row 60: OrderValidator.hs:72-77
-#   row 61: OrderValidator.hs:52,64
-#   row 62: OrderValidator.hs:67-70
+#   row 52: OrderValidator.hs:145-146
+#   row 53: OrderValidator.hs:145-146
+#   row 54: OrderValidator.hs:105-106,121-122
+#   row 55: OrderValidator.hs:105,121
+#   row 56: OrderValidator.hs:127-128,145-146
+#   row 57: OrderValidator.hs:143
+#   row 58: OrderValidator.hs:101-102,144
+#   row 59: OrderValidator.hs:145-146
+#   row 60: OrderValidator.hs:144
+#   row 61: OrderValidator.hs:72-76
+#   row 62: OrderValidator.hs:72-77
+#   row 63: OrderValidator.hs:52,64
+#   row 64: OrderValidator.hs:67-70
+#   row 65: OrderValidator.hs:127-128,151-156
+#   row 66: OrderValidator.hs:85-86,72-76
+#   row 67: OrderValidator.hs:85-86,72-76
+#   row 68: OrderValidator.hs:105,121
 #!/usr/bin/env python3
-"""Battery CU-127 MuesliSwap order-book validator (Wave 3c-3 open-world re-expression, PARTIAL).
+"""Battery CU-127 MuesliSwap order-book validator (Wave 3d-3 open-world re-expression, FAITHFUL).
 
 Oracle: pinned original OrderValidator.hs @ bdd5b2f3, mkOrderValidator
 (OrderValidator.hs:84-156), a Plutus V1 script. The datum is OrderDatum
@@ -91,16 +97,16 @@ datum hash and sit at the spent input's whole address (:124-129,
 
 The source is a V1 script and was not executed on this wire. Every row
 verdict is derived from the cited source lines (a source-derived oracle),
-fed through V3-shaped contexts, so the class is PARTIAL by rule even
-where no row differs. The V1 "has a datum hash" test (:127-129) is read as
-"carries a datum" on the V3 TxOut (a datum hash or an inline datum);
-inline-datum own-script inputs are not fed because a V1 TxOut has none and
-the pinned source fixes no verdict for them. Rows NOT fed (the pinned source
-does not fix their verdict): extra constructor fields on the redeemer, the
-Order or the OrderDatum (the generated unstable IsData decoders' tolerance
-depends on the plutus-tx release, not pinned here); non-spending purposes
-(the V1 script has no other purpose); a datum-less spend (V1 requires a
-datum witness). Dual-verdict rows: each row carries the ORIGINAL's verdict
+fed through V3-shaped contexts. The V1 "has a datum hash" test (:127-129)
+is Just only for an output that carries a datum HASH, so an own-script
+input counts only with an OutputDatumHash; a V3 input with an inline datum
+or no datum has no datum hash and is not counted (:127-128). A datum-less
+spend cannot decode the strict OrderDatum argument (:85-86) and a
+non-Spending purpose makes findOwnInput Nothing (:105, :121), which the
+FullMatch case has no branch for. Rows NOT fed (the pinned source does not
+fix their verdict): extra constructor fields on the redeemer, the Order or
+the OrderDatum (the generated unstable IsData decoders' tolerance depends on
+the plutus-tx release, not pinned here). Dual-verdict rows: each row carries the ORIGINAL's verdict
 (derived from the cited lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
 """
@@ -259,6 +265,8 @@ cases = [
     ("match zero-amount order, creator gets the floor", pair(outs=(txout(addr_key(CREATOR), value(FLOOR)),), dat=datum(order(amt=0))), datum(order(amt=0)), FULL, "accept", "accept"),  # OrderValidator.hs:101-102,139 singleton 0 is covered by anything
     ("match ADA-priced order", pair(inputs=(OWN, CTR_ADA), outs=(PAY_ADA, BUYER_OUT), dat=ADA_D), ADA_D, FULL, "accept", "accept"),  # OrderValidator.hs:101-102,144 ADA ordered value sums with the floor
     ("match own input without datum, other asset covered by counterparties", pair(inputs=(OWN_ND, CTR, CTR2)), D, FULL, "accept", "accept"),  # OrderValidator.hs:127-128,145-146 uncounted own input: its assets are covered by the two counted inputs
+    ("match third input at the order address with an inline datum", pair(inputs=(OWN, CTR, txin(TX3, 2, SADDR, value(9_000_000), dat=C.Constr(2, (C.i(1),))))), D, FULL, "accept", "accept"),  # OrderValidator.hs:127-128 txOutDatumHash is Nothing for an output without a datum hash: not an own-script input
+    ("match own input with an inline datum, two hashed counterparties", pair(inputs=(txin(TXID, 0, SADDR, value(2_000_000, (OCUR, OTOK, 10)), dat=C.Constr(2, (C.i(1),))), CTR, CTR2)), D, FULL, "accept", "accept"),  # OrderValidator.hs:104-106,127-128 ownInValue is the spent input's value, but only the two hashed inputs are counted
     # ---- FullMatch rejects
     ("match creator short by one token", pair(outs=(txout(addr_key(CREATOR), value(FLOOR, (CUR, TOK, 99))), BUYER_OUT)), D, FULL, "reject", "reject"),  # OrderValidator.hs:143-144 creator must get the ordered amount
     ("match creator short by one lovelace", pair(outs=(txout(addr_key(CREATOR), value(FLOOR - 1, (CUR, TOK, 100))), BUYER_OUT)), D, FULL, "reject", "reject"),  # OrderValidator.hs:144 plus 1500000 lovelace
@@ -288,6 +296,10 @@ cases = [
     ("match datum tag 1", pair(dat=C.Constr(1, (order(),))), C.Constr(1, (order(),)), FULL, "reject", "reject"),  # OrderValidator.hs:72-77 only constructor 0
     ("match buyAmount is bytes", pair(dat=datum(C.Constr(0, (C.b(CREATOR), C.b(CUR), C.b(TOK), C.b(b"x"))))), datum(C.Constr(0, (C.b(CREATOR), C.b(CUR), C.b(TOK), C.b(b"x")))), FULL, "reject", "reject"),  # OrderValidator.hs:52,64 strict Integer field
     ("match redeemer Constr 2", sctx([OWN, CTR], [PAY, BUYER_OUT], [], BADR, D), D, BADR, "reject", "reject"),  # OrderValidator.hs:67-70 only constructors 0 and 1
+    ("match counterparty carries an inline datum", pair(inputs=(OWN, txin(TX2, 1, SADDR, value(2_000_000, (CUR, TOK, 100)), dat=C.Constr(2, (C.i(1),))))), D, FULL, "reject", "reject"),  # OrderValidator.hs:127-128,151-156 an inline-datum input has no datum hash, so only one input counts
+    ("cancel without a datum, creator signs", sctx([OWN], [], [CREATOR], CANCEL, None), None, CANCEL, "reject", "reject"),  # OrderValidator.hs:85-86,72-76 the validator takes OrderDatum as a strict argument; an absent datum cannot decode
+    ("match without a datum", sctx([OWN, CTR], [PAY, BUYER_OUT], [], FULL, None), None, FULL, "reject", "reject"),  # OrderValidator.hs:85-86,72-76 an absent datum cannot decode
+    ("match under a minting purpose", C.script_context(C.tx_info(inputs=[OWN, CTR], outputs=[PAY, BUYER_OUT], signatories=[], tx_id=bytes.fromhex("dd" * 32)), FULL, C.minting_script_info(CUR)), None, FULL, "reject", "reject"),  # OrderValidator.hs:105,121 findOwnInput is Nothing off a Spending purpose and the case has no Nothing branch
 ]
 
 if __name__ == "__main__":

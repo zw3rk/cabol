@@ -28,7 +28,7 @@
 #   row 16: real_sc.py:13-14
 #!/usr/bin/env python3
 """Battery CU-236-pyscc-prototype-example (cancel pubkeyhash check). Oracle: pinned original examples/real_sc.py @ 252a1e09 (fetched 323 bytes). The pinned pyscc toolchain cannot compile real_sc.py, so no executed-original verdicts exist; every orig label below is source-intent-derived from the annotations at real_sc.py:9-14 (review-r30 oracle marks each intent row "(intent?)").
-Wave 3a: the artifact is open-world Structured BASIC (TYPE CancelDatum CONSTR 0 with a ByteString key); only the datum tag/arity probes (source-intent accept) are disclosed as artifact rejects.
+Wave 3d-2: the artifact is open-world Structured BASIC (TYPE CancelDatum CONSTR 0 OPEN with a ByteString key); Wave 3d-3: the datum is re-tagged to Constr 0 before decoding (UN_CONSTR_FIELDS), so the tag-1 probe matches the source's tag-agnostic positional read as well; nothing is disclosed.
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art)."""
 import os, subprocess, sys
 import os as _os
@@ -74,8 +74,8 @@ cases = [
     ("wrong-signer (source REJECT)", ctx(signers=(OTHER,)), DAT, U, "reject", "reject"),  # real_sc.py:14
     ("no signers (source REJECT)", ctx(signers=()), DAT, U, "reject", "reject"),  # real_sc.py:14
     ("datum names OTHER signed BEN (source REJECT)", ctx2(datum=C.Constr(0, (C.b(OTHER),))), C.Constr(0, (C.b(OTHER),)), U, "reject", "reject"),  # real_sc.py:14
-    ("datum Constr 1 (source-intent ACCEPT)", ctx2(datum=C.Constr(1, (C.b(BEN),))), C.Constr(1, (C.b(BEN),)), U, "accept", "reject"),  # real_sc.py:4-6
-    ("datum Constr 0 two-field (source-intent ACCEPT)", ctx2(datum=C.Constr(0, (C.b(BEN), C.i(0)))), C.Constr(0, (C.b(BEN), C.i(0))), U, "accept", "reject"),  # real_sc.py:4-6
+    ("datum Constr 1 (source-intent ACCEPT)", ctx2(datum=C.Constr(1, (C.b(BEN),))), C.Constr(1, (C.b(BEN),)), U, "accept", "accept"),  # real_sc.py:4-6
+    ("datum Constr 0 two-field (source-intent ACCEPT)", ctx2(datum=C.Constr(0, (C.b(BEN), C.i(0)))), C.Constr(0, (C.b(BEN), C.i(0))), U, "accept", "accept"),  # real_sc.py:4-6 positional read admits trailing fields; artifact OPEN tag-shape matches
     ("datum bare bytes (source REJECT)", ctx2(datum=C.b(BEN)), C.b(BEN), U, "reject", "reject"),  # real_sc.py:14
     ("no datum (source REJECT)", C.script_context(C.tx_info(inputs=[C.tx_in(TXID, 0, BEN, 5000000)], signatories=[BEN], validity=C.interval_half_open(500, 1000500)), U, C.spending_script_info(TXID, 0, None)), None, U, "reject", "reject"),  # real_sc.py:13
     ("key-signed minting-purpose (source REJECT)", ctx(signers=(BEN,), purpose=MINT), DAT, U, "reject", "reject"),  # real_sc.py:13-14

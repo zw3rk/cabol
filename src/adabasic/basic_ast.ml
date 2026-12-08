@@ -72,7 +72,14 @@ type param = { pname : string; pty : tyref; ploc : loc }
 
 type decl =
   | Const of string * tyref * expr * loc
-  | Type of string * int * field_decl list * loc
+  | Type of string * int * bool * field_decl list * loc
+      (** [TYPE N CONSTR tag [OPEN]]: [open_] selects an open tag-shape
+          ([Cardano_ir.Open_arity]): the tag must match and at least the
+          declared fields must be present, while trailing fields are
+          accepted and ignored (positional reads). This renders source
+          decoders that test the constructor index only (Plutus
+          [unsafeReconstructCase] for nullary constructors, OpShin
+          positional attribute reads). *)
   | Enum of string * (string * int * loc) list * loc
   | Choice of string * choice_arm list * loc
   | Function of {

@@ -1,41 +1,205 @@
-' RECORDED GAP (lane 99 r24): exactly-one-continuation-output leg needs Ctx.TxOutputs (lcValidator.hl:60-62); the surface refuses the projection below.
 ' unit-id: CU-131-littercoin
 ' corpus-row: CC-0131
-' source-repo: lley154/littercoin
+' source-repo: https://github.com/lley154/littercoin
 ' source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
 ' source-path: src/lcValidator.hl
 ' source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0131-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyLittercoin
-TARGET PlutusV3
-USES LittercoinDatumV1
+' date: 2026-12-08
+' lane: w3d3-cu-0131-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-TYPE AddAda AS CONSTR 0 ()
-TYPE Mint AS CONSTR 1 ()
-TYPE Burn AS CONSTR 2 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Littercoin thread-token spending validator (lcValidator.hl:57-162), fed
+' Plutus V3 contexts. Wire shape is the source's: the Helios struct Datum is
+' a bare list [adaAmount, lcAmount] read by position (:3-5, a struct is not a
+' Constr), and the enum Redeemer is AddAda = Constr 0 [], Mint = Constr 1 []
+' and Burn = Constr 2 [pkhBA, tnBA] (:12-19). The five policy ids, the three
+' token names ("Thread Token Littercoin", "Littercoin", "Donation Rewards
+' Littercoin") and the owner key are the source constants (:21-55).
+'
+' Every arm first requires exactly one output locked at the validator (the
+' script credential only, a stake part is ignored, :62) that carries an
+' inline datum (:66-68, :90-92, :118-120). In every arm the value locked at
+' the validator must equal the thread token plus the datum ada exactly
+' (LCV1, LCV7, LCV20): Helios Value equality is quantity-wise over merged
+' keys, so a zero quantity equals an absent entry (ValueIs below).
+' tx.minted == Value::new(...) is the WHOLE mint (MintIs below).
+'   AddAda (:65-88): at least minAda (2000000) was added to the datum ada and
+'     exactly (added / 1000000) donation rewards were minted (Int division
+'     is quotientInteger, a backslash here).
+'   Mint (:89-116): the datum ada is unchanged, exactly the datum's littercoin
+'     increase is minted, the owner signs and 0 < increase < the ada.
+'   Burn (:117-160): ratio = datum ada / datum littercoin, adaWithdraw =
+'     littercoin removed * ratio; the remaining datum ada and adaWithdraw are
+'     at least minAda, the ada removed equals adaWithdraw, exactly the removed
+'     littercoin are burned, at least two outputs go to the redeemer's key and
+'     the FIRST holds exactly minAda + the merchant token (tnBA under the
+'     merchant policy) while the SECOND holds exactly adaWithdraw lovelace,
+'     and the owner signs.
+' The trace labels LCV1 to LCV23 have no surface form and are cosmetic.
+'
+' Disclosed out-of-battery corners: the Helios exhaustive switch has no else
+' arm and its last arm (Burn) may be the fallback for an out-of-range
+' redeemer tag, while the artifact decodes the redeemer strictly; datum list
+' fields are read by position where an arm uses them (AddAda reads only
+' adaAmount) and no row asserts over-long or ill-typed lists.
+CONTRACT Littercoin
+TARGET Cardano.PlutusV3
 
-VALIDATOR LittercoinPool
-    SPENDING CONTEXT Ctx
-    DIM PoolState AS LittercoinDatum = Ctx.Datum
-    DIM ContinuationOutputs AS Integer = Ctx.TxOutputs
+' lcValidator.hl:12-19
+CHOICE Action
+  CASE AddAda CONSTR 0
+  CASE Mint CONSTR 1
+  CASE Burn(PkhBA AS ByteString, TnBA AS ByteString) CONSTR 2
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE AddAda
-            REJECT "ada deposit cannot be verified"
-        CASE Mint
-            REJECT "littercoin mint cannot be verified"
-        CASE Burn
-            REJECT "littercoin burn cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CONST MinAda AS Integer = 2000000
+' thread token (:25-31)
+CONST TtMph AS ByteString = ByteString("7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd")
+CONST TtName AS ByteString = TextBytes("Thread Token Littercoin")
+' littercoin (:34-39)
+CONST LcMph AS ByteString = ByteString("1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04")
+CONST LcName AS ByteString = TextBytes("Littercoin")
+' donation rewards token (:42-47)
+CONST RewardsMph AS ByteString = ByteString("8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33")
+CONST RewardsName AS ByteString = TextBytes("Donation Rewards Littercoin")
+' merchant token policy (:50-51)
+CONST MerchantMph AS ByteString = ByteString("10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686")
+' owner (:54-55)
+CONST OwnerPkh AS ByteString = ByteString("b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682")
+
+' The N-th item of a Data list (a Helios struct is a bare list); a missing
+' item fails like the source's field read on a list that is too short.
+FUNCTION Nth(L AS LIST OF Data, N AS Integer) AS Data
+  DIM Got AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT I IN L
+    IF I = N THEN
+      Got = X
+      Found = TRUE
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN Got
+END FUNCTION
+
+' Value == Value::lovelace(Ada) + Value::new(assetClass(Pol, Tn), Q): Helios
+' compares quantity-wise over the merged keys with absent entries read as
+' zero (a Q of zero means no such asset).
+FUNCTION ValueIs(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Ada AS Integer, Pol AS ByteString, Tn AS ByteString, Q AS Integer) AS Boolean
+  DIM AdaSum AS Integer = 0
+  DIM QSum AS Integer = 0
+  DIM Other AS Integer = 0
+  FOR EACH E IN MAP_ENTRIES(V)
+    FOR EACH F IN MAP_ENTRIES(E.Value)
+      IF E.Key = ByteString("") AND F.Key = ByteString("") THEN
+        AdaSum = AdaSum + F.Value
+      ELSEIF E.Key = Pol AND F.Key = Tn THEN
+        QSum = QSum + F.Value
+      ELSEIF F.Value <> 0 THEN
+        Other = Other + 1
+      END IF
+    NEXT F
+  NEXT E
+  RETURN Other = 0 AND AdaSum = Ada AND QSum = Q
+END FUNCTION
+
+' tx.minted == Value::new(assetClass(Pol, Tn), Q): the whole mint is that
+' one entry (zero entries are equal to absent ones).
+FUNCTION MintIs(M AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tn AS ByteString, Q AS Integer) AS Boolean
+  DIM QSum AS Integer = 0
+  DIM Other AS Integer = 0
+  FOR EACH E IN MAP_ENTRIES(M)
+    FOR EACH F IN MAP_ENTRIES(E.Value)
+      IF E.Key = Pol AND F.Key = Tn THEN
+        QSum = QSum + F.Value
+      ELSEIF F.Value <> 0 THEN
+        Other = Other + 1
+      END IF
+    NEXT F
+  NEXT E
+  RETURN Other = 0 AND QSum = Q
+END FUNCTION
+
+VALIDATOR Littercoin SPENDING CONTEXT Ctx
+  ' vHash = ctx.get_current_validator_hash() (:60): fails without a script
+  ' own input.
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Raw AS Data = Ctx.Datum
+  DIM InF AS LIST OF Data = UN_LIST_DATA(Raw)
+
+  ' txOutputs = tx.outputs_locked_by(vHash) (:62): exactly one, with an
+  ' inline datum, whose value is the thread token plus the datum ada
+  ' (tx.value_locked_by(vHash) == ttVal + adaVal with one locked output).
+  DIM Locked AS Integer = 0
+  DIM OutF AS LIST OF Data = InF
+  DIM OutAda AS Integer = 0
+  DIM LockedOk AS Boolean = FALSE
+  FOR EACH O IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(O, Own) THEN
+      Locked = Locked + 1
+      IF Locked = 1 THEN
+        DIM OutRaw AS Data = OUTPUT_INLINE_DATUM(O, Data)
+        OutF = UN_LIST_DATA(OutRaw)
+        OutAda = UN_I_DATA(Nth(OutF, 0))
+        LockedOk = ValueIs(OUT_VALUE_DATA(O), OutAda, TtMph, TtName, 1)
+      END IF
+    END IF
+  NEXT O
+  REQUIRE Locked = 1
+  DIM InAda AS Integer = UN_I_DATA(Nth(InF, 0))
+
+  SELECT CASE Act
+    CASE AddAda
+      ' LCV1 to LCV3 (:70-81)
+      DIM Added AS Integer = OutAda - InAda
+      REQUIRE LockedOk
+      REQUIRE Added >= MinAda
+      REQUIRE MintIs(Ctx.MintData, RewardsMph, RewardsName, Added \ 1000000)
+      ACCEPT
+    CASE Mint
+      ' LCV6 to LCV10 (:94-109)
+      DIM MintLc AS Integer = UN_I_DATA(Nth(OutF, 1)) - UN_I_DATA(Nth(InF, 1))
+      REQUIRE OutAda - InAda = 0
+      REQUIRE LockedOk
+      REQUIRE MintIs(Ctx.MintData, LcMph, LcName, MintLc)
+      REQUIRE OwnerPkh IN Ctx.Signers
+      REQUIRE 0 < MintLc AND MintLc < OutAda
+      ACCEPT
+    CASE Burn(PkhBA, TnBA)
+      ' LCV13 to LCV21 (:122-153); the ratio is Helios Int division
+      ' (quotientInteger).
+      DIM AdaDiff AS Integer = InAda - OutAda
+      DIM LcDiff AS Integer = UN_I_DATA(Nth(InF, 1)) - UN_I_DATA(Nth(OutF, 1))
+      DIM Ratio AS Integer = InAda \ UN_I_DATA(Nth(InF, 1))
+      DIM Withdraw AS Integer = LcDiff * Ratio
+      DIM NM AS Integer = 0
+      DIM FirstOk AS Boolean = FALSE
+      DIM SecondOk AS Boolean = FALSE
+      FOR EACH M IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(M, PkhBA) THEN
+          IF NM = 0 THEN
+            FirstOk = ValueIs(OUT_VALUE_DATA(M), MinAda, MerchantMph, TnBA, 1)
+          ELSEIF NM = 1 THEN
+            SecondOk = ValueIs(OUT_VALUE_DATA(M), Withdraw, ByteString(""), ByteString(""), 0)
+          END IF
+          NM = NM + 1
+        END IF
+      NEXT M
+      REQUIRE OutAda >= MinAda
+      REQUIRE Withdraw >= MinAda
+      REQUIRE AdaDiff = Withdraw
+      REQUIRE MintIs(Ctx.MintData, LcMph, LcName, 0 - LcDiff)
+      REQUIRE NM >= 2
+      REQUIRE FirstOk
+      REQUIRE SecondOk
+      REQUIRE LockedOk
+      REQUIRE OwnerPkh IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

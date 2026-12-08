@@ -4,22 +4,67 @@
 ' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
 ' source-path: examples/smart_contracts/nft_minting_policy.py
 ' source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
-' license: MIT
+' license: unknown
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0108-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinNftMinting
-TARGET PlutusV3
+' date: 2026-09-30
+' lane: w3d2-cu-108-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR MintNft
-    SPENDING CONTEXT Ctx
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' OpShin NFT minting policy (examples/smart_contracts/nft_minting_policy.py).
+' derive_nft_name (nft_minting_policy.py:5-7) asserts ref.idx < 256 (:6;
+' a negative index fails bytes([ref.idx])) and returns ref.id ++
+' bytes([ref.idx]) (:7): the minted token name is the out-ref txid with
+' the index byte appended. The validator (:9-30) takes the own symbol
+' from the Minting purpose (:12-13; any other purpose fails closed like
+' the source assert False, :15), reads the redeemer as the initial-spend
+' TxOutRef (:17), and demands exactly one minted name under the own
+' symbol (:18-19), that one token minted at quantity one (:23) under the
+' derived name (:24-26), and the redeemer out-ref spent (:28-30, any() -
+' extra unrelated inputs are accepted). The policy has no script
+' parameters and reads no datum.
+' OPTION LENIENT: the source performs no byte-width checks anywhere, and
+' the derived names from real 32-byte out-ref txids are 33 bytes, past
+' the strict 32-byte asset-name width; the contract decodes widths
+' leniently, exactly as the source does.
+CONTRACT OpShinNftMintingPolicy
+TARGET Cardano.PlutusV3
+OPTION LENIENT
 
-    REQUIRE Ctx.MintEntryCount >= 1
-    REJECT "nft mint policy cannot be verified on this surface"
+TYPE OutRef CONSTR 0
+  Id AS TxId
+  Idx AS Integer
+END TYPE
+
+VALIDATOR Nft MINTING CONTEXT Ctx
+  DIM R AS OutRef = Ctx.Redeemer
+  REQUIRE R.Idx >= 0 AND R.Idx < 256
+  DIM Derived AS ByteString = R.Id & CONS_BYTE(R.Idx, ByteString(""))
+  DIM Own AS PolicyId = Ctx.Subject
+  DIM Pairs AS Integer = 0
+  DIM NameOk AS Boolean = FALSE
+  DIM QtyOk AS Boolean = FALSE
+  FOR EACH M IN Ctx.Mint
+    DIM E AS MintEntry = M
+    IF E.Policy = Own THEN
+      Pairs = Pairs + 1
+      IF E.Token = Derived THEN
+        NameOk = TRUE
+      END IF
+      IF E.Quantity = 1 THEN
+        QtyOk = TRUE
+      END IF
+    END IF
+  NEXT M
+  REQUIRE Pairs = 1 AND NameOk AND QtyOk
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF IN_TXID(I) = R.Id AND IN_INDEX(I) = R.Idx THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  REQUIRE Found
+  ACCEPT
 END VALIDATOR
 END CONTRACT

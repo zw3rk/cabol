@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) MintToken leg needs mint-field access for the single guess token (GameStateMachine.hs:197-205); the surface refuses the projection below.
 ' unit-id: CU-142-plutus-apps-use-case-game-state-machine
 ' corpus-row: CC-0142
 ' source-repo: IntersectMBO/plutus-apps
@@ -6,31 +5,280 @@
 ' source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
 ' source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
 ' license: Apache-2.0
-' purpose: spending/minting (dual-purpose; built as spending)
+' purpose: spending/minting (the state-machine validator and its forwarding minting policy)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-28
-' lane: w4-cu-0142-adabasic
+' lane: w3d3-adabasic-pass3 (open-world re-expression)
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsGameStateMachine
-TARGET PlutusV3
 
-TYPE MintToken AS CONSTR 0 ()
-TYPE Guess AS CONSTR 1 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' The plutus-apps guessing game: a state machine over
+'   GameState = Initialised mph tn hash (Constr 0) | Locked mph tn hash
+'               (Constr 1) | Finished (Constr 2)     (GameStateMachine.hs:156-165, :268)
+'   GameInput = MintToken (Constr 0) | Guess address clear hash value
+'               (Constr 1 [Address, B, B, Value])    (GameStateMachine.hs:180-184, :270)
+' (HashedString/ClearString are newtypes over bytes, :82-94). The library
+' validator SM.mkValidator (plutus-contract StateMachine/OnChain.hs:107-141)
+' runs `transition` (:197-219) on the spent input (findOwnInput, :112). The
+' machine has no thread token and an always-true check (mkStateMachine,
+' OnChain.hs:89-96), so the whole condition is the transition plus its
+' constraints, checked by Ledger.Tx.Constraints.OnChain.V2 (a library file
+' outside the pinned snapshot, read as its documented meaning, the family
+' oracle assumption of CU-146/CU-147). GameParam (:72-77) only parameterises
+' the script address (:189-190) and is not read.
+'
+' (Initialised, MintToken) -> Locked, same value (:198-205). The constraint
+' mustMintCurrency mph tn 1 (:199) is valueOf(mint, mph, tn) = 1. The
+' successor is not final, so the framework adds
+' mustPayToTheScriptWithInlineDatum (Locked mph tn s) oldValue
+' (OnChain.hs:132-139): the outputs at the spent input's whole address
+' cover the spent value (Value leq, per asset, outputs summed), AND SOME
+' output (any address) carries the Locked datum inline.
+'
+' (Locked, Guess recipient clear next taken) (:206-218), guarded by
+' checkGuess: sha2_256 clear = the stored hash (:176-177). The constraints
+' are mustPayToAddress recipient (token mph tn) (:208): the outputs at the
+' recipient's whole address hold at least one mph.tn; and mustMintCurrency
+' mph tn 0 (:209), which is `mempty` (TxConstraints.hs
+' mustMintCurrencyWithRedeemerAndReference: `if a == 0 then mempty`), so NO
+' mint condition at all. The new value is oldValue - taken (:210). When its
+' Ada part is zero the next state is Finished (:213-215): the framework then
+' needs the WHOLE new value zero (isZero, OnChain.hs:123) and no continuing
+' output (final). Otherwise the state stays Locked with the next secret
+' (:216) and the framework needs the new value (possibly negative per asset
+' when taken exceeds the spent value) covered at the spent address plus the
+' Locked datum inline on some output. Every other (state, input) pair is
+' Nothing and rejects (:219, OnChain.hs:140).
+'
+' The forwarding minting policy (:240-241, Typed/Scripts/MonetaryPolicies
+' forwardToValidator) accepts a mint when some input is locked at the
+' validator's script hash; ValidatorHash is that deployment PARAMETER.
+'
+' Decoding: the datum is the strict GameState sum; the redeemer dispatches
+' on UN_CONSTR_TAG so the nullary MintToken is tested by constructor index
+' as the TH-derived decode does (the CU-146 idiom), while Guess is the
+' strict four-field record. A wrong tag, a non-Constr datum/redeemer, a
+' non-map taken Value, or an absent datum rejects. Redeemer Value maps are
+' read as normalised (one entry per policy and token name). Other purposes
+' reject.
+CONTRACT GameStateMachine
+TARGET Cardano.PlutusV3
 
-VALIDATOR Game
-    SPENDING CONTEXT Ctx
-    DIM MintedGuess AS Integer = Ctx.Mint
+CHOICE GameState
+  CASE Initialised(Mph AS ByteString, Tn AS ByteString, Hash AS ByteString) CONSTR 0
+  CASE Locked(Mph AS ByteString, Tn AS ByteString, Hash AS ByteString) CONSTR 1
+  CASE Finished CONSTR 2
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE MintToken
-            REJECT "guess-token mint cannot be verified"
-        CASE Guess
-            REJECT "guess transition cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' Guess (GameStateMachine.hs:183): Constr 1 [Address, ClearString,
+' HashedString, Value].
+TYPE GuessArgs CONSTR 1
+  Recipient AS Data
+  Clear AS ByteString
+  NewHash AS ByteString
+  Taken AS MAP OF ByteString TO MAP OF ByteString TO Integer
+END TYPE
+
+' Ledger TxOut and TxInInfo, read for the own input only.
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+' Ledger Address with a script or key payment credential, for the
+' forwarding policy.
+CHOICE PayCred
+  CASE KeyCred(Pkh AS ByteString) CONSTR 0
+  CASE ScriptCred(Hash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE LedgerAddress CONSTR 0
+  Cred AS PayCred
+  Stake AS Data
+END TYPE
+
+TYPE ForwardOut CONSTR 0
+  Address AS LedgerAddress
+  Value AS Data
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE ForwardIn CONSTR 0
+  Ref AS Data
+  Out AS ForwardOut
+END TYPE
+
+' Quantity of (P, T) in a Value map.
+FUNCTION QtyOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, T AS ByteString) AS Integer
+  DIM Sum AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH Q IN E.Value
+        IF Q.Key = T THEN
+          Sum = Sum + Q.Value
+        END IF
+      NEXT Q
+    END IF
+  NEXT E
+  RETURN Sum
+END FUNCTION
+
+' Sum of (P, T) over the outputs at the whole address (outputsAt).
+FUNCTION PaidAt(Outs AS TxOutList, Addr AS Data, P AS ByteString, T AS ByteString) AS Integer
+  DIM Held AS Integer = 0
+  FOR EACH Out IN Outs
+    IF Out.Address = Addr THEN
+      Held = Held + OUTPUT_ASSET(Out, P, T)
+    END IF
+  NEXT Out
+  RETURN Held
+END FUNCTION
+
+' Value leq of oldValue - taken against the outputs at Addr (OnChain.hs:
+' 132-139): some asset of either map leaves more than the outputs hold.
+FUNCTION Short(Outs AS TxOutList, Addr AS Data, Old AS MAP OF ByteString TO MAP OF ByteString TO Integer, Taken AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  FOR EACH E IN Old
+    FOR EACH Q IN E.Value
+      DIM Left AS Integer = QtyOf(Old, E.Key, Q.Key) - QtyOf(Taken, E.Key, Q.Key)
+      IF Left > PaidAt(Outs, Addr, E.Key, Q.Key) THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  FOR EACH E IN Taken
+    FOR EACH Q IN E.Value
+      DIM Left2 AS Integer = QtyOf(Old, E.Key, Q.Key) - QtyOf(Taken, E.Key, Q.Key)
+      IF Left2 > PaidAt(Outs, Addr, E.Key, Q.Key) THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Bad
+END FUNCTION
+
+' isZero (oldValue - taken) (S3, OnChain.hs:123): some asset of either map
+' does not cancel.
+FUNCTION Unbalanced(Old AS MAP OF ByteString TO MAP OF ByteString TO Integer, Taken AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  FOR EACH E IN Old
+    FOR EACH Q IN E.Value
+      IF QtyOf(Old, E.Key, Q.Key) <> QtyOf(Taken, E.Key, Q.Key) THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  FOR EACH E IN Taken
+    FOR EACH Q IN E.Value
+      IF QtyOf(Old, E.Key, Q.Key) <> QtyOf(Taken, E.Key, Q.Key) THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Bad
+END FUNCTION
+
+' Datum half of mustPayToTheScriptWithInlineDatum: SOME output carries
+' exactly Want inline. An output whose datum is of another shape is
+' skipped, not trapped.
+FUNCTION LockedSomewhere(Outs AS TxOutList, Want AS GameState) AS Boolean
+  DIM Tagged AS Boolean = FALSE
+  FOR EACH Out IN Outs
+    IF OUTPUT_HAS_INLINE_DATUM(Out) THEN
+      IF OUTPUT_INLINE_DATUM(Out, GameState) = Want THEN
+        Tagged = TRUE
+      END IF
+    END IF
+  NEXT Out
+  RETURN Tagged
+END FUNCTION
+
+' Value half over the spent value alone (the MintToken arm, new value =
+' old value): some asset of Old exceeds what the outputs at Addr hold.
+FUNCTION Uncovered(Outs AS TxOutList, Addr AS Data, Old AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  FOR EACH E IN Old
+    FOR EACH Q IN E.Value
+      IF QtyOf(Old, E.Key, Q.Key) > PaidAt(Outs, Addr, E.Key, Q.Key) THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Bad
+END FUNCTION
+
+VALIDATOR Game MULTI CONTEXT Ctx
+  PARAMETER ValidatorHash AS ByteString
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      DIM State AS GameState = Ctx.Datum
+      DIM RawR AS Data = Ctx.Redeemer
+      DIM Found AS Boolean = FALSE
+      DIM Ok AS Boolean = FALSE
+      FOR EACH I IN Ctx.Inputs
+        DIM A AS InputInfo = I
+        IF A.Ref = Ctx.OwnRef THEN
+          Found = TRUE
+          SELECT CASE State
+            CASE Initialised(Mph, Tn, S)
+              ' (Initialised, MintToken) -> Locked mph tn s, same value.
+              IF UN_CONSTR_TAG(RawR) = 0 THEN
+                IF MINT_QTY(Mph, Tn) = 1 THEN
+                  IF NOT Uncovered(Ctx.Outputs, A.Out.Address, A.Out.Value) THEN
+                    Ok = LockedSomewhere(Ctx.Outputs, Locked(Mph, Tn, S))
+                  END IF
+                END IF
+              END IF
+            CASE Locked(Mph, Tn, Cur)
+              ' (Locked, Guess ...) -> Finished or Locked with the next secret.
+              IF UN_CONSTR_TAG(RawR) = 1 THEN
+                DIM G AS GuessArgs = RawR
+                IF SHA2_256(G.Clear) = Cur THEN
+                  IF PaidAt(Ctx.Outputs, G.Recipient, Mph, Tn) >= 1 THEN
+                    DIM NewAda AS Integer = QtyOf(A.Out.Value, ByteString(""), ByteString("")) - QtyOf(G.Taken, ByteString(""), ByteString(""))
+                    IF NewAda = 0 THEN
+                      IF NOT Unbalanced(A.Out.Value, G.Taken) THEN
+                        Ok = TRUE
+                      END IF
+                    ELSE
+                      IF NOT Short(Ctx.Outputs, A.Out.Address, A.Out.Value, G.Taken) THEN
+                        Ok = LockedSomewhere(Ctx.Outputs, Locked(Mph, Tn, G.NewHash))
+                      END IF
+                    END IF
+                  END IF
+                END IF
+              END IF
+            CASE Finished
+              Ok = FALSE
+          END SELECT
+        END IF
+      NEXT I
+      REQUIRE Found AND Ok
+      ACCEPT
+    CASE MINTING
+      ' Forwarding policy (:240-241): some input sits at the validator.
+      DIM Forwarded AS Boolean = FALSE
+      FOR EACH I IN Ctx.Inputs
+        DIM F AS ForwardIn = I
+        SELECT CASE F.Out.Address.Cred
+          CASE ScriptCred(H)
+            IF H = ValidatorHash THEN
+              Forwarded = TRUE
+            END IF
+          CASE ELSE
+            Forwarded = Forwarded
+        END SELECT
+      NEXT I
+      REQUIRE Forwarded
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-032, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 16-row wire battery PASS with the approved pluc (8 accept/accept, 7 reject/reject, 1 disclosed row); every row is cited to SimpleWalletTransactions.scala lines and carries a source-derived original verdict.
+- mechanical state: compiled clean at default and -O1; 15-row wire battery PASS with the approved pluc (8 accept/accept, 7 reject/reject, 0 disclosed rows); every row is cited to SimpleWalletTransactions.scala lines and carries a source-derived original verdict.
 
 ## cabol
 

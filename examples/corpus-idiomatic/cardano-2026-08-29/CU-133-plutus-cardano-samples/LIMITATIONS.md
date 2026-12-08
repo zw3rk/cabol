@@ -38,9 +38,9 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-133-plutus-cardano-samples.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-133-plutus-cardano-samples.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-08-redeemer-key-view.abas (ABA-08), ABA-20-arith-mul.abas (ABA-20), ABA-20-int-mod.abas (ABA-20), ABA-20-let-arith.abas (ABA-20).
+- FAITHFUL (Wave 3d-2 open-world re-expression, ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Bounty SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the retired v0.1.0 closed-world spelling (refused with [ABAS-E2109]) is replaced. The Wave 3d-2 battery has 10 original-shaped rows: 4 accept/accept, 6 reject/reject, 0 disclosed, at default and -O1 (approved pluc).
+- The datum is `MathBountyDatum {mTarget :: Integer}` (MathBounty.hs:49-52, unstableMakeIsData :54), rendered as `TYPE MathBountyDatum CONSTR 0` with field `Goal AS Integer` (`Target` is a reserved word for the contract target line). The redeemer is the bare proposed solution, `RedeemerType MathBounty Integer` (MathBounty.hs:76-77), read as `DIM X AS Integer = Ctx.Redeemer`. The policy is the single leg `REQUIRE X * X = D.Goal` (validateSolution, MathBounty.hs:60-62); the deadline conjunct (mDeadline, deadlineReached, :51, :63-68) is commented out in the source itself and is dead text. A datum of another tag or arity, or a non-integer redeemer, fails the typed decode on both sides; non-spending purposes reject.
+- Off-chain bounty/solution endpoints (MathBounty.hs:126-172) and the emulator test trace with target 4 / 10_000_000 lovelace / solution 2 constants (:188-204) are wallet/host effects, not on-chain policy, and are not translated.
 
 ## karda
 

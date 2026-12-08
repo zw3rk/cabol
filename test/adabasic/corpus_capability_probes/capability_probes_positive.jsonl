@@ -18,8 +18,6 @@
 {"tag": "ABA-20", "probe": "ABA-20-rewarding.abas", "detail": "A REWARDING validator reads Ctx.Redeemer as a key hash and tests IN Ctx.Signers."}
 {"tag": "ABA-16", "probe": "ABA-16-empty-sentinel.abas", "detail": "A datum ByteString field compared with an empty ByteString CONST in a REQUIRE compiles."}
 {"tag": "ABA-20", "probe": "ABA-20-certifying.abas", "detail": "A CERTIFYING validator with a CONST owner signer leg compiles."}
-{"tag": "ABA-20", "probe": "ABA-20-voting.abas", "detail": "A VOTING validator with a CONST owner signer leg compiles."}
-{"tag": "ABA-20", "probe": "ABA-20-proposing.abas", "detail": "A PROPOSING validator with a CONST owner signer leg compiles."}
 {"tag": "ABA-16", "probe": "ABA-16-const-int.abas", "detail": "A CONST Integer in a REQUIRE arithmetic leg over a datum Integer field compiles."}
 {"tag": "ABA-20", "probe": "ABA-20-arith-mul.abas", "detail": "REQUIRE with Integer multiplication and equality over a datum Integer field compiles."}
 {"tag": "ABA-08", "probe": "ABA-08-redeemer-field.abas", "detail": "A CHOICE redeemer arm field is bound in SELECT CASE and signs through IN Ctx.Signers."}

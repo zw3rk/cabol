@@ -19,46 +19,130 @@
 ' before the timeout (Action.Reveal, :61-66); the committer reclaims at
 ' or after the timeout (Action.Timeout, :56-60).
 '
-' Fences. Timeout reads the lower-bound point (config.timeout <=
-' validRange.from.finite(0), :57-59) and Reveal the upper-bound point
-' (validTo <= config.timeout, :62-64). VALIDITY_STARTS_AT_OR_AFTER and
-' VALIDITY_ENDS_BEFORE read the ledger's closed-normalised bounds, so they
-' agree with the source on the ledger-built interval [lo, hi) and differ
-' only on hand-built open lower, closed upper or infinite lower bounds
-' (disclosed in LIMITATIONS.md).
+' Validity. The source reads the RAW bound points and never the
+' closure flag: Timeout compares config.timeout <= validRange.from.finite(0)
+' (:57-59; a non-finite lower bound reads as 0) and Reveal compares
+' validRange.to.finiteOrFail <= config.timeout (:62-64; a non-finite upper
+' bound fails). The artifact reads Ctx.RawValidity and compares the finite
+' endpoint exactly, so open, closed and infinite bounds behave as the source.
 CONTRACT FamilyHtlcSwap
 TARGET Cardano.PlutusV3
 
-' Committer and Receiver are PubKeyHash (ByteString, any width) in the
-' source (HtlcValidator.scala:14-16), so they are ByteString here.
-TYPE HtlcConfig CONSTR 0
-  Committer AS ByteString
-  Receiver AS ByteString
-  Image AS ByteString
-  Timeout AS PosixTime
-END TYPE
+' Datum and redeemer are decoded the way the derived Scalus decoders
+' decode them (scalus-core FromDataMacros.scala:56-58, :187-195): a case
+' class reads its fields POSITIONALLY from unConstrData(d).snd and never
+' looks at the constructor tag or trailing fields; an enum picks the
+' case by the tag alone and hands the case its field list, so the nullary
+' Timeout ignores any fields. The artifact therefore reads the raw Data
+' with UN_CONSTR_TAG / UN_CONSTR_FIELDS / UN_B_DATA / UN_I_DATA: fewer
+' than four datum fields, a wrongly typed field, an unknown tag or a
+' non-Constr value all fail closed, exactly where the source's head/tail
+' and unBData/unIData builtins fail. Committer and Receiver are PubKeyHash
+' (ByteString, any width) in the source (HtlcValidator.scala:14-16).
 
-CHOICE Action
-  CASE TimeoutAction CONSTR 0
-  CASE Reveal(Preimage AS ByteString) CONSTR 1
+' The raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound,
+' UpperBound], each bound Constr 0 [Extended, closure flag] with Extended =
+' NegInf (0) | Finite t (1) | PosInf (2). The closure flag is never read.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
 END CHOICE
 
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' validRange.from.finite(0) (HtlcValidator.scala:57): the raw finite lower
+' point, or 0 when the lower bound is not finite.
+FUNCTION LowerPoint(V AS Span) AS Integer
+  DIM P AS Integer = 0
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      P = T
+    CASE NegInf
+      P = 0
+    CASE PosInf
+      P = 0
+  END SELECT
+  RETURN P
+END FUNCTION
+
+' validRange.to.finiteOrFail <= Limit (HtlcValidator.scala:62-64): the raw
+' upper bound is finite and at most Limit; a non-finite bound fails.
+FUNCTION UpperAtMost(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T)
+      Ok = T <= Limit
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR Htlc SPENDING CONTEXT Ctx
-  DIM Config AS HtlcConfig = Ctx.Datum
-  DIM Act AS Action = Ctx.Redeemer
-  SELECT CASE Act
-    CASE TimeoutAction
-      ' HtlcValidator.scala:57-60: timeout <= lower bound, committer signs.
-      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Config.Timeout)
-      REQUIRE Config.Committer IN Ctx.Signers
+  ' Config (HtlcValidator.scala:14-19): committer, receiver, image,
+  ' timeout, read by position from the fields of any Constr.
+  DIM Raw AS Data = Ctx.Datum
+  DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Raw)
+  DIM Committer AS ByteString = ByteString("")
+  DIM Receiver AS ByteString = ByteString("")
+  DIM Image AS ByteString = ByteString("")
+  DIM Timeout AS Integer = 0
+  DIM Seen AS Integer = 0
+  FOR EACH F IN Fs
+    IF Seen = 0 THEN
+      Committer = UN_B_DATA(F)
+    END IF
+    IF Seen = 1 THEN
+      Receiver = UN_B_DATA(F)
+    END IF
+    IF Seen = 2 THEN
+      Image = UN_B_DATA(F)
+    END IF
+    IF Seen = 3 THEN
+      Timeout = UN_I_DATA(F)
+    END IF
+    Seen = Seen + 1
+  NEXT F
+  REQUIRE Seen >= 4
+  ' Action (HtlcValidator.scala:23-25): tag 0 Timeout, tag 1 Reveal(preimage).
+  DIM Red AS Data = Ctx.Redeemer
+  DIM RFs AS LIST OF Data = UN_CONSTR_FIELDS(Red)
+  DIM Iv AS Span = Ctx.RawValidity
+  SELECT CASE UN_CONSTR_TAG(Red)
+    CASE 0
+      ' HtlcValidator.scala:57-60: timeout <= raw lower point, committer signs.
+      REQUIRE Timeout <= LowerPoint(Iv)
+      REQUIRE Committer IN Ctx.Signers
       ACCEPT
-    CASE Reveal(Preimage)
-      ' HtlcValidator.scala:62-66: finite upper bound <= timeout,
+    CASE 1
+      ' HtlcValidator.scala:62-66: raw finite upper bound <= timeout,
       ' receiver signs, sha3_256(preimage) == image.
-      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Config.Timeout)
-      REQUIRE Config.Receiver IN Ctx.Signers
-      REQUIRE SHA3_256(Preimage) = Config.Image
+      DIM Preimage AS ByteString = ByteString("")
+      DIM Got AS Integer = 0
+      FOR EACH R IN RFs
+        IF Got = 0 THEN
+          Preimage = UN_B_DATA(R)
+        END IF
+        Got = Got + 1
+      NEXT R
+      REQUIRE Got >= 1
+      REQUIRE UpperAtMost(Iv, Timeout)
+      REQUIRE Receiver IN Ctx.Signers
+      REQUIRE SHA3_256(Preimage) = Image
       ACCEPT
+    CASE ELSE
+      REJECT "invalid action tag"
   END SELECT
 END VALIDATOR
 END CONTRACT

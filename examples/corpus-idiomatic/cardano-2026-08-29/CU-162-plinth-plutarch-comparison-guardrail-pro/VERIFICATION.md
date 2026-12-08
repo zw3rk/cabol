@@ -27,10 +27,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-162-plinth-plutarch-comparison-guardrail-pro.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --params <sidecar>` (battery CU-162, default and -O1)
+- exit: 0
+- mechanical state: 70-row wire battery PASS with the approved pluc at default and -O1 (27 accept/accept, 43 reject/reject, 0 disclosed)
 
 ## karda
 

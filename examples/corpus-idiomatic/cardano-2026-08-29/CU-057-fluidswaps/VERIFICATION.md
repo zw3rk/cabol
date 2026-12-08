@@ -27,7 +27,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-057, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 29-row wire battery PASS with the approved pluc (12 accept/accept, 16 reject/reject, 1 disclosed: open lower bound at the deadline)
+- mechanical state: compiled clean at default and -O1; 29-row dual-verdict battery PASS with the approved pluc (12 accept/accept, 17 reject/reject, 0 disclosed; Wave 3d-2 raw validity bounds)
 
 ## karda
 

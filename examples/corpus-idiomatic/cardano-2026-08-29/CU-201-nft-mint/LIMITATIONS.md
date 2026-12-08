@@ -6,9 +6,10 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-201-nft-mint.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-201-nft-mint.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-infile-type.abas (ABA-20), ABA-20-minting-own.abas (ABA-20).
+- Wave 3d-3 state: FAITHFUL. 26-row dual-verdict battery at default and -O1 (approved pluc, default and -O1 agree): 6 accept/accept, 20 reject/reject, 0 disclosed. Open-world Structured BASIC (`VALIDATOR Nft MINTING CONTEXT Ctx`) through the shared `Cardano_ir` lowering; the Wave 3a refusal of the retired v0.1.0 spelling is superseded.
+- NFT1 (nft.hl:22-23): `tx.minted == Value::new(AssetClass(own policy, empty name), 1)` is `MintIs(Ctx.MintData, Ctx.Subject, "", 1)`, the whole mint compared quantity-wise (zero entries equal absent ones, like Helios); a second entry, a foreign policy, another name, a burn or any other quantity rejects. NFT2 (nft.hl:24-27): some input has output id TxOutputId(TxId(#abc123), 0); the authority is the source's own 3-byte literal, compared verbatim against each input's out-ref (decoded as a `TYPE OutRef CONSTR 0` with a plain `ByteString` id, so no 32-byte TxId width is imposed and nothing is padded), at any list position. The Init redeemer is never read (nft.hl:13); other purposes reject (no current minting policy, nft.hl:15).
+- Not battery-witnessed and not claimed: a zero-quantity mint entry (equal to an absent one under Helios Value equality, ledger-unreachable; the artifact is zero-tolerant like the source); duplicate-key Value maps.
+- Fail-open audit: no battery row where the original rejects and the artifact accepts; no row where the original accepts and the artifact rejects.
 
 ## cabol
 

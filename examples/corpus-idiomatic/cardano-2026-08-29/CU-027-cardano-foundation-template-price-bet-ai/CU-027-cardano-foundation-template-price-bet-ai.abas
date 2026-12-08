@@ -35,13 +35,10 @@
 '   least the pot.
 ' A missing datum or any other purpose rejects (bet.ak:15, no else).
 '
-' Fences: price_bet.ak compares the RAW bound (tx_upper <= limit,
-' tx_lower > deadline). VALIDITY_ENDS_BEFORE reads the effective upper
-' bound (open U is U-1), which equals the raw comparison for the
-' ledger's open upper bounds; VALIDITY_STARTS_AFTER reads the effective
-' lower bound (closed L is L), equal for the ledger's closed lower
-' bounds. Closed upper or open lower bounds differ by one tick and are
-' measured as disclosed rows.
+' Validity: price_bet.ak compares the RAW bound (tx_upper <= limit,
+' tx_lower > deadline), so the artifact reads Ctx.RawValidity and
+' compares the finite endpoint exactly, with no effective-bound
+' normalisation; infinite endpoints fail the finite match.
 CONTRACT FamilyPriceBet
 TARGET Cardano.PlutusV3
 
@@ -121,9 +118,60 @@ FUNCTION PaysAtLeast(Outs AS TxOutList, Who AS ByteString, Pot AS Integer) AS Bo
   RETURN Paid
 END FUNCTION
 
+' The raw validity interval (Ctx.RawValidity, Wave 3d-2): a Plutus
+' Interval is Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag] with Extended = NegInf (0) |
+' Finite t (1) | PosInf (2). price_bet.ak compares the raw finite value
+' and never reads the closure flag; a non-finite bound fails the
+' finite match.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The raw upper bound is finite and at most Limit (price_bet.ak:80, :125).
+FUNCTION UpperAtMost(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T)
+      Ok = T <= Limit
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' The raw lower bound is finite and strictly above Limit (price_bet.ak:146).
+FUNCTION LowerAbove(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      Ok = T > Limit
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR Bet SPENDING CONTEXT Ctx
   DIM Datum AS PriceBetDatum = Ctx.Datum
   DIM Act AS Action = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
   DIM Located AS Boolean = FALSE
   DIM OwnAddr AS Data = Ctx.OwnRef
   DIM Pot AS Integer = 0
@@ -166,7 +214,7 @@ VALIDATOR Bet SPENDING CONTEXT Ctx
       NEXT O
       REQUIRE Conts = 1
       REQUIRE JoinOk
-      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Datum.Deadline)
+      REQUIRE UpperAtMost(Iv, Datum.Deadline)
       ACCEPT
     CASE WinBet
       SELECT CASE Datum.Player
@@ -201,9 +249,9 @@ VALIDATOR Bet SPENDING CONTEXT Ctx
                       SELECT CASE LOOKUP(Prices, 2)
                         CASE Some(Expiry)
                           REQUIRE Price >= Datum.TargetRate
-                          REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Expiry)
+                          REQUIRE UpperAtMost(Iv, Expiry)
                           REQUIRE PaysAtLeast(Ctx.Outputs, Player, Pot)
-                          REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Datum.Deadline)
+                          REQUIRE UpperAtMost(Iv, Datum.Deadline)
                           ACCEPT
                         CASE None
                           REJECT "Expiry not found"
@@ -223,7 +271,7 @@ VALIDATOR Bet SPENDING CONTEXT Ctx
           END SELECT
       END SELECT
     CASE TimeoutBet
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)
+      REQUIRE LowerAbove(Iv, Datum.Deadline)
       REQUIRE Datum.Owner IN Ctx.Signers
       REQUIRE PaysAtLeast(Ctx.Outputs, Datum.Owner, Pot)
       ACCEPT

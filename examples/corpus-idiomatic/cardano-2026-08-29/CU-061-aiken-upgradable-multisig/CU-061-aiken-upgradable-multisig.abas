@@ -5,31 +5,489 @@
 ' source-path: validators/multisig.ak
 ' source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
 ' license: Apache-2.0
-' purpose: spending/minting
+' purpose: minting/spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-23
-' lane: w1-cu-061-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyUpgradableMultisig
-TARGET PlutusV3
-USES MultisigDatumV1
+' date: 2026-09-27
+' lane: w3d3-b5-cu-061-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Multisig
-    SPENDING CONTEXT Ctx
-    DIM MultisigState AS MultisigDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Upgradable m-of-n multisig (multisig.ak:11-41): one validator with a mint
+' handler (the state-token lifecycle) and a spend handler (Sign / Update /
+' Remove); every other purpose reaches else(_) { fail } (multisig.ak:38-40),
+' which is the MULTI dispatch with no arm for it. The datum MultisigDatum is
+' Constr 0 [signers, threshold, fund_policy_id, fund_asset_name,
+' spending_limit] (lib/upgradable-multisig/types.ak:7-13). The mint redeemer
+' is InitMultiSig Constr 0 [input_index, output_index] | EndMultiSig Constr 1
+' []; the spend redeemer is Sign Constr 0 [i, o] | Update Constr 1 [i, o] |
+' Remove Constr 2 [i] (types.ak:15-24).
+'
+' Mint (multisig.ak:12-19, lib/.../validation.ak:14-57): InitMultiSig takes
+' the input and the output at the given indices; the minted token name is
+' blake2b_256(serialise_data(input output reference)) (utils.ak:90-98); the
+' output sits at Script(own_policy), carries an inline MultisigDatum and the
+' token at quantity 1; the mint holds exactly that one token under the policy
+' at +1; the datum passes validate_multisig_datum (utils.ak:23-54). EndMultiSig
+' accepts when every token minted under the policy is at -1 (vacuous when
+' none is minted, validation.ak:52-57).
+'
+' Spend (multisig.ak:21-36): the datum is required (expect Some). Sign and
+' Update run singular_utxo_indexer.spend (aiken-design-patterns, outside the
+' pinned snapshot): the indexed input must carry the spent output reference
+' and the indexed output must exist, then validation.ak:59-187 runs. The
+' artifact reads the indexer as that contract and the pinned validation_logic
+' bodies in full. Remove (validation.ak:189-223) takes the input at its index
+' and checks the reference itself.
+'   Sign: input at Script(own_policy); out credential = in credential;
+'   inline datum equal to the input datum; exactly one own-policy token in the
+'   output at quantity 1 which the input holds at 1; at least max(threshold, 1)
+'   datum signer positions signed (utils.ak:56-81); in_funds - out_funds <=
+'   spending_limit for the datum fund asset (absent counts 0).
+'   Update: same signer, credential and token checks; the new inline datum
+'   keeps the fund policy and name and passes validate_multisig_datum; the
+'   value entries after the first are unchanged and the first entry's first
+'   quantity does not drop (validation.ak:162-170).
+'   Remove: input at Script(own_policy) holding exactly one own-policy token
+'   at 1, the reference matches, enough signers, exactly one own-policy token
+'   burned at -1 in the mint.
+' validate_multisig_datum is spelled as the source sweeps it: for each datum
+' signer the remaining signatories drop while smaller (bytearray compare) and
+' the head must equal the signer, so duplicates are allowed and the datum
+' order must follow the signatory order (and an exhausted list fails like
+' head_list). Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT UpgradableMultisig
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Sign
-            REJECT "sign cannot be verified"
-        CASE Update
-            REJECT "update cannot be verified"
-        CASE Remove
-            REJECT "remove cannot be verified"
+TYPE MultisigDatum CONSTR 0
+  Signers AS LIST OF ByteString
+  Threshold AS Integer
+  FundPolicy AS ByteString
+  FundName AS ByteString
+  Limit AS Integer
+END TYPE
+
+CHOICE MintAction
+  CASE InitMultiSig(InIdx AS Integer, OutIdx AS Integer) CONSTR 0
+  CASE EndMultiSig CONSTR 1
+END CHOICE
+
+CHOICE SpendAction
+  CASE Sign(SignIn AS Integer, SignOut AS Integer) CONSTR 0
+  CASE Update(UpdIn AS Integer, UpdOut AS Integer) CONSTR 1
+  CASE Remove(RemIn AS Integer) CONSTR 2
+END CHOICE
+
+' Plutus Credential: key 0 | script 1.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS Data
+END TYPE
+
+' OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | InlineDatum 2.
+CHOICE OutDatum
+  CASE NoOutDatum CONSTR 0
+  CASE HashOutDatum(DatumHash AS ByteString) CONSTR 1
+  CASE InlineOutDatum(Inline AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Address AS Addr
+  Val AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Dat AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' The same output with its value left raw, to compare value entries whole.
+TYPE RawOut CONSTR 0
+  RawAddress AS Data
+  RawVal AS MAP OF Data TO Data
+  RawDat AS Data
+  RawRef AS Data
+END TYPE
+
+TYPE LedgerIn CONSTR 0
+  Ref AS Data
+  Out AS LedgerOut
+END TYPE
+
+TYPE RawIn CONSTR 0
+  RawInRef AS Data
+  RawInOut AS RawOut
+END TYPE
+
+TYPE InHead CONSTR 0
+  HeadRef AS Data
+  HeadOut AS Data
+END TYPE
+
+' The input / output a redeemer index picked (list.at), when there is one.
+CHOICE InSlot
+  CASE NoIn CONSTR 0
+  CASE HasIn(Picked AS LedgerIn, PickedRaw AS RawOut) CONSTR 1
+END CHOICE
+
+CHOICE OutSlot
+  CASE NoOut CONSTR 0
+  CASE HasOut(PickedOut AS LedgerOut, PickedRaw AS RawOut) CONSTR 1
+END CHOICE
+
+' bytearray.compare(A, B) == Less: zero-pad both sides to the longer length
+' and compare the big-endian integers; a shorter prefix orders first.
+FUNCTION BytesLt(A AS ByteString, B AS ByteString) AS Boolean
+  DIM LA AS Integer = LENGTH(A)
+  DIM LB AS Integer = LENGTH(B)
+  DIM W AS Integer = LA
+  IF LB > LA THEN
+    W = LB
+  END IF
+  DIM PA AS Integer = BYTES_TO_INT(TRUE, A & INT_TO_BYTES(TRUE, W - LA, 0))
+  DIM PB AS Integer = BYTES_TO_INT(TRUE, B & INT_TO_BYTES(TRUE, W - LB, 0))
+  RETURN (PA < PB) OR ((PA = PB) AND (LA < LB))
+END FUNCTION
+
+' assets.quantity_of: 0 when the (policy, name) pair is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        IF T.Key = N THEN
+          Q = Q + T.Value
+        END IF
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Q
+END FUNCTION
+
+' dict.size(tokens(value, policy)): the number of names under the policy.
+FUNCTION OwnTokens(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        N = N + 1
+      NEXT T
+    END IF
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' The name of the (last) token under the policy; the sole one when
+' OwnTokens is 1.
+FUNCTION OwnName(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString) AS ByteString
+  DIM Name AS ByteString = ByteString("")
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        Name = T.Key
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Name
+END FUNCTION
+
+' The quantity of the (last) token under the policy.
+FUNCTION OwnQty(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        Q = T.Value
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Q
+END FUNCTION
+
+' expect [Pair(_, a), ..] = to_pairs(first inner dict): the first quantity of
+' the first value entry; a value without one fails.
+FUNCTION FirstAmount(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  DIM Amount AS Integer = 0
+  DIM Got AS Boolean = FALSE
+  FOR EACH E AT I IN V
+    IF I = 0 THEN
+      FOR EACH T AT J IN E.Value
+        IF J = 0 THEN
+          Amount = T.Value
+          Got = TRUE
+        END IF
+      NEXT T
+    END IF
+  NEXT E
+  REQUIRE Got
+  RETURN Amount
+END FUNCTION
+
+' out_tl == in_tl: both value lists have the same length and every entry
+' after the first is identical.
+FUNCTION RestUnchanged(A AS MAP OF Data TO Data, B AS MAP OF Data TO Data) AS Boolean
+  DIM CountA AS Integer = 0
+  DIM CountB AS Integer = 0
+  DIM Same AS Integer = 0
+  FOR EACH EA IN A
+    CountA = CountA + 1
+  NEXT EA
+  FOR EACH EB AT J IN B
+    CountB = CountB + 1
+    FOR EACH EA2 AT I IN A
+      IF (I = J) AND (J > 0) AND (EA2.Key = EB.Key) AND (EA2.Value = EB.Value) THEN
+        Same = Same + 1
+      END IF
+    NEXT EA2
+  NEXT EB
+  RETURN (CountA = CountB) AND (Same = CountB - 1)
+END FUNCTION
+
+' How many datum signer positions signed (duplicates count per position).
+FUNCTION SignedCount(Signers AS LIST OF ByteString, Sigs AS SignerList) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH S IN Signers
+    IF S IN Sigs THEN
+      N = N + 1
+    END IF
+  NEXT S
+  RETURN N
+END FUNCTION
+
+' has_enough_signers (utils.ak:56-81): at least max(threshold, 1) datum signer
+' positions are signatories.
+FUNCTION EnoughSigners(D AS MultisigDatum, Sigs AS SignerList) AS Boolean
+  DIM N AS Integer = SignedCount(D.Signers, Sigs)
+  RETURN (N >= D.Threshold) AND (N >= 1)
+END FUNCTION
+
+' validate_multisig_datum (utils.ak:23-54): the fold over the datum signers;
+' the remaining signatories drop while smaller than the signer, then the head
+' must equal the signer (the list is kept from the head, so duplicates
+' pass). An exhausted list fails like head_list.
+FUNCTION DatumSigned(D AS MultisigDatum, Sigs AS SignerList) AS Boolean
+  DIM Pos AS Integer = 0
+  DIM AllSigned AS Boolean = TRUE
+  FOR EACH S IN D.Signers
+    DIM Found AS Boolean = FALSE
+    DIM NewPos AS Integer = Pos
+    DIM Match AS Boolean = FALSE
+    FOR EACH T AT P IN Sigs
+      IF (P >= Pos) AND (NOT Found) AND (NOT BytesLt(T, S)) THEN
+        Found = TRUE
+        NewPos = P
+        Match = (T = S)
+      END IF
+    NEXT T
+    REQUIRE Found
+    AllSigned = AllSigned AND Match
+    Pos = NewPos
+  NEXT S
+  RETURN (LIST_LEN(D.Signers) >= D.Threshold) AND (D.Threshold > 0) AND AllSigned
+END FUNCTION
+
+' expect datum: MultisigDatum = data checks every field of the record, read
+' or not; the typed decode here is per field on use, so this reads each
+' field once (the signers are read element by element by the sweeps).
+FUNCTION WellFormed(D AS MultisigDatum) AS Boolean
+  RETURN (LIST_LEN(D.Signers) >= 0) AND (D.Threshold >= D.Threshold) AND (LENGTH(D.FundPolicy) >= 0) AND (LENGTH(D.FundName) >= 0) AND (D.Limit >= D.Limit)
+END FUNCTION
+
+' validate_init (validation.ak:14-50) for the picked input reference and
+' output. Own is the own policy.
+FUNCTION InitOk(Own AS ByteString, InRef AS Data, O AS LedgerOut, Sigs AS SignerList, Mints AS MintList) AS Boolean
+  DIM Name AS ByteString = BLAKE2B_256(SERIALISE_DATA(InRef))
+  DIM Count AS Integer = 0
+  DIM MintName AS ByteString = ByteString("")
+  DIM MintQty AS Integer = 0
+  FOR EACH M IN Mints
+    IF M.Policy = Own THEN
+      Count = Count + 1
+      MintName = ByteString(M.Token)
+      MintQty = M.Quantity
+    END IF
+  NEXT M
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE O.Dat
+    CASE InlineOutDatum(Inl)
+      DIM Md AS MultisigDatum = Inl
+      Ok = (O.Address.Payment = ScriptCred(Own)) AND WellFormed(Md) AND DatumSigned(Md, Sigs) AND (QuantityOf(O.Val, Own, Name) = 1) AND (Count = 1) AND (MintQty = 1) AND (MintName = Name)
+    CASE ELSE
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' validate_sign (validation.ak:59-116): the picked input and output.
+FUNCTION SignOk(D AS MultisigDatum, Inp AS LedgerIn, Outp AS LedgerOut, Sigs AS SignerList) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Inp.Out.Address.Payment
+    CASE ScriptCred(Own)
+      SELECT CASE Outp.Dat
+        CASE InlineOutDatum(Inl)
+          DIM OutD AS MultisigDatum = Inl
+          DIM TokName AS ByteString = OwnName(Outp.Val, Own)
+          Ok = EnoughSigners(D, Sigs) AND (Outp.Address.Payment = Inp.Out.Address.Payment) AND (OutD = D) AND WellFormed(OutD) AND (OwnTokens(Outp.Val, Own) = 1) AND (OwnQty(Outp.Val, Own) = 1) AND (QuantityOf(Inp.Out.Val, Own, TokName) = 1) AND ((QuantityOf(Inp.Out.Val, D.FundPolicy, D.FundName) - QuantityOf(Outp.Val, D.FundPolicy, D.FundName)) <= D.Limit)
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          Ok = FALSE
+      END SELECT
+    CASE KeyCred(K)
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' validate_update (validation.ak:118-187): the picked input and output.
+FUNCTION UpdateOk(D AS MultisigDatum, Inp AS LedgerIn, Outp AS LedgerOut, OutRaw AS RawOut, InRaw AS RawOut, Sigs AS SignerList) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Inp.Out.Address.Payment
+    CASE ScriptCred(Own)
+      SELECT CASE Outp.Dat
+        CASE InlineOutDatum(Inl)
+          DIM NewD AS MultisigDatum = Inl
+          DIM TokName AS ByteString = OwnName(Outp.Val, Own)
+          Ok = EnoughSigners(D, Sigs) AND (Outp.Address.Payment = Inp.Out.Address.Payment) AND (NewD.FundPolicy = D.FundPolicy) AND (NewD.FundName = D.FundName) AND WellFormed(NewD) AND DatumSigned(NewD, Sigs) AND (OwnTokens(Outp.Val, Own) = 1) AND (OwnQty(Outp.Val, Own) = 1) AND (QuantityOf(Inp.Out.Val, Own, TokName) = 1) AND RestUnchanged(OutRaw.RawVal, InRaw.RawVal) AND (FirstAmount(Outp.Val) >= FirstAmount(Inp.Out.Val))
+        CASE ELSE
+          Ok = FALSE
+      END SELECT
+    CASE KeyCred(K)
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' validate_remove (validation.ak:189-223) for the picked input.
+FUNCTION RemoveOk(D AS MultisigDatum, Inp AS LedgerIn, OwnRef AS Data, Sigs AS SignerList, Mints AS MintList) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Inp.Out.Address.Payment
+    CASE ScriptCred(Own)
+      DIM Count AS Integer = 0
+      DIM BurnQty AS Integer = 0
+      FOR EACH M IN Mints
+        IF M.Policy = Own THEN
+          Count = Count + 1
+          BurnQty = M.Quantity
+        END IF
+      NEXT M
+      Ok = (Inp.Ref = OwnRef) AND EnoughSigners(D, Sigs) AND (OwnTokens(Inp.Out.Val, Own) = 1) AND (OwnQty(Inp.Out.Val, Own) = 1) AND (Count = 1) AND (BurnQty = -1)
+    CASE KeyCred(K)
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Multisig MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE MINTING
+      DIM Policy AS PolicyId = Ctx.Subject
+      DIM Own AS ByteString = ByteString(Policy)
+      DIM Act AS MintAction = Ctx.Redeemer
+      SELECT CASE Act
+        CASE InitMultiSig(InIdx, OutIdx)
+          ' list.at(inputs, input_index) and list.at(outputs, output_index).
+          DIM InRef AS Data = I_DATA(0)
+          DIM HaveIn AS Boolean = FALSE
+          FOR EACH X AT I IN Ctx.Inputs
+            IF I = InIdx THEN
+              DIM H AS InHead = X
+              InRef = H.HeadRef
+              HaveIn = TRUE
+            END IF
+          NEXT X
+          REQUIRE HaveIn
+          DIM Ok AS Boolean = FALSE
+          DIM HaveOut AS Boolean = FALSE
+          FOR EACH Y AT J IN Ctx.Outputs
+            IF J = OutIdx THEN
+              DIM O AS LedgerOut = Y
+              HaveOut = TRUE
+              Ok = InitOk(Own, InRef, O, Ctx.Signers, Ctx.Mint)
+            END IF
+          NEXT Y
+          REQUIRE HaveOut
+          REQUIRE Ok
+          ACCEPT
+        CASE EndMultiSig
+          ' list.all(tokens(mint, own_policy), amount == -1)
+          DIM Bad AS Integer = 0
+          FOR EACH M IN Ctx.Mint
+            IF (M.Policy = Policy) AND (M.Quantity <> -1) THEN
+              Bad = Bad + 1
+            END IF
+          NEXT M
+          REQUIRE Bad = 0
+          ACCEPT
+      END SELECT
+    CASE SPENDING
+      DIM D AS MultisigDatum = Ctx.Datum
+      DIM R AS SpendAction = Ctx.Redeemer
+      DIM PickIn AS Integer = 0
+      DIM PickOut AS Integer = -1
+      SELECT CASE R
+        CASE Sign(SI, SO)
+          PickIn = SI
+          PickOut = SO
+        CASE Update(UI, UO)
+          PickIn = UI
+          PickOut = UO
+        CASE Remove(RI)
+          PickIn = RI
+      END SELECT
+      DIM InS AS InSlot = NoIn
+      FOR EACH X AT I IN Ctx.Inputs
+        IF I = PickIn THEN
+          DIM L AS LedgerIn = X
+          DIM Lr AS RawIn = X
+          InS = HasIn(L, Lr.RawInOut)
+        END IF
+      NEXT X
+      DIM OutS AS OutSlot = NoOut
+      FOR EACH Y AT J IN Ctx.Outputs
+        IF J = PickOut THEN
+          DIM Lo AS LedgerOut = Y
+          DIM Ro AS RawOut = Y
+          OutS = HasOut(Lo, Ro)
+        END IF
+      NEXT Y
+      SELECT CASE R
+        CASE Sign(SA, SB)
+          SELECT CASE InS
+            CASE HasIn(Inp, InRaw1)
+              SELECT CASE OutS
+                CASE HasOut(Outp, OutRaw)
+                  REQUIRE Inp.Ref = Ctx.OwnRef
+                  REQUIRE SignOk(D, Inp, Outp, Ctx.Signers)
+                  ACCEPT
+                CASE NoOut
+                  REJECT "no output at the output index"
+              END SELECT
+            CASE NoIn
+              REJECT "no input at the input index"
+          END SELECT
+        CASE Update(UA, UB)
+          SELECT CASE InS
+            CASE HasIn(Inp2, InRaw)
+              SELECT CASE OutS
+                CASE HasOut(Outp2, OutRaw2)
+                  REQUIRE Inp2.Ref = Ctx.OwnRef
+                  REQUIRE UpdateOk(D, Inp2, Outp2, OutRaw2, InRaw, Ctx.Signers)
+                  ACCEPT
+                CASE NoOut
+                  REJECT "no output at the output index"
+              END SELECT
+            CASE NoIn
+              REJECT "no input at the input index"
+          END SELECT
+        CASE Remove(RA)
+          SELECT CASE InS
+            CASE HasIn(Inp3, InRaw3)
+              REQUIRE RemoveOk(D, Inp3, Ctx.OwnRef, Ctx.Signers, Ctx.Mint)
+              ACCEPT
+            CASE NoIn
+              REJECT "no input at the input index"
+          END SELECT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

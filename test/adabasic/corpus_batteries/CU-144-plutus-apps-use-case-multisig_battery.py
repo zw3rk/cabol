@@ -52,14 +52,14 @@ Datum and redeemer are () (MultiSig.hs:67-69), decoded by mkUntypedValidator's
 unsafeFromBuiltinData, whose TH unsafeReconstructCase tests the constructor
 index only for nullary constructors (field lists unread): a non-Constr or a
 Constr with a non-zero tag fails, but Constr 0 [B ...] still decodes to ().
-The artifact reads the zero-field CONSTR 0 record with an arity-exact decode and
-rejects Constr 0 [B ...]; those two rows are disclosed stricter-artifact
-differences. A spend without a datum is fed as reject/reject (the source decodes
+The artifact reads the open tag-shape `TYPE Unit CONSTR 0 OPEN` (Wave 3d-2),
+which accepts Constr 0 with trailing fields exactly as the source does.
+A spend without a datum is fed as reject/reject (the source decodes
 a datum that is absent).
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
-denominators count honored rows only: acc=5/5 rej=16/16 disclosed=2 rows=23.
+denominators count honored rows only: acc=7/7 rej=16/16 disclosed=0 rows=23.
 """
 import json
 import os
@@ -124,8 +124,8 @@ cases = [
     ("foreign signers only", ctx([FOREIGN, FOREIGN2, WALLET]), D0, R0, "reject", "reject"),  # MultiSig.hs:62-65 present 0 < 2
     ("no signers", ctx([]), D0, R0, "reject", "reject"),  # MultiSig.hs:62-65 present 0 < 2
     ("s2 signs once among foreign keys", ctx([FOREIGN, FOREIGN2, S2, FOREIGN]), D0, R0, "reject", "reject"),  # MultiSig.hs:62-65 present 1 < 2
-    ("datum Constr 0 [B], two signatories", ctx([S1, S2], datum=D0X), D0X, R0, "accept", "reject"),  # MultiSig.hs:69 index-only nullary decode accepts Constr 0 [B]; artifact Unit decode is arity-exact (stricter, disclosed)
-    ("redeemer Constr 0 [B], two signatories", ctx([S1, S2], redeemer=R0X), D0, R0X, "accept", "reject"),  # MultiSig.hs:68 index-only nullary decode accepts Constr 0 [B]; artifact Unit decode is arity-exact (stricter, disclosed)
+    ("datum Constr 0 [B], two signatories", ctx([S1, S2], datum=D0X), D0X, R0, "accept", "accept"),  # MultiSig.hs:69 index-only nullary decode accepts Constr 0 [B]; artifact OPEN tag-shape accepts trailing fields
+    ("redeemer Constr 0 [B], two signatories", ctx([S1, S2], redeemer=R0X), D0, R0X, "accept", "accept"),  # MultiSig.hs:68 index-only nullary decode accepts Constr 0 [B]; artifact OPEN tag-shape accepts trailing fields
     ("integer datum, two signatories", ctx([S1, S2], datum=DI), DI, R0, "reject", "reject"),  # MultiSig.hs:69 the datum is the unit type (), a non-Constr fails the decode
     ("datum Constr 1 [], two signatories", ctx([S1, S2], datum=D1), D1, R0, "reject", "reject"),  # MultiSig.hs:69 the datum is the unit type (), tag 1 fails the decode
     ("integer redeemer, two signatories", ctx([S1, S2], redeemer=RI), D0, RI, "reject", "reject"),  # MultiSig.hs:68 the redeemer is the unit type (), a non-Constr fails the decode

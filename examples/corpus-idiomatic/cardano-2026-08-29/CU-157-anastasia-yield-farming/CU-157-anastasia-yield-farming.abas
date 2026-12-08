@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): Terminate/Harvest need owner-credential + input/output/datum legs (YieldFarming.hs:129-154); the surface refuses the projection below.
 ' unit-id: CU-157-anastasia-yield-farming
 ' corpus-row: CC-0157
 ' source-repo: Anastasia-Labs/yieldfarming
@@ -11,31 +10,202 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0157-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyAnastasiaYieldFarming
-TARGET PlutusV3
-USES YieldFarmingDatumV1
 
-TYPE Terminate AS CONSTR 0 ()
-TYPE HarvestRewards AS CONSTR 1 ()
-TYPE AddRewards AS CONSTR 2 ()
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' Anastasia yield farm (YieldFarming.hs, a Plutarch validator). The datum is
+' YieldFarmingDatum {owner : Address, lpCS, lpTN} (:49-56, Constr 0); the
+' redeemer is Terminate | HarvestRewards{ownIndex} | AddRewards{ownIndex,
+' authIndex} (:80-91, tags 0..2, declaration order). The validator wrapper
+' (:183-189) coerces the datum and redeemer without a decode check, so only
+' the fields a leg reads are read, positionally.
+'  Terminate (:129-134): the owner's payment credential must be a pubkey
+'   hash that signed; a script-credential owner is perror (:133).
+'  HarvestRewards (:136-154): the same signature test (script owner is
+'   perror, :152); the output at index ownIndex must carry the own input's
+'   whole Address and the own input's whole OutputDatum (:153). The own
+'   input is the input whose TxOutRef is the spending reference (:109-118).
+'  AddRewards (:156-175): the input at ownIndex is the spending input
+'   (:171); the input at authIndex carries exactly one batcher token
+'   (batcherCS, batcherTN, :173); the output at ownIndex has the same datum
+'   and address, a Value strictly greater than the input Value, and at most
+'   five (policy, token) entries (:172, :37-47). The Plutarch strict Value
+'   order (#<) is pcheckBinRel over the union of keys with missing entries
+'   as 0, so EVERY asset of the input must strictly grow (lovelace
+'   included); assets only on the output side are positive and pass.
+' batcherCS/batcherTN (:183-189) are PARAMETERs (--params sidecar). A
+' datum-less spend is accepted in AddRewards (the arm never reads the
+' datum, :156-175) and rejected in Terminate and Harvest (they read it).
+' The owner is therefore NOT read through Ctx.Datum: that unwraps the
+' ScriptInfo datum for every arm. Terminate and Harvest resolve it from
+' the spent input (inline payload, or TX_DATUM_BY_HASH for a datum hash),
+' which is where the ledger takes the ScriptInfo datum from. AddRewards
+' compares the raw OutputDatum wrapper and never resolves it. Any other
+' purpose rejects (:142, :166).
+CONTRACT YieldFarming
+TARGET Cardano.PlutusV3
 
-VALIDATOR YieldFarm
-    SPENDING CONTEXT Ctx
-    DIM FarmState AS YieldFarmingDatum = Ctx.Datum
-    DIM FarmInputs AS Integer = Ctx.Inputs
+CHOICE Cred
+  CASE PubKeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Terminate
-            REJECT "terminate cannot be verified"
-        CASE HarvestRewards
-            REJECT "harvest cannot be verified"
-        CASE AddRewards
-            REJECT "add rewards cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' Only the payment credential of the owner Address is read (:133, :150).
+TYPE OwnerAddr CONSTR 0 OPEN
+  Payment AS Cred
+END TYPE
+
+' Only owner is read (:146-147; lpCS/lpTN are bound and never used).
+TYPE FarmDatum CONSTR 0 OPEN
+  Owner AS OwnerAddr
+END TYPE
+
+CHOICE FarmAction
+  CASE Terminate CONSTR 0
+  CASE HarvestRewards(OwnIndex AS Integer) CONSTR 1
+  CASE AddRewards(AddOwnIndex AS Integer, AuthIndex AS Integer) CONSTR 2
+END CHOICE
+
+' Output datum (ledger OutputDatum): NoDatum | DatumHash | InlineDatum.
+' Equality is the whole wrapper, so two datum-less outputs match and a
+' hash matches a hash without resolving it (YieldFarming.hs:153, :172).
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(Hash AS ByteString) CONSTR 1
+  CASE InlineDatum(Payload AS Data) CONSTR 2
+END CHOICE
+
+' Ledger TxOut as the validator reads it, and TxInInfo.
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+' Signature test shared by Terminate and Harvest (:133-134, :150-152).
+FUNCTION OwnerSigned(D AS FarmDatum, Sigs AS SignerList) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE D.Owner.Payment
+    CASE PubKeyCred(K)
+      IF K IN Sigs THEN
+        Ok = TRUE
+      END IF
+    CASE ScriptCred(H)
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR YieldFarm SPENDING CONTEXT Ctx
+  PARAMETER BatcherCS AS ByteString
+  PARAMETER BatcherTN AS ByteString
+  DIM Act AS FarmAction = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Terminate
+      DIM Found AS Boolean = FALSE
+      DIM Signed AS Boolean = FALSE
+      FOR EACH Raw IN Ctx.Inputs
+        DIM Inp AS InputInfo = Raw
+        IF Inp.Ref = Ctx.OwnRef THEN
+          Found = TRUE
+          SELECT CASE Inp.Out.Datum
+            CASE NoDatum
+              Signed = FALSE
+            CASE DatumHash(H)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, H)
+                CASE Some(Supplied)
+                  DIM DH AS FarmDatum = Supplied
+                  Signed = OwnerSigned(DH, Ctx.Signers)
+                CASE None
+                  Signed = FALSE
+              END SELECT
+            CASE InlineDatum(Payload)
+              DIM DI AS FarmDatum = Payload
+              Signed = OwnerSigned(DI, Ctx.Signers)
+          END SELECT
+        END IF
+      NEXT Raw
+      REQUIRE Found
+      REQUIRE Signed
+      ACCEPT
+    CASE HarvestRewards(Idx)
+      DIM Found AS Boolean = FALSE
+      DIM Signed AS Boolean = FALSE
+      DIM Matches AS Boolean = FALSE
+      FOR EACH Raw IN Ctx.Inputs
+        DIM Inp AS InputInfo = Raw
+        IF Inp.Ref = Ctx.OwnRef THEN
+          Found = TRUE
+          SELECT CASE Inp.Out.Datum
+            CASE NoDatum
+              Signed = FALSE
+            CASE DatumHash(H)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, H)
+                CASE Some(Supplied)
+                  DIM DH AS FarmDatum = Supplied
+                  Signed = OwnerSigned(DH, Ctx.Signers)
+                CASE None
+                  Signed = FALSE
+              END SELECT
+            CASE InlineDatum(Payload)
+              DIM DI AS FarmDatum = Payload
+              Signed = OwnerSigned(DI, Ctx.Signers)
+          END SELECT
+          FOR EACH Out AT M IN Ctx.Outputs
+            IF M = Idx THEN
+              DIM Ro AS ResolvedOut = Out
+              Matches = (Ro.Address = Inp.Out.Address) AND (Ro.Datum = Inp.Out.Datum)
+            END IF
+          NEXT Out
+        END IF
+      NEXT Raw
+      REQUIRE Found
+      REQUIRE Signed
+      REQUIRE Matches
+      ACCEPT
+    CASE AddRewards(Idx, AuthIdx)
+      DIM Auth AS Boolean = FALSE
+      FOR EACH Raw AT N IN Ctx.Inputs
+        IF N = AuthIdx THEN
+          Auth = IN_ASSET(Raw, BatcherCS, BatcherTN) = 1
+        END IF
+      NEXT Raw
+      REQUIRE Auth
+      DIM Good AS Boolean = FALSE
+      FOR EACH Raw AT N IN Ctx.Inputs
+        IF N = Idx THEN
+          DIM Inp AS InputInfo = Raw
+          IF Inp.Ref = Ctx.OwnRef THEN
+            FOR EACH Out AT M IN Ctx.Outputs
+              IF M = Idx THEN
+                DIM Ro AS ResolvedOut = Out
+                DIM Grew AS Boolean = TRUE
+                FOR EACH E IN Inp.Out.Value
+                  FOR EACH Q IN E.Value
+                    IF NOT (OUTPUT_ASSET(Out, E.Key, Q.Key) > Q.Value) THEN
+                      Grew = FALSE
+                    END IF
+                  NEXT Q
+                NEXT E
+                DIM Entries AS Integer = 0
+                FOR EACH P IN Ro.Value
+                  FOR EACH T IN P.Value
+                    Entries = Entries + 1
+                  NEXT T
+                NEXT P
+                Good = (Ro.Datum = Inp.Out.Datum) AND (Ro.Address = Inp.Out.Address) AND Grew AND (Entries <= 5)
+              END IF
+            NEXT Out
+          END IF
+        END IF
+      NEXT Raw
+      REQUIRE Good
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

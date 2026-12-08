@@ -73,9 +73,12 @@ Datum-less spends and datums with more than four fields are not fed.
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
-Disclosed (counted differences, never matches): two rows, one LD-A3 open lower
-bound (ledger-unreachable) and one unread non-Value paying field.
-denominators count honored rows only: acc=14/14 rej=26/26 disclosed=2 rows=42.
+The unread non-Value paying field, disclosed in Wave 3c-3, now rejects on
+both sides (the artifact reads every paying entry). An open lower bound one
+before the deadline also agrees: Interval.before compares inclusive lower
+bounds, so an open point 999 is the inclusive point 1000 and (deadline - 1)
+is before that range (SimpleEscrow.hs:123).
+denominators count honored rows only: acc=15/15 rej=27/27 disclosed=0 rows=42.
 """
 import os
 import os as _os
@@ -172,7 +175,7 @@ cases = [
     ("refund, payee among other signers", sctx(REFUND, validity=AFTER, signers=[OTHER, PAYEE]), D0, REFUND, "accept", "accept"),  # SimpleEscrow.hs:121 txSignedBy looks through every signatory
     ("refund with an open lower bound at the deadline", sctx(REFUND, validity=rng(fin(DEADLINE, False), POS), signers=[PAYEE]), D0, REFUND, "accept", "accept"),  # SimpleEscrow.hs:123 raw lower point 1000 is past 999
     ("refund one tick early", sctx(REFUND, validity=rng(fin(DEADLINE - 1), POS), signers=[PAYEE]), D0, REFUND, "reject", "reject"),  # SimpleEscrow.hs:123 lower bound 999 is not past 999
-    ("refund with an open lower bound one before the deadline", sctx(REFUND, validity=rng(fin(DEADLINE - 1, False), POS), signers=[PAYEE]), D0, REFUND, "reject", "accept"),  # SimpleEscrow.hs:123 DISCLOSED LD-A3: the source compares the raw point 999 (not before 999), the artifact reads an open lower bound as 1000; ledger-unreachable
+    ("refund with an open lower bound one before the deadline", sctx(REFUND, validity=rng(fin(DEADLINE - 1, False), POS), signers=[PAYEE]), D0, REFUND, "accept", "accept"),  # SimpleEscrow.hs:123 Interval.before compares inclusive lower bounds, so an open lower at deadline-1 is the next tick and (deadline-1) is before the range
     ("refund with no lower bound", sctx(REFUND, validity=rng(NEG, fin(5000, False)), signers=[PAYEE]), D0, REFUND, "reject", "reject"),  # SimpleEscrow.hs:123 an unbounded lower end is not past 999
     ("refund inside the pre-deadline window", sctx(REFUND, validity=EARLY, signers=[PAYEE]), D0, REFUND, "reject", "reject"),  # SimpleEscrow.hs:123 lower bound 10 is not past 999
     ("refund signed by a stranger", sctx(REFUND, validity=AFTER, signers=[OTHER]), D0, REFUND, "reject", "reject"),  # SimpleEscrow.hs:121 the payee did not sign
@@ -206,7 +209,7 @@ cases = [
     ("datum with a missing deadline field", sctx(REFUND, dat=C.Constr(0, (C.b(PAYEE), PAYING, EXPECTING)), validity=AFTER, signers=[PAYEE]), C.Constr(0, (C.b(PAYEE), PAYING, EXPECTING)), REFUND, "reject", "reject"),  # SimpleEscrow.hs:48-58 EscrowParams has four fields
     ("datum with constructor tag 1", sctx(REFUND, dat=C.Constr(1, (C.b(PAYEE), PAYING, EXPECTING, C.i(DEADLINE))), validity=AFTER, signers=[PAYEE]), C.Constr(1, (C.b(PAYEE), PAYING, EXPECTING, C.i(DEADLINE))), REFUND, "reject", "reject"),  # SimpleEscrow.hs:184 EscrowParams is Constr 0
     ("datum with a non-Value expecting", sctx(REDEEM, dat=params(expecting=C.i(5)), outputs=PAID), params(expecting=C.i(5)), REDEEM, "reject", "reject"),  # SimpleEscrow.hs:54 expecting decodes as a Value
-    ("refund, datum with a non-Value paying", sctx(REFUND, dat=params(paying=C.i(5)), validity=AFTER, signers=[PAYEE]), params(paying=C.i(5)), REFUND, "reject", "accept"),  # SimpleEscrow.hs:52 DISCLOSED: the typed decode rejects a non-Value paying though validate never reads it; the artifact never decodes the unread field
+    ("refund, datum with a non-Value paying", sctx(REFUND, dat=params(paying=C.i(5)), validity=AFTER, signers=[PAYEE]), params(paying=C.i(5)), REFUND, "reject", "reject"),  # SimpleEscrow.hs:52 the typed decode rejects a non-Value paying though validate never reads it; the artifact folds over paying once so the decode fires
     ("minting purpose", sctx(REFUND, validity=AFTER, signers=[PAYEE], purpose=C.minting_script_info(CUR)), None, REFUND, "reject", "reject"),  # SimpleEscrow.hs:106 the wrapped validator is a spending validator only
     ("rewarding purpose", sctx(REFUND, validity=AFTER, signers=[PAYEE], purpose=C.rewarding_script_info()), None, REFUND, "reject", "reject"),  # SimpleEscrow.hs:106 the wrapped validator is a spending validator only
 ]

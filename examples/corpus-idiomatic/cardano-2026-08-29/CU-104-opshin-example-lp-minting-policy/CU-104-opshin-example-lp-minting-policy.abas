@@ -1,26 +1,95 @@
-' RECORDED GAP (lane 99 r24): policy needs tx.mint enumeration + input scan (lp_minting_policy.py:19-29); the surface refuses the projection below.
 ' unit-id: CU-104-opshin-example-lp-minting-policy
 ' corpus-row: CC-0104
 ' source-repo: OpShin/opshin
 ' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
 ' source-path: examples/smart_contracts/lp_minting_policy.py
 ' source-sha256: 5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d
-' license: MIT
+' license: unknown
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0104-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinLpMinting
-TARGET PlutusV3
+' date: 2026-09-30
+' lane: w3d2-cu-104-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR MintLp
-    SPENDING CONTEXT Ctx
-    DIM LpMintValue AS Integer = Ctx.Mint
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' OpShin LP minting policy (examples/smart_contracts/lp_minting_policy.py).
+' has_nft (lp_minting_policy.py:5-8) reads the resolved input value
+' positionally: value[pool_nft_cs][pool_nft_tn] == 1, where either dict
+' subscript raises on a missing key (pinned opshin/compiler.py:1083-1106)
+' while a present quantity other than one simply compares unequal.
+' spends_pool_nft (:11-17) scans the inputs in order and returns True at
+' the first backing input; inputs after the match are never probed, and a
+' probed input with a missing pool policy or token name raises (rejects).
+' The validator (:20-31) pins the pool NFT policy as its sole script
+' parameter (:20-21), takes the own symbol from the Minting purpose
+' (:24-25, any other purpose fails closed like the source assert False
+' :27), and asserts spends_pool_nft for every minted name under the own
+' symbol (:29-31). tx.mint[own_symbol] with no own-symbol key raises
+' (:29), so an empty or foreign-only mint rejects; the minted quantities
+' are never read, only the names, so a burn of a backed name passes. The
+' source message 'Invalid purpose' (:27) is dropped; the source has no
+' signers, deadlines, outputs, or datum and none is added. A present-but-
+' empty inner token map under the own symbol (ledger-non-canonical) would
+' pass the source loop vacuously but is rejected here; it is not fed.
+CONTRACT OpShinLpMintingPolicy
+TARGET Cardano.PlutusV3
 
-    REJECT "lp mint policy cannot be verified on this surface"
+' Ledger TxOut and TxInInfo, read for the backing scan only.
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+' spends_pool_nft (lp_minting_policy.py:11-17): scan order with the source
+' missing-key strictness. Backed skips the remaining inputs (never
+' probed, :15-16); Missed records a probed input whose pool policy or
+' token name is absent (the opshin dict subscript raise, :8).
+FUNCTION SpendsPoolNft(Ins AS TxInList, Pool AS PolicyId, Name AS AssetName) AS Boolean
+  DIM Backed AS Boolean = FALSE
+  DIM Missed AS Boolean = FALSE
+  FOR EACH I IN Ins
+    IF NOT Backed AND NOT Missed THEN
+      DIM A AS SpentIn = I
+      SELECT CASE LOOKUP(A.Output.Assets, Pool)
+        CASE Some(Inner)
+          SELECT CASE LOOKUP(Inner, Name)
+            CASE Some(Qty)
+              IF Qty = 1 THEN
+                Backed = TRUE
+              END IF
+            CASE None
+              Missed = TRUE
+          END SELECT
+        CASE None
+          Missed = TRUE
+      END SELECT
+    END IF
+  NEXT I
+  RETURN Backed AND NOT Missed
+END FUNCTION
+
+VALIDATOR Lp MINTING CONTEXT Ctx
+  PARAMETER PoolNft AS PolicyId
+  DIM Own AS PolicyId = Ctx.Subject
+  DIM Seen AS Integer = 0
+  DIM Ok AS Boolean = TRUE
+  FOR EACH M IN Ctx.Mint
+    DIM E AS MintEntry = M
+    IF E.Policy = Own THEN
+      Seen = Seen + 1
+      IF NOT SpendsPoolNft(Ctx.Inputs, PoolNft, E.Token) THEN
+        Ok = FALSE
+      END IF
+    END IF
+  NEXT M
+  REQUIRE Seen >= 1 AND Ok
+  ACCEPT
 END VALIDATOR
 END CONTRACT

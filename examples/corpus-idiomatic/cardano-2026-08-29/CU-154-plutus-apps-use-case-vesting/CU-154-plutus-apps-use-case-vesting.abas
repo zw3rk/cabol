@@ -20,8 +20,11 @@
 ' availableFrom releases the whole tranche amount exactly when
 ' Interval.from date contains the validity range, else nothing (Vesting.hs:110-116),
 ' that is when the range has a finite lower bound at or after the tranche date.
-' Here the released test is VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Date): an
-' infinite lower bound is not released, so the full amount stays owed.
+' Here the released test reads the RAW validity interval (Ctx.RawValidity,
+' Wave 3d-2): Interval.contains compares the raw lower bounds, so a finite
+' lower bound t releases the tranche exactly when t >= date, whatever its
+' closure flag (an open bound at t is still released at t == date, an open
+' bound below the date is not); NegInf releases nothing.
 ' valueLockedBy sums the value of every output at the own script credential
 ' (Vesting.hs:134); Value.geq (Vesting.hs:140) compares every asset, here
 ' lovelace and one native asset class. The instance (the source's
@@ -33,11 +36,51 @@
 ' LIMITATIONS.md). Datum and redeemer are () for the vesting script
 ' (Vesting.hs:77-81), read as the zero-field CONSTR 0 record. The off-chain
 ' endpoints (Vesting.hs:162-234) are wallet code and are not translated.
+' Wave 3d-2: the unit type () is declared OPEN: the plutus-tx () decoder
+' checks the constructor index only and ignores any fields.
 CONTRACT PlutusAppsUseCaseVesting
 TARGET Cardano.PlutusV3
 
-TYPE Unit CONSTR 0
+TYPE Unit CONSTR 0 OPEN
 END TYPE
+
+' The raw validity interval (Vesting.hs:110-116, Plutus Interval): a Plutus
+' Interval is Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag] with Extended = NegInf (0) |
+' Finite t (1) | PosInf (2).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' availableFrom (Vesting.hs:110-116): Interval.from Date contains the range
+' iff the range's raw lower bound is not below Date (Extended order NegInf <
+' Finite < PosInf; on equal values the from-bound is closed, so either
+' closure of the range bound satisfies it). The upper bound never matters,
+' every upper bound is at most the open-ended PosInf (closed).
+FUNCTION Released(V AS Span, Date AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      Ok = T >= Date
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
 
 VALIDATOR Vesting SPENDING CONTEXT Ctx
   PARAMETER Owner AS PaymentKeyHash
@@ -52,16 +95,17 @@ VALIDATOR Vesting SPENDING CONTEXT Ctx
   DIM D AS Unit = Ctx.Datum
   DIM R AS Unit = Ctx.Redeemer
   DIM OwnHash AS ScriptHash = Ctx.OwnScriptHash
+  DIM Iv AS Span = Ctx.RawValidity
 
   ' remainingExpected (Vesting.hs:136-138): a tranche whose date the validity
   ' range has not reached keeps its whole amount locked.
   DIM WantAda AS Integer = 0
   DIM WantQty AS Integer = 0
-  IF NOT VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, T1Date) THEN
+  IF NOT Released(Iv, T1Date) THEN
     WantAda = WantAda + T1Ada
     WantQty = WantQty + T1Qty
   END IF
-  IF NOT VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, T2Date) THEN
+  IF NOT Released(Iv, T2Date) THEN
     WantAda = WantAda + T2Ada
     WantQty = WantQty + T2Qty
   END IF

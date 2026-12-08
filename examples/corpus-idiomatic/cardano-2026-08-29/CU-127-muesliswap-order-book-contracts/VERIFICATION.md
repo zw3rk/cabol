@@ -30,7 +30,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-127, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 62-row original-shaped wire battery PASS with the approved pluc (22 accept/accept, 40 reject/reject, 0 disclosed); every row is cited to OrderValidator.hs lines and carries the source-derived verdict of the Plutus V1 original (PARTIAL: the V1 script was not executed on this V3 wire).
+- mechanical state: compiled clean at default and -O1; 68-row original-shaped wire battery PASS with the approved pluc (24 accept/accept, 44 reject/reject, 0 disclosed); every row is cited to OrderValidator.hs lines and carries the source-derived verdict of the Plutus V1 original (the V1 script was not executed on this V3 wire; FAITHFUL, Wave 3d-3).
 
 ## karda
 

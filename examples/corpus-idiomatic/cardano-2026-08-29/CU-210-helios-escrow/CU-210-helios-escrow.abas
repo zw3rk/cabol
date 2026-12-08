@@ -7,32 +7,301 @@
 ' license: BSD-3-Clause
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-210-adabasic
+' date: 2026-12-08
+' lane: w3d3-b8-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyHeliosEscrow
-TARGET PlutusV3
-USES EscrowDatumV1
 
-VALIDATOR Escrow
-    SPENDING CONTEXT Ctx
-    DIM EscrowState AS EscrowDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Helios escrow (EscrowContract.hl:67-133). The datum is the Helios struct
+' Datum as a bare eight-item Data list [beneficiaryPkh, benefactorPkh,
+' releaseDate, cancelFee, cancelWindowStart, cancelWindowEnd, createdAt,
+' paymentTokens] (:5-14), read by position where each branch reads it
+' (Field); the redeemer is the enum Cancel { txId, utxoIdx } = Constr 0,
+' Complete { txOutIds } = Constr 1 and Recycle = Constr 2 (:21-30). A Helios
+' TxId is Constr 0 [bytes] and a TxOutId is the bare list [txId, utxoIdx]
+' (:16-19). The treasury key and the beta-tester policy are the source
+' constants (:32-36).
+' now = tx.time_range.start (:70) is the RAW lower-bound value, open or
+' closed alike (Ctx.RawValidity); an infinite lower bound has no value to
+' read, so every arm rejects.
+'   Cancel (:77-105): the input named by (txId, utxoIdx) must exist (find,
+'     :79-82) and cancelWindowEnd must be strictly after now (:84).
+'     TimeRange::new is the closed range [cancelWindowStart,
+'     cancelWindowEnd]. Inside it the benefactor's signature selects the fee
+'     arm (:87-96): the benefactor receives at least the whole locked value,
+'     asset by asset (:91), and the beneficiary at least max(2000000,
+'     lovelace * cancelFee / 100) lovelace (:88,93-96); otherwise the
+'     beneficiary's signature needs only the full refund (:98-99) and no
+'     signature is false (:100-101). Before the window the else arm needs
+'     only the refund (:103-104).
+'   Complete (:107-126): the listed inputs are those named by some txOutId
+'     (a filter, so an input counts once); their values sum. The fee is zero
+'     with a beta-tester token on ANY input, 3000000 when payout / 100 is
+'     below 3000000 and otherwise payout * (3 / 100), which is zero in
+'     integer division (:41-49). The beneficiary signs (:118), now is
+'     strictly after releaseDate (:120), the beneficiary receives at least
+'     the summed value, every asset (:122), and the treasury receives
+'     EXACTLY the fee value (:125).
+'   Recycle (:128-131): the treasury signs and now is strictly more than
+'     createdAt + one year.
+' value_sent_to(pkh) sums the outputs whose payment credential is the key.
+' Trace labels 1 to 12 are cosmetic and have no surface form.
+CONTRACT HeliosEscrow
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Cancel
-            REQUIRE EscrowState.CancelWindowEnd > Ctx.ValidityStart
-            REJECT "escrow cancellation repayment cannot be verified"
-        CASE Complete
-            REQUIRE EscrowState.BeneficiaryPkh IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart > EscrowState.ReleaseDate
-            REJECT "escrow completion payout cannot be verified"
-        CASE Recycle
-            REJECT "escrow recycle cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CONST TreasuryPkh AS ByteString = ByteString("acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5")
+CONST BetaTesterMph AS ByteString = ByteString("481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24")
+CONST MinServiceFeeLovelace AS Integer = 3000000
+CONST MinServiceFeePercent AS Integer = 3
+CONST OneYear AS Integer = 31536000000
+
+' A Helios TxId is Constr 0 [bytes].
+TYPE TxIdW CONSTR 0
+  Hash AS ByteString
+END TYPE
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+CHOICE Action
+  CASE Cancel(Tx AS TxIdW, UtxoIdx AS Integer) CONSTR 0
+  CASE Complete(TxOutIds AS LIST OF Data) CONSTR 1
+  CASE Recycle CONSTR 2
+END CHOICE
+
+' The N-th item of a Data list (a Helios struct is a bare list); an absent
+' item is read as an error.
+FUNCTION Field(L AS LIST OF Data, N AS Integer) AS Data
+  DIM Got AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  DIM Ix AS Integer = 0
+  FOR EACH X IN L
+    IF Ix = N THEN
+      Got = X
+      Found = TRUE
+    END IF
+    Ix = Ix + 1
+  NEXT X
+  REQUIRE Found
+  RETURN Got
+END FUNCTION
+
+' One asset of tx.value_sent_to(Who): the sum over the outputs whose
+' payment credential is the key.
+FUNCTION SentTo(Outs AS TxOutList, Who AS ByteString, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Who) THEN
+      Total = Total + OUTPUT_ASSET(O, Pol, Tok)
+    END IF
+  NEXT O
+  RETURN Total
+END FUNCTION
+
+' tx.value_sent_to(Who) == Value::lovelace(N): the lovelace total is N and
+' every other quantity is zero.
+FUNCTION SentExactLovelace(Outs AS TxOutList, Who AS ByteString, N AS Integer) AS Boolean
+  DIM Ada AS Integer = 0
+  DIM Other AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Who) THEN
+      FOR EACH P IN OUT_VALUE_DATA(O)
+        FOR EACH T IN P.Value
+          IF (P.Key = ByteString("")) AND (T.Key = ByteString("")) THEN
+            Ada = Ada + T.Value
+          ELSE
+            IF T.Value <> 0 THEN
+              Other = TRUE
+            END IF
+          END IF
+        NEXT T
+      NEXT P
+    END IF
+  NEXT O
+  RETURN (NOT Other) AND (Ada = N)
+END FUNCTION
+
+' tx.value_sent_to(Who) >= V: every quantity of V is covered (a quantity
+' only in the sent value is non-negative and never fails the comparison).
+FUNCTION Covers(Outs AS TxOutList, Who AS ByteString, V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH E IN V
+    FOR EACH F IN E.Value
+      Ok = Ok AND (SentTo(Outs, Who, E.Key, F.Key) >= F.Value)
+    NEXT F
+  NEXT E
+  RETURN Ok
+END FUNCTION
+
+' The input with the named out-ref exists (tx.inputs.find, :79-82).
+FUNCTION NamedExists(Ins AS TxInList, TxB AS ByteString, Idx AS Integer) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ins
+    IF (IN_INDEX(I) = Idx) AND (IN_TXID(I) = TxB) THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  RETURN Found
+END FUNCTION
+
+' The lovelace of the first input with the named out-ref.
+FUNCTION NamedLovelace(Ins AS TxInList, TxB AS ByteString, Idx AS Integer) AS Integer
+  DIM Seen AS Boolean = FALSE
+  DIM Q AS Integer = 0
+  FOR EACH I IN Ins
+    IF (NOT Seen) AND (IN_INDEX(I) = Idx) AND (IN_TXID(I) = TxB) THEN
+      Seen = TRUE
+      Q = IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Q
+END FUNCTION
+
+' tx.value_sent_to(Who) >= the value of the first input with the named out-ref.
+FUNCTION NamedCovered(Ins AS TxInList, Outs AS TxOutList, Who AS ByteString, TxB AS ByteString, Idx AS Integer) AS Boolean
+  DIM Seen AS Boolean = FALSE
+  DIM Ok AS Boolean = FALSE
+  FOR EACH I IN Ins
+    IF (NOT Seen) AND (IN_INDEX(I) = Idx) AND (IN_TXID(I) = TxB) THEN
+      Seen = TRUE
+      Ok = Covers(Outs, Who, IN_VALUE_DATA(I))
+    END IF
+  NEXT I
+  RETURN Ok
+END FUNCTION
+
+' Some element of redeemer.txOutIds names this input: a TxOutId is the bare
+' list [txId, utxoIdx], compared index first and TxId only on an index hit
+' (:110-111).
+FUNCTION IsListed(Ix AS Integer, Tid AS ByteString, Ids AS LIST OF Data) AS Boolean
+  DIM Got AS Boolean = FALSE
+  FOR EACH X IN Ids
+    DIM Parts AS LIST OF Data = UN_LIST_DATA(X)
+    IF UN_I_DATA(Field(Parts, 1)) = Ix THEN
+      DIM Wrapped AS TxIdW = Field(Parts, 0)
+      IF Wrapped.Hash = Tid THEN
+        Got = TRUE
+      END IF
+    END IF
+  NEXT X
+  RETURN Got
+END FUNCTION
+
+' One asset of the sum of the listed inputs' values (the filter keeps an
+' input once however often it is listed).
+FUNCTION ListedSum(Ins AS TxInList, Ids AS LIST OF Data, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    IF IsListed(IN_INDEX(I), ByteString(IN_TXID(I)), Ids) THEN
+      Total = Total + IN_ASSET(I, Pol, Tok)
+    END IF
+  NEXT I
+  RETURN Total
+END FUNCTION
+
+' value_sent_to(Who) >= the sum of the listed inputs' values.
+FUNCTION CoversListed(Ins AS TxInList, Outs AS TxOutList, Who AS ByteString, Ids AS LIST OF Data) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH I IN Ins
+    IF IsListed(IN_INDEX(I), ByteString(IN_TXID(I)), Ids) THEN
+      FOR EACH E IN IN_VALUE_DATA(I)
+        FOR EACH F IN E.Value
+          Ok = Ok AND (SentTo(Outs, Who, E.Key, F.Key) >= ListedSum(Ins, Ids, E.Key, F.Key))
+        NEXT F
+      NEXT E
+    END IF
+  NEXT I
+  RETURN Ok
+END FUNCTION
+
+' betaTesterTokenPresent (:51-53,71): some input holds the policy.
+FUNCTION BetaPresent(Ins AS TxInList) AS Boolean
+  DIM Beta AS Boolean = FALSE
+  FOR EACH I IN Ins
+    FOR EACH E IN IN_VALUE_DATA(I)
+      IF E.Key = BetaTesterMph THEN
+        Beta = TRUE
+      END IF
+    NEXT E
+  NEXT I
+  RETURN Beta
+END FUNCTION
+
+VALIDATOR Escrow SPENDING CONTEXT Ctx
+  DIM Raw AS Data = Ctx.Datum
+  DIM D AS LIST OF Data = UN_LIST_DATA(Raw)
+  DIM Beneficiary AS ByteString = UN_B_DATA(Field(D, 0))
+  DIM Benefactor AS ByteString = UN_B_DATA(Field(D, 1))
+  ' now = tx.time_range.start (:70): the raw finite lower-bound value.
+  DIM Iv AS Interval = Ctx.RawValidity
+  DIM Now AS Integer = 0
+  SELECT CASE Iv.Lower.Pos
+    CASE Finite(T)
+      Now = T
+    CASE NegInf
+      REJECT "no lower time"
+    CASE PosInf
+      REJECT "no lower time"
+  END SELECT
+  DIM Act AS Action = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Cancel(Tx, UtxoIdx)
+      DIM TxB AS ByteString = Tx.Hash
+      REQUIRE NamedExists(Ctx.Inputs, TxB, UtxoIdx)
+      DIM WStart AS Integer = UN_I_DATA(Field(D, 4))
+      DIM WEnd AS Integer = UN_I_DATA(Field(D, 5))
+      REQUIRE WEnd > Now
+      IF (WStart <= Now) AND (Now <= WEnd) THEN
+        IF Benefactor IN Ctx.Signers THEN
+          DIM CFee AS Integer = FLOORDIV(NamedLovelace(Ctx.Inputs, TxB, UtxoIdx) * UN_I_DATA(Field(D, 3)), 100)
+          REQUIRE NamedCovered(Ctx.Inputs, Ctx.Outputs, Benefactor, TxB, UtxoIdx)
+          IF CFee < 2000000 THEN
+            REQUIRE SentTo(Ctx.Outputs, Beneficiary, ByteString(""), ByteString("")) >= 2000000
+          ELSE
+            REQUIRE SentTo(Ctx.Outputs, Beneficiary, ByteString(""), ByteString("")) >= CFee
+          END IF
+        ELSE
+          REQUIRE Beneficiary IN Ctx.Signers
+          REQUIRE NamedCovered(Ctx.Inputs, Ctx.Outputs, Benefactor, TxB, UtxoIdx)
+        END IF
+      ELSE
+        REQUIRE NamedCovered(Ctx.Inputs, Ctx.Outputs, Benefactor, TxB, UtxoIdx)
+      END IF
+      ACCEPT
+    CASE Complete(Ids)
+      DIM Payout AS Integer = ListedSum(Ctx.Inputs, Ids, ByteString(""), ByteString(""))
+      DIM Fee AS Integer = 0
+      IF BetaPresent(Ctx.Inputs) THEN
+        Fee = 0
+      ELSE
+        IF FLOORDIV(Payout, 100) < MinServiceFeeLovelace THEN
+          Fee = MinServiceFeeLovelace
+        ELSE
+          Fee = Payout * FLOORDIV(MinServiceFeePercent, 100)
+        END IF
+      END IF
+      REQUIRE Beneficiary IN Ctx.Signers
+      REQUIRE Now > UN_I_DATA(Field(D, 2))
+      REQUIRE CoversListed(Ctx.Inputs, Ctx.Outputs, Beneficiary, Ids)
+      REQUIRE SentExactLovelace(Ctx.Outputs, TreasuryPkh, Fee)
+      ACCEPT
+    CASE Recycle
+      REQUIRE TreasuryPkh IN Ctx.Signers
+      REQUIRE Now > UN_I_DATA(Field(D, 6)) + OneYear
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) MintTokens leg needs mint-field access for the voting-value distribution (Governance.hs:187-191); the surface refuses the projection below.
 ' unit-id: CU-143-plutus-apps-use-case-governance
 ' corpus-row: CC-0143
 ' source-repo: IntersectMBO/plutus-apps
@@ -6,40 +5,615 @@
 ' source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
 ' source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
 ' license: Apache-2.0
-' purpose: spending/minting (dual-purpose; built as spending)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-29
-' lane: w5-cu-0143-adabasic
+' date: 2026-12-09
+' lane: w3d-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsGovernance
-TARGET PlutusV3
 
-TYPE MintTokens AS CONSTR 0 ()
-TYPE ProposeChange AS CONSTR 1 ()
-TYPE AddVote AS CONSTR 2 ()
-TYPE FinishVoting AS CONSTR 3 ()
-TYPE Check AS CONSTR 4 ()
+' Open-world Structured BASIC for the plutus-apps governance machine
+' (Governance.hs). GovState (Governance.hs:96-102) is Constr 0
+' [Law, MintingPolicyHash, Maybe Voting]. Law (Governance.hs:73) is
+' Constr 0 [bytes]. Voting (Governance.hs:89-92) is Constr 0
+' [Proposal, Map TokenName Bool]. Proposal (Governance.hs:78-85) is
+' Constr 0 [Law, TokenName, POSIXTime]. Bool is Constr 0 [] or
+' Constr 1 []. GovInput (Governance.hs:104-111) is MintTokens Constr 0,
+' ProposeChange Constr 1, AddVote Constr 2, FinishVoting Constr 3, or
+' Check Constr 4.
+'
+' The transition (Governance.hs:183-208) runs under the state machine
+' whose thread token is Nothing and whose isFinal is constantly false
+' (Governance.hs:152-154). A successful step therefore re-locks the spent
+' value at the spent input's whole address (leq, per asset, over every
+' output at that address) and carries the next state as inline Data on
+' some output. Datum and redeemer are read strictly. An inline output of
+' another shape is skipped by comparing raw Data.
+'
+' PARAMETER RequiredVotes is the deployment integer. PARAMETER
+' InitialHolders is the deployment list of Addresses, Plutus Data CBOR
+' in the --params sidecar. baseTokenName is off-chain only.
+CONTRACT Governance
+TARGET Cardano.PlutusV3
 
-VALIDATOR Machine
-    SPENDING CONTEXT Ctx
-    DIM VotingMint AS Integer = Ctx.Mint
+' Raw validity interval (Ctx.RawValidity), same shape as CU-136.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE MintTokens
-            REJECT "token distribution cannot be verified"
-        CASE ProposeChange
-            REJECT "change proposal cannot be verified"
-        CASE AddVote
-            REJECT "vote cannot be verified"
-        CASE FinishVoting
-            REJECT "vote tally cannot be verified"
-        CASE Check
-            REJECT "check is not a machine input"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Ledger TxOut and TxInInfo, read for the own input only.
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+' tx upper bound is inside (-inf, T): finite and below T, or equal to T
+' and open. NegInf passes; PosInf fails. The lower bound is ignored.
+FUNCTION UpperWithin(V AS Span, T AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = (X < T) OR ((X = T) AND (NOT V.Upper.Closed))
+    CASE NegInf
+      Ok = TRUE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION FirstByte(D AS Data) AS Integer
+  DIM S AS ByteString = SERIALISE_DATA(D)
+  DIM B AS Integer = -1
+  IF LENGTH(S) >= 1 THEN
+    B = INDEX_BYTE(S, 0)
+  END IF
+  RETURN B
+END FUNCTION
+
+' Constr 0 serialises with the two-byte prefix d879.
+FUNCTION IsConstr0(D AS Data) AS Boolean
+  DIM S AS ByteString = SERIALISE_DATA(D)
+  DIM Ok AS Boolean = FALSE
+  IF LENGTH(S) >= 2 THEN
+    Ok = SLICE_BYTES(S, 0, 2) = ByteString("d879")
+  END IF
+  RETURN Ok
+END FUNCTION
+
+' Constr 0..6: d8 followed by 0x79..0x7f. An integer redeemer misses this.
+FUNCTION IsSmallConstr(D AS Data) AS Boolean
+  DIM S AS ByteString = SERIALISE_DATA(D)
+  DIM Ok AS Boolean = FALSE
+  IF LENGTH(S) >= 2 THEN
+    DIM B0 AS Integer = INDEX_BYTE(S, 0)
+    DIM B1 AS Integer = INDEX_BYTE(S, 1)
+    Ok = (B0 = 216) AND (B1 >= 121) AND (B1 <= 127)
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION IsMap(D AS Data) AS Boolean
+  DIM B AS Integer = FirstByte(D)
+  RETURN (B >= 160) AND (B < 192)
+END FUNCTION
+
+FUNCTION IsList(D AS Data) AS Boolean
+  DIM B AS Integer = FirstByte(D)
+  RETURN (B >= 128) AND (B < 160)
+END FUNCTION
+
+FUNCTION IsBytes(D AS Data) AS Boolean
+  DIM B AS Integer = FirstByte(D)
+  RETURN (B >= 64) AND (B < 96)
+END FUNCTION
+
+FUNCTION IsInt(D AS Data) AS Boolean
+  DIM B AS Integer = FirstByte(D)
+  RETURN (B >= 0) AND ((B <= 27) OR ((B >= 32) AND (B <= 59)))
+END FUNCTION
+
+' Nothing, and also the True bool: Constr 1 []. Position tells them apart.
+FUNCTION IsNothing(D AS Data) AS Boolean
+  RETURN SERIALISE_DATA(D) = ByteString("d87a80")
+END FUNCTION
+
+FUNCTION VoteOk(D AS Data) AS Boolean
+  DIM S AS ByteString = SERIALISE_DATA(D)
+  RETURN (S = ByteString("d87980")) OR (S = ByteString("d87a80"))
+END FUNCTION
+
+FUNCTION Nth(L AS LIST OF Data, N AS Integer) AS Data
+  DIM Got AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT I IN L
+    IF I = N THEN
+      Got = X
+      Found = TRUE
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN Got
+END FUNCTION
+
+FUNCTION Field(D AS Data, N AS Integer) AS Data
+  RETURN Nth(UN_CONSTR_FIELDS(D), N)
+END FUNCTION
+
+FUNCTION BytesOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsBytes(D) THEN
+    Ok = LENGTH(UN_B_DATA(D)) >= 0
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION IntOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsInt(D) THEN
+    DIM N AS Integer = UN_I_DATA(D)
+    Ok = N = N
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION LawOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(D) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(D)
+    IF LIST_LEN(Fs) >= 1 THEN
+      Ok = BytesOk(Nth(Fs, 0))
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION VotesOk(M AS Data) AS Boolean
+  DIM Ok AS Boolean = IsMap(M)
+  IF Ok THEN
+    FOR EACH P IN UN_MAP_DATA(M)
+      IF BytesOk(P.Key) AND VoteOk(P.Value) THEN
+        Ok = Ok
+      ELSE
+        Ok = FALSE
+      END IF
+    NEXT P
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION ProposalOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(D) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(D)
+    IF LIST_LEN(Fs) >= 3 THEN
+      IF LawOk(Nth(Fs, 0)) AND BytesOk(Nth(Fs, 1)) AND IntOk(Nth(Fs, 2)) THEN
+        Ok = TRUE
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION VotingRecOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(D) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(D)
+    IF LIST_LEN(Fs) >= 2 THEN
+      Ok = ProposalOk(Nth(Fs, 0)) AND VotesOk(Nth(Fs, 1))
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION VotingOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsNothing(D) THEN
+    Ok = TRUE
+  ELSE
+    IF IsConstr0(D) THEN
+      DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(D)
+      IF LIST_LEN(Fs) >= 1 THEN
+        Ok = VotingRecOk(Nth(Fs, 0))
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+' Spent GovState: extra constructor fields still decode (the source reads
+' by position). A non-constructor, a short record, a law that is raw
+' bytes, or a vote value that is not a bool all fail this check.
+FUNCTION StateOk(D AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(D) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(D)
+    IF LIST_LEN(Fs) >= 3 THEN
+      IF LawOk(Nth(Fs, 0)) AND BytesOk(Nth(Fs, 1)) THEN
+        Ok = VotingOk(Nth(Fs, 2))
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION PaidAt(Outs AS TxOutList, Addr AS Data, P AS ByteString, T AS ByteString) AS Integer
+  DIM Held AS Integer = 0
+  FOR EACH Out IN Outs
+    IF Out.Address = Addr THEN
+      Held = Held + OUTPUT_ASSET(Out, P, T)
+    END IF
+  NEXT Out
+  RETURN Held
+END FUNCTION
+
+FUNCTION Uncovered(Outs AS TxOutList, Addr AS Data, Old AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  FOR EACH E IN Old
+    FOR EACH Q IN E.Value
+      IF Q.Value > PaidAt(Outs, Addr, E.Key, Q.Key) THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Bad
+END FUNCTION
+
+FUNCTION HasRaw(Outs AS TxOutList, Want AS Data) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+      IF OUTPUT_INLINE_DATUM(O, Data) = Want THEN
+        Found = TRUE
+      END IF
+    END IF
+  NEXT O
+  RETURN Found
+END FUNCTION
+
+FUNCTION NameCount(Names AS LIST OF Data, Name AS Data, Limit AS Integer) AS Integer
+  DIM C AS Integer = 0
+  FOR EACH X AT I IN Names
+    IF I < Limit THEN
+      IF X = Name THEN
+        C = C + 1
+      END IF
+    END IF
+  NEXT X
+  RETURN C
+END FUNCTION
+
+' zip holders with names: the shorter list ends the pairs. Every name is
+' still decoded. Mint quantity of a zipped name is its merged count.
+FUNCTION ZipOk(Outs AS TxOutList, Hs AS LIST OF Data, Names AS LIST OF Data, Mph AS ByteString) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  DIM HN AS Integer = LIST_LEN(Hs)
+  DIM NN AS Integer = LIST_LEN(Names)
+  FOR EACH Nm IN Names
+    IF NOT BytesOk(Nm) THEN
+      Bad = TRUE
+    END IF
+  NEXT Nm
+  FOR EACH H AT I IN Hs
+    IF I < NN THEN
+      DIM Nm2 AS Data = Nth(Names, I)
+      IF BytesOk(Nm2) THEN
+        DIM Nb AS ByteString = UN_B_DATA(Nm2)
+        IF PaidAt(Outs, H, Mph, Nb) < 1 THEN
+          Bad = TRUE
+        END IF
+        IF MINT_QTY(Mph, Nb) <> NameCount(Names, Nm2, HN) THEN
+          Bad = TRUE
+        END IF
+      END IF
+    END IF
+  NEXT H
+  RETURN NOT Bad
+END FUNCTION
+
+FUNCTION MintStep(RawD AS Data, RawR AS Data, Addr AS Data, Spent AS MAP OF ByteString TO MAP OF ByteString TO Integer, Outs AS TxOutList, Holders AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  DIM RFs AS LIST OF Data = UN_CONSTR_FIELDS(RawR)
+  IF LIST_LEN(RFs) >= 1 THEN
+    DIM NamesD AS Data = Nth(RFs, 0)
+    IF IsList(NamesD) AND IsList(Holders) THEN
+      DIM Names AS LIST OF Data = UN_LIST_DATA(NamesD)
+      DIM Hs AS LIST OF Data = UN_LIST_DATA(Holders)
+      DIM Mph AS ByteString = UN_B_DATA(Field(RawD, 1))
+      IF ZipOk(Outs, Hs, Names, Mph) THEN
+        IF NOT Uncovered(Outs, Addr, Spent) THEN
+          Ok = HasRaw(Outs, RawD)
+        END IF
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+' GovState law mph (Just (Voting proposal empty-map)), exact arities.
+FUNCTION Opened(Raw AS Data, LawD AS Data, MphD AS Data, PropD AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(Raw) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Raw)
+    IF LIST_LEN(Fs) = 3 THEN
+      IF (Nth(Fs, 0) = LawD) AND (Nth(Fs, 1) = MphD) THEN
+        DIM JustD AS Data = Nth(Fs, 2)
+        IF IsConstr0(JustD) THEN
+          DIM JFs AS LIST OF Data = UN_CONSTR_FIELDS(JustD)
+          IF LIST_LEN(JFs) = 1 THEN
+            DIM VotingD AS Data = Nth(JFs, 0)
+            IF IsConstr0(VotingD) THEN
+              DIM VFs AS LIST OF Data = UN_CONSTR_FIELDS(VotingD)
+              IF LIST_LEN(VFs) = 2 THEN
+                IF Nth(VFs, 0) = PropD THEN
+                  Ok = SERIALISE_DATA(Nth(VFs, 1)) = ByteString("a0")
+                END IF
+              END IF
+            END IF
+          END IF
+        END IF
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION HasOpened(Outs AS TxOutList, LawD AS Data, MphD AS Data, PropD AS Data) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+      IF Opened(OUTPUT_INLINE_DATUM(O, Data), LawD, MphD, PropD) THEN
+        Found = TRUE
+      END IF
+    END IF
+  NEXT O
+  RETURN Found
+END FUNCTION
+
+FUNCTION ProposeStep(RawD AS Data, RawR AS Data, Addr AS Data, Spent AS MAP OF ByteString TO MAP OF ByteString TO Integer, Outs AS TxOutList) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsNothing(Field(RawD, 2)) THEN
+    DIM RFs AS LIST OF Data = UN_CONSTR_FIELDS(RawR)
+    IF LIST_LEN(RFs) >= 2 THEN
+      DIM Owner AS Data = Nth(RFs, 0)
+      DIM Prop AS Data = Nth(RFs, 1)
+      IF ProposalOk(Prop) THEN
+        DIM Tn AS ByteString = UN_B_DATA(Field(Prop, 1))
+        DIM Mph AS ByteString = UN_B_DATA(Field(RawD, 1))
+        IF PaidAt(Outs, Owner, Mph, Tn) >= 1 THEN
+          IF NOT Uncovered(Outs, Addr, Spent) THEN
+            Ok = HasOpened(Outs, Field(RawD, 0), Field(RawD, 1), Prop)
+          END IF
+        END IF
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+' UN_MAP_DATA yields pairs in reverse stored order, so a CBOR concatenation
+' of that walk is an injective picture of the map. AssocMap.insert replaces
+' the first stored key, which is the last match on this walk, or appends,
+' which is a prepend on this walk.
+FUNCTION MapPrint(M AS Data) AS ByteString
+  DIM Acc AS ByteString = ByteString("")
+  FOR EACH P IN UN_MAP_DATA(M)
+    Acc = Acc & SERIALISE_DATA(P.Key) & SERIALISE_DATA(P.Value)
+  NEXT P
+  RETURN Acc
+END FUNCTION
+
+FUNCTION ExpectPrint(M AS Data, Tn AS Data, Vote AS Data) AS ByteString
+  DIM Last AS Integer = -1
+  FOR EACH P AT I IN UN_MAP_DATA(M)
+    IF P.Key = Tn THEN
+      Last = I
+    END IF
+  NEXT P
+  DIM Acc AS ByteString = ByteString("")
+  IF Last < 0 THEN
+    Acc = SERIALISE_DATA(Tn) & SERIALISE_DATA(Vote)
+  END IF
+  FOR EACH P AT I IN UN_MAP_DATA(M)
+    DIM Vb AS ByteString = SERIALISE_DATA(P.Value)
+    IF I = Last THEN
+      Vb = SERIALISE_DATA(Vote)
+    END IF
+    Acc = Acc & SERIALISE_DATA(P.Key) & Vb
+  NEXT P
+  RETURN Acc
+END FUNCTION
+
+' AssocMap.insert: replace the first equal key in place, or append.
+FUNCTION Inserted(Old AS Data, New AS Data, Tn AS Data, Vote AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsMap(Old) AND IsMap(New) THEN
+    Ok = ExpectPrint(Old, Tn, Vote) = MapPrint(New)
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION Recorded(Raw AS Data, LawD AS Data, MphD AS Data, PropD AS Data, OldMap AS Data, TnD AS Data, VoteD AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(Raw) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Raw)
+    IF LIST_LEN(Fs) = 3 THEN
+      IF (Nth(Fs, 0) = LawD) AND (Nth(Fs, 1) = MphD) THEN
+        DIM JustD AS Data = Nth(Fs, 2)
+        IF IsConstr0(JustD) THEN
+          DIM JFs AS LIST OF Data = UN_CONSTR_FIELDS(JustD)
+          IF LIST_LEN(JFs) = 1 THEN
+            DIM VotingD AS Data = Nth(JFs, 0)
+            IF IsConstr0(VotingD) THEN
+              DIM VFs AS LIST OF Data = UN_CONSTR_FIELDS(VotingD)
+              IF LIST_LEN(VFs) = 2 THEN
+                IF Nth(VFs, 0) = PropD THEN
+                  Ok = Inserted(OldMap, Nth(VFs, 1), TnD, VoteD)
+                END IF
+              END IF
+            END IF
+          END IF
+        END IF
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION HasVote(Outs AS TxOutList, LawD AS Data, MphD AS Data, PropD AS Data, OldMap AS Data, TnD AS Data, VoteD AS Data) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+      IF Recorded(OUTPUT_INLINE_DATUM(O, Data), LawD, MphD, PropD, OldMap, TnD, VoteD) THEN
+        Found = TRUE
+      END IF
+    END IF
+  NEXT O
+  RETURN Found
+END FUNCTION
+
+FUNCTION VoteStep(RawD AS Data, RawR AS Data, Addr AS Data, Spent AS MAP OF ByteString TO MAP OF ByteString TO Integer, Outs AS TxOutList, Iv AS Span) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  DIM Slot AS Data = Field(RawD, 2)
+  IF NOT IsNothing(Slot) THEN
+    DIM RFs AS LIST OF Data = UN_CONSTR_FIELDS(RawR)
+    IF LIST_LEN(RFs) >= 3 THEN
+      DIM Owner AS Data = Nth(RFs, 0)
+      DIM TnD AS Data = Nth(RFs, 1)
+      DIM Vot AS Data = Nth(RFs, 2)
+      IF BytesOk(TnD) AND VoteOk(Vot) THEN
+        DIM Tn AS ByteString = UN_B_DATA(TnD)
+        DIM Mph AS ByteString = UN_B_DATA(Field(RawD, 1))
+        DIM VotingD AS Data = Field(Slot, 0)
+        DIM PropD AS Data = Field(VotingD, 0)
+        DIM OldMap AS Data = Field(VotingD, 1)
+        DIM Deadline AS Integer = UN_I_DATA(Field(PropD, 2))
+        IF PaidAt(Outs, Owner, Mph, Tn) >= 1 THEN
+          IF UpperWithin(Iv, Deadline - 1) THEN
+            IF NOT Uncovered(Outs, Addr, Spent) THEN
+              Ok = HasVote(Outs, Field(RawD, 0), Field(RawD, 1), PropD, OldMap, TnD, Vot)
+            END IF
+          END IF
+        END IF
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION AyeCount(M AS Data) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH P IN UN_MAP_DATA(M)
+    IF SERIALISE_DATA(P.Value) = ByteString("d87a80") THEN
+      N = N + 1
+    END IF
+  NEXT P
+  RETURN N
+END FUNCTION
+
+' GovState law mph Nothing, exact arity 3.
+FUNCTION Closed(Raw AS Data, LawD AS Data, MphD AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF IsConstr0(Raw) THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Raw)
+    IF LIST_LEN(Fs) = 3 THEN
+      IF (Nth(Fs, 0) = LawD) AND (Nth(Fs, 1) = MphD) THEN
+        Ok = IsNothing(Nth(Fs, 2))
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION HasClosed(Outs AS TxOutList, LawD AS Data, MphD AS Data) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+      IF Closed(OUTPUT_INLINE_DATUM(O, Data), LawD, MphD) THEN
+        Found = TRUE
+      END IF
+    END IF
+  NEXT O
+  RETURN Found
+END FUNCTION
+
+FUNCTION FinishStep(RawD AS Data, Addr AS Data, Spent AS MAP OF ByteString TO MAP OF ByteString TO Integer, Outs AS TxOutList, Need AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  DIM Slot AS Data = Field(RawD, 2)
+  IF NOT IsNothing(Slot) THEN
+    DIM VotingD AS Data = Field(Slot, 0)
+    DIM PropD AS Data = Field(VotingD, 0)
+    DIM OldMap AS Data = Field(VotingD, 1)
+    DIM MphD AS Data = Field(RawD, 1)
+    DIM Ayes AS Integer = AyeCount(OldMap)
+    IF NOT Uncovered(Outs, Addr, Spent) THEN
+      IF Ayes >= Need THEN
+        Ok = HasClosed(Outs, Field(PropD, 0), MphD)
+      ELSE
+        Ok = HasClosed(Outs, Field(RawD, 0), MphD)
+      END IF
+    END IF
+  END IF
+  RETURN Ok
+END FUNCTION
+
+FUNCTION Transition(Tag AS Integer, RawD AS Data, RawR AS Data, Addr AS Data, Spent AS MAP OF ByteString TO MAP OF ByteString TO Integer, Outs AS TxOutList, Iv AS Span, Holders AS Data, Need AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  IF Tag = 0 THEN
+    Ok = MintStep(RawD, RawR, Addr, Spent, Outs, Holders)
+  ELSEIF Tag = 1 THEN
+    Ok = ProposeStep(RawD, RawR, Addr, Spent, Outs)
+  ELSEIF Tag = 2 THEN
+    Ok = VoteStep(RawD, RawR, Addr, Spent, Outs, Iv)
+  ELSEIF Tag = 3 THEN
+    Ok = FinishStep(RawD, Addr, Spent, Outs, Need)
+  END IF
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Machine SPENDING CONTEXT Ctx
+  PARAMETER RequiredVotes AS Integer
+  PARAMETER InitialHolders AS Data
+  DIM RawD AS Data = Ctx.Datum
+  DIM RawR AS Data = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Tag AS Integer = -1
+  IF IsSmallConstr(RawR) THEN
+    Tag = UN_CONSTR_TAG(RawR)
+  END IF
+  REQUIRE StateOk(RawD)
+  REQUIRE Tag >= 0
+  DIM Found AS Boolean = FALSE
+  DIM Ok AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    DIM A AS InputInfo = I
+    IF A.Ref = Ctx.OwnRef THEN
+      Found = TRUE
+      Ok = Transition(Tag, RawD, RawR, A.Out.Address, A.Out.Value, Ctx.Outputs, Iv, InitialHolders, RequiredVotes)
+    END IF
+  NEXT I
+  IF Found AND Ok THEN
+    ACCEPT
+  ELSE
+    REJECT
+  END IF
 END VALIDATOR
 END CONTRACT

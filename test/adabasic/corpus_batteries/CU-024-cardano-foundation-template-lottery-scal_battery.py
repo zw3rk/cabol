@@ -1,4 +1,4 @@
-# PROVENANCE (Wave 3a open-world re-expression, mechanically checked):
+# PROVENANCE (Wave 3d-3 open-world re-expression, mechanically checked):
 #   unit: CU-024-cardano-foundation-template-lottery-scal
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : lottery/fullstack/scalus/LotteryValidator.scala
 #   fetched blob sha: cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2 (origin: github; == ledger original.blob_sha)
@@ -82,6 +82,10 @@
 #   row 70: LotteryValidator.scala:68
 #   row 71: LotteryValidator.scala:68
 #   row 72: LotteryValidator.scala:68
+#   row 73: LotteryValidator.scala:100-103
+#   row 74: LotteryValidator.scala:23-26
+#   row 75: LotteryValidator.scala:106-113
+#   row 76: LotteryValidator.scala:81
 #!/usr/bin/env python3
 """Battery CU-024 lottery-scalus (Wave 3a open-world re-expression).
 
@@ -95,9 +99,14 @@ finite lower bound b iff t < b (closed) or t <= b (open) and nothing
 else; isEntirelyBefore(t) accepts a finite upper bound b iff b < t
 (closed) or b <= t (open) and nothing else (the same readings the
 CU-006 / CU-008 notes recorded against the vendored Scalus snapshot);
-the library sources are not part of the fetched bytes. Rows avoid the
-Scalus derived-decoder corners (tag ignoring, trailing fields, field
-types that are never read).
+the library sources are not part of the fetched bytes. The
+derived Scalus decoders (FromDataMacros.scala:56-58, :187-195) read a case
+class positionally ignoring its tag and trailing fields and pick an enum
+case by tag alone ignoring trailing fields; the artifact decodes the raw
+Data with UN_CONSTR_TAG/UN_CONSTR_FIELDS/UN_B_DATA/UN_I_DATA to match, so
+the tag-1 datum, the five-field datum and the Timeout redeemer with a
+trailing field all accept on both sides (Wave 3d-3). Rows avoid the other
+derived-decoder corners (field types that are never read).
 
 Instance: no deployment parameters. Dual-verdict rows carry the
 ORIGINAL's verdict and the ARTIFACT's documented verdict; the harness
@@ -278,9 +287,9 @@ cases = [
     ("p2rev timeout pays P1 instead", ctx(TO(PRE2), [P2], S_P2, [PAY(P1)], validity=IV(DL + 1)), S_P2, TO(PRE2), "reject", "reject"),  # LotteryValidator.scala:290-293 pot pinned to the revealer
     ("p2rev timeout before deadline", ctx(TO(PRE2), [P2], S_P2, [PAY(P2)], validity=IV(DL)), S_P2, TO(PRE2), "reject", "reject"),  # LotteryValidator.scala:283-286 deadline not reached
     # --- malformed inputs / purposes ----------------------------------
-    ("p1rev timeout datum with constructor tag 1 (derived decoder ignores the tag)", ctx(TO(PRE1), [P1], D_TAG1, [PAY(P1)], validity=IV(DL + 1)), D_TAG1, TO(PRE1), "accept", "reject"),  # LotteryValidator.scala:15-21 derived FromData ignores the datum tag; artifact decodes tag 0 only
-    ("p1rev timeout datum with a trailing fifth field (derived decoder ignores it)", ctx(TO(PRE1), [P1], D_EXTRA, [PAY(P1)], validity=IV(DL + 1)), D_EXTRA, TO(PRE1), "accept", "reject"),  # LotteryValidator.scala:15-21 derived FromData ignores trailing fields; artifact decodes arity 4 exactly
-    ("p1rev timeout redeemer with a trailing field (derived decoder ignores it)", ctx(TO_EXTRA, [P1], S_P1, [PAY(P1)], validity=IV(DL + 1)), S_P1, TO_EXTRA, "accept", "reject"),  # LotteryValidator.scala:29-33 derived FromData ignores trailing fields; artifact decodes arity 1 exactly
+    ("p1rev timeout datum with constructor tag 1 (derived decoder ignores the tag)", ctx(TO(PRE1), [P1], D_TAG1, [PAY(P1)], validity=IV(DL + 1)), D_TAG1, TO(PRE1), "accept", "accept"),  # LotteryValidator.scala:15-21 derived FromData ignores the datum tag; artifact decodes tag 0 only
+    ("p1rev timeout datum with a trailing fifth field (derived decoder ignores it)", ctx(TO(PRE1), [P1], D_EXTRA, [PAY(P1)], validity=IV(DL + 1)), D_EXTRA, TO(PRE1), "accept", "accept"),  # LotteryValidator.scala:15-21 derived FromData ignores trailing fields; State is declared OPEN (Wave 3d-2)
+    ("p1rev timeout redeemer with a trailing field (derived decoder ignores it)", ctx(TO_EXTRA, [P1], S_P1, [PAY(P1)], validity=IV(DL + 1)), S_P1, TO_EXTRA, "accept", "accept"),  # LotteryValidator.scala:29-33 derived FromData ignores trailing fields; artifact decodes arity 1 exactly
     ("datum-less spend", ctx(RP1(PRE1), [P1], None, [CONT(N_P1)], si=None), None, RP1(PRE1), "reject", "reject"),  # LotteryValidator.scala:80 datum.getOrFail
     ("datum integer", ctx(RP1(PRE1), [P1], D_INT, [CONT(N_P1)]), D_INT, RP1(PRE1), "reject", "reject"),  # LotteryValidator.scala:15-21 to[State] on a non-Constr
     ("datum without lotteryState field", ctx(RP1(PRE1), [P1], D3, [CONT(N_P1)]), D3, RP1(PRE1), "reject", "reject"),  # LotteryValidator.scala:15-21 lotteryState is read first
@@ -289,6 +298,10 @@ cases = [
     ("accept shape under minting purpose", ctx(TO(PRE1), [P1], S_P1, [PAY(P1)], validity=IV(DL + 1), purpose=MINT_PURPOSE), S_P1, TO(PRE1), "reject", "reject"),  # LotteryValidator.scala:68 Validator default handlers fail
     ("accept shape under rewarding purpose", ctx(TO(PRE1), [P1], S_P1, [PAY(P1)], validity=IV(DL + 1), purpose=C.rewarding_script_info()), S_P1, TO(PRE1), "reject", "reject"),  # LotteryValidator.scala:68 Validator default handlers fail
     ("accept shape under certifying purpose", ctx(TO(PRE1), [P1], S_P1, [PAY(P1)], validity=IV(DL + 1), purpose=C.certifying_script_info()), S_P1, TO(PRE1), "reject", "reject"),  # LotteryValidator.scala:68 Validator default handlers fail
+    ("empty reveal1 continuation datum with constructor tag 1 (derived decoder ignores the tag)", ctx(RP1(PRE1), [P1], S_EMPTY, [CONT(C.Constr(1, N_P1.fields))]), S_EMPTY, RP1(PRE1), "accept", "accept"),  # LotteryValidator.scala:100-103 datum.to[State] reads fields positionally, tag unread
+    ("empty reveal1 continuation PlayerOneRevealed with a trailing field (enum case reads positionally)", ctx(RP1(PRE1), [P1], S_EMPTY, [CONT(state(ls=C.Constr(1, (C.i(17), C.b(P1), C.i(0)))))]), S_EMPTY, RP1(PRE1), "accept", "accept"),  # LotteryValidator.scala:23-26 enum case args read by position
+    ("empty reveal1 continuation lottery state tag 3", ctx(RP1(PRE1), [P1], S_EMPTY, [CONT(state(ls=C.Constr(3, ())))]), S_EMPTY, RP1(PRE1), "reject", "reject"),  # LotteryValidator.scala:106-113 no such LotteryState tag
+    ("p1rev timeout datum with lottery state tag 3", ctx(TO(PRE1), [P1], state(ls=C.Constr(3, ())), [PAY(P1)], validity=IV(DL + 1)), state(ls=C.Constr(3, ())), TO(PRE1), "reject", "reject"),  # LotteryValidator.scala:81 to[State] rejects an unknown LotteryState tag
 ]
 
 if __name__ == "__main__":

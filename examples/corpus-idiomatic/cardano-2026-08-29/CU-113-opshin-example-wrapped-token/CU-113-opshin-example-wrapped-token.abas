@@ -7,19 +7,161 @@
 ' license: MIT
 ' purpose: spending/minting (dual-purpose; built as spending)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0113-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-113-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinWrappedToken
-TARGET PlutusV3
 
-VALIDATOR WrappedToken
-    SPENDING CONTEXT Ctx
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' OpShin wrapped token (wrapped_token.py:67-98): one dual-purpose validator
+' (MULTI: SPENDING and MINTING). The three compile-time parameters
+' token_policy_id, token_name and wrapping_factor (the source compiles with
+' --force-three-params, wrapped_token.py:60-66) are the PARAMETERs below,
+' valued from the deployment sidecar.
+'
+' One invariant spans both endpoints: (all_locked - all_unlocked) *
+' wrapping_factor == all_minted (:96-98), where own_pid and own_addr come
+' from the purpose:
+'   Minting (:74-77): own_pid is the policy id and own_addr is
+'   Address(ScriptCredential(policy), NoStakingCredential()) (own_address,
+'   :42-43).
+'   Spending (:78-82): the own input is the one named by the spent out-ref
+'   (own_spent_utxo, :24-30; the last match, absent is a NameError); own_pid
+'   is its script credential (own_policy_id, :33-37; a key credential is a
+'   NameError) and own_addr its WHOLE address including the staking part.
+'   Any other purpose is the final assert False (:83-84).
+' all_tokens_locked_at_contract_address (:46-58) sums the token over every
+' output at the whole own address and asserts each such output carries
+' exactly the inline datum SomeOutputDatum(b"") (:54-56), even when it holds
+' no token; outputs at other addresses are neither counted nor datum-checked.
+' all_tokens_unlocked_from_contract_address (:11-21) sums the same token over
+' every input at the own address. The token is exactly (token_policy_id,
+' token_name) and the minted amount is read under the own policy at
+' b"w" + token_name (:92), 0 when absent. The print statements are debug
+' output with no surface form.
+CONTRACT OpshinWrappedToken
+TARGET Cardano.PlutusV3
 
-    REQUIRE Ctx.LockedMinusUnlocked >= 0
-    REJECT "wrapped token invariant cannot be verified on this surface"
+' Ledger Credential (key 0 | script 1), the payment part of an Address.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' The ledger Maybe StakingCredential of an Address: Just 0 | Nothing 1.
+CHOICE StakeRef
+  CASE StakeSome(Staking AS Data) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS StakeRef
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' value.get(policy, {b"": 0}).get(name, 0): the quantity of one asset, 0 when
+' the policy or the name is absent (wrapped_token.py:18-20,52,92).
+FUNCTION AmountOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
+        CASE None
+          Q = 0
+      END SELECT
+    CASE None
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' The shared body of validator (wrapped_token.py:85-98) once the purpose has
+' fixed own_pid and own_addr.
+FUNCTION WrapCheck(Outs AS TxOutList, Ins AS TxInList, Mint AS MAP OF ByteString TO MAP OF ByteString TO Integer, OwnPid AS ByteString, OwnAddr AS Addr, Pol AS ByteString, Tok AS ByteString, Factor AS Integer) AS Boolean
+  ' all_tokens_locked_at_contract_address (:46-57): each output at the own
+  ' whole address must carry the inline datum b"".
+  DIM Locked AS Integer = 0
+  DIM DatumOk AS Boolean = TRUE
+  FOR EACH O IN Outs
+    DIM P AS LedgerOut = O
+    IF P.Address = OwnAddr THEN
+      Locked = Locked + AmountOf(P.Value, Pol, Tok)
+      SELECT CASE P.Datum
+        CASE Inline(D)
+          IF NOT (D = B_DATA(ByteString(""))) THEN
+            DatumOk = FALSE
+          END IF
+        CASE NoDatum
+          DatumOk = FALSE
+        CASE DatumHash(DH)
+          DatumOk = FALSE
+      END SELECT
+    END IF
+  NEXT O
+  ' all_tokens_unlocked_from_contract_address (:11-21).
+  DIM Unlocked AS Integer = 0
+  FOR EACH I IN Ins
+    DIM Q AS LedgerOut = IN_OUTPUT(I)
+    IF Q.Address = OwnAddr THEN
+      Unlocked = Unlocked + AmountOf(Q.Value, Pol, Tok)
+    END IF
+  NEXT I
+  ' mint.get(own_pid, {b"": 0}).get(b"w" + token_name, 0) (:92).
+  DIM Minted AS Integer = AmountOf(Mint, OwnPid, ByteString("77") & Tok)
+  RETURN DatumOk AND ((Locked - Unlocked) * Factor = Minted)
+END FUNCTION
+
+VALIDATOR WrappedToken MULTI CONTEXT Ctx
+  PARAMETER TokenPolicyId AS ByteString
+  PARAMETER TokenName AS ByteString
+  PARAMETER WrappingFactor AS Integer
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      ' own_spent_utxo (:24-30) and own_policy_id (:33-37).
+      DIM Found AS Boolean = FALSE
+      DIM IsScript AS Boolean = FALSE
+      DIM OwnPid AS ByteString = ByteString("")
+      DIM OwnAddr AS Addr = Addr(ScriptCred(ByteString("")), NoStake)
+      FOR EACH J IN Ctx.Inputs
+        IF IN_REF(J) = Ctx.OwnRef THEN
+          DIM OwnOut AS LedgerOut = IN_OUTPUT(J)
+          DIM A AS Addr = OwnOut.Address
+          Found = TRUE
+          OwnAddr = A
+          SELECT CASE A.Payment
+            CASE ScriptCred(S)
+              IsScript = TRUE
+              OwnPid = S
+            CASE KeyCred(K)
+              IsScript = FALSE
+          END SELECT
+        END IF
+      NEXT J
+      REQUIRE Found
+      REQUIRE IsScript
+      REQUIRE WrapCheck(Ctx.Outputs, Ctx.Inputs, Ctx.MintData, OwnPid, OwnAddr, TokenPolicyId, TokenName, WrappingFactor)
+      ACCEPT
+    CASE MINTING
+      ' own_address (:42-43): the policy's script credential, no staking part.
+      DIM Policy AS PolicyId = Ctx.Subject
+      DIM Own AS Addr = Addr(ScriptCred(ByteString(Policy)), NoStake)
+      REQUIRE WrapCheck(Ctx.Outputs, Ctx.Inputs, Ctx.MintData, ByteString(Policy), Own, TokenPolicyId, TokenName, WrappingFactor)
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

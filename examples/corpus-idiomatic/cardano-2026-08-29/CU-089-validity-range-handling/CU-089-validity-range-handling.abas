@@ -21,38 +21,77 @@
 ' SPENDING validator is the vehicle that lets the helper's one policy run
 ' on chain: it accepts every range except InvalidRange.
 '
-' The VALIDITY_* fences compare the normalised bounds (open bounds already
-' moved inward, exactly as resolve_lower and resolve_upper do) against one
-' integer. The range is InvalidRange when resolved lower >= resolved upper,
-' i.e. when the upper fence at the resolved lower bound holds. The resolved
-' lower bound is found by a static bisection over the fence
-' VALIDITY_STARTS_AT_OR_AFTER, one bit per step, over 0 <= lower < 2^50
-' (POSIX milliseconds up to about 35000 years). The fences cannot tell
-' a PosInf bound from a NegInf one, so the artifact fails closed: an
-' infinite, negative or non-finite lower bound and an infinite upper
-' bound reject (the source accepts Always, FromNegInf and ToPosInf; those
-' are disclosed fail-closed rows).
+' Wave 3d-2: the artifact reads Ctx.RawValidity (a Plutus Interval is
+' Constr 0 [LowerBound, UpperBound], each bound Constr 0 [Extended,
+' closure flag], Extended = NegInf (0) | Finite t (1) | PosInf (2)) and
+' classifies the five shapes of normalize_time_range exactly:
+' (NegInf, PosInf) is Always, (NegInf, Finite) is FromNegInf,
+' (Finite, PosInf) is ToPosInf, (Finite, Finite) is a ClosedRange unless the
+' resolved lower bound is at or above the resolved upper bound
+' (:47-54), and every other pairing (a PosInf lower bound, a NegInf upper
+' bound) is InvalidRange (:58). Open bounds move inward by one
+' millisecond (resolve_lower :62-68, resolve_upper :70-76). Malformed bound
+' data fails the typed decode and rejects, as the source's pattern match
+' fails.
 
 CONTRACT ValidityRangeNormalization
 TARGET Cardano.PlutusV3
 
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' True unless normalize_time_range yields InvalidRange.
+FUNCTION NotInvalid(V AS Span) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE NegInf
+      SELECT CASE V.Upper.Pos
+        CASE NegInf
+          Ok = FALSE
+        CASE Finite(Top)
+          Ok = TRUE
+        CASE PosInf
+          Ok = TRUE
+      END SELECT
+    CASE Finite(Bottom)
+      SELECT CASE V.Upper.Pos
+        CASE NegInf
+          Ok = FALSE
+        CASE Finite(Top)
+          DIM Lo AS Integer = Bottom
+          DIM Hi AS Integer = Top
+          IF NOT V.Lower.Closed THEN
+            Lo = Bottom + 1
+          END IF
+          IF NOT V.Upper.Closed THEN
+            Hi = Top - 1
+          END IF
+          Ok = Lo < Hi
+        CASE PosInf
+          Ok = TRUE
+      END SELECT
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR NormRange SPENDING CONTEXT Ctx
-  IF VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, 0) THEN
-    DIM Lower AS Integer = 0
-    DIM Delta AS Integer = 562949953421312
-    FOR I = 0 TO 49
-      IF VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Lower + Delta) THEN
-        Lower = Lower + Delta
-      END IF
-      Delta = Delta \ 2
-    NEXT I
-    ' validity-range-normalization.ak:47-54: resolved upper at or below
-    ' resolved lower is InvalidRange.
-    REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, 1152921504606846976)
-    REQUIRE NOT VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, Lower)
-    ACCEPT
-  ELSE
-    REJECT "infinite or negative lower bound: not decidable from the fences"
-  END IF
+  DIM Iv AS Span = Ctx.RawValidity
+  REQUIRE NotInvalid(Iv)
+  ACCEPT
 END VALIDATOR
 END CONTRACT

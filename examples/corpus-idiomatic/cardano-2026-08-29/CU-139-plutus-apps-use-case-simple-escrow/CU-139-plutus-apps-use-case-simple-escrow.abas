@@ -33,8 +33,9 @@
 ' expecting map sums OUTPUT_ASSET (OUTPUT_LOVELACE for the empty-name
 ' Ada entry) over the payee's outputs. Refund (SimpleEscrow.hs:119-126):
 ' the payee signed (:121, txSignedBy) AND (deadline - 1) `before` the
-' range (:123, plutus Interval.before = lowerBound (deadline - 1) < the
-' range lower bound), i.e. the range starts at or after the deadline.
+' range (:123). Interval.before compares inclusive lower bounds, so an
+' open finite point t is the inclusive point t+1: the range starts at or
+' after the deadline, including an open lower bound one tick before it.
 ' The non-spending ScriptInfo purposes fail the SPENDING cast.
 ' The off-chain endpoints lock/redeem/refund (SimpleEscrow.hs:130-182)
 ' are wallet host code, not on-chain policy, and are not translated.
@@ -86,8 +87,30 @@ FUNCTION PaidAtLeast(Outs AS TxOutList, Payee AS ByteString, Want AS MAP OF Data
   RETURN Ok
 END FUNCTION
 
+' The source's typed decode (unstableMakeIsData, SimpleEscrow.hs:184)
+' decodes every EscrowParams field, including `paying`, which validate
+' never reads (:108-126). The surface decodes a field only where it is
+' read, so this fold reads every entry of `paying` once: a datum whose
+' `paying` is not a Value (map of maps of integers) fails here as it
+' fails the source's decode. The total itself is not used.
+FUNCTION ValueTotal(V AS MAP OF Data TO MAP OF Data TO Integer) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH P IN V
+    SELECT CASE LOOKUP(V, P.Credential)
+      CASE Some(Toks)
+        FOR EACH Q IN Toks
+          Total = Total + Q.Amount
+        NEXT Q
+      CASE None
+        Total = Total
+    END SELECT
+  NEXT P
+  RETURN Total
+END FUNCTION
+
 VALIDATOR Escrow SPENDING CONTEXT Ctx
   DIM D AS Escrow = Ctx.Datum
+  REQUIRE ValueTotal(D.Paying) - ValueTotal(D.Paying) = 0
   DIM Act AS Action = Ctx.Redeemer
   SELECT CASE Act
     CASE Redeem

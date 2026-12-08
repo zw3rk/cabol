@@ -25,13 +25,17 @@
 ' datum (funds.ak:22 _datum_opt), so the validator never reads
 ' Ctx.Datum.
 '
-' ExecuteTx fails closed (family fail-open ruling). The source finds the
-' marker with list.find over the flattened input value (funds.ak:35-38),
-' so a same-named token under a foreign policy listed before the wallet's
-' own marker rejects. The surface reads an asset only by an exact
-' (policy, name) lookup and cannot enumerate a value, so it cannot
-' reproduce that order-dependent find; the artifact rejects every
-' ExecuteTx instead of accepting some transactions the source rejects.
+' ExecuteTx (funds.ak:34-70): exactly one input carries the wallet's
+' INTENT_MARKER (inputs_with, funds.ak:35-36); that input's inline datum
+' decodes as PaymentIntent{recipient, lovelace_amt, _} (funds.ak:37-38);
+' the marker find over the flattened input value (funds.ak:41-48) is the
+' first INTENT_MARKER-named entry, whose policy must be the wallet hash:
+' map folds preserve the fed pair order, so the artifact records the
+' first marker hit in fold order exactly like the source find. The
+' outputs at the recipient address must sum to lovelace_amt exactly
+' (funds.ak:49-60, :67), the mint must carry the (wallet, marker, -1)
+' burn entry (funds.ak:62-63, other entries allowed), and the owner must
+' sign (funds.ak:67-70).
 CONTRACT Funds
 TARGET Cardano.PlutusV3
 
@@ -40,13 +44,100 @@ CHOICE Action
   CASE Withdraw CONSTR 1
 END CHOICE
 
+' Ledger views for the ExecuteTx leg.
+TYPE IntentOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE IntentIn CONSTR 0
+  Ref AS Data
+  Resolved AS IntentOut
+END TYPE
+
+TYPE PaymentIntent CONSTR 0
+  Dest AS Data
+  Amount AS Integer
+  Note AS ByteString
+END TYPE
+
+CHOICE IntentDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE InlineDatum(D AS Data) CONSTR 2
+END CHOICE
+
+' First INTENT_MARKER-named entry of the flattened input value in fold
+' order (funds.ak:41-48 list.find). Map folds preserve the fed pair
+' order, so the first hit here is the source find's hit.
+FUNCTION FirstMarkerPol(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Marker AS ByteString, Dflt AS ByteString) AS ByteString
+  DIM Pol AS ByteString = Dflt
+  DIM Saw AS Boolean = FALSE
+  FOR EACH P IN V
+    DIM PB AS ByteString = P.Credential
+    SELECT CASE LOOKUP(V, PB)
+      CASE Some(Inner)
+        FOR EACH T IN Inner
+          DIM TB AS ByteString = T.Credential
+          IF NOT Saw AND TB = Marker THEN
+            Saw = TRUE
+            Pol = P.Credential
+          END IF
+        NEXT T
+    END SELECT
+  NEXT P
+  RETURN Pol
+END FUNCTION
+
 VALIDATOR Spend SPENDING CONTEXT Ctx
   PARAMETER Owner AS PaymentKeyHash
   PARAMETER WalletScriptHash AS ScriptHash
   DIM Act AS Action = Ctx.Redeemer
   SELECT CASE Act
     CASE ExecuteTx
-      REJECT "ExecuteTx: the order-dependent marker find over a flattened value is not expressible"
+      DIM Mark AS ByteString = ByteString("494e54454e545f4d41524b4552")
+      DIM IntentCount AS Integer = 0
+      DIM SawIn AS Boolean = FALSE
+      DIM FirstPol AS ByteString = ByteString("")
+      DIM IntentDatum AS Data = Ctx.Subject
+      FOR EACH I IN Ctx.Inputs
+        DIM A AS IntentIn = I
+        SELECT CASE LOOKUP(A.Resolved.Value, WalletScriptHash)
+          CASE Some(Inner)
+            SELECT CASE LOOKUP(Inner, Mark)
+              CASE Some(Q)
+                IF Q = 1 THEN
+                  IntentCount = IntentCount + 1
+                  IntentDatum = A.Resolved.Datum
+                  IF NOT SawIn THEN
+                    SawIn = TRUE
+                    FirstPol = FirstMarkerPol(A.Resolved.Value, Mark, ByteString(""))
+                  END IF
+                END IF
+            END SELECT
+        END SELECT
+      NEXT I
+      REQUIRE IntentCount = 1 AND SawIn
+      REQUIRE FirstPol = WalletScriptHash
+      DIM OD AS IntentDatum = IntentDatum
+      SELECT CASE OD
+        CASE InlineDatum(D)
+          DIM Intent AS PaymentIntent = D
+          DIM Paid AS Integer = 0
+          FOR EACH O IN Ctx.Outputs
+            IF O.Address = Intent.Dest THEN
+              Paid = Paid + OUTPUT_LOVELACE(O)
+            END IF
+          NEXT O
+          REQUIRE Paid = Intent.Amount
+          REQUIRE MINT_QTY(WalletScriptHash, Mark) = -1
+          REQUIRE Owner IN Ctx.Signers
+          ACCEPT
+        CASE ELSE
+          REJECT "ExecuteTx: the intent input carries no inline datum"
+      END SELECT
     CASE Withdraw
       ' funds.ak:75: unconditional owner-only sweep.
       REQUIRE Owner IN Ctx.Signers

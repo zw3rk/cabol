@@ -30,7 +30,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-048, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 26-row original-shaped wire battery PASS with the approved pluc (8 accept/accept, 16 reject/reject, 2 disclosed rows); every row is cited to nebula.ak lines and carries the original's source-derived verdict. PARTIAL: Sell and Buy fail closed.
+- mechanical state: compiled clean at default and -O1; 34-row original-shaped wire battery PASS with the approved pluc (11 accept/accept, 23 reject/reject, 0 disclosed rows); every row is cited to nebula.ak lines and carries the original's source-derived verdict. FAITHFUL on the stated narrow slice (Sell/Buy need an inline empty-recipient RoyaltyInfo and protocol_key None; other shapes fail closed without a battery row).
 
 ## karda
 

@@ -108,7 +108,10 @@ ignores its datum (:256) and reads everything by redeemer index
 (inputs.at / outputs.at fail on an out-of-range index). The Validator
 trait's other default handlers fail; CrowdfundingValidator overrides mint
 (:674-777), which the SPENDING artifact does not model: the rows under
-"mint purpose" are disclosed.
+"mint purpose" are disclosed (2 rows). Also disclosed (2 rows): a tag-1
+campaign datum and a Withdraw redeemer with a trailing field, which the
+derived Scalus decoders accept and the artifact rejects. The campaign datum
+with a seventh field matches (CampaignDatum is OPEN, Wave 3d-2).
 
 Scalus library semantics pinned (sources not in the fetched bytes):
 isEntirelyAfter(t) accepts a finite lower bound b iff t < b (closed) or
@@ -429,7 +432,7 @@ cases = [
     ("withdraw script-info datum none", S54.c, S54.d, S54.r, "accept", "accept"),  # Crowdfunding.scala:256 datum ignored
     ("withdraw script-info datum integer", S55.c, S55.d, S55.r, "accept", "accept"),  # Crowdfunding.scala:256 datum ignored
     ("withdraw campaign datum with constructor tag 1", S56.c, S56.d, S56.r, "accept", "reject"),  # Crowdfunding.scala:33-41 derived FromData ignores the datum tag; artifact decodes tag 0 only
-    ("withdraw campaign datum with a seventh field", S57.c, S57.d, S57.r, "accept", "reject"),  # Crowdfunding.scala:33-41 derived FromData ignores trailing fields; artifact decodes arity 6 exactly
+    ("withdraw campaign datum with a seventh field", S57.c, S57.d, S57.r, "accept", "accept"),  # Crowdfunding.scala:33-41 derived FromData ignores trailing fields; CampaignDatum is declared OPEN (Wave 3d-2)
     ("withdraw redeemer with a trailing field", S58.c, S58.d, S58.r, "accept", "reject"),  # Crowdfunding.scala:76-129 derived FromData ignores trailing fields; artifact decodes arity 4 exactly
     ("reclaim full valid", S59.c, S59.d, S59.r, "accept", "accept"),  # Crowdfunding.scala:324-355 Reclaim full refund (:585-587)
     ("reclaim partial valid", S60.c, S60.d, S60.r, "accept", "accept"),  # Crowdfunding.scala:589-605 partial reclaim

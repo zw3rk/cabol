@@ -22,10 +22,11 @@
 '   AddDelegate    : owner signs, owner kept, delegate new, one longer list,
 '                    delegate <> owner, valid_before(expires), value kept (:84-96)
 '   RemoveDelegate : owner signs, owner kept, delegate gone, one shorter, value kept (:98-107)
-' valid_before(range, point) is read as `upper bound < point`; the fence
-' reads the inclusive-normalised bound, so the artifact fences at
-' `expires - 1` (VALIDITY_ENDS_BEFORE): exact for open upper bounds, strict
-' (fail-closed) for closed ones. Keys are ByteStrings, as in the source.
+' valid_before(range, point) is read as `raw finite upper bound < point`
+' (the closure flag is not read); the artifact reads Ctx.RawValidity
+' (Wave 3d-2) and compares the finite upper endpoint exactly, so open and
+' closed upper bounds behave as the source and a non-finite upper bound
+' fails. Keys are ByteStrings, as in the source.
 CONTRACT FamilyIdentity
 TARGET Cardano.PlutusV3
 
@@ -63,6 +64,40 @@ TYPE CellIn CONSTR 0
   Ref AS Data
   Output AS CellOut
 END TYPE
+
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2). Only the upper endpoint is read.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' valid_before (identity.ak:94): the raw upper bound is finite and strictly
+' below Limit.
+FUNCTION UpperBelow(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T)
+      Ok = T < Limit
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
 
 FUNCTION HasDelegate(Roster AS LIST OF Delegate, Who AS ByteString) AS Boolean
   DIM Found AS Boolean = FALSE
@@ -131,10 +166,11 @@ END FUNCTION
 
 VALIDATOR Identity SPENDING CONTEXT Ctx
   DIM Action AS IdentityAction = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
   DIM FenceOk AS Boolean = TRUE
   SELECT CASE Action
     CASE AddDelegate(Who, Until)
-      FenceOk = VALIDITY_ENDS_BEFORE(Ctx.Validity, Until - 1)
+      FenceOk = UpperBelow(Iv, Until)
     CASE ELSE
       FenceOk = TRUE
   END SELECT

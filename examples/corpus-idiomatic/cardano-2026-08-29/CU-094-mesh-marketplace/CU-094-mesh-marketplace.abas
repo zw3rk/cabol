@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r30 B3): the source datum carries an Address field (no Address spelling; probe ABA-03-address-field.abas).
 ' unit-id: CU-094-mesh-marketplace
 ' corpus-row: CC-0094
 ' source-repo: MeshJS/mesh
@@ -8,37 +7,169 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-094-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMeshMarketplace
-TARGET PlutusV3
-USES MarketplaceDatumV1
+' date: 2026-09-27
+' lane: w3d3-b5-cu-094-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-TYPE Buy AS CONSTR 0 ()
-TYPE Close AS CONSTR 1 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Mesh marketplace, validator marketplace(owner: Address,
+' fee_percentage_basis_point: Int) (marketplace.ak:23): a seller lists a UTxO
+' with the datum MarketplaceDatum {seller: Address, price, policy, tokenName}
+' = Constr 0 [Address, Int, bytes, bytes] (marketplace.ak:9-16); the redeemer
+' is Buy Constr 0 | Close Constr 1 (marketplace.ak:18-21). The datum is
+' required (expect Some, marketplace.ak:30). Every other purpose reaches
+' else(_) { fail } (marketplace.ak:60-62).
+'
+' Deployment: fee_percentage_basis_point is the PARAMETER FeeBasisPoints. The
+' owner Address is a PARAMETER too; a --params sidecar value is bytes or an
+' integer, so OwnerAddress is the Plutus Data CBOR of the owner Address and
+' an output pays the owner when the CBOR of its address equals it (equal
+' Data trees serialise equally).
+'
+' Buy (marketplace.ak:32-52):
+' - own input = find_input over the purpose reference (marketplace.ak:33);
+'   exactly one transaction input sits at that input's full Address
+'   (inputs_at, marketplace.ak:35-39); a different stake part is another
+'   address.
+' - proceeds: the lovelace of ALL outputs at the seller Address, summed, is
+'   at least price + the spent input's lovelace (marketplace.ak:41-45).
+' - fee: the lovelace of all outputs at the owner Address is at least
+'   price * fee / 10000 (marketplace.ak:46-50, divideInteger).
+' Close (marketplace.ak:53-56): the seller Address must be a key credential
+' (address_pub_key) and that key must be an extra signatory (key_signed).
+' vodka's value/input/address helpers are outside the pinned snapshot and
+' are read as their documented meaning (address-equality filter, sum,
+' quantity >=); only the lovelace component is ever constrained because the
+' requirement is from_lovelace. expect MarketplaceDatum checks every field of
+' the cast including the nested seller Address; policy and tokenName are
+' read and never used, as in the source.
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT MeshMarketplace
+TARGET Cardano.PlutusV3
 
-TYPE MarketplaceDatum AS RECORD
-  seller AS Address
-  price AS Integer
-  policy AS ByteString
-  tokenName AS ByteString
+' Plutus Credential: key 0 | script 1.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' StakeCredential: Inline(Credential) 0 | Pointer(slot, tx index, cert index) 1.
+CHOICE StakeRef
+  CASE InlineStake(StakeCred AS Cred) CONSTR 0
+  CASE PointerStake(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE MaybeStake
+  CASE SomeStake(Reference AS StakeRef) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Address CONSTR 0
+  Payment AS Cred
+  Stake AS MaybeStake
 END TYPE
 
-VALIDATOR Marketplace
-    SPENDING CONTEXT Ctx
+TYPE MarketplaceDatum CONSTR 0
+  Seller AS Address
+  Price AS Integer
+  Policy AS ByteString
+  TokenName AS ByteString
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Buy
-            REJECT "buy cannot be verified"
-        CASE Close
-            REQUIRE Listing.Seller IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE MarketplaceRedeemer
+  CASE Buy CONSTR 0
+  CASE Close CONSTR 1
+END CHOICE
+
+' Both shapes of an Address are read (expect checks the nested structure).
+FUNCTION ValidAddress(A AS Address) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE A.Payment
+    CASE KeyCred(K)
+      Ok = LENGTH(K) >= 0
+    CASE ScriptCred(S)
+      Ok = LENGTH(S) >= 0
+  END SELECT
+  DIM StakeOk AS Boolean = FALSE
+  SELECT CASE A.Stake
+    CASE NoStake
+      StakeOk = TRUE
+    CASE SomeStake(Ref)
+      SELECT CASE Ref
+        CASE InlineStake(C)
+          SELECT CASE C
+            CASE KeyCred(K2)
+              StakeOk = LENGTH(K2) >= 0
+            CASE ScriptCred(S2)
+              StakeOk = LENGTH(S2) >= 0
+          END SELECT
+        CASE PointerStake(Sl, Tx, Ce)
+          StakeOk = (Sl >= Sl) AND (Tx >= Tx) AND (Ce >= Ce)
+      END SELECT
+  END SELECT
+  RETURN Ok AND StakeOk
+END FUNCTION
+
+' expect datum: MarketplaceDatum reads every field of the record.
+FUNCTION WellFormed(D AS MarketplaceDatum) AS Boolean
+  RETURN ValidAddress(D.Seller) AND (D.Price >= D.Price) AND (LENGTH(D.Policy) >= 0) AND (LENGTH(D.TokenName) >= 0)
+END FUNCTION
+
+VALIDATOR Marketplace SPENDING CONTEXT Ctx
+  PARAMETER OwnerAddress AS ByteString
+  PARAMETER FeeBasisPoints AS Integer
+  DIM D AS MarketplaceDatum = Ctx.Datum
+  DIM Act AS MarketplaceRedeemer = Ctx.Redeemer
+  REQUIRE WellFormed(D)
+  SELECT CASE Act
+    CASE Buy
+      ' find_input over the purpose reference: the first input carrying it.
+      DIM OwnFound AS Boolean = FALSE
+      DIM OwnAddr AS Data = I_DATA(0)
+      DIM OwnLovelace AS Integer = 0
+      FOR EACH X IN Ctx.Inputs
+        IF (NOT OwnFound) AND (IN_REF(X) = Ctx.OwnRef) THEN
+          OwnFound = TRUE
+          DIM OwnOut AS TxOut = IN_OUTPUT(X)
+          OwnAddr = OwnOut.Address
+          OwnLovelace = OwnOut.Lovelace
+        END IF
+      NEXT X
+      REQUIRE OwnFound
+
+      ' inputs_at(inputs, own_address) is exactly one input.
+      DIM AtOwn AS Integer = 0
+      FOR EACH Y IN Ctx.Inputs
+        DIM InOut AS TxOut = IN_OUTPUT(Y)
+        IF InOut.Address = OwnAddr THEN
+          AtOwn = AtOwn + 1
+        END IF
+      NEXT Y
+      REQUIRE AtOwn = 1
+
+      ' get_all_value_to for the seller and the owner (lovelace component).
+      DIM ToSeller AS Integer = 0
+      DIM ToOwner AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF O.Address = D.Seller THEN
+          ToSeller = ToSeller + O.Lovelace
+        END IF
+        IF SERIALISE_DATA(O.Address) = OwnerAddress THEN
+          ToOwner = ToOwner + O.Lovelace
+        END IF
+      NEXT O
+      REQUIRE ToSeller >= D.Price + OwnLovelace
+      REQUIRE ToOwner >= FLOORDIV(D.Price * FeeBasisPoints, 10000)
+      ACCEPT
+    CASE Close
+      ' expect Some(pub_key) = address_pub_key(datum.seller); key_signed
+      SELECT CASE D.Seller.Payment
+        CASE KeyCred(Pkh)
+          REQUIRE Pkh IN Ctx.Signers
+          ACCEPT
+        CASE ScriptCred(Sh)
+          REJECT "the seller is not a key address"
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

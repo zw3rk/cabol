@@ -7,28 +7,113 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0107-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-107-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinNftMarketplace
-TARGET PlutusV3
-USES NftListingDatumV1
 
-VALIDATOR Marketplace
-    SPENDING CONTEXT Ctx
-    DIM Listing AS NftListingDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' OpShin NFT marketplace validator (nft_marketplace_validator.py:29-47).
+' The datum NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash]
+' (nft_marketplace_validator.py:11) is an OpShin Tuple, carried on the wire
+' as a bare Plutus LIST [price, address, cancel_key] (not a Constr), unpacked
+' by position (:39). The artifact reads it with UN_LIST_DATA and a counting
+' FOR EACH; the price and the address stay raw Data because the source only
+' compares them whole (equals_data, ==), never takes them apart. The
+' redeemer is a data Integer: Buy = 0, Cancel = 1 (:7-9,38).
+'
+' Purpose (:32-35): only a Spending script reaches the arms; any other
+' purpose is the Invalid purpose assert. A spend with no datum cannot be
+' read (own_datum_unsafe, :37). An integer other than 0 or 1 is the Invalid
+' redeemer assert (:46-47); a non-integer redeemer cannot be read.
+'
+' Buy (:41-42, has_valid_payment :14-26): some transaction output (every
+' output counts, no deduplication, the payments are not summed) has the
+' datum's whole Address (payment and staking credential together, :20), a
+' Value DATA-EQUAL to the price (equals_data, so exact: one lovelace off or
+' an extra or missing token fails, :20) and an INLINE datum
+' (SomeOutputDatum, :22) data-equal to the spent out-ref (:17,22-24). The
+' scan returns at the first output satisfying all three and otherwise
+' continues. No signature is needed. Cancel (:43-45): the datum's
+' cancel_key is among the signatories.
+' Out-of-battery corners are listed in LIMITATIONS.md ## adabasic.
+CONTRACT OpshinNftMarketplace
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Buy
-            REJECT "buy payment cannot be verified"
-        CASE Cancel
-            REQUIRE Listing.CancelKey IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' The ledger OutputDatum (api_v3.py): NoOutputDatum 0 | OutputDatumHash 1 |
+' OutputDatum 2 (the inline datum, SomeOutputDatum in the source).
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+' Ledger TxOut. The address and the value stay Data: the source compares
+' both whole.
+TYPE PayOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+CHOICE Action
+  CASE Buy CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+' has_valid_payment (:14-26): some output has the vendor address, exactly
+' the price and an inline datum equal to the spent out-ref.
+FUNCTION HasValidPayment(Outs AS TxOutList, Addr AS Data, Price AS Data, Own AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    DIM P AS PayOut = O
+    IF (P.Address = Addr) AND (P.Value = Price) THEN
+      SELECT CASE P.Datum
+        CASE Inline(D)
+          IF D = Own THEN
+            Ok = TRUE
+          END IF
+        CASE NoDatum
+          Ok = Ok
+        CASE DatumHash(H)
+          Ok = Ok
+      END SELECT
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Marketplace SPENDING CONTEXT Ctx
+  DIM Raw AS Data = Ctx.Datum
+  DIM Fields AS LIST OF Data = UN_LIST_DATA(Raw)
+  REQUIRE LIST_LEN(Fields) = 3
+  ' Tuple unpack by position (:39): [price, address, cancel_key].
+  DIM Price AS Data = Raw
+  DIM Addr AS Data = Raw
+  DIM Key AS Data = Raw
+  DIM Ix AS Integer = 0
+  FOR EACH Item IN Fields
+    IF Ix = 0 THEN
+      Price = Item
+    END IF
+    IF Ix = 1 THEN
+      Addr = Item
+    END IF
+    IF Ix = 2 THEN
+      Key = Item
+    END IF
+    Ix = Ix + 1
+  NEXT Item
+  DIM Act AS Integer = Ctx.Redeemer
+  SELECT CASE Act
+    CASE 0
+      REQUIRE HasValidPayment(Ctx.Outputs, Addr, Price, Ctx.OwnRef)
+      ACCEPT
+    CASE 1
+      REQUIRE UN_B_DATA(Key) IN Ctx.Signers
+      ACCEPT
+    CASE ELSE
+      REJECT "Invalid redeemer"
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -27,16 +27,18 @@
 ' holds no value (:75, :84-85) so no continuing output is required.
 ' (Revoked, _) and every pair not listed fall to Nothing (:77) and reject.
 '
-' (Active, PresentCredential) (StateMachine.hs:66-69): the holder signs and
-' the machine re-locks Active with the same value; the continuing-output
-' rule belongs to the library mkValidator, outside the pinned file, and an
-' exact whole-Value equality is not a surface construct, so this leg is not
-' rendered: it rejects where the source accepts (disclosed in LIMITATIONS).
-' The holder key (ucAddress, :51) feeds only that leg and is not declared.
+' (Active, PresentCredential) (StateMachine.hs:66-69): the holder signs
+' (mustBeSignedBy ucAddress, :68) and the machine re-locks Active with the
+' same value (:69). The continuing-output rule is the library mkValidator
+' non-final step, rendered as in the sibling state machine CU-146: the
+' outputs at the own input's address hold at least the own input's amount
+' of every (policy, token) (the Value leq against valuePaidTo), and some
+' output (any address) carries the inline datum Active.
 '
 ' The UserCredential pieces ride as typed PARAMETERs from the --params
 ' deployment sidecar: Authority (credAuthority, Credential.hs:35-49),
-' CredSym (the currency symbol of the authority policy) and CredName.
+' CredSym (the currency symbol of the authority policy), CredName, and
+' Holder (ucAddress, :51).
 CONTRACT PlutusAppsUseCasePrism
 TARGET Cardano.PlutusV3
 
@@ -51,8 +53,58 @@ CHOICE IdAction
   CASE RevokeCredential CONSTR 1
 END CHOICE
 
+' Ledger TxOut and TxInInfo, read for the own input only.
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+' Non-final step (library OnChain.hs:132-139, as CU-146): the outputs at
+' the own address hold at least the own input's value and an output
+' carries Want inline.
+FUNCTION Relocks(Ins AS TxInList, Outs AS TxOutList, Own AS Data, Want AS IdState) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM A AS InputInfo = I
+    IF A.Ref = Own THEN
+      DIM Covered AS Boolean = TRUE
+      FOR EACH E IN A.Out.Value
+        FOR EACH Q IN E.Value
+          DIM Held AS Integer = 0
+          FOR EACH Out IN Outs
+            IF Out.Address = A.Out.Address THEN
+              Held = Held + OUTPUT_ASSET(Out, E.Key, Q.Key)
+            END IF
+          NEXT Out
+          IF Held < Q.Value THEN
+            Covered = FALSE
+          END IF
+        NEXT Q
+      NEXT E
+      DIM Tagged AS Boolean = FALSE
+      FOR EACH Out IN Outs
+        IF OUTPUT_HAS_INLINE_DATUM(Out) THEN
+          IF OUTPUT_INLINE_DATUM(Out, IdState) = Want THEN
+            Tagged = TRUE
+          END IF
+        END IF
+      NEXT Out
+      Ok = Covered AND Tagged
+    END IF
+  NEXT I
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR Credential SPENDING CONTEXT Ctx
   PARAMETER Authority AS PaymentKeyHash
+  PARAMETER Holder AS PaymentKeyHash
   PARAMETER CredSym AS PolicyId
   PARAMETER CredName AS AssetName
   DIM State AS IdState = Ctx.Datum
@@ -61,7 +113,9 @@ VALIDATOR Credential SPENDING CONTEXT Ctx
     CASE Active
       SELECT CASE Act
         CASE PresentCredential
-          REJECT "present leg needs the continuing-output rule of the state machine library"
+          REQUIRE Holder IN Ctx.Signers
+          REQUIRE Relocks(Ctx.Inputs, Ctx.Outputs, Ctx.OwnRef, Active)
+          ACCEPT
         CASE RevokeCredential
           REQUIRE Authority IN Ctx.Signers
           REQUIRE MINT_QTY(CredSym, CredName) = -1

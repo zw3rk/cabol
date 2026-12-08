@@ -9,7 +9,7 @@
 #   datum: Crowdfunding.hs:137-137 KIND DatumType PaymentPubKeyHash (bare bytes contributor key, not a Constr)
 #   redeemer: Crowdfunding.hs:99-99 KIND CampaignAction Collect Constr 0 unit | Refund Constr 1 unit (declaration order)
 # WIRE-DATUM: bytes|Constr(tags=0;arity=0)|none @ Crowdfunding.hs:137
-# WIRE-REDEEMER: Constr(tags=0|1|2;arity=0)|Constr(tags=0;arity=1) @ Crowdfunding.hs:99
+# WIRE-REDEEMER: Constr(tags=0|1|2;arity=0)|Constr(tags=0|1|2;arity=1) @ Crowdfunding.hs:99
 #   row 1: Crowdfunding.hs:154-160
 #   row 2: Crowdfunding.hs:124-127
 #   row 3: Crowdfunding.hs:124-127
@@ -45,6 +45,11 @@
 #   row 33: Crowdfunding.hs:137
 #   row 34: Crowdfunding.hs:137
 #   row 35: Crowdfunding.hs:162-175
+#   row 36: Crowdfunding.hs:124-127
+#   row 37: Crowdfunding.hs:124-127
+#   row 38: Crowdfunding.hs:124-127
+#   row 39: Crowdfunding.hs:101
+#   row 40: Crowdfunding.hs:99,101
 #!/usr/bin/env python3
 """Battery CU-136 crowdfunding (Wave 3a open-world re-expression).
 
@@ -60,11 +65,14 @@ Interval.from collectionDeadline (:130-132,150). The datum
 
 The artifact (open-world AdaBasic) applies the campaign through the
 --params sidecar generated here (Owner, Deadline, CollectionDeadline) and
-reads the datum as a ByteString and the redeemer as a two-constructor
-CHOICE. Window containment follows the artifact's integral bound
-normalisation (closed t unchanged, open lower t+1, open upper t-1); the
-two open-lower corner rows (LD-A3, open-lower-bound ruling) and the
-arity-1 Collect redeemer (arity-exact decode) are disclosed.
+reads the datum as a ByteString and the redeemer by its constructor tag
+(UN_CONSTR_TAG of the raw Data, as the TH decode tests the index only,
+:101). Window containment is Interval.contains on the RAW validity range
+(Ctx.RawValidity): the lower bound's value must reach the window start
+(any closure) and the upper bound must be below the open top, or equal to
+it and open. 40 rows: 15 accept/accept, 25 reject/reject, 0 disclosed
+(the arity-1 Collect/Refund redeemers Constr 0 [B] / Constr 1 [B] accept as
+in the source).
 """
 import os, subprocess, sys
 import os as _os
@@ -97,6 +105,8 @@ R_COLLECT = C.Constr(0, ())
 R_REFUND = C.Constr(1, ())
 R_OTHER = C.Constr(2, ())
 R_COLLECT_X = C.Constr(0, (C.b(bytes([1])),))
+R_REFUND_X = C.Constr(1, (C.b(bytes([1])),))
+R_OTHER_X = C.Constr(2, (C.b(bytes([1])),))
 
 
 def ival(lo, lo_closed, hi, hi_closed):
@@ -132,7 +142,7 @@ cases = [
     ("Collect owner upper==collectionDeadline", ctx([O], D, R_COLLECT, ival(DL + 100, True, CD, True)), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:124-127 half-open top
     ("Collect owner lower==deadline-1", ctx([O], D, R_COLLECT, ival(DL - 1, True, CD - 100, True)), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:124-127 before the window
     ("Collect owner open lower==deadline", ctx([O], D, R_COLLECT, ival(DL, False, CD - 100, True)), D, R_COLLECT, "accept", "accept"),  # Crowdfunding.hs:124-127 closed bound at the deadline contains the open one
-    ("ledger-unreachable open lower bound (LD-A3): Collect owner open lower==deadline-1", ctx([O], D, R_COLLECT, ival(DL - 1, False, CD - 100, True)), D, R_COLLECT, "reject", "accept"),  # Crowdfunding.hs:124-127 LD-A3 t+1 corner: artifact reads an open lower as t+1 (disclosed)
+    ("ledger-unreachable open lower bound (LD-A3): Collect owner open lower==deadline-1", ctx([O], D, R_COLLECT, ival(DL - 1, False, CD - 100, True)), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:124-127 raw lower bound D-1 is below the window start; the artifact compares the raw bound
     ("Collect owner open upper==collectionDeadline", ctx([O], D, R_COLLECT, ival(DL + 100, True, CD, False)), D, R_COLLECT, "accept", "accept"),  # Crowdfunding.hs:124-127 open upper reads as CD-1
     ("Collect owner open upper==collectionDeadline+1", ctx([O], D, R_COLLECT, ival(DL + 100, True, CD + 1, False)), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:124-127 reaches the collection deadline
     ("Collect owner NegInf lower", ctx([O], D, R_COLLECT, ival_lo_inf(CD - 100, True)), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:124-127,158 containment fails
@@ -143,14 +153,14 @@ cases = [
     ("Collect owner minting purpose", ctx([O], D, R_COLLECT, IN, purpose=MINT), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:162-175 spending only
     ("Collect owner rewarding purpose", ctx([O], D, R_COLLECT, IN, purpose=C.rewarding_script_info()), D, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:162-175 spending only
     ("Collect redeemer tag-2", ctx([O], D, R_OTHER, IN), D, R_OTHER, "reject", "reject"),  # Crowdfunding.hs:99,171-175 no third action
-    ("Collect redeemer Constr 0 [B]", ctx([O], D, R_COLLECT_X, IN), D, R_COLLECT_X, "accept", "reject"),  # Crowdfunding.hs:101 index-only nullary decode reads Constr 0 [B] as Collect; artifact decode is arity-exact (stricter, disclosed)
+    ("Collect redeemer Constr 0 [B]", ctx([O], D, R_COLLECT_X, IN), D, R_COLLECT_X, "accept", "accept"),  # Crowdfunding.hs:101 index-only nullary decode reads Constr 0 [B] as Collect; artifact dispatches on the raw tag
     ("Collect owner datum-less", ctx([O], None, R_COLLECT, IN), None, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:137 typed validator decodes the datum
     ("Collect owner datum=Constr 0", ctx([O], D_CONSTR, R_COLLECT, IN), D_CONSTR, R_COLLECT, "reject", "reject"),  # Crowdfunding.hs:137 bare-bytes datum: a Constr fails the decode
     ("Collect owner datum=5 bytes", ctx([O], D_SHORT, R_COLLECT, IN), D_SHORT, R_COLLECT, "accept", "accept"),  # Crowdfunding.hs:137 PubKeyHash decode is any bytestring
     ("Refund contributor post-deadline", ctx([P], D, R_REFUND, POST), D, R_REFUND, "accept", "accept"),  # Crowdfunding.hs:146-152 valid Refund
     ("Refund contributor lower==collectionDeadline", ctx([P], D, R_REFUND, ival(CD, True, CD + 200, True)), D, R_REFUND, "accept", "accept"),  # Crowdfunding.hs:130-132 from collectionDeadline includes CD
     ("Refund contributor open lower==collectionDeadline", ctx([P], D, R_REFUND, ival(CD, False, CD + 200, True)), D, R_REFUND, "accept", "accept"),  # Crowdfunding.hs:130-132 closed bound at CD contains the open one
-    ("ledger-unreachable open lower bound (LD-A3): Refund contributor open lower==collectionDeadline-1", ctx([P], D, R_REFUND, ival(CD - 1, False, CD + 200, True)), D, R_REFUND, "reject", "accept"),  # Crowdfunding.hs:130-132 LD-A3 t+1 corner: artifact reads an open lower as t+1 (disclosed)
+    ("ledger-unreachable open lower bound (LD-A3): Refund contributor open lower==collectionDeadline-1", ctx([P], D, R_REFUND, ival(CD - 1, False, CD + 200, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:130-132 raw lower bound CD-1 is below the refund start; the artifact compares the raw bound
     ("Refund contributor lower==collectionDeadline-1", ctx([P], D, R_REFUND, ival(CD - 1, True, CD + 200, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:130-132 starts before the collection deadline
     ("Refund contributor PosInf upper", ctx([P], D, R_REFUND, ival_hi_inf(CD + 100, True)), D, R_REFUND, "accept", "accept"),  # Crowdfunding.hs:130-132 from is unbounded above
     ("Refund contributor NegInf lower", ctx([P], D, R_REFUND, ival_lo_inf(CD + 200, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:130-132 containment fails below
@@ -162,6 +172,11 @@ cases = [
     ("Refund contributor datum=Constr 0", ctx([P], D_CONSTR, R_REFUND, POST), D_CONSTR, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:137 bare-bytes datum: a Constr fails the decode
     ("Refund contributor datum-less", ctx([P], None, R_REFUND, POST), None, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:137 typed validator decodes the datum
     ("Refund contributor certifying purpose", ctx([P], D, R_REFUND, POST, purpose=C.certifying_script_info()), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:162-175 spending only
+    ("Collect owner closed upper==collectionDeadline-1", ctx([O], D, R_COLLECT, ival(DL + 100, True, CD - 1, True)), D, R_COLLECT, "accept", "accept"),  # Crowdfunding.hs:124-127 a closed upper bound below the open top is inside the window
+    ("Collect owner open lower==deadline+1 open upper==collectionDeadline", ctx([O], D, R_COLLECT, ival(DL + 1, False, CD, False)), D, R_COLLECT, "accept", "accept"),  # Crowdfunding.hs:124-127 raw bounds at or inside both ends
+    ("Refund contributor open lower==collectionDeadline-1 closed upper", ctx([P], D, R_REFUND, ival(CD - 1, False, CD + 1, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:130-132 raw lower bound CD-1 is before the refund start whatever its closure
+    ("Refund contributor redeemer Constr 1 [B]", ctx([P], D, R_REFUND_X, POST), D, R_REFUND_X, "accept", "accept"),  # Crowdfunding.hs:101 index-only nullary decode reads Constr 1 [B] as Refund
+    ("Refund contributor redeemer Constr 2 [B]", ctx([P], D, R_OTHER_X, POST), D, R_OTHER_X, "reject", "reject"),  # Crowdfunding.hs:99,101 no third action whatever its fields
 ]
 
 if __name__ == "__main__":

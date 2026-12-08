@@ -53,6 +53,7 @@
 #   row 41: contract.py:5-22
 #   row 42: contract.py:45-48
 #   row 43: contract.py:39-42
+#   row 44: contract.py:5-22,61-91
 #!/usr/bin/env python3
 """Battery CU-117 vesting with a permissioned oracle and a claim fee (OpShin contract.py), open-world AdaBasic.
 
@@ -68,8 +69,10 @@ the source among the signatories. Any other redeemer or purpose fails
 Dual-verdict rows (lane 99 r30 rule G): each row carries the ORIGINAL's
 verdict and the ARTIFACT's documented verdict; the harness asserts the
 artifact behaves as documented at default and -O1.
-43 rows: 15 accept/accept, 24 reject/reject, 4 disclosed (datum tag 1, datum with 7
-fields, redeemer Constr 1/Constr 0 with a field: the source reads tags only).
+44 rows: 20 accept/accept, 24 reject/reject, 0 disclosed. The source reads the
+datum fields by position (no tag or arity check) and the redeemer by its
+constructor tag only, and so does the artifact (Wave 3d-3: raw redeemer tag,
+positional datum retag into the OPEN VestingParams).
 """
 import os, subprocess, sys
 import os as _os
@@ -186,10 +189,11 @@ cases = [
     ("refund rewarding purpose", ctx(REFUND, [SRCKEY], 500, purpose=REWARD), DAT, REFUND, "reject", "reject"),  # contract.py:51-55
     ("refund no-datum source-signed", ctx(REFUND, [SRCKEY], 500, dat=None), None, REFUND, "reject", "reject"),  # contract.py:52,92-93 the datum is required
     ("refund datum with bytes deadline", ctx(REFUND, [SRCKEY], 500, dat=DAT_DLBYTES), DAT_DLBYTES, REFUND, "accept", "accept"),  # contract.py:21,93 deadline unread on refund
-    ("refund datum tag 1", ctx(REFUND, [SRCKEY], 500, dat=DAT_TAG1), DAT_TAG1, REFUND, "accept", "reject"),  # contract.py:5-22 attribute access ignores the datum tag
-    ("refund datum with 7 fields", ctx(REFUND, [SRCKEY], 500, dat=DAT_7), DAT_7, REFUND, "accept", "reject"),  # contract.py:5-22 trailing datum fields ignored
-    ("refund redeemer Constr 1 with a field", ctx(REFUND_EXTRA, [SRCKEY], 500), DAT, REFUND_EXTRA, "accept", "reject"),  # contract.py:45-48 isinstance reads (:92) the redeemer tag only
-    ("claim redeemer Constr 0 with a field", ctx_claim(CLAIM_EXTRA, [BEN], DL), DAT, CLAIM_EXTRA, "accept", "reject"),  # contract.py:39-42 isinstance reads (:56) the redeemer tag only
+    ("refund datum tag 1", ctx(REFUND, [SRCKEY], 500, dat=DAT_TAG1), DAT_TAG1, REFUND, "accept", "accept"),  # contract.py:5-22 attribute access ignores the datum tag (retagged positionally)
+    ("refund datum with 7 fields", ctx(REFUND, [SRCKEY], 500, dat=DAT_7), DAT_7, REFUND, "accept", "accept"),  # contract.py:5-22 trailing datum fields ignored; VestingParams is OPEN (Wave 3d-2)
+    ("refund redeemer Constr 1 with a field", ctx(REFUND_EXTRA, [SRCKEY], 500), DAT, REFUND_EXTRA, "accept", "accept"),  # contract.py:45-48 isinstance reads (:92) the redeemer tag only
+    ("claim redeemer Constr 0 with a field", ctx_claim(CLAIM_EXTRA, [BEN], DL), DAT, CLAIM_EXTRA, "accept", "accept"),  # contract.py:39-42 isinstance reads (:56) the redeemer tag only
+    ("claim datum tag 1 full fee+oracle ok", ctx_claim(CLAIM, [BEN], DL, dat=DAT_TAG1), DAT_TAG1, CLAIM, "accept", "accept"),  # contract.py:5-22,61-91 claim reads the datum fields by position, tag unchecked
 ]
 
 if __name__ == "__main__":

@@ -28,10 +28,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-142-plutus-apps-use-case-game-state-machine.abas:20:16: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --params <sidecar>` (battery CU-142, default and -O1)
+- exit: 0
+- mechanical state: 67-row wire battery PASS with the approved pluc at default and -O1 (26 accept/accept, 41 reject/reject, 0 disclosed)
 
 ## karda
 

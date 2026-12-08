@@ -1,15 +1,29 @@
-# PROVENANCE (Wave 3a, open-world re-expression; mechanically checked):
+# PROVENANCE (Wave 3d-3 open-world re-expression, mechanically checked):
 #   unit: CU-014-cardano-foundation-template-decentralize
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
 #   fetched blob sha: 0a1be8fa45554ec6cf892539ea3cac81751b38dd (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57 (== SOURCE.md / .abas header)
+# DEPLOYMENT: the source validator is a DataParameterizedValidator; its
+# parameter is the one-shot seed TxOutRef read by CreateIdentity
+# (DecentralizedIdentityValidator.scala:89). The battery instantiates it with
+# SEED = Constr 0 [SEED_TX, 0], delivered as the PARAMETER pair
+# SeedTxId/SeedIdx through the --params sidecar (SUB-PARAM-1), generated at
+# runtime; deployment configuration, never a source literal.
+# SOURCE COPY: Wave 3d-3 open-world MULTI artifact (CASE SPENDING + CASE
+# MINTING, Ctx.Subject policy, IN_*/OUT_VALUE_DATA, BLAKE2B_224 token-name
+# recomputation, Ctx.RawValidity interval bounds).
+# LIBRARY ORACLE: getValidityStartTime (:205) is scalus-core
+# v3/Contexts.scala:1175-1177 @ scalus ea3f939bdc3beb9e7390b4609c46420d3a53c8e6,
+# which returns 0 for a non-finite lower bound (the template's own scalus pin
+# is not part of the fetched bytes); quantityOf/tokens are v1/Value.scala:795-902
+# (an absent policy is an empty token map).
 # WIRE SHAPE (verified row-by-row against the fetched original
 # DecentralizedIdentityValidator.scala; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: DecentralizedIdentityValidator.scala:16-34 KIND IdentityDatum(ownerPkh) | DelegationDatum(identityTokenName, delegatePkh, validFrom, validUntil, delegateType) | AttributeDatum(identityTokenName, key, value) (each Constr 0, arity 1 | 5 | 3)
-#   redeemer: DecentralizedIdentityValidator.scala:45-49 KIND enum SpendAction = TransferOwnership(newOwnerPkh, identityOutIndex) (Constr 0 arity 2) | RevokeDelegate (Constr 1) | RevokeAttribute (Constr 2)
+#   redeemer: DecentralizedIdentityValidator.scala:38-49 KIND enum MintAction = CreateIdentity(seedIndex, identityOutIndex) (Constr 0 arity 2) | AddDelegate(identityRefInputIndex, delegationOutIndex) (Constr 1 arity 2) | PublishAttribute(delegationRefInputIndex, attributeOutIndex) (Constr 2 arity 2) | Burn (Constr 3); enum SpendAction = TransferOwnership(newOwnerPkh, identityOutIndex) (Constr 0 arity 2) | RevokeDelegate (Constr 1) | RevokeAttribute (Constr 2)
 # WIRE-DATUM: Constr(tags=0;arity=1|3|5)|none @ DecentralizedIdentityValidator.scala:16-34
-# WIRE-REDEEMER: Constr(tags=0;arity=2)|Constr(tags=1|2|3;arity=0) @ DecentralizedIdentityValidator.scala:38-49
+# WIRE-REDEEMER: Constr(tags=0|1|2;arity=2)|Constr(tags=1|2|3;arity=0) @ DecentralizedIdentityValidator.scala:38-49
 #   row 1: DecentralizedIdentityValidator.scala:16-34
 #   row 2: DecentralizedIdentityValidator.scala:286-289
 #   row 3: DecentralizedIdentityValidator.scala:280-283
@@ -37,24 +51,77 @@
 #   row 25: DecentralizedIdentityValidator.scala:266-268
 #   row 26: DecentralizedIdentityValidator.scala:246-251
 #   row 27: DecentralizedIdentityValidator.scala:248-251
+#   row 28: DecentralizedIdentityValidator.scala:359-366
+#   row 29: DecentralizedIdentityValidator.scala:359-366
+#   row 30: DecentralizedIdentityValidator.scala:87-116
+#   row 31: DecentralizedIdentityValidator.scala:87-116
+#   row 32: DecentralizedIdentityValidator.scala:90-91
+#   row 33: DecentralizedIdentityValidator.scala:91
+#   row 34: DecentralizedIdentityValidator.scala:90
+#   row 35: DecentralizedIdentityValidator.scala:94
+#   row 36: DecentralizedIdentityValidator.scala:100-103
+#   row 37: DecentralizedIdentityValidator.scala:102
+#   row 38: DecentralizedIdentityValidator.scala:95-97
+#   row 39: DecentralizedIdentityValidator.scala:95-97
+#   row 40: DecentralizedIdentityValidator.scala:106
+#   row 41: DecentralizedIdentityValidator.scala:106
+#   row 42: DecentralizedIdentityValidator.scala:109-112
+#   row 43: DecentralizedIdentityValidator.scala:113-116
+#   row 44: DecentralizedIdentityValidator.scala:109-112
+#   row 45: DecentralizedIdentityValidator.scala:106
+#   row 46: DecentralizedIdentityValidator.scala:106
+#   row 47: DecentralizedIdentityValidator.scala:118-171
+#   row 48: DecentralizedIdentityValidator.scala:158-162
+#   row 49: DecentralizedIdentityValidator.scala:126-129
+#   row 50: DecentralizedIdentityValidator.scala:120
+#   row 51: DecentralizedIdentityValidator.scala:121-123
+#   row 52: DecentralizedIdentityValidator.scala:132-133
+#   row 53: DecentralizedIdentityValidator.scala:137-140
+#   row 54: DecentralizedIdentityValidator.scala:143-145
+#   row 55: DecentralizedIdentityValidator.scala:147-150
+#   row 56: DecentralizedIdentityValidator.scala:158-162
+#   row 57: DecentralizedIdentityValidator.scala:164-167
+#   row 58: DecentralizedIdentityValidator.scala:159-162
+#   row 59: DecentralizedIdentityValidator.scala:168-171
+#   row 60: DecentralizedIdentityValidator.scala:173-244
+#   row 61: DecentralizedIdentityValidator.scala:206
+#   row 62: DecentralizedIdentityValidator.scala:206
+#   row 63: DecentralizedIdentityValidator.scala:211
+#   row 64: DecentralizedIdentityValidator.scala:211
+#   row 65: DecentralizedIdentityValidator.scala:208-210
+#   row 66: DecentralizedIdentityValidator.scala:205-206
+#   row 67: DecentralizedIdentityValidator.scala:199-202
+#   row 68: DecentralizedIdentityValidator.scala:181-184
+#   row 69: DecentralizedIdentityValidator.scala:191-196
+#   row 70: DecentralizedIdentityValidator.scala:176-178
+#   row 71: DecentralizedIdentityValidator.scala:225-228
+#   row 72: DecentralizedIdentityValidator.scala:215-218
+#   row 73: DecentralizedIdentityValidator.scala:221-223
+#   row 74: DecentralizedIdentityValidator.scala:231-235
+#   row 75: DecentralizedIdentityValidator.scala:237-240
+#   row 76: DecentralizedIdentityValidator.scala:241-244
+#   row 77: DecentralizedIdentityValidator.scala:231-235
+#   row 78: DecentralizedIdentityValidator.scala:248-251
+#   row 79: DecentralizedIdentityValidator.scala:249
+#   row 80: DecentralizedIdentityValidator.scala:84-253
+#   row 81: DecentralizedIdentityValidator.scala:84-253
+#   row 82: DecentralizedIdentityValidator.scala:205-206
+#   row 83: DecentralizedIdentityValidator.scala:205-206
 #!/usr/bin/env python3
-"""Battery CU-014 decentralized identity (Wave 3a open-world re-expression, PARTIAL).
+"""Battery CU-014 decentralized identity (Scalus), AdaBasic open-world re-expression.
 
 Oracle: pinned original DecentralizedIdentityValidator.scala @ cbc86fc5,
 a DataParameterizedValidator with a mint leg (:84-253) and a spend leg
-(:257-346). The artifact is the spending script: the own input's script
-hash is the policy id (:264-268); each leg reads the first positive
-token of the own input with its name prefix under the policy (:353-367)
-and the script-info datum (:273, :312, :329). TransferOwnership (:271-307)
-needs both signatures and a returned identity output with the new owner
-datum; RevokeDelegate/RevokeAttribute (:309-344) need the identity owner
-(found through the first reference input holding the identity token,
-:370-384) to sign and the leg's token burned.
-
-Minting-purpose rows run the same ScriptContexts through the Burn leg
-of mint (:246-251, redeemer MintAction.Burn = Constr 3 []): the original
-accepts a mint with only negative quantities under the policy while this
-spending script rejects every minting purpose; that row is DISCLOSED.
+(:257-346). Both halves are rendered: CreateIdentity/AddDelegate/
+PublishAttribute/Burn under the minting purpose and TransferOwnership/
+RevokeDelegate/RevokeAttribute under the spending purpose. The own input's
+script hash is the policy id (:264-268); each spend leg reads the first
+positive token of the own input with its name prefix under the policy
+(:353-367) and the script-info datum (:273, :312, :329). Mint rows recompute
+the delegation/attribute token names with blake2b_224 exactly as :76 and :80.
+Validity intervals are ledger-built (inclusive lower, exclusive upper); the
+raw bounds feed the PublishAttribute window (:205-211). Each row's `orig`
+verdict is derived from the cited source lines.
 """
 import os
 import sys
@@ -64,12 +131,17 @@ REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
 W = REPO
 sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C
+import json as _json
 import battery_lib as B
 EXE = os.path.join(W, "_build/install/default/bin/adabasic")
 UNIT = "CU-014-cardano-foundation-template-decentralize"
 TAG = "cu014"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".abas")
-ART = os.path.join(REPO, "_build", "adabasic-corpus", UNIT)
+ART = os.path.join(W, "_build", "adabasic-corpus", UNIT)
+SIDECAR = os.path.join(ART, "cu014.params.json")
+os.makedirs(ART, exist_ok=True)
+with open(SIDECAR, "w") as _f:
+    _json.dump({"SeedTxId": "5e" * 32, "SeedIdx": 0}, _f)
 
 P = bytes.fromhex("14" * 28)
 OWNER = bytes.fromhex("0a" * 28)
@@ -127,6 +199,39 @@ def mint_of(*entries):
     return C.Map(((C.b(P), C.Map(tuple((C.b(n), C.i(q)) for n, q in entries))),)) if entries else C.empty_map()
 
 
+import hashlib
+
+
+def h224(data):
+    return hashlib.blake2b(data, digest_size=28).digest()
+
+
+SEED_TX = bytes.fromhex("5e" * 32)
+SEED = C.Constr(0, (C.b(SEED_TX), C.i(0)))
+OTHER_TX = bytes.fromhex("5f" * 32)
+ID2_TN = b"i" + bytes(range(101, 129))
+M_DELEG_TN = b"d" + h224(ID_TN + DELEGATE)
+M_ATTR_TN = b"a" + h224(ID_TN + b"k")
+DELEG_PRIV = delegation()
+
+
+def delegation_with(valid_from=0, valid_until=10_000, id_tn=ID_TN, delegate=DELEGATE):
+    return C.Constr(0, (C.b(id_tn), C.b(delegate), C.i(valid_from), C.i(valid_until), C.b(b"role")))
+
+
+def mctx(redeemer, inputs=(), refs=(), outputs=(), mint=None, signers=(), validity=None):
+    """Minting-purpose context for the policy P."""
+    info = C.tx_info(inputs=list(inputs), reference_inputs=list(refs), outputs=list(outputs),
+                     signatories=list(signers), mint=mint if mint is not None else C.empty_map(),
+                     validity=validity if validity is not None else C.interval_closed_from(0))
+    return C.script_context(info, redeemer, MINTING)
+
+
+def iv(lo, hi):
+    """Ledger-built interval: inclusive lower, exclusive upper."""
+    return C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(lo), True), C.bound(C.finite(hi), False)))
+
+
 def ctx(redeemer, dat, own_entries, outputs=(), refs=(), signers=(), mint=None,
         own_out_addr=None, purpose=None, extra_inputs=()):
     own = txin(TXID, 0, out(dat, own_entries, address=own_out_addr))
@@ -146,6 +251,21 @@ ID_OUT_NEW = out(identity(NEWOWNER), {ID_TN: 1})
 REF_ID = txin(REFTX, 0, out(identity(OWNER), {ID_TN: 1}))
 DEL_IN = {DELEG_TN: 1}
 ATT_IN = {ATTR_TN: 1}
+
+
+CREATE = lambda s, o: C.Constr(0, (C.i(s), C.i(o)))
+ADDD = lambda r, o: C.Constr(1, (C.i(r), C.i(o)))
+PUBA = lambda r, o: C.Constr(2, (C.i(r), C.i(o)))
+SEED_IN = txin(SEED_TX, 0, C.tx_out(OWNER, 5_000_000))
+FOREIGN_IN = txin(OTHER_TX, 0, C.tx_out(OWNER, 5_000_000))
+ID_OUT_M = out(identity(OWNER), {ID_TN: 1})
+MINT_ID = mint_of((ID_TN, 1))
+M_DELEG_OWN_TN = b"d" + h224(ID_TN + OWNER)
+DOUT = out(delegation_with(), {M_DELEG_TN: 1})
+MINT_D = mint_of((M_DELEG_TN, 1))
+DREF = txin(REFTX, 0, out(delegation_with(500), {M_DELEG_TN: 1}))
+AOUT = out(attribute(), {M_ATTR_TN: 1})
+MINT_A = mint_of((M_ATTR_TN, 1))
 
 cases = [
     ("transfer: both sign, identity returned with new owner", ctx(TRANSFER(NEWOWNER, 0), identity(), ID_IN, [ID_OUT_NEW], signers=[OWNER, NEWOWNER]), identity(), TRANSFER(NEWOWNER, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:16-34 IdentityDatum decodes, :271-307 TransferOwnership holds
@@ -173,10 +293,68 @@ cases = [
     ("revoke attribute: owner does not sign", ctx(REV_A, attribute(), ATT_IN, refs=[REF_ID], signers=[STRANGER], mint=mint_of((ATTR_TN, -1))), attribute(), REV_A, "reject", "reject"),  # DecentralizedIdentityValidator.scala:335-338 owner must sign
     ("revoke attribute: no datum", ctx(REV_A, None, ATT_IN, refs=[REF_ID], signers=[OWNER], mint=mint_of((ATTR_TN, -1))), None, REV_A, "reject", "reject"),  # DecentralizedIdentityValidator.scala:329 getOrFail(Datum required)
     ("own input at a pubkey address", ctx(REV_A, attribute(), ATT_IN, refs=[REF_ID], signers=[OWNER], mint=mint_of((ATTR_TN, -1)), own_out_addr=C.ledger_address(OWNER)), attribute(), REV_A, "reject", "reject"),  # DecentralizedIdentityValidator.scala:266-268 Expected script credential
-    ("minting purpose: Burn redeemer, only negative quantities", ctx(BURN_M, None, ID_IN, purpose=MINTING, mint=mint_of((DELEG_TN, -1))), None, BURN_M, "accept", "reject"),  # DecentralizedIdentityValidator.scala:246-251 Burn leg accepts when every quantity under the policy is negative; the spending script rejects minting purposes
+    ("minting purpose: Burn redeemer, only negative quantities", ctx(BURN_M, None, ID_IN, purpose=MINTING, mint=mint_of((DELEG_TN, -1))), None, BURN_M, "accept", "accept"),  # DecentralizedIdentityValidator.scala:246-251 Burn leg accepts when every quantity under the policy is negative
     ("minting purpose: Burn redeemer that mints", ctx(BURN_M, None, ID_IN, purpose=MINTING, mint=mint_of((DELEG_TN, 1))), None, BURN_M, "reject", "reject"),  # DecentralizedIdentityValidator.scala:248-251 Burn action must only burn tokens
+    ("transfer: own input holds two identity tokens, the later one returned", ctx(TRANSFER(NEWOWNER, 0), identity(), {ID_TN: 1, ID2_TN: 1}, [out(identity(NEWOWNER), {ID2_TN: 1})], signers=[OWNER, NEWOWNER]), identity(), TRANSFER(NEWOWNER, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:359-366 findTokenWithPrefix takes the first token
+    ("transfer: own input holds two identity tokens, the first one returned", ctx(TRANSFER(NEWOWNER, 0), identity(), {ID_TN: 1, ID2_TN: 1}, [out(identity(NEWOWNER), {ID_TN: 1})], signers=[OWNER, NEWOWNER]), identity(), TRANSFER(NEWOWNER, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:359-366 findTokenWithPrefix takes the first token
+    ("create identity: seed spent, identity minted to the script", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[ID_OUT_M], mint=MINT_ID), None, CREATE(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:87-116 CreateIdentity holds
+    ("create identity: signed by a stranger", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[ID_OUT_M], mint=MINT_ID, signers=[STRANGER]), None, CREATE(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:87-116 no signature is required
+    ("create identity: seed is the second input", mctx(CREATE(1, 0), inputs=[FOREIGN_IN, SEED_IN], outputs=[ID_OUT_M], mint=MINT_ID), None, CREATE(1, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:90-91 inputs.at(seedIndex)
+    ("create identity: the indexed input is not the seed", mctx(CREATE(0, 0), inputs=[FOREIGN_IN, SEED_IN], outputs=[ID_OUT_M], mint=MINT_ID), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:91 outRef === seedRef
+    ("create identity: seed index out of range", mctx(CREATE(5, 0), inputs=[SEED_IN], outputs=[ID_OUT_M], mint=MINT_ID), None, CREATE(5, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:90 inputs.at fails
+    ("create identity: output index out of range", mctx(CREATE(0, 3), inputs=[SEED_IN], outputs=[ID_OUT_M], mint=MINT_ID), None, CREATE(0, 3), "reject", "reject"),  # DecentralizedIdentityValidator.scala:94 outputs.at fails
+    ("create identity: output at a pubkey address", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {ID_TN: 1}, address=C.ledger_address(OWNER))], mint=MINT_ID), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:100-103 script credential
+    ("create identity: output at another script", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {ID_TN: 1}, address=C.Constr(0, (C.Constr(1, (C.b(bytes([9]) * 28),)), C.nothing())))], mint=MINT_ID), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:102 hash === policyId
+    ("create identity: output datum is a hash", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {ID_TN: 1}, kind="hash")], mint=MINT_ID), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:95-97 inline datum required
+    ("create identity: output has no datum", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(None, {ID_TN: 1})], mint=MINT_ID), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:95-97 inline datum required
+    ("create identity: output holds no token of the policy", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {})], mint=MINT_ID), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:106 token with prefix i must exist
+    ("create identity: output holds only a delegation-prefixed token", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {M_DELEG_TN: 1})], mint=mint_of((M_DELEG_TN, 1))), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:106 prefix i
+    ("create identity: two identity tokens minted", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[ID_OUT_M], mint=mint_of((ID_TN, 2))), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:109-112 exactly one
+    ("create identity: another token minted alongside", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[ID_OUT_M], mint=mint_of((ID_TN, 1), (ID2_TN, 1))), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:113-116 only one token type
+    ("create identity: nothing minted", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[ID_OUT_M]), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:109-112 quantityOf = 1
+    ("create identity: the minted token is not the output's first identity token", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {ID_TN: 1, ID2_TN: 1})], mint=mint_of((ID2_TN, 1))), None, CREATE(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:106 findTokenWithPrefix takes the first token
+    ("create identity: the minted token is the output's first identity token", mctx(CREATE(0, 0), inputs=[SEED_IN], outputs=[out(identity(OWNER), {ID_TN: 1, ID2_TN: 1})], mint=mint_of((ID_TN, 1))), None, CREATE(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:106 findTokenWithPrefix takes the first token
+    ("add delegate: owner signs, delegation token minted", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[DOUT], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:118-171 AddDelegate holds
+    ("add delegate: self-delegation is allowed", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[out(delegation_with(delegate=OWNER), {M_DELEG_OWN_TN: 1})], mint=mint_of((M_DELEG_OWN_TN, 1)), signers=[OWNER]), None, ADDD(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:158-162 self-delegation allowed
+    ("add delegate: a stranger signs", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[DOUT], mint=MINT_D, signers=[STRANGER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:126-129 owner must sign
+    ("add delegate: reference index out of range", mctx(ADDD(3, 0), refs=[REF_ID], outputs=[DOUT], mint=MINT_D, signers=[OWNER]), None, ADDD(3, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:120 referenceInputs.at fails
+    ("add delegate: identity reference datum is a hash", mctx(ADDD(0, 0), refs=[txin(REFTX, 0, out(identity(OWNER), {ID_TN: 1}, kind="hash"))], outputs=[DOUT], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:121-123 inline datum required
+    ("add delegate: identity reference holds no identity token", mctx(ADDD(0, 0), refs=[txin(REFTX, 0, out(identity(OWNER), {M_DELEG_TN: 1}))], outputs=[DOUT], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:132-133 prefix i
+    ("add delegate: delegation output at a pubkey address", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[out(delegation_with(), {M_DELEG_TN: 1}, address=C.ledger_address(DELEGATE))], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:137-140 script credential
+    ("add delegate: delegation datum is a hash", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[out(delegation_with(), {M_DELEG_TN: 1}, kind="hash")], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:143-145 inline datum required
+    ("add delegate: delegation names another identity", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[out(delegation_with(id_tn=ID2_TN), {M_DELEG_TN: 1})], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:147-150 identityTokenName === identityTn
+    ("add delegate: wrong delegation token minted", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[DOUT], mint=mint_of((M_ATTR_TN, 1)), signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:158-162 recomputed token name
+    ("add delegate: output lacks the delegation token", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[out(delegation_with(), {})], mint=MINT_D, signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:164-167 output holds the token
+    ("add delegate: two delegation tokens minted", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[DOUT], mint=mint_of((M_DELEG_TN, 2)), signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:159-162 exactly one
+    ("add delegate: another token minted alongside", mctx(ADDD(0, 0), refs=[REF_ID], outputs=[DOUT], mint=mint_of((M_DELEG_TN, 1), (ID2_TN, 1)), signers=[OWNER]), None, ADDD(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:168-171 only one token type
+    ("publish attribute: delegate signs inside the delegation window", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:173-244 PublishAttribute holds
+    ("publish attribute: start equals validFrom", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(500, 2000)), None, PUBA(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:206 txStartTime >= validFrom
+    ("publish attribute: start one before validFrom", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(499, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:206 txStartTime >= validFrom
+    ("publish attribute: end equals validUntil", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 10_000)), None, PUBA(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:211 txEndTime <= validUntil
+    ("publish attribute: end one after validUntil", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 10_001)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:211 txEndTime <= validUntil
+    ("publish attribute: no upper bound", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=C.interval_closed_from(1000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:208-210 finite upper bound required
+    ("publish attribute: no lower bound", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=C.Constr(C.INTERVAL_TAG, (C.bound(C.Constr(C.NEG_INF_TAG, ()), True), C.bound(C.finite(2000), False)))), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:205-206 getValidityStartTime needs a finite bound
+    ("publish attribute: the owner signs, not the delegate", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[OWNER], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:199-202 delegate must sign
+    ("publish attribute: delegation reference at a pubkey address", mctx(PUBA(0, 0), refs=[txin(REFTX, 0, out(delegation_with(500), {M_DELEG_TN: 1}, address=C.ledger_address(DELEGATE)))], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:181-184 script credential
+    ("publish attribute: delegation reference lacks its token", mctx(PUBA(0, 0), refs=[txin(REFTX, 0, out(delegation_with(500), {}))], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:191-196 delegation token required
+    ("publish attribute: delegation reference datum is a hash", mctx(PUBA(0, 0), refs=[txin(REFTX, 0, out(delegation_with(500), {M_DELEG_TN: 1}, kind="hash"))], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:176-178 inline datum required
+    ("publish attribute: attribute names another identity", mctx(PUBA(0, 0), refs=[DREF], outputs=[out(attribute(ID2_TN), {M_ATTR_TN: 1})], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:225-228 identityTokenName must match
+    ("publish attribute: attribute output at a pubkey address", mctx(PUBA(0, 0), refs=[DREF], outputs=[out(attribute(), {M_ATTR_TN: 1}, address=C.ledger_address(DELEGATE))], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:215-218 script credential
+    ("publish attribute: attribute datum is a hash", mctx(PUBA(0, 0), refs=[DREF], outputs=[out(attribute(), {M_ATTR_TN: 1}, kind="hash")], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:221-223 inline datum required
+    ("publish attribute: a different attribute token minted", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=mint_of((M_DELEG_TN, 1)), signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:231-235 recomputed token name
+    ("publish attribute: output lacks the attribute token", mctx(PUBA(0, 0), refs=[DREF], outputs=[out(attribute(), {})], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:237-240 output holds the token
+    ("publish attribute: another token minted alongside", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=mint_of((M_ATTR_TN, 1), (ID2_TN, 1)), signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:241-244 only one token type
+    ("publish attribute: attribute key differs from the minted token", mctx(PUBA(0, 0), refs=[DREF], outputs=[out(C.Constr(0, (C.b(ID_TN), C.b(b"z"), C.b(b"v"))), {M_ATTR_TN: 1})], mint=MINT_A, signers=[DELEGATE], validity=iv(1000, 2000)), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:231-235 attributeTokenName(key)
+    ("burn: nothing minted under the policy", mctx(BURN_M, inputs=[SEED_IN]), None, BURN_M, "accept", "accept"),  # DecentralizedIdentityValidator.scala:248-251 forall over no tokens
+    ("burn: a burn and a mint together", mctx(BURN_M, mint=mint_of((DELEG_TN, -1), (ATTR_TN, 1))), None, BURN_M, "reject", "reject"),  # DecentralizedIdentityValidator.scala:249 every quantity negative
+    ("rewarding purpose", C.script_context(C.tx_info(), BURN_M, C.rewarding_script_info()), None, BURN_M, "reject", "reject"),  # DecentralizedIdentityValidator.scala:84-253 only mint and spend are defined
+    ("certifying purpose", C.script_context(C.tx_info(), BURN_M, C.certifying_script_info()), None, BURN_M, "reject", "reject"),  # DecentralizedIdentityValidator.scala:84-253 only mint and spend are defined
+    ("publish attribute: no lower bound, validFrom 0", mctx(PUBA(0, 0), refs=[txin(REFTX, 0, out(delegation_with(0), {M_DELEG_TN: 1}))], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=C.Constr(C.INTERVAL_TAG, (C.bound(C.Constr(C.NEG_INF_TAG, ()), True), C.bound(C.finite(2000), False)))), None, PUBA(0, 0), "accept", "accept"),  # DecentralizedIdentityValidator.scala:205-206 getValidityStartTime is 0 for a non-finite lower bound (scalus v3/Contexts.scala:1175-1177), 0 >= validFrom 0
+    ("publish attribute: no lower bound, validFrom 500", mctx(PUBA(0, 0), refs=[DREF], outputs=[AOUT], mint=MINT_A, signers=[DELEGATE], validity=C.Constr(C.INTERVAL_TAG, (C.bound(C.Constr(C.NEG_INF_TAG, ()), True), C.bound(C.finite(2000), False)))), None, PUBA(0, 0), "reject", "reject"),  # DecentralizedIdentityValidator.scala:206 start time 0 >= validFrom 500 fails
 ]
 
+
 if __name__ == "__main__":
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W,
+                            extra=["--params", SIDECAR])
     raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))

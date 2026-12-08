@@ -6,7 +6,7 @@
 # WIRE SHAPE (verified row-by-row against the fetched original
 # vault.ak; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order):
-#   datum: vault.ak:26-28 KIND Constr 0 [lock_time: Int] (WithdrawDatum, carried as Option<WithdrawDatum> at :32; owner and waitTime are validator parameters, :30)
+#   datum: vault.ak:26-28 KIND Constr 0 [lock_time: Int] (WithdrawDatum, carried as Option<WithdrawDatum> at :32, on the spent input as an inline datum or a datum hash supplied by the witness set; owner and waitTime are validator parameters, :30)
 #   redeemer: vault.ak:20-24 KIND Action = WITHDRAW (Constr 0) | FINALIZE (Constr 1) | CANCEL (Constr 2), all nullary
 # WIRE-DATUM: Constr(tags=0|1;arity=1|2)|int|none @ vault.ak:26-32
 # WIRE-REDEEMER: Constr(tags=0|1|2|3;arity=0|1)|int @ vault.ak:20-24
@@ -59,8 +59,18 @@
 #   row 47: vault.ak:20-24
 #   row 48: vault.ak:39
 #   row 49: vault.ak:101-103
+#   row 50: vault.ak:75-78
+#   row 51: vault.ak:78
+#   row 52: vault.ak:39
+#   row 53: vault.ak:39
+#   row 54: vault.ak:32,:75
+#   row 55: vault.ak:75
+#   row 56: vault.ak:78
+#   row 57: vault.ak:26-28
+#   row 58: vault.ak:45-69
+#   row 59: vault.ak:85-97
 #!/usr/bin/env python3
-"""Battery CU-039 vault-aiken (PARTIAL; Wave 3c-3 open-world re-expression).
+"""Battery CU-039 vault-aiken (Wave 3d-3 open-world re-expression).
 
 Oracle: pinned original vault.ak @ cbc86fc5, validator
 vault(owner, waitTime) (:30) with spend(datum: Option<WithdrawDatum>,
@@ -71,13 +81,15 @@ script hash 0x39*28; spent lovelace 10_000_000.
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited vault.ak lines; the Aiken original was not executed on this
-wire) and the ARTIFACT's documented verdict, asserted at default and -O1.
-DISCLOSED rows (5): the artifact decodes the datum and the redeemer
-strictly (ruling: datum/redeemer shape strict family-wide), whereas the
-source's FINALIZE arm reads a validator-argument datum by field access
-(:75-78) and its `when redeemer is` (:39) switches on the constructor
-index alone; a datum or redeemer of unexpected tag/arity that the source
-reads is therefore a fail-closed difference (artifact rejects).
+wire) and the ARTIFACT's verdict, asserted at default and -O1. The ledger
+fills the ScriptInfo datum from the resolved spent input (the inline datum,
+or the witness-set datum named by a datum hash), so every row feeds the
+ScriptInfo datum together with the matching spent-input output datum. The
+artifact reads that datum in the FINALIZE leg only (vault.ak:75), so
+datum-less WITHDRAW and CANCEL accept as in the source; the FINALIZE datum
+is read by position (:75-78), so a tag-1 datum and trailing fields accept;
+the redeemer is dispatched on its constructor index alone (:39), so a
+WITHDRAW redeemer carrying a field accepts. No row is disclosed.
 """
 import json
 import os
@@ -133,8 +145,9 @@ INLINE = lambda d: C.Constr(2, (d,))
 HASHED = C.Constr(1, (C.b(bytes(32)),))
 
 
-def own_in(lovelace=SPENT, ref=TXID):
-    return C.Constr(0, (C.tx_out_ref(ref, 0), sout(lovelace)))
+def own_in(lovelace=SPENT, ref=TXID, od=None):
+    """The spent vault UTxO; `od` is its output datum (NoDatum if None)."""
+    return C.Constr(0, (C.tx_out_ref(ref, 0), sout(lovelace, od)))
 
 
 def iv(lo, lo_closed=True):
@@ -143,19 +156,35 @@ def iv(lo, lo_closed=True):
                                      C.bound(C.finite(10**12), False)))
 
 
+HKEY = bytes.fromhex("77" * 32)
+
+
 def ctx(red, datum=None, outs=None, signers=(OW,), val=None, ins=None,
-        purpose=None):
-    info = C.tx_info(inputs=ins if ins is not None else [own_in()],
+        purpose=None, hashed=False, supplied=True):
+    """`datum` is the ScriptInfo datum. It is carried by the spent input as an
+    inline datum, or (hashed=True) as a datum hash whose datum the transaction
+    witness set supplies (supplied=True) or omits."""
+    if datum is None:
+        od = None
+    elif hashed:
+        od = C.Constr(1, (C.b(HKEY),))
+    else:
+        od = INLINE(datum)
+    wit = (C.Map(((C.b(HKEY), datum),))
+           if hashed and supplied and datum is not None else None)
+    info = C.tx_info(inputs=ins if ins is not None else [own_in(od=od)],
+                     datums=wit,
                      outputs=[sout(SPENT)] if outs is None else outs,
                      signatories=list(signers),
                      validity=iv(LT + 1) if val is None else val)
     si = (purpose if purpose is not None
-          else C.spending_script_info(TXID, 0, datum))
+          else C.spending_script_info(
+              TXID, 0, None if (hashed and not supplied) else datum))
     return C.script_context(info, red, si)
 
 
 cases = [
-    ("W honest back 10M, no datum, datum-less spend", ctx(WD, None, [sout(SPENT)]), None, WD, "accept", "reject"),  # vault.ak:45-69 WITHDRAW never reads the datum, so the source accepts a datum-less spend; the artifact's spending preamble reads the datum for the FINALIZE leg (ruling: readers reject datum-less spends; DISCLOSED)
+    ("W honest back 10M, no datum, datum-less spend", ctx(WD, None, [sout(SPENT)]), None, WD, "accept", "accept"),  # vault.ak:45-69 WITHDRAW never reads the datum (:75 is FINALIZE only); the artifact reads the datum in the FINALIZE leg alone
     ("W back 10M with inline lock 100, lower closed 101", ctx(WD, LOCK(), [sout(SPENT, INLINE(LOCK()))]), LOCK(), WD, "accept", "accept"),  # vault.ak:52-64 lock_time in the past
     ("W honest split back 4M+6M, one inline datum, malformed spent datum", ctx(WD, C.i(5), [sout(4_000_000), sout(6_000_000, INLINE(LOCK()))]), C.i(5), WD, "accept", "accept"),  # vault.ak:47-51 sum over outputs, spent datum never read
     ("W continuing lock_time future 500", ctx(WD, LOCK(), [sout(SPENT, INLINE(LOCK(500)))]), LOCK(), WD, "reject", "reject"),  # vault.ak:62 valid_after fails
@@ -171,7 +200,7 @@ cases = [
     ("W continuing inline datum malformed Int 5", ctx(WD, LOCK(), [sout(SPENT, INLINE(C.i(5)))]), LOCK(), WD, "reject", "reject"),  # vault.ak:61 expect WithdrawDatum
     ("W continuing inline datum lock_time bytes", ctx(WD, LOCK(), [sout(SPENT, INLINE(C.Constr(0, (C.b(b"\x00"),))))]), LOCK(), WD, "reject", "reject"),  # vault.ak:62 lock_time Int
     ("W two datum outputs, one past one future", ctx(WD, LOCK(), [sout(5_000_000, INLINE(LOCK())), sout(5_000_000, INLINE(LOCK(500)))]), LOCK(), WD, "reject", "reject"),  # vault.ak:55-64 every datum output checked
-    ("W own input second in list, wallet input first", ctx(WD, LOCK(), [sout(SPENT)], ins=[C.tx_in(OTHER_TXID, 0, X, 3_000_000), own_in()]), LOCK(), WD, "accept", "accept"),  # vault.ak:46 find_input by reference
+    ("W own input second in list, wallet input first", ctx(WD, LOCK(), [sout(SPENT)], ins=[C.tx_in(OTHER_TXID, 0, X, 3_000_000), own_in(od=INLINE(LOCK()))]), LOCK(), WD, "accept", "accept"),  # vault.ak:46 find_input by reference
     ("W own input absent from inputs", ctx(WD, LOCK(), [sout(SPENT)], ins=[own_in(ref=OTHER_TXID)]), LOCK(), WD, "reject", "reject"),  # vault.ak:46 expect Some(spent_utxo)
     ("W spent datum Some(Int 5), honest", ctx(WD, C.i(5), [sout(SPENT)]), C.i(5), WD, "accept", "accept"),  # vault.ak:32 datum unused by WITHDRAW
     ("W datum-less continuing output of 4M plus datum-less 6M", ctx(WD, LOCK(), [sout(4_000_000), sout(6_000_000)]), LOCK(), WD, "accept", "accept"),  # vault.ak:55 datum != NoDatum filter
@@ -186,9 +215,9 @@ cases = [
     ("F datum Int 5", ctx(FN, C.i(5), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.i(5), FN, "reject", "reject"),  # vault.ak:26-28 not a WithdrawDatum
     ("F datum lock_time as bytes", ctx(FN, C.Constr(0, (C.b(b"\x00"),)), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.Constr(0, (C.b(b"\x00"),)), FN, "reject", "reject"),  # vault.ak:26-28 lock_time Int
     ("F no output checks, funds sent back to the vault", ctx(FN, LOCK(), [sout(SPENT)], val=iv(COOL + 1)), LOCK(), FN, "accept", "accept"),  # vault.ak:74-80 no output rule on FINALIZE
-    ("F datum with an extra field, otherwise honest", ctx(FN, C.Constr(0, (C.i(LT), C.i(1))), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.Constr(0, (C.i(LT), C.i(1))), FN, "accept", "reject"),  # vault.ak:75-78 field access reads lock_time; artifact decodes strictly (DISCLOSED)
-    ("F datum constructor tag 1, otherwise honest", ctx(FN, C.Constr(1, (C.i(LT),)), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.Constr(1, (C.i(LT),)), FN, "accept", "reject"),  # vault.ak:75-78 field access ignores the tag; artifact decodes strictly (DISCLOSED)
-    ("C honest back 10M, no datum, datum-less spend", ctx(CN, None, [sout(SPENT)]), None, CN, "accept", "reject"),  # vault.ak:85-97 CANCEL never reads the datum, so the source accepts a datum-less spend; artifact rejects like every datum reader (DISCLOSED)
+    ("F datum with an extra field, otherwise honest", ctx(FN, C.Constr(0, (C.i(LT), C.i(1))), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.Constr(0, (C.i(LT), C.i(1))), FN, "accept", "accept"),  # vault.ak:75-78 field access reads lock_time positionally; WithdrawDatum is OPEN (Wave 3d-2), so the artifact accepts
+    ("F datum constructor tag 1, otherwise honest", ctx(FN, C.Constr(1, (C.i(LT),)), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.Constr(1, (C.i(LT),)), FN, "accept", "accept"),  # vault.ak:75-78 field access ignores the tag; the artifact normalises the datum to Constr 0 over its fields
+    ("C honest back 10M, no datum, datum-less spend", ctx(CN, None, [sout(SPENT)]), None, CN, "accept", "accept"),  # vault.ak:85-97 CANCEL never reads the datum
     ("C honest back 10M, spent datum Some(lock)", ctx(CN, LOCK(), [sout(SPENT)]), LOCK(), CN, "accept", "accept"),  # vault.ak:88-92 spent datum unused
     ("C split back 4M+6M", ctx(CN, LOCK(), [sout(4_000_000), sout(6_000_000)]), LOCK(), CN, "accept", "accept"),  # vault.ak:88-92 sum over outputs
     ("C continuing datum-hash output, no datum rule", ctx(CN, LOCK(), [sout(SPENT, HASHED)]), LOCK(), CN, "accept", "accept"),  # vault.ak:85-97 CANCEL has no output-datum check
@@ -202,8 +231,18 @@ cases = [
     ("C back at different stake credential", ctx(CN, LOCK(), [sout(SPENT, addr=script_addr(X))]), LOCK(), CN, "reject", "reject"),  # vault.ak:90 full address equality
     ("redeemer Constr 3 []", ctx(C.Constr(3, ()), LOCK(), [sout(SPENT)]), LOCK(), C.Constr(3, ()), "reject", "reject"),  # vault.ak:20-24 no such action
     ("redeemer Int 0", ctx(C.i(0), LOCK(), [sout(SPENT)]), LOCK(), C.i(0), "reject", "reject"),  # vault.ak:20-24 not an Action
-    ("W redeemer with an extra field Constr 0 [I 1]", ctx(C.Constr(0, (C.i(1),)), LOCK(), [sout(SPENT)]), LOCK(), C.Constr(0, (C.i(1),)), "accept", "reject"),  # vault.ak:39 when switches on the constructor index; artifact decodes strictly (DISCLOSED)
+    ("W redeemer with an extra field Constr 0 [I 1]", ctx(C.Constr(0, (C.i(1),)), LOCK(), [sout(SPENT)]), LOCK(), C.Constr(0, (C.i(1),)), "accept", "accept"),  # vault.ak:39 when switches on the constructor index; the artifact dispatches on UN_CONSTR_TAG
     ("minting purpose with an honest CANCEL redeemer", ctx(CN, LOCK(), [sout(SPENT)], purpose=MINT), LOCK(), CN, "reject", "reject"),  # vault.ak:101-103 else fail
+    ("F datum constructor tag 1 with trailing field, otherwise honest", ctx(FN, C.Constr(1, (C.i(LT), C.i(1))), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), C.Constr(1, (C.i(LT), C.i(1))), FN, "accept", "accept"),  # vault.ak:75-78 field access reads lock_time positionally
+    ("F datum constructor tag 1, lock_time in the cool-down", ctx(FN, C.Constr(1, (C.i(LT),)), [C.tx_out(OW, SPENT)], val=iv(COOL)), C.Constr(1, (C.i(LT),)), FN, "reject", "reject"),  # vault.ak:78 valid_after strict, tag ignored
+    ("F redeemer with an extra field Constr 1 [I 1]", ctx(C.Constr(1, (C.i(1),)), LOCK(), [C.tx_out(OW, SPENT)], val=iv(COOL + 1)), LOCK(), C.Constr(1, (C.i(1),)), "accept", "accept"),  # vault.ak:39 when switches on the constructor index
+    ("C redeemer with an extra field Constr 2 [I 1]", ctx(C.Constr(2, (C.i(1),)), LOCK(), [sout(SPENT)]), LOCK(), C.Constr(2, (C.i(1),)), "accept", "accept"),  # vault.ak:39 when switches on the constructor index
+    ("F datum-hash UTxO, datum supplied by the witness set", ctx(FN, LOCK(), [C.tx_out(OW, SPENT)], val=iv(COOL + 1), hashed=True), LOCK(), FN, "accept", "accept"),  # vault.ak:32,:75 the ScriptInfo datum of a hash UTxO is the supplied datum
+    ("F datum-hash UTxO, datum not supplied", ctx(FN, LOCK(), [C.tx_out(OW, SPENT)], val=iv(COOL + 1), hashed=True, supplied=False), None, FN, "reject", "reject"),  # vault.ak:75 expect Some(withdraw_datum): no datum
+    ("F datum-hash UTxO, supplied datum still in the cool-down", ctx(FN, LOCK(), [C.tx_out(OW, SPENT)], val=iv(COOL), hashed=True), LOCK(), FN, "reject", "reject"),  # vault.ak:78 valid_after strict
+    ("F datum-hash UTxO, supplied datum malformed Int 5", ctx(FN, C.i(5), [C.tx_out(OW, SPENT)], val=iv(COOL + 1), hashed=True), C.i(5), FN, "reject", "reject"),  # vault.ak:26-28 not a WithdrawDatum
+    ("W datum-hash UTxO, datum not supplied, honest", ctx(WD, LOCK(), [sout(SPENT)], hashed=True, supplied=False), None, WD, "accept", "accept"),  # vault.ak:45-69 WITHDRAW never reads the datum
+    ("C datum-hash UTxO, datum not supplied, honest", ctx(CN, LOCK(), [sout(SPENT)], hashed=True, supplied=False), None, CN, "accept", "accept"),  # vault.ak:85-97 CANCEL never reads the datum
 ]
 
 if __name__ == "__main__":

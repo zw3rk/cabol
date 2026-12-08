@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): claim amount/schedule/continuation legs need Ctx.TxOutputs (index.pebble:42-101); the surface refuses the projection below.
 ' unit-id: CU-211-pebble-linear-vesting
 ' corpus-row: CC-0211
 ' source-repo: HarmonicLabs/pebble
@@ -8,28 +7,143 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-22
-' lane: w1-cu-211-adabasic
+' date: 2026-12-08
+' lane: w3d3-b8-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPebbleLinearVesting
-TARGET PlutusV3
-USES VestingDatumV1
 
-TYPE Claim AS CONSTR 0 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Pebble linear vesting (index.pebble:32-105). The state Vesting
+' { beneficiary, start, end, total, claimed } is the datum Constr 0 with
+' five fields (index.pebble:34-39) and the one method claim(amount) is the
+' redeemer Constr 0 [amount] (index.pebble:42); the contract has no other
+' endpoint, so any other redeemer or a malformed datum rejects.
+' claim (index.pebble:42-103): the beneficiary signs (:45), amount > 0
+' (:46), and the validity interval has a FINITE lower bound (:52), read
+' RAW through Ctx.RawValidity (the closure flag is not consulted; a -inf
+' or +inf bound fails the Finite destructure). With elapsed = earliest -
+' start and duration = end - start, vested is 0 when elapsed <= 0, total
+' when elapsed >= duration and otherwise total * elapsed / duration with
+' truncating integer division (:55-59), and amount <= vested - claimed
+' (:61). The spent input is the purpose out-ref (:64); exactly one input
+' carries the own PAYMENT credential, counted by script hash with the
+' stake part ignored (:72-73). remaining = locked lovelace of the spent
+' input - amount (:66,75). When remaining > 0 (:81-102) exactly one output
+' carries the WHOLE own address (:82,101), holds at least remaining
+' lovelace (:83) and carries an inline datum that is the same Vesting with
+' claimed advanced by exactly amount (:85-98); when remaining <= 0 nothing
+' further is required (a quirk of the source, kept).
+CONTRACT PebbleLinearVesting
+TARGET Cardano.PlutusV3
 
-VALIDATOR LinearVesting
-    SPENDING CONTEXT Ctx
-    DIM VestingState AS VestingDatum = Ctx.Datum
-    DIM VestingOutputs AS Integer = Ctx.TxOutputs
+TYPE Vesting CONSTR 0
+  Beneficiary AS ByteString
+  Start AS Integer
+  EndAt AS Integer
+  Total AS Integer
+  Claimed AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Claim
-            REJECT "claim cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE ClaimReq CONSTR 0
+  Amount AS Integer
+END TYPE
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The number of outputs whose whole address equals Addr.
+FUNCTION CountAt(Outs AS TxOutList, Addr AS Data) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH O IN Outs
+    IF O.Address = Addr THEN
+      N = N + 1
+    END IF
+  NEXT O
+  RETURN N
+END FUNCTION
+
+' The continuation (:82-98): the output at the whole own address holds at
+' least Rest lovelace and an inline datum with the schedule unchanged and
+' claimed advanced by exactly Amount.
+FUNCTION Continues(Outs AS TxOutList, Addr AS Data, Rest AS Integer, D AS Vesting, Amount AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF O.Address = Addr THEN
+      IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+        DIM Nd AS Vesting = OUTPUT_INLINE_DATUM(O, Vesting)
+        Ok = (O.Lovelace >= Rest) AND (Nd.Beneficiary = D.Beneficiary) AND (Nd.Start = D.Start) AND (Nd.EndAt = D.EndAt) AND (Nd.Total = D.Total) AND (Nd.Claimed = D.Claimed + Amount)
+      END IF
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR LinearVesting SPENDING CONTEXT Ctx
+  DIM D AS Vesting = Ctx.Datum
+  DIM Req AS ClaimReq = Ctx.Redeemer
+  REQUIRE D.Beneficiary IN Ctx.Signers
+  REQUIRE Req.Amount > 0
+  DIM Iv AS Interval = Ctx.RawValidity
+  DIM Earliest AS Integer = 0
+  SELECT CASE Iv.Lower.Pos
+    CASE Finite(T)
+      Earliest = T
+    CASE NegInf
+      REJECT "no finite lower bound"
+    CASE PosInf
+      REJECT "no finite lower bound"
+  END SELECT
+  ' vested(earliest), clamped (:55-59).
+  DIM Duration AS Integer = D.EndAt - D.Start
+  DIM Elapsed AS Integer = Earliest - D.Start
+  DIM Vested AS Integer = D.Total
+  IF Elapsed <= 0 THEN
+    Vested = 0
+  ELSE
+    IF Elapsed < Duration THEN
+      Vested = (D.Total * Elapsed) \ Duration
+    END IF
+  END IF
+  REQUIRE Req.Amount <= Vested - D.Claimed
+  ' The own input: the first input with the spent out-ref (:64-66).
+  DIM Seen AS Boolean = FALSE
+  DIM OwnAddr AS Data = I_DATA(0)
+  DIM Locked AS Integer = 0
+  FOR EACH I IN Ctx.Inputs
+    IF (NOT Seen) AND (IN_REF(I) = Ctx.OwnRef) THEN
+      Seen = TRUE
+      DIM Resolved AS TxOut = IN_OUTPUT(I)
+      OwnAddr = Resolved.Address
+      Locked = Resolved.Lovelace
+    END IF
+  NEXT I
+  REQUIRE Seen
+  ' Exactly one script input, counted by payment credential (:72-73).
+  DIM OwnHash AS ByteString = ByteString(Ctx.OwnScriptHash)
+  DIM Scripts AS Integer = 0
+  FOR EACH J IN Ctx.Inputs
+    IF IN_AT_SCRIPT(J, OwnHash) THEN
+      Scripts = Scripts + 1
+    END IF
+  NEXT J
+  REQUIRE Scripts = 1
+  DIM Remaining AS Integer = Locked - Req.Amount
+  IF Remaining > 0 THEN
+    REQUIRE CountAt(Ctx.Outputs, OwnAddr) = 1
+    REQUIRE Continues(Ctx.Outputs, OwnAddr, Remaining, D, Req.Amount)
+  END IF
+  ACCEPT
 END VALIDATOR
 END CONTRACT

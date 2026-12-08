@@ -59,7 +59,8 @@ let finite t = uC 1 [ uI t ]
 let interval lb ub = uC 0 [ lb; ub ]
 
 let txinfo ?(wdrl = []) ?(votes = []) ?(mint = uM []) ?(certs = [])
-    ?(props = []) ?(refinputs = []) ?(fee = 1) ?(txid = txid_b) ~inputs ~outputs
+    ?(props = []) ?(refinputs = []) ?(fee = 1) ?(txid = txid_b)
+    ?(redeemers = []) ?(datums = []) ~inputs ~outputs
     ~range ~sigs () =
   uC 0
     [
@@ -72,8 +73,8 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = uM []) ?(certs = [])
       uM wdrl;
       range;
       uL (List.map (fun s -> uB s) sigs);
-      uM [];
-      uM [];
+      uM redeemers;
+      uM datums;
       uB txid;
       uM votes;
       uL props;
@@ -84,12 +85,13 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = uM []) ?(certs = [])
 let scriptinfo_spending spent_ref datum =
   uC 1 [ spent_ref; just datum ]
 
-let ctx_of ?wdrl ?votes ?mint ?certs ?props ?refinputs ?fee ?txid ~inputs
+let ctx_of ?wdrl ?votes ?mint ?certs ?props ?refinputs ?fee ?txid ?redeemers
+    ?datums ~inputs
     ~outputs ~range ~sigs ~redeemer ~scriptinfo () =
   uC 0
     [
-      txinfo ?wdrl ?votes ?mint ?certs ?props ?refinputs ?fee ?txid ~inputs
-        ~outputs ~range ~sigs ();
+      txinfo ?wdrl ?votes ?mint ?certs ?props ?refinputs ?fee ?txid ?redeemers
+        ?datums ~inputs ~outputs ~range ~sigs ();
       redeemer;
       scriptinfo;
     ]
@@ -193,6 +195,19 @@ let assert_pluc_reject_args ?expect ~label program datas =
            label want (String.escaped output))
         (match traces with [ l ] -> ok l | _ -> false)
 
+(** A raw builtin that fails by design on malformed input ([unIData] on a
+    bytestring, [expModInteger] with a zero modulus, ...): the script
+    fails and the evaluator names the failing builtin ([needle]). This is
+    not a reject through an explicit error term, so it is asserted on the
+    builtin's own message, never on a bare non-zero exit. *)
+let assert_pluc_builtin_fail_args ~needle ~label program datas =
+  let result = pluc_run_args ~label program datas in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the builtin failure %S, output %s" label
+       needle (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0 && includes output needle)
+
 let assert_pluc_accept ~label program data =
   assert_pluc_accept_args ~label program [ data ]
 
@@ -260,6 +275,14 @@ let check_accept_args ~label p datas =
 let check_reject_args ?expect ~label p datas =
   assert_pluc_reject_args ~label:(label ^ " [O3]") p.plain datas;
   assert_pluc_reject_args ?expect ~label:(label ^ " [O1,labels]") p.dbg datas
+
+let check_builtin_fail_args ~needle ~label p datas =
+  assert_pluc_builtin_fail_args ~needle ~label:(label ^ " [O3]") p.plain datas;
+  assert_pluc_builtin_fail_args ~needle ~label:(label ^ " [O1,labels]") p.dbg
+    datas
+
+let check_builtin_fail ~needle ~label p ctx =
+  check_builtin_fail_args ~needle ~label p [ ctx ]
 
 let check_accept ~label p ctx = check_accept_args ~label p [ ctx ]
 let check_reject ?expect ~label p ctx = check_reject_args ?expect ~label p [ ctx ]

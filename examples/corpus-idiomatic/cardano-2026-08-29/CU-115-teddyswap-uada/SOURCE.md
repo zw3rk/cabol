@@ -30,7 +30,7 @@ hash-verified provenance; each lane re-verified independently (5/5 provenance_ok
 ## adabasic
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.abas
-- Purpose (header): minting/spending/rewarding (multi-purpose; built as spending)
+- Purpose (header): minting/spending/rewarding (multi-purpose MULTI validator)
 - Provenance verified by lane: yes
 
 ## karda

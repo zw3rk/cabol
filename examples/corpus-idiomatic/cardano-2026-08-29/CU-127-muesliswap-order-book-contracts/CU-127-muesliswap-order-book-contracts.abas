@@ -25,11 +25,13 @@
 '     correctFull leg 2 (:145-146): the value of the own-script inputs covers
 '       ordered <> ownInValue <> 1.5 ADA asset by asset (Value.geq).
 '     twoParties (:151-156): exactly two own-script inputs.
-'     isOwnScriptInput (:124-129): the input output carries a datum and sits
-'       at the address of the spent input (findOwnInput, :105, :121).
-' The source is a Plutus V1 script; the ScriptContext here is the V3 shape,
-' where "has a datum hash" (:127-129) is read as "carries a datum" (a datum
-' hash or an inline datum).
+'     isOwnScriptInput (:124-129): the input output carries a datum hash and
+'       sits at the address of the spent input (findOwnInput, :105, :121).
+' The source is a Plutus V1 script; the ScriptContext here is the V3 shape.
+' txOutDatumHash (:127) is Just only for an output that carries a datum HASH,
+' so an own-script input counts only with an OutputDatumHash; a V3 output
+' with no datum or with an inline datum has no datum hash and does not count
+' (:127-128).
 CONTRACT MuesliSwapOrderBook
 TARGET Cardano.PlutusV3
 
@@ -88,13 +90,14 @@ FUNCTION QtyOf(V AS MAP OF Data TO MAP OF Data TO Integer, P AS Data, T AS Data)
   END SELECT
 END FUNCTION
 
-' isOwnScriptInput (:124-129): a datum on the input and the spent address.
+' isOwnScriptInput (:124-129): a datum hash on the input (txOutDatumHash
+' is Just, :127) and the spent address (:129).
 FUNCTION IsOwnScriptInput(I AS ChainIn, Own AS Data) AS Boolean
   SELECT CASE I.Resolved.Datum
-    CASE NoDatum
-      RETURN FALSE
-    CASE ELSE
+    CASE DatumHash(H)
       RETURN I.Resolved.Address = Own
+    CASE ELSE
+      RETURN FALSE
   END SELECT
 END FUNCTION
 

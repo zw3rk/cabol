@@ -7,28 +7,254 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-097-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMeshSwap
-TARGET PlutusV3
-USES SwapDatumV1
+' date: 2026-09-27
+' lane: w3d3-b5-cu-097-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Swap
-    SPENDING CONTEXT Ctx
-    DIM SwapOffer AS SwapDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Mesh swap (swap.ak spend handler :30-61). The spent UTxO escrows the
+' initiator's offer: SwapDatum = Constr 0 [initiator Address, to_provide
+' MValue, to_receive MValue] with MValue = Pairs<PolicyId, Pairs<AssetName,
+' Int>> (swap.ak:17-22), the redeemer SwapRedeemer = Cancel Constr 0 | Swap
+' Constr 1 (swap.ak:24-27). The datum is required (expect Some, swap.ak:36).
+' Every other purpose reaches else(_) { fail } (swap.ak:63-65).
+'
+' Swap (swap.ak:38-55): the own input is found by its output reference
+' (find_input, :39); exactly one input sits at the own input's full Address
+' (inputs_at matching [_], :41-46); the value of the inputs at that Address
+' covers to_provide (:51-53); the outputs paid to the initiator Address cover
+' to_receive (:48-50); all three must hold (:54). Both bundles pass through
+' assets.from_asset_list, which fails on a repeated policy, an empty token
+' list, token names that are not strictly ascending, or a zero quantity
+' (stdlib v2, assets.ak:62-91); the artifact applies those checks to both
+' bundles on the Swap leg. Cancel (swap.ak:56-59): the initiator Address has
+' a key payment credential and that key signed; the staking part and the
+' bundles are not used.
+' The vodka helpers (inputs_at, get_all_value_to, get_all_value_from,
+' value_geq, address_pub_key, key_signed) are outside the pinned snapshot and
+' are read as their documented meaning: address-equality filters, value sums,
+' quantity-wise >= over the flattened asset list, key credential, signatory
+' membership. expect SwapDatum checks every field of the cast, so the
+' artifact reads the initiator Address and every entry of both bundles.
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT MeshSwap
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Swap
-            REJECT "swap cannot be verified"
-        CASE Cancel
-            REQUIRE SwapOffer.Initiator IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' Plutus Credential: key 0 | script 1.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' StakeCredential: Inline(Credential) 0 | Pointer(slot, tx index, cert index) 1.
+CHOICE StakeRef
+  CASE InlineStake(StakeCred AS Cred) CONSTR 0
+  CASE PointerStake(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE MaybeStake
+  CASE SomeStake(Reference AS StakeRef) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Address CONSTR 0
+  Payment AS Cred
+  Stake AS MaybeStake
+END TYPE
+
+TYPE SwapDatum CONSTR 0
+  Initiator AS Address
+  ToProvide AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  ToReceive AS MAP OF ByteString TO MAP OF ByteString TO Integer
+END TYPE
+
+CHOICE SwapRedeemer
+  CASE Cancel CONSTR 0
+  CASE Swap CONSTR 1
+END CHOICE
+
+' bytearray less_than_bytearray: zero-pad both sides to the longer length and
+' compare the big-endian integers; a shorter prefix orders first.
+FUNCTION BytesLt(A AS ByteString, B AS ByteString) AS Boolean
+  DIM LA AS Integer = LENGTH(A)
+  DIM LB AS Integer = LENGTH(B)
+  DIM W AS Integer = LA
+  IF LB > LA THEN
+    W = LB
+  END IF
+  DIM PA AS Integer = BYTES_TO_INT(TRUE, A & INT_TO_BYTES(TRUE, W - LA, 0))
+  DIM PB AS Integer = BYTES_TO_INT(TRUE, B & INT_TO_BYTES(TRUE, W - LB, 0))
+  RETURN (PA < PB) OR ((PA = PB) AND (LA < LB))
+END FUNCTION
+
+' Both shapes of an Address are read (expect checks the nested structure).
+FUNCTION ValidAddress(A AS Address) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE A.Payment
+    CASE KeyCred(K)
+      Ok = LENGTH(K) >= 0
+    CASE ScriptCred(S)
+      Ok = LENGTH(S) >= 0
+  END SELECT
+  DIM StakeOk AS Boolean = FALSE
+  SELECT CASE A.Stake
+    CASE NoStake
+      StakeOk = TRUE
+    CASE SomeStake(Ref)
+      SELECT CASE Ref
+        CASE InlineStake(C)
+          SELECT CASE C
+            CASE KeyCred(K2)
+              StakeOk = LENGTH(K2) >= 0
+            CASE ScriptCred(S2)
+              StakeOk = LENGTH(S2) >= 0
+          END SELECT
+        CASE PointerStake(Sl, Tx, Ce)
+          StakeOk = (Sl >= Sl) AND (Tx >= Tx) AND (Ce >= Ce)
+      END SELECT
+  END SELECT
+  RETURN Ok AND StakeOk
+END FUNCTION
+
+' Every key and quantity of a bundle is read once.
+FUNCTION TouchBundle(B AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Sum AS Integer = 0
+  FOR EACH E IN B
+    Sum = Sum + LENGTH(E.Key)
+    FOR EACH T IN E.Value
+      Sum = Sum + LENGTH(T.Key) + T.Value
+    NEXT T
+  NEXT E
+  RETURN Sum >= Sum
+END FUNCTION
+
+' assets.from_asset_list preconditions: no repeated policy, every policy has a
+' non-empty token list with strictly ascending names and no zero quantity.
+FUNCTION BundleOk(B AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Integer = 0
+  FOR EACH E AT I IN B
+    DIM Tokens AS Integer = 0
+    FOR EACH T AT J IN E.Value
+      Tokens = Tokens + 1
+      IF T.Value = 0 THEN
+        Bad = Bad + 1
+      END IF
+      FOR EACH U AT K IN E.Value
+        IF (K > J) AND (NOT BytesLt(T.Key, U.Key)) THEN
+          Bad = Bad + 1
+        END IF
+      NEXT U
+    NEXT T
+    IF Tokens = 0 THEN
+      Bad = Bad + 1
+    END IF
+    FOR EACH F AT H IN B
+      IF (H > I) AND (F.Key = E.Key) THEN
+        Bad = Bad + 1
+      END IF
+    NEXT F
+  NEXT E
+  RETURN Bad = 0
+END FUNCTION
+
+' assets.quantity_of: 0 when the (policy, name) pair is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        IF T.Key = N THEN
+          Q = Q + T.Value
+        END IF
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Q
+END FUNCTION
+
+' value_geq(get_all_value_to(outputs, who), from_asset_list(bundle)): every
+' asset of the bundle is covered by the outputs at the Address.
+FUNCTION PaidGeq(Outs AS TxOutList, Who AS Address, B AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Short AS Integer = 0
+  FOR EACH E IN B
+    FOR EACH T IN E.Value
+      DIM Got AS Integer = 0
+      FOR EACH O IN Outs
+        IF O.Address = Who THEN
+          Got = Got + QuantityOf(OUT_VALUE_DATA(O), E.Key, T.Key)
+        END IF
+      NEXT O
+      IF Got < T.Value THEN
+        Short = Short + 1
+      END IF
+    NEXT T
+  NEXT E
+  RETURN Short = 0
+END FUNCTION
+
+' value_geq(get_all_value_from(inputs_at(inputs, own_address), own_address),
+' from_asset_list(bundle)): the inputs at the Address cover the bundle.
+FUNCTION HeldGeq(Ins AS TxInList, Own AS Data, B AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Short AS Integer = 0
+  FOR EACH E IN B
+    FOR EACH T IN E.Value
+      DIM Got AS Integer = 0
+      FOR EACH X IN Ins
+        DIM XOut AS TxOut = IN_OUTPUT(X)
+        IF XOut.Address = Own THEN
+          Got = Got + QuantityOf(IN_VALUE_DATA(X), E.Key, T.Key)
+        END IF
+      NEXT X
+      IF Got < T.Value THEN
+        Short = Short + 1
+      END IF
+    NEXT T
+  NEXT E
+  RETURN Short = 0
+END FUNCTION
+
+VALIDATOR Swap SPENDING CONTEXT Ctx
+  DIM D AS SwapDatum = Ctx.Datum
+  DIM Act AS SwapRedeemer = Ctx.Redeemer
+  REQUIRE ValidAddress(D.Initiator) AND TouchBundle(D.ToProvide) AND TouchBundle(D.ToReceive)
+  SELECT CASE Act
+    CASE Swap
+      ' find_input over the purpose reference: the first input carrying it.
+      DIM OwnFound AS Boolean = FALSE
+      DIM OwnAddr AS Data = I_DATA(0)
+      FOR EACH X IN Ctx.Inputs
+        IF (NOT OwnFound) AND (IN_REF(X) = Ctx.OwnRef) THEN
+          OwnFound = TRUE
+          DIM OwnOut AS TxOut = IN_OUTPUT(X)
+          OwnAddr = OwnOut.Address
+        END IF
+      NEXT X
+      REQUIRE OwnFound
+
+      ' inputs_at(inputs, own_address) is exactly one input.
+      DIM AtOwn AS Integer = 0
+      FOR EACH Y IN Ctx.Inputs
+        DIM InOut AS TxOut = IN_OUTPUT(Y)
+        IF InOut.Address = OwnAddr THEN
+          AtOwn = AtOwn + 1
+        END IF
+      NEXT Y
+      REQUIRE AtOwn = 1
+
+      REQUIRE BundleOk(D.ToReceive)
+      REQUIRE BundleOk(D.ToProvide)
+      REQUIRE PaidGeq(Ctx.Outputs, D.Initiator, D.ToReceive)
+      REQUIRE HeldGeq(Ctx.Inputs, OwnAddr, D.ToProvide)
+      ACCEPT
+    CASE Cancel
+      ' expect Some(pub_key) = address_pub_key(datum.initiator); key_signed
+      SELECT CASE D.Initiator.Payment
+        CASE KeyCred(Pkh)
+          REQUIRE Pkh IN Ctx.Signers
+          ACCEPT
+        CASE ScriptCred(Sh)
+          REJECT "the initiator is not a key address"
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

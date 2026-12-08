@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): solution check x*x==y needs datum target integer (MathBounty.hs:49-52,62); the surface refuses the projection below.
 ' unit-id: CU-133-plutus-cardano-samples
 ' corpus-row: CC-0133
 ' source-repo: ernius/plutus-cardano-samples
@@ -9,20 +8,37 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
-' lane: w7-cu-0133-adabasic
+' lane: w3d2-cu-133-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMathBounty
-TARGET PlutusV3
-USES MathBountyDatumV1
 
-VALIDATOR Solution
-    SPENDING CONTEXT Ctx
-    DIM BountyState AS MathBountyDatum = Ctx.Datum
-    DIM BountyTarget AS Integer = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' Math bounty spending validator (src/MathBounty.hs, PlutusTx). The datum
+' is MathBountyDatum {mTarget :: Integer} = Constr 0 [target]
+' (MathBounty.hs:49-54, unstableMakeIsData :54) and the redeemer is the
+' bare proposed solution, RedeemerType MathBounty Integer (MathBounty.hs:76-77).
+' The whole on-chain policy is validateSolution (MathBounty.hs:60-62):
+'   validateSolution (MathBountyDatum y) x ctx = x*x == y,
+' the spend of the bounty output is admitted iff the square of the
+' proposed solution equals the target. The deadline conjunct (mDeadline,
+' deadlineReached, MathBounty.hs:51, :63-68) is commented out in the source
+' itself and is dead text, not policy. A datum of another tag or arity, or
+' a non-integer redeemer, fails the typed decode (as in the source); a
+' non-spending purpose rejects. The off-chain bounty/solution endpoints
+' (MathBounty.hs:126-172) and the emulator test trace (:188-204) are
+' wallet/host effects, not on-chain policy, and are not translated.
+CONTRACT PlutusCardanoSamplesMathBounty
+TARGET Cardano.PlutusV3
 
-    REJECT "bounty solution cannot be verified"
+' Field is Goal, not Target: TARGET is a reserved word (the contract
+' target line); the source field is mTarget (MathBounty.hs:50).
+TYPE MathBountyDatum CONSTR 0
+  Goal AS Integer
+END TYPE
+
+VALIDATOR Bounty SPENDING CONTEXT Ctx
+  DIM D AS MathBountyDatum = Ctx.Datum
+  DIM X AS Integer = Ctx.Redeemer
+  REQUIRE X * X = D.Goal
+  ACCEPT
 END VALIDATOR
 END CONTRACT

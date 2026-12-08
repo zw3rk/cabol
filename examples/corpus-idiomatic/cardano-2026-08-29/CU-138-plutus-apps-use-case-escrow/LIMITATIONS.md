@@ -6,9 +6,12 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-138-plutus-apps-use-case-escrow.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-138-plutus-apps-use-case-escrow.abas:19:13 (expected end of line, found 'AS').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
+- The retired v0.1.0 closed-world spelling refused with [ABAS-E2103] at CU-138-plutus-apps-use-case-escrow.abas:19:13 (expected end of line, found 'AS'). The checked-in program is the open-world re-expression of Escrow.hs.
+- `PARAMETER Deadline AS Integer` and `PARAMETER Targets AS LIST OF EscrowTarget` take the deployment sidecar (`--params`, SUB-PARAM-1). Targets are PaymentPubKeyTarget Constr 0 [pkh, Value] and ScriptTarget Constr 1 [validatorHash, datumHash, Value] (Escrow.hs:126-129, Escrow.hs:143-151). The datum is the contributor PaymentPubKeyHash, a bare byte string (Escrow.hs:180). The redeemer is Action = Redeem Constr 0 | Refund Constr 1 (Escrow.hs:175-182). Datum and redeemer decode before either leg, so a missing datum, a non-bytes datum, and an unknown redeemer fail on Redeem as well (Escrow.hs:217-222).
+- Redeem (Escrow.hs:210-212) requires the raw validity upper bound below the deadline (a NegInf upper passes, a closed finite e passes when e < deadline, an open finite e passes when e <= deadline, a PosInf upper fails) and every target met (Escrow.hs:195-204). A pubkey target sums each asset over every output whose payment credential is that key (any staking part; a script credential does not count). A script target requires exactly one output at that script credential, with the hash datum equal to the target datum hash (an inline or absent datum fails) and a value that reaches the target.
+- Refund (Escrow.hs:213-215) requires the inclusive lower bound strictly after (deadline - 1) (a PosInf lower passes, a NegInf lower fails, a closed finite e passes when e > deadline - 1, an open finite e passes when e >= deadline - 1) and the contributor among the signers. Spending purpose only.
+- Measured battery: 44 rows, 16 accept/accept, 28 reject/reject, 0 disclosed, default and -O1 agree (approved pluc).
+- Off-chain endpoints (Escrow.hs:224-381) are wallet code and stay outside this validator.
 
 ## cabol
 

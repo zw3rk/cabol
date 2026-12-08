@@ -319,6 +319,10 @@
   "file": "uada.py",
   "lines": 215
  },
+ "CU-116-muesliswap-on-chain-token-verification": {
+  "file": "token_trust.py",
+  "lines": 48
+ },
  "CU-117-vesting-permissioned-oracle": {
   "file": "contract.py",
   "lines": 95

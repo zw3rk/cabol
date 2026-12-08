@@ -44,23 +44,17 @@
 #   row 32: validity-range-normalization.ak:47-54
 #   row 33: validity-range-normalization.ak:62-76
 #!/usr/bin/env python3
-"""Battery CU-089 validity-range normalization (Wave 3a open-world re-expression).
+"""Battery CU-089 validity-range normalization (Wave 3d-2 raw validity bounds).
 
 Oracle: validity-range-normalization.ak @ dab05940 normalize_time_range
 (:25-60) over resolve_lower (:62-68) and resolve_upper (:70-76) into
 NormalizedTimeRange (:16-22). The module's one hard policy is rejecting
 InvalidRange shapes, so the source verdict is reject iff the class is
 InvalidRange, accept otherwise (the module states no script purpose; the
-artifact is a SPENDING validator vehicle). The artifact finds the
-resolved lower bound by a static bisection over the normalised
-VALIDITY_STARTS_AT_OR_AFTER fence and rejects when the resolved upper
-bound is at or below it (the source's own re-check, :47-54). The fences
-cannot tell a PositiveInfinity bound from a NegativeInfinity one, so the
-artifact fails closed: an infinite or negative lower bound and an
-infinite upper bound reject. The source accepts Always (:41), FromNegInf
-(:42-43) and ToPosInf (:33-34); those 16 rows are disclosed fail-closed
-rows (original accepts, artifact rejects). Every InvalidRange row rejects
-on both sides.
+artifact is a SPENDING validator vehicle). The artifact reads Ctx.RawValidity (Wave 3d-2) and
+classifies the five shapes exactly (Always, FromNegInf, ToPosInf, ClosedRange
+unless the resolved lower bound is at or above the resolved upper bound
+:47-54, and InvalidRange for every other pairing), so no row is disclosed.
 """
 import os, subprocess, sys
 import os as _os
@@ -106,28 +100,28 @@ cases = [
     ("closed both-open", ctx(ival(fin(T0), False, fin(T0 + 1000), False)), D, R, "accept", "accept"),  # validity-range-normalization.ak:62-76
     ("closed adjacent-ms", ctx(ival(fin(T0), True, fin(T0 + 1), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:25-40
     ("closed wide", ctx(ival(fin(T0 - 5000), True, fin(T0 + 9000000), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:25-40
-    # FromNegInf: NegInf lower, finite upper (source valid, artifact rejects: disclosed fail-closed).
-    ("fromneginf closed-upper", ctx(ival(NEGINF, False, fin(T0 + 1000), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:42-43
-    ("fromneginf open-upper", ctx(ival(NEGINF, False, fin(T0 + 1000), False)), D, R, "accept", "reject"),  # validity-range-normalization.ak:42-43
-    ("fromneginf upper-at-T0", ctx(ival(NEGINF, False, fin(T0), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:42-43
-    ("fromneginf wide-upper", ctx(ival(NEGINF, False, fin(T0 + 9000000), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:42-43
-    ("fromneginf upper-past", ctx(ival(NEGINF, False, fin(T0 - 1), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:42-43
-    ("fromneginf tiny-upper", ctx(ival(NEGINF, False, fin(1), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:42-43
-    # ToPosInf: finite lower, PosInf upper (source valid, artifact rejects: disclosed fail-closed).
-    ("toposinf closed-lower", ctx(ival(fin(T0), True, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:25-40
-    ("toposinf open-lower", ctx(ival(fin(T0), False, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:62-68
-    ("toposinf lower-before", ctx(ival(fin(T0 - 1), True, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:25-40
-    ("toposinf wide-lower", ctx(ival(fin(T0 - 9000000), True, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:25-40
-    ("toposinf lower-after", ctx(ival(fin(T0 + 1), True, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:25-40
-    ("toposinf lower-future", ctx(ival(fin(T0 + 9000000), True, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:70-76
-    # Always: NegInf lower, PosInf upper (source valid, artifact rejects: disclosed fail-closed).
-    ("always open-flags", ctx(ival(NEGINF, False, C.pos_inf(), False)), D, R, "accept", "reject"),  # validity-range-normalization.ak:41
-    ("always closed-lower", ctx(ival(NEGINF, True, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:41
-    ("always mixed-flags-a", ctx(ival(NEGINF, False, C.pos_inf(), True)), D, R, "accept", "reject"),  # validity-range-normalization.ak:41
-    ("always mixed-flags-b", ctx(ival(NEGINF, True, C.pos_inf(), False)), D, R, "accept", "reject"),  # validity-range-normalization.ak:41
+    # FromNegInf: NegInf lower, finite upper (source valid).
+    ("fromneginf closed-upper", ctx(ival(NEGINF, False, fin(T0 + 1000), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("fromneginf open-upper", ctx(ival(NEGINF, False, fin(T0 + 1000), False)), D, R, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("fromneginf upper-at-T0", ctx(ival(NEGINF, False, fin(T0), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("fromneginf wide-upper", ctx(ival(NEGINF, False, fin(T0 + 9000000), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("fromneginf upper-past", ctx(ival(NEGINF, False, fin(T0 - 1), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    ("fromneginf tiny-upper", ctx(ival(NEGINF, False, fin(1), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:42-43
+    # ToPosInf: finite lower, PosInf upper (source valid).
+    ("toposinf closed-lower", ctx(ival(fin(T0), True, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:25-40
+    ("toposinf open-lower", ctx(ival(fin(T0), False, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:62-68
+    ("toposinf lower-before", ctx(ival(fin(T0 - 1), True, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:25-40
+    ("toposinf wide-lower", ctx(ival(fin(T0 - 9000000), True, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:25-40
+    ("toposinf lower-after", ctx(ival(fin(T0 + 1), True, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:25-40
+    ("toposinf lower-future", ctx(ival(fin(T0 + 9000000), True, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:70-76
+    # Always: NegInf lower, PosInf upper (source valid).
+    ("always open-flags", ctx(ival(NEGINF, False, C.pos_inf(), False)), D, R, "accept", "accept"),  # validity-range-normalization.ak:41
+    ("always closed-lower", ctx(ival(NEGINF, True, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:41
+    ("always mixed-flags-a", ctx(ival(NEGINF, False, C.pos_inf(), True)), D, R, "accept", "accept"),  # validity-range-normalization.ak:41
+    ("always mixed-flags-b", ctx(ival(NEGINF, True, C.pos_inf(), False)), D, R, "accept", "accept"),  # validity-range-normalization.ak:41
     # InvalidRange (source rejects).
-    ("invalid posinf-lower", ctx(ival(C.pos_inf(), True, C.pos_inf(), True)), D, R, "reject", "reject"),  # validity-range-normalization.ak:58; the fences cannot tell a PosInf lower bound from a NegInf one (fail closed: the artifact rejects every infinite upper/lower bound)
-    ("invalid neginf-upper", ctx(ival(fin(T0), True, NEGINF, False)), D, R, "reject", "reject"),  # validity-range-normalization.ak:58; the fences cannot tell a NegInf upper bound from a PosInf one (fail closed: the artifact rejects every infinite upper/lower bound)
+    ("invalid posinf-lower", ctx(ival(C.pos_inf(), True, C.pos_inf(), True)), D, R, "reject", "reject"),  # validity-range-normalization.ak:58; a PosInf lower bound is InvalidRange on both sides
+    ("invalid neginf-upper", ctx(ival(fin(T0), True, NEGINF, False)), D, R, "reject", "reject"),  # validity-range-normalization.ak:58; a NegInf upper bound is InvalidRange on both sides
     ("invalid lower-greater", ctx(ival(fin(T0 + 1000), True, fin(T0), True)), D, R, "reject", "reject"),  # validity-range-normalization.ak:47-54
     ("invalid lower-equal", ctx(ival(fin(T0), True, fin(T0), True)), D, R, "reject", "reject"),  # validity-range-normalization.ak:47-54
     ("invalid equal-open", ctx(ival(fin(T0), False, fin(T0), False)), D, R, "reject", "reject"),  # validity-range-normalization.ak:47-54 resolved T0+1 vs T0-1

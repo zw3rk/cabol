@@ -6,9 +6,12 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-135-plutus-apps-use-case-auction.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-135-plutus-apps-use-case-auction.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-20-function-helper.abas (ABA-20), ABA-20-int-mod.abas (ABA-20).
+- The retired v0.1.0 closed-world spelling refused with [ABAS-E2109] at CU-135-plutus-apps-use-case-auction.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES'). The checked-in program is the open-world re-expression of Auction.hs.
+- Spending validator over Auction.hs through SM.mkValidator (Auction.hs:165-167). PARAMETER Machine AS Data is Constr 0 [thread currency, owner address, asset value, end] (Auction.hs:57-62, Auction.hs:158), delivered as Plutus Data CBOR hex in the --params sidecar. Datum and redeemer are strict decodes (AuctionState Auction.hs:80-82, AuctionInput Auction.hs:111-113). HighestBid is Constr 0 [Integer, Address] (Auction.hs:69-73); the amount is a bare integer.
+- The spent input is the one whose out-ref is the purpose ref. Its value holds exactly one token under the thread currency, named with Ctx.OwnScriptHash, quantity one (Auction.hs:160).
+- Bid from Ongoing (Auction.hs:131-142): the new amount is greater than the previous amount. A previous amount of 0 skips the refund and the Interval.lessThan (1 + end) fence (Auction.hs:132-134). Otherwise the previous bidder is repaid that amount in lovelace and Ctx.RawValidity lies below (1 + end). Continuation lovelace is input lovelace minus the previous amount plus the new amount, and every other asset of the input is locked again at the spent input's whole address, geq per asset (Auction.hs:138-140). Some output carries the next Ongoing state inline (Auction.hs:135-137). The value half and the inline-datum half are independent.
+- Payout from Ongoing (Auction.hs:144-150): Ctx.RawValidity starts at end (Interval.from, Auction.hs:146), the owner is paid the bid in lovelace (Auction.hs:147), and the highest bidder is paid the asset (Auction.hs:148). A final state does not require a continuing output. Finished paired with either input rejects (Auction.hs:152-154).
+- Battery `test/adabasic/corpus_batteries/CU-135-plutus-apps-use-case-auction_battery.py` at default and -O1: 30 rows, 8 accept/accept, 22 reject/reject, disclosed 0, dflt and -O1 agree. Off-chain seller and buyer clients (Auction.hs:193-368) are host code and are not translated.
 
 ## cabol
 

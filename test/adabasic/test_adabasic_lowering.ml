@@ -332,6 +332,127 @@ END VALIDATOR|}
     [ ("1", int_ctx 1); ("3", int_ctx 3) ]
     [ ("2", int_ctx 2); ("4", int_ctx 4); ("0", int_ctx 0) ]
 
+let open_unit =
+  wrap
+    {|
+TYPE Unit CONSTR 0 OPEN
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM D AS Unit = Ctx.Datum
+  REQUIRE Ctx.Fee >= 0
+  ACCEPT
+END VALIDATOR|}
+
+let test_open_constr_unit _ =
+  let no_datum_ctx =
+    ctx_of ~inputs:[ spent_input ] ~outputs:[] ~range:range_any ~sigs:[]
+      ~redeemer:(uI 0)
+      ~scriptinfo:(uC 1 [ spent_ref; nothing ])
+      ()
+  in
+  battery "open_unit" open_unit
+    [ ("constr0-empty", ctx ~datum:(uC 0 []) ());
+      ("constr0-extra-field", ctx ~datum:(uC 0 [ uB (Bytes.make 4 'x') ]) ()) ]
+    [ ("constr1-empty", ctx ~datum:(uC 1 []) ());
+      ("datum-less", no_datum_ctx) ]
+
+let open_pair =
+  wrap
+    {|
+TYPE Pair CONSTR 0 OPEN
+  First AS Integer
+  Second AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM P AS Pair = Ctx.Datum
+  REQUIRE P.First = 1
+  REQUIRE P.Second = 2
+  ACCEPT
+END VALIDATOR|}
+
+let test_open_constr_record _ =
+  battery "open_record" open_pair
+    [ ("exact", ctx ~datum:(uC 0 [ uI 1; uI 2 ]) ());
+      ("extra-trailing", ctx ~datum:(uC 0 [ uI 1; uI 2; uI 99 ]) ()) ]
+    [ ("missing-field", ctx ~datum:(uC 0 [ uI 1 ]) ());
+      ("wrong-tag", ctx ~datum:(uC 1 [ uI 1; uI 2 ]) ()) ]
+
+let exact_pair =
+  wrap
+    {|
+TYPE ExactPair CONSTR 0
+  First AS Integer
+  Second AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM P AS ExactPair = Ctx.Datum
+  REQUIRE P.First = 1
+  REQUIRE P.Second = 2
+  ACCEPT
+END VALIDATOR|}
+
+let test_exact_constr_record _ =
+  battery "exact_record" exact_pair
+    [ ("exact", ctx ~datum:(uC 0 [ uI 1; uI 2 ]) ()) ]
+    [ ("extra-trailing", ctx ~datum:(uC 0 [ uI 1; uI 2; uI 99 ]) ());
+      ("missing-field", ctx ~datum:(uC 0 [ uI 1 ]) ());
+      ("wrong-tag", ctx ~datum:(uC 1 [ uI 1; uI 2 ]) ()) ]
+
+let raw_validity =
+  wrap
+    {|
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Iv.Upper.Pos
+    CASE Finite(T)
+      Ok = (T <= 100) AND Iv.Upper.Closed
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  REQUIRE Ok
+  ACCEPT
+END VALIDATOR|}
+
+(* The raw endpoint and its closure flag are both readable: a closed
+   upper bound of exactly 100 passes (no effective-bound normalisation),
+   the same endpoint open, a larger endpoint and infinite endpoints fail. *)
+let test_raw_validity _ =
+  let with_range r =
+    ctx_of ~inputs:[ spent_input ] ~outputs:[] ~range:r ~sigs:[]
+      ~redeemer:(uI 0)
+      ~scriptinfo:(scriptinfo_spending spent_ref (uI 0)) ()
+  in
+  let lo = bound (finite 0) true in
+  battery "raw_validity" raw_validity
+    [ ("closed-100", with_range (interval lo (bound (finite 100) true)));
+      ("closed-99", with_range (interval lo (bound (finite 99) true))) ]
+    [ ("open-100", with_range (interval lo (bound (finite 100) false)));
+      ("closed-101", with_range (interval lo (bound (finite 101) true)));
+      ("posinf-upper", with_range (interval lo (bound posinf true)));
+      ("neginf-upper", with_range (interval lo (bound neginf true))) ]
+
 let suite =
   "adabasic_lowering"
   >::: [
@@ -346,6 +467,10 @@ let suite =
         "list-membership-iteration" >:: test_lists;
         "case-insensitive" >:: test_case_insensitive;
         "continuation-comments" >:: test_continuation_and_comments;
+        "open-constr-unit" >:: test_open_constr_unit;
+        "open-constr-record" >:: test_open_constr_record;
+        "exact-constr-record" >:: test_exact_constr_record;
+        "raw-validity" >:: test_raw_validity;
       ]
 
 let () = run_test_tt_main suite

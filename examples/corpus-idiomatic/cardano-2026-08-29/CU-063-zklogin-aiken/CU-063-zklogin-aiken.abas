@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): spend needs key split, extra-signatory proof, epoch fence + Groth16 verify (zk_login.ak:22-34); the surface refuses the projection below.
 ' unit-id: CU-063-zklogin-aiken
 ' corpus-row: CC-0063
 ' source-repo: eryxcoop/zklogin-aiken
@@ -8,19 +7,154 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-29
-' lane: w5-cu-0063-adabasic
+' date: 2026-12-09
+' lane: w3d3-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyZkLogin
-TARGET PlutusV3
 
-VALIDATOR ZkLogin
-    SPENDING CONTEXT Ctx
-    DIM ZkLoginInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' zkLogin (zk_login.ak, validator zk_login, spend handler :16-35). The
+' validator is parameterised by zk_login_id (:15), here PARAMETER ZkLoginId
+' (--params sidecar). The redeemer ZK<ZkLoginRedeemer> is Constr 0
+' [Constr 0 [max_epoch, ephemeral_public_key], proofs] (:10-13, types.ak:
+' 11-14); each Proof is Constr 0 [piA, piB, piC] (:87-91). The datum is
+' _datum: Option<Data> (:17) and is never read, so a spend with any datum
+' or none behaves alike. Three legs are conjoined as in the source:
+'  (1) the 32-byte ephemeral key is split into two 16-byte big-endian field
+'      elements with take/drop + to_int_big_endian (:22-26): SLICE and
+'      BYTES_TO_INT(TRUE, ..);
+'  (2) blake2b_224 of the redeemer key must be among the extra signatories
+'      (ephemeral_auth.ak:6-9);
+'  (3) validity_range == entirely_before(max_epoch) (:30): the raw
+'      interval (Ctx.RawValidity) must be lower NegInf closed, upper
+'      Finite(max_epoch) open, structurally;
+'  (4) Groth16 over [eph_pk_high, eph_pk_low, zk_login_id, max_epoch]
+'      against the hardcoded verification key (:32, :43-84), using only the
+'      FIRST proof (list.head, :65): vk_x = IC0 + sum(input_i * IC_i) and
+'      e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta), checked with the
+'      BLS12-381 builtins. groth_verify itself lives in the ak_381
+'      dependency outside the pinned source; the equation is its standard
+'      Groth16 form, corroborated by the upstream proof verifying (the
+'      test_example context :86-126 is the accepting battery row).
+' A non-spending purpose has no handler in the source and rejects.
+CONTRACT ZkLoginAiken
+TARGET Cardano.PlutusV3
 
-    REJECT "zk login cannot be verified on this surface"
+' Groth16 verification key (zk_login.ak:48-63; vkAlphaBeta is [] there).
+CONST VkAlpha AS ByteString = ByteString("80b1bf6930d14b52fa03f6e4db586b8919df657b7a07f7b58931667caed3397b3466d55dde3eab193eca46e686dd6d50")
+CONST VkBeta AS ByteString = ByteString("aace77a76ed46078db19b14185743d3eb8414b8e5e0b70c9eeca91ff625a7578b7ef6cbe98320048185b56e57579821b06385bb3a753ad0b10013543c6baee66f8bb344b3b76f197cf49faa8927c8a33d73d22c665c5e8593e23cfe5f315c133")
+CONST VkGamma AS ByteString = ByteString("93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8")
+CONST VkDelta AS ByteString = ByteString("8a605555988296912649b55949ab4e25385fa65805f783cb20b03aaf73de3e2d5ab78e266bb8cc9d2d07f8d2b31784bb09aa935888d4f6b6c9d75fecd42f37ede49b3e75495364a0351db8b363a420b12b4897635b44b259cd8285b71f14df7f")
+CONST VkIC0 AS ByteString = ByteString("871957692225a1fd2ad5feb698f5f6aabe3d7000a353cf3b66737eabb61608a94554daa648d05f1b9eac5d6094c87cd1")
+CONST VkIC1 AS ByteString = ByteString("8f74073cb85f049bc821b56b67a8c6d0a98fef401c900009b0196f0c463f69570c11135d103766a61e275a46204d0b87")
+CONST VkIC2 AS ByteString = ByteString("8326bc07e571fdb90fa69bb7b882e34296839a232963b7a1fb45eaa416022ce1bc67bbf3a199e21d9843ba7ec2280af1")
+CONST VkIC3 AS ByteString = ByteString("a9b7f6296c364085fcb4311cf6b9967786e58dc07877830d041c959b3a1c12ee6710d7009d14dbef39ad85b1dfc1171b")
+CONST VkIC4 AS ByteString = ByteString("957b682d8afde21ae3a6455d0d47fe34d4d1a249e518994ed9b5c3b6e4d8b66c71feaf3e2b055256760bb047eeb33d66")
+
+' types.ak:11-14: ZkLoginRedeemer {max_epoch, ephemeral_public_key}.
+TYPE LoginRedeemer CONSTR 0
+  MaxEpoch AS Integer
+  EphemeralKey AS ByteString
+END TYPE
+
+' zk_login.ak:87-91: Proof {piA, piB, piC} (compressed G1, G2, G1).
+TYPE Proof CONSTR 0
+  PiA AS ByteString
+  PiB AS ByteString
+  PiC AS ByteString
+END TYPE
+
+' zk_login.ak:10-13: ZK<ZkLoginRedeemer> {redeemer, proofs}.
+TYPE ZkRedeemer CONSTR 0
+  Login AS LoginRedeemer
+  Proofs AS LIST OF Proof
+END TYPE
+
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' zk_login.ak:30: validity_range == entirely_before(Limit), i.e. lower
+' bound NegInf inclusive and upper bound Finite(Limit) exclusive.
+FUNCTION EntirelyBefore(V AS Span, Limit AS Integer) AS Boolean
+  DIM LoOk AS Boolean = FALSE
+  DIM HiOk AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE NegInf
+      LoOk = V.Lower.Closed
+    CASE Finite(T)
+      LoOk = FALSE
+    CASE PosInf
+      LoOk = FALSE
+  END SELECT
+  SELECT CASE V.Upper.Pos
+    CASE Finite(U)
+      HiOk = (U = Limit) AND (NOT V.Upper.Closed)
+    CASE NegInf
+      HiOk = FALSE
+    CASE PosInf
+      HiOk = FALSE
+  END SELECT
+  RETURN LoOk AND HiOk
+END FUNCTION
+
+VALIDATOR ZkLogin SPENDING CONTEXT Ctx
+  PARAMETER ZkLoginId AS Integer
+  DIM Z AS ZkRedeemer = Ctx.Redeemer
+
+  ' ephemeral_auth.ak:6-9: blake2b_224 of the key is an extra signatory.
+  REQUIRE BLAKE2B_224(Z.Login.EphemeralKey) IN Ctx.Signers
+
+  ' zk_login.ak:30.
+  DIM Iv AS Span = Ctx.RawValidity
+  REQUIRE EntirelyBefore(Iv, Z.Login.MaxEpoch)
+
+  ' zk_login.ak:22-26: take(key, 16) / drop(key, 16), big endian.
+  DIM EphHigh AS Integer = BYTES_TO_INT(TRUE, SLICE(Z.Login.EphemeralKey, 0, 16))
+  DIM EphLow AS Integer = BYTES_TO_INT(TRUE, SLICE(Z.Login.EphemeralKey, 16, BYTE_LEN(Z.Login.EphemeralKey)))
+
+  ' zk_login.ak:65: expect Some(proof) = list.head(proofs). Only the first
+  ' proof is read; an empty list leaves Seen at 0 and rejects.
+  DIM Seen AS Boolean = FALSE
+  DIM ProofA AS ByteString = ByteString("")
+  DIM ProofB AS ByteString = ByteString("")
+  DIM ProofC AS ByteString = ByteString("")
+  FOR EACH P AT N IN Z.Proofs
+    IF N = 0 THEN
+      Seen = TRUE
+      ProofA = P.PiA
+      ProofB = P.PiB
+      ProofC = P.PiC
+    END IF
+  NEXT P
+  REQUIRE Seen
+
+  ' zk_login.ak:32,67-75: vk_x = IC0 + sum(input_i * IC_i) over the public
+  ' inputs [eph_pk_high, eph_pk_low, zk_login_id, max_epoch].
+  DIM VkX AS G1Element = BLS_G1_UNCOMPRESS(VkIC0)
+  VkX = BLS_G1_ADD(VkX, BLS_G1_SCALAR_MUL(EphHigh, BLS_G1_UNCOMPRESS(VkIC1)))
+  VkX = BLS_G1_ADD(VkX, BLS_G1_SCALAR_MUL(EphLow, BLS_G1_UNCOMPRESS(VkIC2)))
+  VkX = BLS_G1_ADD(VkX, BLS_G1_SCALAR_MUL(ZkLoginId, BLS_G1_UNCOMPRESS(VkIC3)))
+  VkX = BLS_G1_ADD(VkX, BLS_G1_SCALAR_MUL(Z.Login.MaxEpoch, BLS_G1_UNCOMPRESS(VkIC4)))
+
+  ' e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta).
+  DIM Lhs AS MlResult = BLS_MILLER_LOOP(BLS_G1_UNCOMPRESS(ProofA), BLS_G2_UNCOMPRESS(ProofB))
+  DIM Rhs AS MlResult = BLS_MUL_ML_RESULT(BLS_MUL_ML_RESULT(BLS_MILLER_LOOP(BLS_G1_UNCOMPRESS(VkAlpha), BLS_G2_UNCOMPRESS(VkBeta)), BLS_MILLER_LOOP(VkX, BLS_G2_UNCOMPRESS(VkGamma))), BLS_MILLER_LOOP(BLS_G1_UNCOMPRESS(ProofC), BLS_G2_UNCOMPRESS(VkDelta)))
+  REQUIRE BLS_FINAL_VERIFY(Lhs, Rhs)
+  ACCEPT
 END VALIDATOR
 END CONTRACT

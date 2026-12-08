@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-105-opshin-example-marketplace.abas:18:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-105, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 21-row original-shaped wire battery PASS with the approved pluc (3 accept/accept, 18 reject/reject, 0 disclosed rows); every row is cited to marketplace.py lines and carries the original's source-derived verdict. FAITHFUL: Buy payment leg, single-UTxO guard, and Unlist signer check all stated.
 
 ## cabol
 

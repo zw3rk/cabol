@@ -74,10 +74,11 @@
 #   row 62: lottery.ak:137
 #   row 63: lottery.ak:137-142
 #   row 64: lottery.ak:127-135
-#   row 65: lottery.ak:34-40
-#   row 66: lottery.ak:147-149
+#   row 65: lottery.ak:127-135
+#   row 66: lottery.ak:34-40
 #   row 67: lottery.ak:147-149
 #   row 68: lottery.ak:147-149
+#   row 69: lottery.ak:147-149
 #!/usr/bin/env python3
 """Battery CU-023 lottery-aiken (Wave 3a open-world re-expression).
 
@@ -99,8 +100,9 @@ probes extra mint entries or other-token policy presence.
 
 Instance: policy_id = POL, game_index = 7 (the --params sidecar,
 generated here at runtime). Dual-verdict rows carry the ORIGINAL's
-verdict and the artifact's documented verdict; the one disclosed row
-is the numeral-length bound of the artifact's int.from_utf8 spelling.
+verdict and the artifact's documented verdict; no row is disclosed
+(Wave 3d-2). Stated subset: the artifact spells int.from_utf8 as a decimal
+scan of at most 64 bytes, while the source takes a numeral of any length.
 """
 import hashlib
 import json as _json
@@ -182,6 +184,7 @@ STNEG = lotto(n1=b"-3", n2=b"4")    # sum 1, P1 wins
 STX = lotto(n1=b"x", n2=b"4")
 STDOT = lotto(n1=b"1.0", n2=b"4")
 STLONG = lotto(n1=b"9" * 39 + b"3", n2=b"4")   # 40-digit numeral, sum odd
+ST64 = lotto(n1=b"9" * 63 + b"3", n2=b"4")     # 64-digit numeral (the scan bound), sum odd
 ST0E = lotto(r1=b"")                # commit1 = blake2b_256("")
 ST1E = lotto(n1=b"7", r2=b"")      # commit2 = blake2b_256("")
 M7 = C.Constr(0, tuple(ST0.fields[:7]))
@@ -310,7 +313,8 @@ cases = [
     ("settle nothing revealed", ctx(SETTLE, [P1], ST0, [PAY(P1)], BURN), ST0, SETTLE, "reject", "reject"),  # lottery.ak:125-128 both revealed
     ("settle continuing output", ctx(SETTLE, [P1], ST2, [CONT], BURN), ST2, SETTLE, "reject", "reject"),  # lottery.ak:137 script_utxo_consumed fails
     ("settle no burn", ctx(SETTLE, [P1], ST2, [PAY(P1)], None), ST2, SETTLE, "reject", "reject"),  # lottery.ak:137-142 only_minted_token
-    ("settle 40-digit numeral sum odd P1 signs", ctx(SETTLE, [P1], STLONG, [PAY(P1)], BURN), STLONG, SETTLE, "accept", "reject"),  # lottery.ak:127-135 from_utf8 unbounded numeral; artifact scans at most 32 bytes
+    ("settle 40-digit numeral sum odd P1 signs", ctx(SETTLE, [P1], STLONG, [PAY(P1)], BURN), STLONG, SETTLE, "accept", "accept"),  # lottery.ak:127-135 from_utf8 numeral; the artifact scans up to 64 bytes (40 digits here)
+    ("settle 64-digit numeral (scan bound) sum odd P1 signs", ctx(SETTLE, [P1], ST64, [PAY(P1)], BURN), ST64, SETTLE, "accept", "accept"),  # lottery.ak:127-135 from_utf8 numeral of exactly the artifact scan bound
     # --- redeemers / purposes (lottery.ak:34-40, 147-149) -------------
     ("redeemer Constr 5", ctx(R5, [P1], ST0, [CONT]), ST0, R5, "reject", "reject"),  # lottery.ak:34-40 no such arm
     ("settle accept shape under minting purpose", ctx(SETTLE, [P1], ST2, [PAY(P1)], BURN, purpose=MINT_PURPOSE), ST2, SETTLE, "reject", "reject"),  # lottery.ak:147-149 else(_) fail

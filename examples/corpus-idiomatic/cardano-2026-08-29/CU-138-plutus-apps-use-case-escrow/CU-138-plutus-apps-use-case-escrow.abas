@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r30 B3): the source datum is a bare key hash (bytes, not a Constr record).
 ' unit-id: CU-138-plutus-apps-use-case-escrow
 ' corpus-row: CC-0138
 ' source-repo: IntersectMBO/plutus-apps
@@ -8,30 +7,237 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-138-adabasic
+' date: 2026-12-09
+' lane: w3d-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsEscrow
-TARGET PlutusV3
-TYPE Redeem AS CONSTR 0 ()
-TYPE Refund AS CONSTR 1 ()
-USES EscrowDatumV1
+' Historical closed-world refusal [ABAS-E2103] at CU-138-plutus-apps-use-case-escrow.abas:19:13.
+'
+' Open-world Structured BASIC for plutus-apps Escrow (Escrow.hs).
+' The typed validator (Escrow.hs:217-222) is parameterised by EscrowParams
+' (Escrow.hs:143-151): PARAMETER Deadline and PARAMETER Targets, bound from
+' the --params sidecar. Targets are EscrowTarget (Escrow.hs:126-129) in
+' declaration order: PaymentPubKeyTarget Constr 0 [pkh, Value], ScriptTarget
+' Constr 1 [validatorHash, datumHash, Value]. The datum is the contributor
+' PaymentPubKeyHash, a bare byte string (Escrow.hs:180). The redeemer is
+' Action = Redeem Constr 0 | Refund Constr 1 (Escrow.hs:175-182). Datum and
+' redeemer are decoded before either leg, so a missing or non-bytes datum
+' and an unknown redeemer fail on Redeem too (Escrow.hs:222).
+'
+' Redeem (Escrow.hs:210-212) reads the raw validity interval: deadline
+' `after` the range means the upper bound is below the deadline (a NegInf
+' upper passes, a closed finite e passes when e < deadline, an open finite
+' e passes when e <= deadline, a PosInf upper fails). Every target must be
+' met (Escrow.hs:195-204). A key target sums each asset over every output
+' whose payment credential is that key (any staking part; a script
+' credential does not count) and needs the summed quantity to reach the
+' target (excess is fine). A script target needs exactly one output at that
+' script credential, carrying the hash datum equal to the target datum hash
+' (an inline or absent datum fails) and a value at least the target.
+' Refund (Escrow.hs:213-215): (deadline - 1) `before` the range (a PosInf
+' lower passes, a NegInf lower fails, a closed finite e passes when
+' e > deadline - 1, an open finite e passes when e >= deadline - 1) and the
+' contributor signs. Spending purpose only.
+CONTRACT PlutusAppsUseCaseEscrow
+TARGET Cardano.PlutusV3
 
-VALIDATOR Escrow
-    SPENDING CONTEXT Ctx
-    DIM Contributor AS ByteString = Ctx.Datum
+' Raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound, UpperBound],
+' each Constr 0 [Extended, closure]. Extended = NegInf 0 | Finite t 1 | PosInf 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Redeem
-            REJECT "redeem cannot be verified"
-        CASE Refund
-            REQUIRE Contributor IN Ctx.Signers
-            ACCEPT
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Address payment credential. The staking part is decoded and then ignored:
+' valuePaidTo and scriptOutputsAt match the payment credential only.
+CHOICE PaymentCred
+  CASE PubKeyCred(Hash AS ByteString) CONSTR 0
+  CASE ScriptCred(Hash AS ByteString) CONSTR 1
+END CHOICE
+
+CHOICE StakeRef
+  CASE JustStake(Part AS Data) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE LedgerAddress CONSTR 0
+  Payment AS PaymentCred
+  Staking AS StakeRef
+END TYPE
+
+' Output datum. Script targets require DatumHash (Constr 1); inline and
+' absent fail the same way the source's OutputDatumHash match does.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(Hash AS ByteString) CONSTR 1
+  CASE InlineDatum(Payload AS Data) CONSTR 2
+END CHOICE
+
+TYPE Resolved CONSTR 0
+  Address AS LedgerAddress
+  Assets AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' EscrowTarget (Escrow.hs:126-129). Value is the ledger map of maps.
+CHOICE EscrowTarget
+  CASE PaymentPubKeyTarget(Pkh AS ByteString, PkWant AS MAP OF ByteString TO MAP OF ByteString TO Integer) CONSTR 0
+  CASE ScriptTarget(Vh AS ByteString, Dh AS ByteString, ScWant AS MAP OF ByteString TO MAP OF ByteString TO Integer) CONSTR 1
+END CHOICE
+
+' Action (Escrow.hs:175, unstableMakeIsData at Escrow.hs:182).
+CHOICE Action
+  CASE Redeem CONSTR 0
+  CASE Refund CONSTR 1
+END CHOICE
+
+' Quantity of one asset on one output. Lovelace is the empty policy and
+' empty token name; a missing asset is zero.
+FUNCTION AssetQty(Out AS TxOut, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  IF (LENGTH(Pol) = 0) AND (LENGTH(Tok) = 0) THEN
+    Q = OUTPUT_LOVELACE(Out)
+  ELSE
+    Q = OUTPUT_ASSET(Out, Pol, Tok)
+  END IF
+  RETURN Q
+END FUNCTION
+
+' valuePaidTo (Escrow.hs:198): sum of one asset over every output paid to
+' the key credential.
+FUNCTION PaidQty(Outs AS TxOutList, Who AS ByteString, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + AssetQty(Out, Pol, Tok)
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+' PaymentPubKeyTarget (Escrow.hs:197-198): every asset of the target is
+' covered by the summed payments. An empty target value holds vacuously.
+FUNCTION KeyTargetMet(Outs AS TxOutList, Who AS ByteString, Want AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH Pol IN Want
+    DIM PolKey AS ByteString = Pol.Key
+    FOR EACH Tok IN Pol.Value
+      DIM Need AS Integer = Tok.Value
+      IF PaidQty(Outs, Who, PolKey, Tok.Key) < Need THEN
+        Ok = FALSE
+      END IF
+    NEXT Tok
+  NEXT Pol
+  RETURN Ok
+END FUNCTION
+
+' ScriptTarget (Escrow.hs:199-204): exactly one output at the script
+' credential, its datum the hash datum of Dh, its value at least Want.
+FUNCTION ScriptTargetMet(Outs AS TxOutList, Vh AS ByteString, Dh AS ByteString, Want AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM N AS Integer = 0
+  DIM Ok AS Boolean = TRUE
+  FOR EACH Out IN Outs
+    IF OUTPUT_AT_SCRIPT(Out, Vh) THEN
+      N = N + 1
+      DIM R AS Resolved = Out
+      SELECT CASE R.Datum
+        CASE DatumHash(Got)
+          IF Got <> Dh THEN
+            Ok = FALSE
+          END IF
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          Ok = FALSE
+      END SELECT
+      FOR EACH Pol IN Want
+        DIM PolKey AS ByteString = Pol.Key
+        FOR EACH Tok IN Pol.Value
+          DIM Need AS Integer = Tok.Value
+          IF AssetQty(Out, PolKey, Tok.Key) < Need THEN
+            Ok = FALSE
+          END IF
+        NEXT Tok
+      NEXT Pol
+    END IF
+  NEXT Out
+  RETURN (N = 1) AND Ok
+END FUNCTION
+
+' meetsTarget (Escrow.hs:195-204).
+FUNCTION TargetMet(Outs AS TxOutList, Tgt AS EscrowTarget) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Tgt
+    CASE PaymentPubKeyTarget(Pkh, PkWant)
+      Ok = KeyTargetMet(Outs, Pkh, PkWant)
+    CASE ScriptTarget(Vh, Dh, ScWant)
+      Ok = ScriptTargetMet(Outs, Vh, Dh, ScWant)
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' deadline `after` the range (Escrow.hs:211): upper bound below deadline.
+FUNCTION RedeemReady(V AS Span, Deadline AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = (X < Deadline) OR ((X = Deadline) AND (NOT V.Upper.Closed))
+    CASE NegInf
+      Ok = TRUE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' (deadline - 1) `before` the range (Escrow.hs:214): inclusive lower bound
+' strictly above deadline - 1. An open finite point t reads as t + 1.
+FUNCTION RefundReady(V AS Span, Deadline AS Integer) AS Boolean
+  DIM Floor AS Integer = Deadline - 1
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      IF V.Lower.Closed THEN
+        Ok = X > Floor
+      ELSE
+        Ok = X >= Floor
+      END IF
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Escrow SPENDING CONTEXT Ctx
+  PARAMETER Deadline AS Integer
+  PARAMETER Targets AS LIST OF EscrowTarget
+  ' Strict datum decode (Escrow.hs:180, Escrow.hs:222), including Redeem.
+  DIM Contributor AS ByteString = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  SELECT CASE Act
+    CASE Redeem
+      REQUIRE LENGTH(Contributor) >= 0
+      REQUIRE RedeemReady(Iv, Deadline)
+      FOR EACH Tgt IN Targets
+        REQUIRE TargetMet(Ctx.Outputs, Tgt)
+      NEXT Tgt
+      ACCEPT
+    CASE Refund
+      REQUIRE RefundReady(Iv, Deadline)
+      REQUIRE Contributor IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

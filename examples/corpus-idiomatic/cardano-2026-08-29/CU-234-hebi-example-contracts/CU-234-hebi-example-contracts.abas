@@ -7,28 +7,110 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w6-cu-0234-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyHebiMarketplace
-TARGET PlutusV3
-USES ListingDatumV1
+' date: 2026-09-24
+' lane: w3d-cu-234-adabasic
+'
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' OpShin marketplace validator (marketplace.py:55-69), fed V3 contexts.
+' The datum is the original Listing = Constr 0 [price: Int, vendor: Address,
+' owner: PubKeyHash] (marketplace.py:4-11); the redeemer is Buy Constr 0 |
+' Unlist Constr 1 (marketplace.py:14-26).
+'
+' Stated: the spending-purpose gate (marketplace.py:56-58,68-69: only the
+' Spending purpose reaches the arms), check_single_utxo_spent
+' (marketplace.py:39-47,61: exactly one spent input sits at the own input's
+' address, the own input included; a missing own input counts 0), Buy
+' (marketplace.py:62-63): check_paid (marketplace.py:29-37: some output
+' carries at least price lovelace at exactly the whole vendor address), and
+' Unlist (marketplace.py:64-65): check_owner_signed (marketplace.py:51-52:
+' the owner key is among the signatories).
+'
+' Wave 3d-3: strictness matches the source. The pinned hebi tree has no
+' check_integrity call, so the typed entry point reads the datum fields by
+' position with no Constr-tag check, and `isinstance(redeemer, Buy)` /
+' `isinstance(redeemer, Unlist)` test the constructor id only (:62-65). The
+' datum is therefore re-tagged to Constr 0 (CONSTR_DATA(0,
+' UN_CONSTR_FIELDS(..))) and decoded as an OPEN Listing, and the redeemer
+' dispatches on UN_CONSTR_TAG of the raw Data (any other tag, or a
+' non-Constr redeemer, takes the `Wrong redeemer` else, :66-67).
+CONTRACT HebiMarketplace
+TARGET Cardano.PlutusV3
 
-VALIDATOR Marketplace
-    SPENDING CONTEXT Ctx
-    DIM Listing AS ListingDatum = Ctx.Datum
+CHOICE Cred
+  CASE PubKey(H AS ByteString) CONSTR 0
+  CASE Script(H AS ByteString) CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Buy
-            REJECT "buy payment cannot be verified"
-        CASE Unlist
-            REQUIRE Listing.Owner IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE StakeCred
+  CASE StakeHash(C AS Cred) CONSTR 0
+  CASE StakePointer(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Pay AS Cred
+  Stake AS OPTION OF StakeCred
+END TYPE
+
+TYPE Listing CONSTR 0 OPEN
+  Price AS Integer
+  Vendor AS Addr
+  Owner AS ByteString
+END TYPE
+
+TYPE PayOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+' Inputs sitting at the own input's address (check_single_utxo_spent,
+' marketplace.py:39-47; resolve_spent_utxo, marketplace.py:59-60). A missing
+' own input counts 0, so get_own_input fails closed here too.
+FUNCTION CountAtOwn(Ins AS TxInList, Own AS Data) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH I IN Ins
+    IF IN_REF(I) = Own THEN
+      DIM O AS PayOut = IN_OUTPUT(I)
+      FOR EACH J IN Ins
+        DIM P AS PayOut = IN_OUTPUT(J)
+        IF P.Address = O.Address THEN
+          N = N + 1
+        END IF
+      NEXT J
+    END IF
+  NEXT I
+  RETURN N
+END FUNCTION
+
+' check_paid (marketplace.py:29-37): some single output carries at least
+' price lovelace at exactly the whole vendor address.
+FUNCTION PaidVendor(Outs AS TxOutList, V AS Addr, Price AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF O.Address = V AND OUTPUT_LOVELACE(O) >= Price THEN
+      Ok = TRUE
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Marketplace SPENDING CONTEXT Ctx
+  ' marketplace.py:4-11: positional datum read, tag not checked.
+  DIM RawDatum AS Data = Ctx.Datum
+  DIM D AS Listing = CONSTR_DATA(0, UN_CONSTR_FIELDS(RawDatum))
+  DIM R AS Data = Ctx.Redeemer
+  REQUIRE CountAtOwn(Ctx.Inputs, Ctx.OwnRef) = 1
+  ' marketplace.py:62-67: isinstance dispatch on the constructor id only.
+  SELECT CASE UN_CONSTR_TAG(R)
+    CASE 0
+      REQUIRE PaidVendor(Ctx.Outputs, D.Vendor, D.Price)
+      ACCEPT
+    CASE 1
+      REQUIRE D.Owner IN Ctx.Signers
+      ACCEPT
+    CASE ELSE
+      REJECT "Wrong redeemer"
+  END SELECT
 END VALIDATOR
 END CONTRACT

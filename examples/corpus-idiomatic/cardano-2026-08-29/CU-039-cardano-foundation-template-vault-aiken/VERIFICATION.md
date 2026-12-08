@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-039, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 49-row original-shaped wire battery PASS with the approved pluc (13 accept/accept, 31 reject/reject, 5 disclosed: 2 datum-less WITHDRAW/CANCEL spends and 3 strict-shape rows); every row is cited to vault.ak lines and carries the original's verdict.
+- mechanical state: compiled clean at default and -O1; 59-row wire battery PASS with the approved pluc (24 accept/accept, 35 reject/reject, 0 disclosed; Wave 3d-3: FINALIZE-only datum read from the resolved spent input, positional OPEN WithdrawDatum, redeemer dispatched on UN_CONSTR_TAG)
 
 ## cabol
 

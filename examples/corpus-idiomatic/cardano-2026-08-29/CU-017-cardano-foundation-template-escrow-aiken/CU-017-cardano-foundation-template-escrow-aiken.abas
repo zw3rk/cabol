@@ -124,6 +124,25 @@ FUNCTION BundleEqu(A AS MAP OF Data TO MAP OF Data TO Integer, B AS MAP OF Data 
   RETURN BundleGeq(A, B) AND BundleGeq(B, A)
 END FUNCTION
 
+' from_asset_list (vodka_value.ak:144-149) rejects zero-quantity entries;
+' the quantity-wise legs above are vacuous on them, so every bundle read
+' from the datum or the redeemer is gated non-zero here.
+FUNCTION BundleStrict(B AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN B
+    DIM Inner AS OPTION OF MAP OF Data TO Integer = LOOKUP(B, P.Credential)
+    SELECT CASE Inner
+      CASE Some(Im)
+        FOR EACH Q IN Im
+          IF Q.Amount = 0 THEN
+            Ok = FALSE
+          END IF
+        NEXT Q
+    END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
 ' Quantity of (Pol, Tok) paid in all outputs at the full address Who.
 FUNCTION ReceivedQty(Outs AS TxOutList, Who AS Addr, Pol AS Data, Tok AS Data) AS Integer
   DIM PolB AS ByteString = Pol
@@ -223,6 +242,8 @@ FUNCTION DepositOk(InRec AS LedgerOut, OutRec AS LedgerOut, InTx AS TxOut, OutTx
               SELECT CASE OutD
                 CASE ActiveEscrow(OIni, OIniAssets, ORcp, ORcpAssets)
                   R = (OIni = Ini) AND (ORcp = Rcp) _
+                      AND BundleStrict(IniAssets) AND BundleStrict(OIniAssets) _
+                      AND BundleStrict(RcpAssets) AND BundleStrict(ORcpAssets) _
                       AND BundleEqu(OIniAssets, IniAssets) _
                       AND BundleEqu(ORcpAssets, RcpAssets) _
                       AND CoversAll(InRec.Value, OutTx, InTx, RcpAssets) _
@@ -241,9 +262,10 @@ FUNCTION CancelAllowed(InRec AS LedgerOut, Outs AS TxOutList, Sigs AS SignerList
     CASE Inline(InD)
       SELECT CASE InD
         CASE Initiation(Ini, IniAssets)
-          R = KeySigned(Ini, Sigs)
+          R = BundleStrict(IniAssets) AND KeySigned(Ini, Sigs)
         CASE ActiveEscrow(Ini, IniAssets, Rcp, RcpAssets)
-          R = ReceivedGeq(Outs, Ini, IniAssets) _
+          R = BundleStrict(IniAssets) AND BundleStrict(RcpAssets) _
+              AND ReceivedGeq(Outs, Ini, IniAssets) _
               AND ReceivedGeq(Outs, Rcp, RcpAssets) _
               AND HasPayKey(Ini) AND HasPayKey(Rcp) _
               AND (KeySigned(Ini, Sigs) OR KeySigned(Rcp, Sigs))
@@ -259,7 +281,8 @@ FUNCTION CompleteAllowed(InRec AS LedgerOut, Outs AS TxOutList, Sigs AS SignerLi
     CASE Inline(InD)
       SELECT CASE InD
         CASE ActiveEscrow(Ini, IniAssets, Rcp, RcpAssets)
-          R = ReceivedGeq(Outs, Ini, RcpAssets) _
+          R = BundleStrict(IniAssets) AND BundleStrict(RcpAssets) _
+              AND ReceivedGeq(Outs, Ini, RcpAssets) _
               AND ReceivedGeq(Outs, Rcp, IniAssets) _
               AND HasPayKey(Ini) AND HasPayKey(Rcp) _
               AND KeySigned(Ini, Sigs) AND KeySigned(Rcp, Sigs)

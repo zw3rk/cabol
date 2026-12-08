@@ -7,31 +7,67 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-22
-' lane: w1-cu-204-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyHeliosVesting
-TARGET PlutusV3
-USES VestingDatumV1
+' date: 2026-09-30
+' lane: w3d2-cu-204-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Vesting
-    SPENDING CONTEXT Ctx
-    DIM VestingState AS VestingDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' Helios vesting spending validator (vesting/contracts/vesting.hl).
+' The datum is the Helios struct as a bare 3-item Data list
+' [creator, beneficiary, deadline] (vesting.hl:3-7), read positionally;
+' a short list has no deadline to read and a byte-string deadline fails
+' the Time decode. The redeemer is the enum Cancel (constr 0) | Claim
+' (constr 1) (vesting.hl:9-12). now is tx.time_range.start
+' (vesting.hl:16): a -infinity lower bound has no finite time to read,
+' so both arms reject it. Cancel (vesting.hl:19-25) needs now before the
+' deadline with the creator signed; Claim (vesting.hl:26-32) needs now
+' past the deadline with the beneficiary signed.
+' now is rendered as the finite lower bound: the artifact first requires
+' a lower bound at or after -1000000000000000 (no POSIX time lies below
+' it), which a -infinity lower bound fails exactly as the unreadable now
+' fails in the source; Cancel is then lower strictly before the
+' deadline, Claim lower strictly after it.
+CONTRACT HeliosVesting
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Cancel
-            REQUIRE Ctx.ValidityStart < VestingState.Deadline
-            REQUIRE VestingState.Creator IN Ctx.Signers
-            ACCEPT
-        CASE Claim
-            REQUIRE Ctx.ValidityStart > VestingState.Deadline
-            REQUIRE VestingState.Beneficiary IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE VestingAction
+  CASE Cancel CONSTR 0
+  CASE Claim CONSTR 1
+END CHOICE
+
+VALIDATOR Vest SPENDING CONTEXT Ctx
+  DIM D AS LIST OF Data = Ctx.Datum
+  DIM A AS VestingAction = Ctx.Redeemer
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, -1000000000000000)
+  DIM F0 AS Data = Ctx.Subject
+  DIM F1 AS Data = Ctx.Subject
+  DIM F2 AS Data = Ctx.Subject
+  DIM N AS Integer = 0
+  FOR EACH F IN D
+    IF N = 0 THEN
+      F0 = F
+    END IF
+    IF N = 1 THEN
+      F1 = F
+    END IF
+    IF N = 2 THEN
+      F2 = F
+    END IF
+    N = N + 1
+  NEXT F
+  REQUIRE N = 3
+  DIM Creator AS PaymentKeyHash = F0
+  DIM Beneficiary AS PaymentKeyHash = F1
+  DIM Deadline AS Integer = F2
+  SELECT CASE A
+    CASE Cancel
+      REQUIRE NOT VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Deadline)
+      REQUIRE Creator IN Ctx.Signers
+      ACCEPT
+    CASE Claim
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+      REQUIRE Beneficiary IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -30,7 +30,10 @@
 ' 255, so a preimage of 256 bytes or more always rejects, as in the source;
 ' the ETH length therefore needs at most three decimal digits.
 ' Cancel needs a finite lower bound strictly past the deadline
-' (swap.ak:57-63) and the owner among the signers (swap.ak:47).
+' (swap.ak:57-63) and the owner among the signers (swap.ak:47). The
+' source compares the RAW lower endpoint (begin > deadline) and never reads
+' the closure flag, so the artifact reads Ctx.RawValidity (Wave 3d-2) and
+' compares the finite endpoint exactly; a non-finite bound fails.
 
 CONTRACT FluidSwaps
 TARGET Cardano.PlutusV3
@@ -77,6 +80,39 @@ FUNCTION EthDigest(Msg AS ByteString) AS ByteString
   RETURN KECCAK_256(ByteString("19") & MagicEth & DecimalAscii(LENGTH(Msg)) & Msg)
 END FUNCTION
 
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2). Only the lower endpoint is read.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The raw lower bound is finite and strictly above Limit (swap.ak:57-63).
+FUNCTION LowerAbove(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      Ok = T > Limit
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR Swap SPENDING CONTEXT Ctx
   PARAMETER HashedPassword AS ByteString
   PARAMETER Owner AS PaymentKeyHash
@@ -98,7 +134,8 @@ VALIDATOR Swap SPENDING CONTEXT Ctx
       ACCEPT
     CASE Cancel
       ' swap.ak:45-48: expired (swap.ak:57-63) and signed by the owner.
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+      DIM Iv AS Span = Ctx.RawValidity
+      REQUIRE LowerAbove(Iv, Deadline)
       REQUIRE Owner IN Ctx.Signers
       ACCEPT
   END SELECT

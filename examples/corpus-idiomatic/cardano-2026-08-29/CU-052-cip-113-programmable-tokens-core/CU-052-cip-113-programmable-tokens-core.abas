@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): issuance arms need node-output/reference-input custody + delegate proofs (issuance_mint.ak:45-141); the surface refuses the projection below.
 ' unit-id: CU-052-cip-113-programmable-tokens-core
 ' corpus-row: CC-0052
 ' source-repo: cardano-foundation/cip113-programmable-tokens
@@ -8,29 +7,347 @@
 ' license: Apache-2.0
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0052-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyIssuanceMint
-TARGET PlutusV3
+' date: 2026-12-09
+' lane: w3d3-cu-052-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-TYPE RefInput AS CONSTR 0 ()
-TYPE OutputIndex AS CONSTR 1 ()
+' Open-world Structured BASIC (Wave 3d-3, ADDENDUM 13(3)).
+' CIP-113 programmable-token issuance mint (issuance_mint.ak). The four
+' validator parameters (issuance_mint.ak:20-37) are PARAMETERs, valued from
+' the --params sidecar: programmableLogicBase (Credential, as Data),
+' registryNodeCs, mintingLogicCred (Credential, as Data), paramsPolicy.
+' Only the mint purpose runs (the source else fail, issuance_mint.ak:138-140).
+' The redeemer is MintingRegistryProof: RefInput Constr 0 [index] or
+' OutputIndex Constr 1 [index] (types.ak:115-118).
+'
+' Accepts iff minting_logic_invoked (some withdrawal key equals
+' mintingLogicCred, issuance_mint.ak:45-51) and the registry proof holds
+' (issuance_mint.ak:87-126). OutputIndex reads the output at that index;
+' RefInput reads the reference input at that index. verify_registry_node
+' (issuance_mint.ak:178-198) is has_nft_strict of (registryNodeCs, own
+' policy) at quantity one, an inline RegistryNode, and key == own policy.
+' OutputIndex then always demands custody. RefInput demands custody unless
+' the delegate covers (issuance_mint.ak:222-265): the FIRST reference input
+' whose value is the strict NFT (paramsPolicy, "ProtocolParams"), its inline
+' datum fields 2 and 3, and Withdraw(transfer_cred) / Withdraw(third_party)
+' redeemers. A missing withdrawal redeemer is not a cover. A present
+' redeemer of the wrong shape traps, as an Aiken expect does, even when
+' custody alone would pass. custody (issuance_mint.ak:157-176) walks every
+' output: a programmable-logic-base output needs Some(Inline stake), no
+' datum hash and no reference script; every other output holds no token of
+' the own policy. Byte-identical outputs both count.
+CONTRACT Cip113ProgrammableTokensCore
+TARGET Cardano.PlutusV3
 
-VALIDATOR IssuanceMint
-    SPENDING CONTEXT Ctx
-    DIM IssuanceInputs AS Integer = Ctx.Inputs
+' "ProtocolParams" (params.ak:9), the coordination token name.
+CONST ProtocolToken AS ByteString = ByteString("50726f746f636f6c506172616d73")
 
-    SELECT CASE REDEEMER
-        CASE OutputIndex
-            REJECT "output-index registry mint cannot be verified"
-        CASE RefInput
-            REJECT "reference-input registry mint cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE TCred
+  CASE KeyCred(H AS ByteString) CONSTR 0
+  CASE ScriptCred(H AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE TNode CONSTR 0
+  Key AS ByteString
+  Nxt AS ByteString
+  C1 AS TCred
+  C2 AS TCred
+  C3 AS TCred
+  C4 AS TCred
+  State AS ByteString
+END TYPE
+
+CHOICE TProof
+  CASE RefInput(Index AS Integer) CONSTR 0
+  CASE OutputIndex(Index AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE TRegProof
+  CASE TokenExists(Idx AS Integer) CONSTR 0
+  CASE TokenMissing(Idx AS Integer) CONSTR 1
+END CHOICE
+
+TYPE TTransfer CONSTR 0
+  ParamsIdx AS Integer
+  Proofs AS LIST OF TRegProof
+END TYPE
+
+TYPE TThirdParty CONSTR 0
+  ParamsIdx AS Integer
+  NodeIdx AS Integer
+  OutputsStart AS Integer
+END TYPE
+
+' ScriptPurpose Withdraw(credential) = Constr 2 [Credential].
+TYPE TWithdrawKey CONSTR 2
+  Cred AS TCred
+END TYPE
+
+CHOICE TStaking
+  CASE InlineStake(C AS Data) CONSTR 0
+  CASE PointerStake(A AS Integer, B AS Integer, D AS Integer) CONSTR 1
+END CHOICE
+
+CHOICE TStake
+  CASE SomeStake(S AS TStaking) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE TAddr CONSTR 0
+  Pay AS Data
+  Stake AS TStake
+END TYPE
+
+CHOICE TDatum
+  CASE NoDatum CONSTR 0
+  CASE HashDatum(H AS ByteString) CONSTR 1
+  CASE InlineDatum(D AS Data) CONSTR 2
+END CHOICE
+
+CHOICE TRefScript
+  CASE SomeScript(H AS ByteString) CONSTR 0
+  CASE NoScript CONSTR 1
+END CHOICE
+
+' TxOut = Constr 0 [address, value, datum, reference script]. The value
+' stays Data here; the NFT checks read OUT_VALUE_DATA instead.
+TYPE TOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS TDatum
+  RefScript AS TRefScript
+END TYPE
+
+' stdlib assets.has_nft_strict: besides Ada, exactly one policy, and that
+' policy holds exactly one asset, the named one, at quantity one.
+FUNCTION NftStrict(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Cs AS ByteString, Name AS ByteString) AS Boolean
+  DIM Policies AS Integer = 0
+  DIM Hit AS Boolean = FALSE
+  DIM Names AS Integer = 0
+  DIM LocalHit AS Boolean = FALSE
+  FOR EACH E IN MAP_ENTRIES(V)
+    IF E.Key <> ByteString("") THEN
+      Policies = Policies + 1
+      IF E.Key = Cs THEN
+        Names = 0
+        LocalHit = FALSE
+        FOR EACH F IN MAP_ENTRIES(E.Value)
+          Names = Names + 1
+          IF (F.Key = Name) AND (F.Value = 1) THEN
+            LocalHit = TRUE
+          END IF
+        NEXT F
+        IF (Names = 1) AND LocalHit THEN
+          Hit = TRUE
+        END IF
+      END IF
+    END IF
+  NEXT E
+  RETURN Hit AND (Policies = 1)
+END FUNCTION
+
+' Aiken expect reads the whole Credential. A record field decodes where
+' it is read, so the hash has to be touched.
+FUNCTION CredOk(C AS TCred) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE C
+    CASE KeyCred(H)
+      Ok = (LENGTH(H) >= 0)
+    CASE ScriptCred(H2)
+      Ok = (LENGTH(H2) >= 0)
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' Forces the decode of an Integer the source never compares.
+FUNCTION IntOk(X AS Integer) AS Boolean
+  RETURN (X - X) = 0
+END FUNCTION
+
+' Every RegistryNode field, then key == own policy (issuance_mint.ak:196-197).
+FUNCTION NodeKeyIs(N AS TNode, Own AS ByteString) AS Boolean
+  RETURN (N.Key = Own) AND (LENGTH(N.Nxt) >= 0) AND (LENGTH(N.State) >= 0) AND CredOk(N.C1) AND CredOk(N.C2) AND CredOk(N.C3) AND CredOk(N.C4)
+END FUNCTION
+
+FUNCTION NodeOk(Out AS TxOut, Cs AS ByteString, Own AS ByteString) AS Boolean
+  REQUIRE NftStrict(OUT_VALUE_DATA(Out), Cs, Own)
+  REQUIRE OUTPUT_HAS_INLINE_DATUM(Out)
+  DIM Node AS TNode = OUTPUT_INLINE_DATUM(Out, TNode)
+  REQUIRE NodeKeyIs(Node, Own)
+  RETURN TRUE
+END FUNCTION
+
+' Some token under Pol, any name, any quantity (assets.tokens is non-empty).
+FUNCTION HoldsPolicy(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString) AS Boolean
+  DIM Hit AS Boolean = FALSE
+  FOR EACH E IN MAP_ENTRIES(V)
+    IF E.Key = Pol THEN
+      FOR EACH F IN MAP_ENTRIES(E.Value)
+        Hit = TRUE
+      NEXT F
+    END IF
+  NEXT E
+  RETURN Hit
+END FUNCTION
+
+VALIDATOR IssuanceMint MINTING CONTEXT Ctx
+  PARAMETER ProgrammableLogicBase AS Data
+  PARAMETER RegistryNodeCs AS ByteString
+  PARAMETER MintingLogicCred AS Data
+  PARAMETER ParamsPolicy AS ByteString
+
+  DIM Pol AS ByteString = Ctx.Subject
+  DIM Proof AS TProof = Ctx.Redeemer
+  DIM Invoked AS Boolean = FALSE
+  FOR EACH W IN Ctx.Withdrawals
+    IF W.Credential = MintingLogicCred THEN
+      Invoked = TRUE
+    END IF
+  NEXT W
+  REQUIRE Invoked
+
+  DIM NeedCustody AS Boolean = TRUE
+  DIM Idx AS Integer = 0
+  DIM Found AS Boolean = FALSE
+  DIM Covered AS Boolean = FALSE
+  DIM CoordIdx AS Integer = -1
+  DIM Scan AS Integer = 0
+  DIM Walk AS Integer = 0
+  DIM FieldCount AS Integer = 0
+  DIM F2 AS Data = I_DATA(0)
+  DIM F3 AS Data = I_DATA(0)
+
+  SELECT CASE Proof
+    CASE OutputIndex(I)
+      Idx = 0
+      Found = FALSE
+      FOR EACH OutN IN Ctx.Outputs
+        IF Idx = I THEN
+          REQUIRE NodeOk(OutN, RegistryNodeCs, Pol)
+          Found = TRUE
+        END IF
+        Idx = Idx + 1
+      NEXT OutN
+      REQUIRE Found
+    CASE RefInput(J)
+      Idx = 0
+      Found = FALSE
+      FOR EACH RefN IN Ctx.RefInputs
+        IF Idx = J THEN
+          DIM NodeOut AS TxOut = IN_OUTPUT(RefN)
+          REQUIRE NodeOk(NodeOut, RegistryNodeCs, Pol)
+          Found = TRUE
+        END IF
+        Idx = Idx + 1
+      NEXT RefN
+      REQUIRE Found
+
+      ' First reference input with the strict (paramsPolicy, ProtocolParams) NFT.
+      CoordIdx = -1
+      Scan = 0
+      FOR EACH RefC IN Ctx.RefInputs
+        IF CoordIdx < 0 THEN
+          DIM Cand AS TxOut = IN_OUTPUT(RefC)
+          IF NftStrict(OUT_VALUE_DATA(Cand), ParamsPolicy, ProtocolToken) THEN
+            CoordIdx = Scan
+          END IF
+        END IF
+        Scan = Scan + 1
+      NEXT RefC
+
+      IF CoordIdx >= 0 THEN
+        Walk = 0
+        FOR EACH RefD IN Ctx.RefInputs
+          IF Walk = CoordIdx THEN
+            DIM Coord AS TxOut = IN_OUTPUT(RefD)
+            REQUIRE OUTPUT_HAS_INLINE_DATUM(Coord)
+            DIM Raw AS Data = OUTPUT_INLINE_DATUM(Coord, Data)
+            FieldCount = 0
+            FOR EACH Fd IN UN_CONSTR_FIELDS(Raw)
+              IF FieldCount = 2 THEN
+                F2 = Fd
+              END IF
+              IF FieldCount = 3 THEN
+                F3 = Fd
+              END IF
+              FieldCount = FieldCount + 1
+            NEXT Fd
+            REQUIRE FieldCount >= 3
+            DIM TC AS TCred = F2
+            SELECT CASE TX_REDEEMER_OF(Ctx, TO_DATA(TWithdrawKey(TC)))
+              CASE Some(RD)
+                DIM TR AS TTransfer = RD
+                REQUIRE IntOk(TR.ParamsIdx)
+                FOR EACH Pf IN TR.Proofs
+                  SELECT CASE Pf
+                    CASE TokenExists(N)
+                      IF N = J THEN
+                        Covered = TRUE
+                      END IF
+                    CASE TokenMissing(M)
+                      REQUIRE IntOk(M)
+                  END SELECT
+                NEXT Pf
+              CASE None
+            END SELECT
+            IF NOT Covered THEN
+              REQUIRE FieldCount >= 4
+              DIM TP AS TCred = F3
+              SELECT CASE TX_REDEEMER_OF(Ctx, TO_DATA(TWithdrawKey(TP)))
+                CASE Some(RD3)
+                  DIM T3 AS TThirdParty = RD3
+                  REQUIRE IntOk(T3.ParamsIdx)
+                  REQUIRE IntOk(T3.OutputsStart)
+                  IF T3.NodeIdx = J THEN
+                    Covered = TRUE
+                  END IF
+                CASE None
+              END SELECT
+            END IF
+          END IF
+          Walk = Walk + 1
+        NEXT RefD
+      END IF
+      IF Covered THEN
+        NeedCustody = FALSE
+      END IF
+  END SELECT
+
+  IF NeedCustody THEN
+    FOR EACH OutC IN Ctx.Outputs
+      DIM Addr AS TAddr = OutC.Address
+      IF Addr.Pay = ProgrammableLogicBase THEN
+        SELECT CASE Addr.Stake
+          CASE SomeStake(S)
+            SELECT CASE S
+              CASE InlineStake(X)
+                REQUIRE LENGTH(SERIALISE_DATA(X)) >= 0
+              CASE PointerStake(A, B, D)
+                REJECT
+            END SELECT
+          CASE NoStake
+            REJECT
+        END SELECT
+        DIM Rec AS TOut = OutC
+        SELECT CASE Rec.Datum
+          CASE NoDatum
+          CASE HashDatum(HH)
+            REJECT
+          CASE InlineDatum(D2)
+            REQUIRE LENGTH(SERIALISE_DATA(D2)) >= 0
+        END SELECT
+        SELECT CASE Rec.RefScript
+          CASE SomeScript(HS)
+            REJECT
+          CASE NoScript
+        END SELECT
+      ELSE
+        IF HoldsPolicy(OUT_VALUE_DATA(OutC), Pol) THEN
+          REJECT
+        END IF
+      END IF
+    NEXT OutC
+  END IF
+  ACCEPT
 END VALIDATOR
 END CONTRACT

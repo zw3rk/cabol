@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): one-shot mint boundary needs mint-value projection Ctx.Mint (nft.hl:17-27); the surface refuses the projection below.
 ' unit-id: CU-201-nft-mint
 ' corpus-row: CC-0201
 ' source-repo: lley154/helios-examples
@@ -8,19 +7,66 @@
 ' license: MIT
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-22
-' lane: pilot-cu-201-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyNftMint
-TARGET PlutusV3
+' date: 2026-12-08
+' lane: w3d3-cu-0201-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR MintNft
-    SPENDING CONTEXT Ctx
-    DIM MintedNft AS Integer = Ctx.Mint
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Helios one-shot NFT minting policy (nft.hl:1-28). main(_, ctx) accepts a
+' transaction iff
+'   NFT1 (nft.hl:22-23): tx.minted == Value::new(AssetClass(own policy,
+'     empty name), 1): the whole mint is one unit of the empty token name
+'     under the own policy. Helios Value equality is quantity-wise, so a
+'     zero-quantity entry equals an absent one (MintIs below); a second
+'     entry, a foreign policy, another name, a burn or any other quantity
+'     rejects; and
+'   NFT2 (nft.hl:24-27): some input has output id TxOutputId(TxId(#abc123),
+'     0). The authority is the source's own 3-byte literal #abc123 (nft.hl:
+'     7-10), compared verbatim against each input's out-ref (no 32-byte
+'     TxId spelling is imposed, nothing is padded), at any list position.
+' The single-constructor Init redeemer is bound to _ in main (nft.hl:13) and
+' never read, so every redeemer value gives the same verdict. The script is
+' a Helios minting program, so any other purpose has no current minting
+' policy and fails (get_current_minting_policy_hash, nft.hl:15). The trace
+' labels NFT1 and NFT2 have no surface form and are cosmetic.
+CONTRACT NftMint
+TARGET Cardano.PlutusV3
 
-    REJECT "one-shot nft mint policy cannot be verified on this surface"
+' nft.hl:7-10 TxOutputId = Constr 0 [TxId bytes, index]; the TxId stays a
+' plain byte string so the 3-byte authority literal compares verbatim.
+TYPE OutRef CONSTR 0
+  Id AS ByteString
+  Idx AS Integer
+END TYPE
+
+' tx.minted == Value::new(assetClass(Pol, Tn), Q): the whole mint is that
+' one entry (zero entries are equal to absent ones).
+FUNCTION MintIs(M AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tn AS ByteString, Q AS Integer) AS Boolean
+  DIM QSum AS Integer = 0
+  DIM Other AS Integer = 0
+  FOR EACH E IN MAP_ENTRIES(M)
+    FOR EACH F IN MAP_ENTRIES(E.Value)
+      IF E.Key = Pol AND F.Key = Tn THEN
+        QSum = QSum + F.Value
+      ELSEIF F.Value <> 0 THEN
+        Other = Other + 1
+      END IF
+    NEXT F
+  NEXT E
+  RETURN Other = 0 AND QSum = Q
+END FUNCTION
+
+VALIDATOR Nft MINTING CONTEXT Ctx
+  DIM Own AS ByteString = Ctx.Subject
+  REQUIRE MintIs(Ctx.MintData, Own, ByteString(""), 1)
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    DIM Ref AS OutRef = IN_REF(I)
+    IF Ref.Id = ByteString("abc123") AND Ref.Idx = 0 THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  REQUIRE Found
+  ACCEPT
 END VALIDATOR
 END CONTRACT

@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): paired-mint redeemer proof needs TxInfo.redeemers (encoins.ak:172-184); the surface refuses the projection below.
 ' unit-id: CU-051-encoins-core-aiken
 ' corpus-row: CC-0051
 ' source-repo: encryptedcoins/encoins-core-aiken
@@ -8,19 +7,404 @@
 ' license: MIT
 ' purpose: minting/spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0051-adabasic
+' date: 2026-12-09
+' lane: w3d3-cu-051-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyEncoinsCore
-TARGET PlutusV3
 
-VALIDATOR LedgerCheck
-    SPENDING CONTEXT Ctx
-    DIM LedgerInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' ENCOINS core (encoins.ak): one MULTI validator, one CASE per purpose.
+'
+' MINTING = encoinsPolicyCheck (encoins.ak:65-165). The deployment
+' parameters par = (beacon Value, verifierPKH) (:21-22) are PARAMETERs: the
+' verifier is a ByteString and the beacon Value rides as three parallel lists
+' (policy, token name, quantity: the flattened Value, one slot per entry).
+' The own policy symbol is the minting subject (`expect Mint(encoinsSymb)`,
+' :73). The redeemer is the Aiken 4-tuple (TxParams, EncoinsInputOnChain,
+' ProofHash, ProofSignature) (:24-38): a Data list
+' [[ledgerAddr, changeAddr, fees], [v, deposit map], proofHash, signature],
+' the deposits being a Data map of token name to quantity. Every conjunct of
+' :164 is spelled, in the source order:
+'  - cond0 (:84-85): the mint holds exactly one policy, the own one, and its
+'    token map equals the redeemer deposit list entry by entry, in order.
+'  - cond1 (:40-43, :88): ed25519 over sha2_256(serialise_data((params,
+'    input, proofHash))). A non-empty Data list serialises as 0x9f, every
+'    element's CBOR, 0xff, so the preimage is rebuilt from the three wire
+'    elements.
+'  - cond2 (:91-100): some reference input at the ledger address holds at
+'    least the beacon (value_extra.ak isNonnegativeValue over merge(value,
+'    negate(beacon)): every beacon key keeps a non-negative total).
+'  - cond3 / cond4 (:103-130): Wallet and Ledger mode. Aiken compares two
+'    canonical Values with ==; here that is equality of the per-(policy,
+'    token) totals over every key that occurs in the Void-datum outputs at
+'    the ledger address (:117-124), the ledger inputs retaining at least
+'    4000000 lovelace (:103-115), the mint (Ledger mode only) and the ADA
+'    term v * 1000000 (+ deposits * 4000000 in Ledger mode).
+'  - cond5 (:45-63, :132): the first produced ledger output has at most two
+'    assets and at least 1000000000 lovelace; every later one has exactly two
+'    assets and exactly 4000000 lovelace (outputs are counted in list order,
+'    so byte-identical outputs both count).
+'  - cond6 (:76, :135-151): the protocol skim v*1e6 + abs(fees)*1e6 +
+'    depositsOrZero*4e6 is non-negative or some output at changeAddr covers
+'    it (depositsOrZero is the deposits only when cond4 holds, :135-140).
+'  - cond7 (:154-161): every minted or burnt quantity has abs == 1.
+'
+' SPENDING = ledgerValidatorCheck (encoins.ak:172-183). It ignores its Void
+' datum and Void redeemer (`_datum`, `_redeemer`) and accepts when the
+' transaction redeemers map holds the key Mint(policyId) (:181-182). The
+' deployment parameter EncoinsLedgerValidatorParams { policyId } (:168-170)
+' rides as the ByteString PARAMETER LedgerPolicy; the key is the Constr 0
+' [policyId] purpose Data and is looked up with TX_REDEEMER_OF.
+' Other purposes reject (neither validator handles them).
+'
+' Disclosed out-of-battery corners: Aiken Value equality needs both sides in
+' canonical form; ledger Values are, so equality of per-key totals is the same
+' relation. A transaction whose ADA term is exactly zero depends on the
+' stdlib merge of zero entries and is not asserted. isNonnegativeValue
+' (value_extra.ak) is applied to ledger OUTPUT values, whose quantities the
+' ledger keeps positive: the artifact checks the entries the arithmetic
+' adjusts (the ADA term of a spent input, of a change output, and every beacon
+' key) and does not re-check the other entries for negativity, a state no
+' ledger output value reaches. The ledger parameter is a bare policy id (the
+' record wrapper of the blueprint is a deployment detail). The redeemer is
+' decoded by position where it is read; extra list elements, and the type of
+' the proof hash (hashed as its wire Data), are not asserted by any row.
+CONTRACT EncoinsCore
+TARGET Cardano.PlutusV3
 
-    REJECT "encoins ledger mint redeemer cannot be verified"
+' ScriptPurpose Minting(policy) = Constr 0 [policy]: the key of the tx
+' redeemers map that ledgerValidatorCheck looks up (:181-182).
+TYPE MintPurpose CONSTR 0
+  Policy AS ByteString
+END TYPE
+
+' Item N of a Data list; a missing item fails like the source's tuple read.
+FUNCTION Nth(L AS LIST OF Data, N AS Integer) AS Data
+  DIM Got AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT I IN L
+    IF I = N THEN
+      Got = X
+      Found = TRUE
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN Got
+END FUNCTION
+
+FUNCTION NthB(L AS LIST OF ByteString, N AS Integer) AS ByteString
+  DIM Got AS ByteString = ByteString("")
+  FOR EACH X AT I IN L
+    IF I = N THEN
+      Got = X
+    END IF
+  NEXT X
+  RETURN Got
+END FUNCTION
+
+FUNCTION NthI(L AS LIST OF Integer, N AS Integer) AS Integer
+  DIM Got AS Integer = 0
+  FOR EACH X AT I IN L
+    IF I = N THEN
+      Got = X
+    END IF
+  NEXT X
+  RETURN Got
+END FUNCTION
+
+' Number of (policy, token) entries of a Value: length(flatten(v)).
+FUNCTION EntryCount(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN MAP_ENTRIES(V)
+    FOR EACH F IN MAP_ENTRIES(E.Value)
+      N = N + 1
+    NEXT F
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' Quantity of (P, T) in the beacon Value (parallel lists).
+FUNCTION BeaconQty(BP AS LIST OF ByteString, BT AS LIST OF ByteString, BQ AS LIST OF Integer, P AS ByteString, T AS ByteString) AS Integer
+  DIM S AS Integer = 0
+  FOR EACH X AT I IN BP
+    IF X = P THEN
+      IF NthB(BT, I) = T THEN
+        S = S + NthI(BQ, I)
+      END IF
+    END IF
+  NEXT X
+  RETURN S
+END FUNCTION
+
+' x.address == ledgerAddr && x.datum == InlineDatum(Void) (:117-121).
+FUNCTION Produced(O AS TxOut, LA AS Data) AS Boolean
+  DIM Is AS Boolean = FALSE
+  IF O.Address = LA THEN
+    IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+      ' 0xd87980 is the CBOR of Constr 0 [], the Void datum.
+      IF SERIALISE_DATA(OUTPUT_INLINE_DATUM(O, Data)) = ByteString("d87980") THEN
+        Is = TRUE
+      END IF
+    END IF
+  END IF
+  RETURN Is
+END FUNCTION
+
+' x.address == ledgerAddr && isNonnegativeValue(add(x.value, ADA, -4000000))
+' (:104-112): the ledger inputs that keep at least minAdaTxOutInLedger.
+FUNCTION Spent(X AS TxOut, LA AS Data) AS Boolean
+  DIM Is AS Boolean = FALSE
+  IF X.Address = LA THEN
+    IF X.Lovelace >= 4000000 THEN
+      Is = TRUE
+    END IF
+  END IF
+  RETURN Is
+END FUNCTION
+
+' One key of the value equalities cond3 and cond4: the produced total of
+' (P, T) minus the spent total. The result is 1 when the Wallet-mode equation
+' (:127) holds for the key, plus 2 when the Ledger-mode equation (:130) holds
+' (the mint and the Ledger ADA adjustment enter only there).
+FUNCTION KeyCode(Outs AS TxOutList, Ins AS TxInList, LA AS Data, P AS ByteString, T AS ByteString, Adj3 AS Integer, Adj4 AS Integer) AS Integer
+  DIM InT AS Integer = 0
+  FOR EACH O IN Outs
+    IF Produced(O, LA) THEN
+      InT = InT + OUTPUT_ASSET(O, P, T)
+    END IF
+  NEXT O
+  DIM OutT AS Integer = 0
+  FOR EACH X IN Ins
+    DIM XO AS TxOut = IN_OUTPUT(X)
+    IF Spent(XO, LA) THEN
+      OutT = OutT + IN_ASSET(X, P, T)
+    END IF
+  NEXT X
+  DIM Net AS Integer = InT - OutT
+  DIM Mt AS Integer = MINT_QTY(P, T)
+  DIM Code AS Integer = 0
+  IF LENGTH(P) = 0 AND LENGTH(T) = 0 THEN
+    IF Net = Adj3 THEN
+      Code = 1
+    END IF
+    IF Net = Mt + Adj4 THEN
+      Code = Code + 2
+    END IF
+  ELSE
+    IF Net = 0 THEN
+      Code = 1
+    END IF
+    IF Net = Mt THEN
+      Code = Code + 2
+    END IF
+  END IF
+  RETURN Code
+END FUNCTION
+
+' cond3 and cond4 together: Values compare equal when every key that occurs
+' in the produced outputs, the spent inputs, the mint, or as ADA balances.
+' The result is 1 when Wallet mode holds, plus 2 when Ledger mode holds.
+FUNCTION Balanced(Outs AS TxOutList, Ins AS TxInList, Mint AS MAP OF ByteString TO MAP OF ByteString TO Integer, LA AS Data, Adj3 AS Integer, Adj4 AS Integer) AS Integer
+  DIM Code AS Integer = KeyCode(Outs, Ins, LA, ByteString(""), ByteString(""), Adj3, Adj4)
+  DIM W AS Boolean = ((Code MOD 2) = 1)
+  DIM L AS Boolean = (Code >= 2)
+  FOR EACH O IN Outs
+    IF Produced(O, LA) THEN
+      FOR EACH E IN MAP_ENTRIES(OUT_VALUE_DATA(O))
+        FOR EACH F IN MAP_ENTRIES(E.Value)
+          DIM C1 AS Integer = KeyCode(Outs, Ins, LA, E.Key, F.Key, Adj3, Adj4)
+          W = W AND ((C1 MOD 2) = 1)
+          L = L AND (C1 >= 2)
+        NEXT F
+      NEXT E
+    END IF
+  NEXT O
+  FOR EACH X IN Ins
+    DIM XO AS TxOut = IN_OUTPUT(X)
+    IF Spent(XO, LA) THEN
+      FOR EACH E2 IN MAP_ENTRIES(IN_VALUE_DATA(X))
+        FOR EACH F2 IN MAP_ENTRIES(E2.Value)
+          DIM C2 AS Integer = KeyCode(Outs, Ins, LA, E2.Key, F2.Key, Adj3, Adj4)
+          W = W AND ((C2 MOD 2) = 1)
+          L = L AND (C2 >= 2)
+        NEXT F2
+      NEXT E2
+    END IF
+  NEXT X
+  FOR EACH E3 IN MAP_ENTRIES(Mint)
+    FOR EACH F3 IN MAP_ENTRIES(E3.Value)
+      DIM C3 AS Integer = KeyCode(Outs, Ins, LA, E3.Key, F3.Key, Adj3, Adj4)
+      W = W AND ((C3 MOD 2) = 1)
+      L = L AND (C3 >= 2)
+    NEXT F3
+  NEXT E3
+  DIM Out AS Integer = 0
+  IF W THEN
+    Out = 1
+  END IF
+  IF L THEN
+    Out = Out + 2
+  END IF
+  RETURN Out
+END FUNCTION
+
+' cond5 (:45-63, :132): checkLedgerOuputValue1 over the produced values.
+FUNCTION LedgerShapeOk(Outs AS TxOutList, LA AS Data) AS Boolean
+  DIM Seen AS Integer = 0
+  DIM Ok AS Boolean = TRUE
+  FOR EACH O IN Outs
+    IF Produced(O, LA) THEN
+      DIM Cnt AS Integer = EntryCount(OUT_VALUE_DATA(O))
+      DIM Ada AS Integer = OUTPUT_LOVELACE(O)
+      IF Seen = 0 THEN
+        Ok = Ok AND (Cnt <= 2) AND (Ada >= 1000000000)
+      ELSE
+        Ok = Ok AND (Cnt = 2) AND (Ada = 4000000)
+      END IF
+      Seen = Seen + 1
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+' cond6 (:143-151): some output at changeAddr whose value plus the skim stays
+' non-negative (the ADA term; the other entries are ledger-positive).
+FUNCTION ChangeCovers(Outs AS TxOutList, CA AS Data, Skim AS Integer) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF O.Address = CA THEN
+      IF O.Lovelace + Skim >= 0 THEN
+        Found = TRUE
+      END IF
+    END IF
+  NEXT O
+  RETURN Found
+END FUNCTION
+
+VALIDATOR Encoins MULTI CONTEXT Ctx
+  PARAMETER Verifier AS ByteString
+  PARAMETER BeaconPolicies AS LIST OF ByteString
+  PARAMETER BeaconTokens AS LIST OF ByteString
+  PARAMETER BeaconQtys AS LIST OF Integer
+  PARAMETER LedgerPolicy AS ByteString
+  SELECT CASE Ctx.Purpose
+    CASE MINTING
+      DIM Symbol AS ByteString = Ctx.Subject
+      REQUIRE LIST_LEN(BeaconPolicies) = LIST_LEN(BeaconTokens)
+      REQUIRE LIST_LEN(BeaconPolicies) = LIST_LEN(BeaconQtys)
+
+      ' Destructuring the redeemer tuple (:75).
+      DIM Red AS Data = Ctx.Redeemer
+      DIM RL AS LIST OF Data = UN_LIST_DATA(Red)
+      DIM ParamsD AS Data = Nth(RL, 0)
+      DIM InputD AS Data = Nth(RL, 1)
+      DIM ProofD AS Data = Nth(RL, 2)
+      DIM Sig AS ByteString = UN_B_DATA(Nth(RL, 3))
+      DIM PL AS LIST OF Data = UN_LIST_DATA(ParamsD)
+      DIM LA AS Data = Nth(PL, 0)
+      DIM CA AS Data = Nth(PL, 1)
+      DIM FeesWithSign AS Integer = UN_I_DATA(Nth(PL, 2))
+      DIM IL AS LIST OF Data = UN_LIST_DATA(InputD)
+      DIM V AS Integer = UN_I_DATA(Nth(IL, 0))
+      DIM DepsD AS Data = Nth(IL, 1)
+      DIM Fees AS Integer = FeesWithSign
+      IF FeesWithSign < 0 THEN
+        Fees = 0 - FeesWithSign
+      END IF
+
+      ' deposits = foldr(map(inputs, snd_pair), 0, add_integer) (:79).
+      DIM Deposits AS Integer = 0
+      FOR EACH Pr IN UN_MAP_DATA(DepsD)
+        Deposits = Deposits + UN_I_DATA(Pr.Value)
+      NEXT Pr
+
+      ' cond0 (:84-85): one policy, the own one, and its token map equals
+      ' the redeemer list (same length, same pairs in the same order).
+      DIM Policies AS Integer = 0
+      DIM OwnSeen AS Boolean = FALSE
+      DIM Tokens AS Integer = 0
+      DIM Matched AS Integer = 0
+      FOR EACH E IN MAP_ENTRIES(Ctx.MintData)
+        Policies = Policies + 1
+        IF E.Key = Symbol THEN
+          OwnSeen = TRUE
+          DIM J AS Integer = 0
+          FOR EACH T IN MAP_ENTRIES(E.Value)
+            FOR EACH Pr2 AT K IN UN_MAP_DATA(DepsD)
+              IF K = J THEN
+                IF (B_DATA(T.Key) = Pr2.Key) AND (I_DATA(T.Value) = Pr2.Value) THEN
+                  Matched = Matched + 1
+                END IF
+              END IF
+            NEXT Pr2
+            J = J + 1
+            Tokens = Tokens + 1
+          NEXT T
+        END IF
+      NEXT E
+      REQUIRE Policies = 1
+      REQUIRE OwnSeen
+      REQUIRE Tokens = LIST_LEN(UN_MAP_DATA(DepsD))
+      REQUIRE Matched = Tokens
+
+      ' cond1 (:40-43, :88): the verifier signed the redeemer proof hash.
+      DIM Preimage AS ByteString = ByteString("9f") & SERIALISE_DATA(ParamsD) & SERIALISE_DATA(InputD) & SERIALISE_DATA(ProofD) & ByteString("ff")
+      REQUIRE VERIFY_ED25519(Verifier, SHA2_256(Preimage), Sig)
+
+      ' cond2 (:91-100): a reference input at the ledger address holds the
+      ' beacon: isNonnegativeValue(merge(value, negate(beacon))) keeps every
+      ' beacon key at or above its quantity (the other entries of a ledger
+      ' output value are positive and are not re-checked).
+      DIM BeaconHeld AS Boolean = FALSE
+      FOR EACH R IN Ctx.RefInputs
+        DIM RO AS TxOut = IN_OUTPUT(R)
+        IF RO.Address = LA THEN
+          DIM Short AS Boolean = FALSE
+          FOR EACH BX AT BI IN BeaconPolicies
+            IF IN_ASSET(R, BX, NthB(BeaconTokens, BI)) < BeaconQty(BeaconPolicies, BeaconTokens, BeaconQtys, BX, NthB(BeaconTokens, BI)) THEN
+              Short = TRUE
+            END IF
+          NEXT BX
+          IF NOT Short THEN
+            BeaconHeld = TRUE
+          END IF
+        END IF
+      NEXT R
+      REQUIRE BeaconHeld
+
+      ' cond3 or cond4 (:127-130), cond5 (:132).
+      DIM Mode AS Integer = Balanced(Ctx.Outputs, Ctx.Inputs, Ctx.MintData, LA, V * 1000000, V * 1000000 + Deposits * 4000000)
+      REQUIRE Mode > 0
+      REQUIRE LedgerShapeOk(Ctx.Outputs, LA)
+
+      ' cond6 (:135-151).
+      DIM DepositsOrZero AS Integer = 0
+      IF Mode >= 2 THEN
+        DepositsOrZero = Deposits
+      END IF
+      DIM Skim AS Integer = V * 1000000 + Fees * 1000000 + DepositsOrZero * 4000000
+      IF Skim < 0 THEN
+        REQUIRE ChangeCovers(Ctx.Outputs, CA, Skim)
+      END IF
+
+      ' cond7 (:154-161).
+      DIM UnitsOk AS Boolean = TRUE
+      FOR EACH E2 IN MAP_ENTRIES(Ctx.MintData)
+        FOR EACH T2 IN MAP_ENTRIES(E2.Value)
+          IF NOT ((T2.Value = 1) OR (T2.Value = 0 - 1)) THEN
+            UnitsOk = FALSE
+          END IF
+        NEXT T2
+      NEXT E2
+      REQUIRE UnitsOk
+      ACCEPT
+    CASE SPENDING
+      ' ledgerValidatorCheck (:172-183): the redeemers map has Mint(policyId).
+      SELECT CASE TX_REDEEMER_OF(Ctx, TO_DATA(MintPurpose(LedgerPolicy)))
+        CASE Some(Rd)
+          ACCEPT
+        CASE None
+          REJECT "encoins ledger gate: no Mint redeemer for the policy"
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

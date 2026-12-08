@@ -14,7 +14,10 @@
     sources (map, privacy, bounded-vector, scalar state) are claimed by the
     offline Midnight front-end and dispatched before any Cardano command.
     [--param]/[--params] apply deployment values to [PARAMETER]s
-    (SUB-PARAM-1): bytes-like parameters take hex, integers decimal. *)
+    (SUB-PARAM-1): bytes-like parameters take hex, integers decimal, and
+    [LIST OF ByteString|Integer] parameters a comma-separated list (a JSON
+    array in the sidecar). Structured configuration, [PARAMETER Xs AS LIST
+    OF <record>] and [PARAMETER X AS Data], takes Plutus Data CBOR hex. *)
 
 open Cabol_adabasic
 module D = Cabol_backend.Diagnostic
@@ -130,7 +133,42 @@ let param_values (prog : IR.program) (kvs : (string * string) list) =
                 match hex_decode v with
                 | Some b -> Ok (l @ [ (Basic_ast.norm name, U.B b) ])
                 | None -> fail (Printf.sprintf "%s: '%s' is not hex" name v)
-              else fail (Printf.sprintf "%s: only bytes and integer parameters can be applied" name)))
+              else
+                match ty with
+                | IR.TList elem when IR.is_int_like elem || IR.is_bytes_like elem -> (
+                    (* [PARAMETER Xs AS LIST OF ByteString|Integer]: a
+                       comma-separated value (a JSON array in the sidecar);
+                       the empty string is the empty list. *)
+                    let items = if v = "" then [] else String.split_on_char ',' v in
+                    let conv s =
+                      if IR.is_int_like elem then
+                        match Z.of_string s with
+                        | z -> Some (U.I z)
+                        | exception _ -> None
+                      else Option.map (fun b -> U.B b) (hex_decode s)
+                    in
+                    let datas = List.map conv items in
+                    if List.exists Option.is_none datas then
+                      fail (Printf.sprintf "%s: '%s' is not a list of %s" name v
+                              (if IR.is_int_like elem then "integers" else "hex byte strings"))
+                    else
+                      Ok (l @ [ (Basic_ast.norm name, U.DataList (List.filter_map Fun.id datas)) ]))
+                | IR.TList _ | IR.TOpaqueData -> (
+                    (* Structured deployment configuration: [PARAMETER Xs AS
+                       LIST OF <record|Data>] or [PARAMETER X AS Data] takes
+                       the value as Plutus Data CBOR hex (the shape of the
+                       applied PData argument of the original). A list
+                       parameter's value must be a Data list. *)
+                    match Cabol_kernel.Plutus_data_cbor.decode_hex v with
+                    | Error e ->
+                        fail (Printf.sprintf "%s: not Plutus Data CBOR hex (%s)" name
+                                (Cabol_kernel.Plutus_data_cbor.error_to_string e))
+                    | Ok (U.DataList _ as d) -> Ok (l @ [ (Basic_ast.norm name, d) ])
+                    | Ok d when IR.equal_ty ty IR.TOpaqueData -> Ok (l @ [ (Basic_ast.norm name, d) ])
+                    | Ok _ ->
+                        fail (Printf.sprintf "%s: a LIST parameter needs a Plutus Data list value" name))
+                | _ ->
+                    fail (Printf.sprintf "%s: only bytes, integer, LIST OF bytes/integer and Data-shaped (Plutus Data CBOR hex) parameters can be applied" name)))
     (Ok []) kvs
 
 let sidecar_values path =
@@ -150,6 +188,18 @@ let sidecar_values path =
                  match v with
                  | `String s -> Some (k, s)
                  | `Int i -> Some (k, string_of_int i)
+                 | `List items ->
+                     (* A list-valued parameter: a JSON array of hex strings
+                        or integers, passed on as a comma-separated value. *)
+                     Some
+                       ( k,
+                         String.concat ","
+                           (List.filter_map
+                              (function
+                                | `String s -> Some s
+                                | `Int i -> Some (string_of_int i)
+                                | _ -> None)
+                              items) )
                  | _ -> None)
                kvs)
       | _ -> Error (path ^ ": expected a JSON object of NAME: value")

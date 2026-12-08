@@ -41,10 +41,18 @@
 ' distinct signers and distinct ledger keys this is the source's
 ' dict.filter / dict.values / reduce.
 '
-' Ctx.Datum is read as a CrowdfundDatum, so a datum-less spend rejects;
-' the source accepts a datum-less UTxO unconditionally
-' (crowdfund.ak:119-121). The source's else(_) fail (crowdfund.ak:
-' 125-127) is the SPENDING purpose of this VALIDATOR.
+' Datum-less UTxOs: the source accepts a spend with no datum
+' unconditionally (`None -> True`, crowdfund.ak:119-121) and otherwise
+' reads the datum strictly as a CrowdfundDatum (crowdfund.ak:23-25, 32).
+' Ctx.Datum cannot express an absent ScriptInfo datum (it fails closed),
+' so the spent output's raw datum field (RawOut.Datum) is read from the
+' own input instead, like the ledger builds the ScriptInfo datum:
+' NoOutDatum, or an OutputDatumHash the transaction does not supply
+' (TX_DATUM_BY_HASH is None), means no datum and the spend is unlocked
+' unconditionally; an inline datum or a supplied hash datum is decoded
+' as a CrowdfundDatum. The redeemer is decoded first, so an unknown
+' Action rejects even a datum-less spend. The source's else(_) fail
+' (crowdfund.ak:125-127) is the SPENDING purpose of this VALIDATOR.
 CONTRACT FamilyCrowdfund
 TARGET Cardano.PlutusV3
 
@@ -56,6 +64,32 @@ END TYPE
 TYPE TxInput CONSTR 0
   Ref AS OutRef
   Out AS TxOut
+END TYPE
+
+' The spent output read on the raw wire (Constr 0 [address, value,
+' datum, reference script], the ledger TxOut): only the datum field is
+' inspected, to decide whether a ScriptInfo datum exists.
+CHOICE OutDatum
+  CASE NoOutDatum CONSTR 0
+  CASE HashOutDatum(Hash AS ByteString) CONSTR 1
+  CASE InlineOutDatum(Inner AS Data) CONSTR 2
+END CHOICE
+
+TYPE RawOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+CHOICE Presence
+  CASE Have(Raw AS Data) CONSTR 0
+  CASE Absent CONSTR 1
+END CHOICE
+
+TYPE RawInput CONSTR 0
+  Ref AS OutRef
+  Out AS RawOut
 END TYPE
 
 TYPE CrowdfundDatum CONSTR 0
@@ -133,60 +167,81 @@ VALIDATOR Crowdfund SPENDING CONTEXT Ctx
   PARAMETER Beneficiary AS PaymentKeyHash
   PARAMETER Goal AS Integer
   PARAMETER Deadline AS PosixTime
-  DIM D AS CrowdfundDatum = Ctx.Datum
   DIM Act AS Action = Ctx.Redeemer
   DIM Me AS OutRef = Ctx.OwnRef
   DIM Own AS Spent = NoSpent
+  DIM Held AS Presence = Absent
   FOR EACH Raw IN Ctx.Inputs
     DIM Inp AS TxInput = Raw
     IF Inp.Ref = Me THEN
       DIM O AS TxOut = Inp.Out
       Own = SpentAt(O.Address, O.Lovelace)
+      DIM RInp AS RawInput = Raw
+      DIM RO AS RawOut = RInp.Out
+      SELECT CASE RO.Datum
+        CASE NoOutDatum
+          Held = Absent
+        CASE HashOutDatum(H)
+          SELECT CASE TX_DATUM_BY_HASH(Ctx, H)
+            CASE Some(Supplied)
+              Held = Have(Supplied)
+            CASE ELSE
+              Held = Absent
+          END SELECT
+        CASE InlineOutDatum(Inl)
+          Held = Have(Inl)
+      END SELECT
     END IF
   NEXT Raw
   SELECT CASE Own
     CASE NoSpent
       REJECT "own input not found"
     CASE SpentAt(OwnAddr, L)
-      SELECT CASE Act
-        CASE Withdraw
-          REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
-          REQUIRE L >= Goal
-          REQUIRE Beneficiary IN Ctx.Signers
+      SELECT CASE Held
+        CASE Absent
           ACCEPT
-        CASE Reclaim
-          DIM Donated AS Integer = SumSigned(D.Wallets, Ctx.Signers)
-          IF Donated = L THEN
-            REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
-            REQUIRE L <= Goal
-            ACCEPT
-          ELSE
-            SELECT CASE FindContinuing(Ctx.Outputs, OwnAddr)
-              CASE NoCont
-                REJECT "no continuing output"
-              CASE ContFound(OutL, OutD)
-                DIM Wrapped AS ReclaimDatum = OutD
-                SELECT CASE Wrapped
-                  CASE NoDatum
-                    REJECT "continuing datum is not Some"
-                  CASE SomeDatum(Nd)
-                    REQUIRE NOT AnySigned(Nd.Wallets, Ctx.Signers)
-                    REQUIRE L <= OutL + Donated
-                    REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
-                    REQUIRE L < Goal
-                    ACCEPT
-                END SELECT
-            END SELECT
-          END IF
-        CASE Donate
-          SELECT CASE FindContinuing(Ctx.Outputs, OwnAddr)
-            CASE NoCont
-              REJECT "no continuing output"
-            CASE ContFound(OutL, OutD)
-              DIM Nd AS CrowdfundDatum = OutD
-              REQUIRE L < OutL
-              REQUIRE SumAll(Nd.Wallets) = OutL
+        CASE Have(Dat)
+          DIM D AS CrowdfundDatum = Dat
+          SELECT CASE Act
+            CASE Withdraw
+              REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+              REQUIRE L >= Goal
+              REQUIRE Beneficiary IN Ctx.Signers
               ACCEPT
+            CASE Reclaim
+              DIM Donated AS Integer = SumSigned(D.Wallets, Ctx.Signers)
+              IF Donated = L THEN
+                REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+                REQUIRE L <= Goal
+                ACCEPT
+              ELSE
+                SELECT CASE FindContinuing(Ctx.Outputs, OwnAddr)
+                  CASE NoCont
+                    REJECT "no continuing output"
+                  CASE ContFound(OutL, OutD)
+                    DIM Wrapped AS ReclaimDatum = OutD
+                    SELECT CASE Wrapped
+                      CASE NoDatum
+                        REJECT "continuing datum is not Some"
+                      CASE SomeDatum(Nd)
+                        REQUIRE NOT AnySigned(Nd.Wallets, Ctx.Signers)
+                        REQUIRE L <= OutL + Donated
+                        REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+                        REQUIRE L < Goal
+                        ACCEPT
+                    END SELECT
+                END SELECT
+              END IF
+            CASE Donate
+              SELECT CASE FindContinuing(Ctx.Outputs, OwnAddr)
+                CASE NoCont
+                  REJECT "no continuing output"
+                CASE ContFound(OutL, OutD)
+                  DIM Nd AS CrowdfundDatum = OutD
+                  REQUIRE L < OutL
+                  REQUIRE SumAll(Nd.Wallets) = OutL
+                  ACCEPT
+              END SELECT
           END SELECT
       END SELECT
   END SELECT

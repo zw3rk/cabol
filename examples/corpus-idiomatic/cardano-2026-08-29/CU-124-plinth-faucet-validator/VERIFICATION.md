@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-124-plinth-faucet-validator.abas:19:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-124, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 36-row wire battery PASS with the approved pluc (10 accept/accept, 26 reject/reject, 0 disclosed; Wave 3d-3 re-expression)
 
 ## karda
 

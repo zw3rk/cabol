@@ -1,4 +1,4 @@
-# PROVENANCE (lane 99 r31 B5, mechanically checked):
+# PROVENANCE (Wave 3d-3, mechanically checked):
 #   unit: CU-022-cardano-foundation-template-htlc-scalus
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : htlc/fullstack/scalus/HtlcValidator.scala
 #   fetched blob sha: f405e07f44fffdf449fcfe4cfa1fd655fea08dff (origin: github; bytes fetched at the pinned commit)
@@ -9,7 +9,7 @@
 #   datum: HtlcValidator.scala:14-19 KIND case class Config (committer, receiver, image, timeout)
 #   redeemer: HtlcValidator.scala:23-25 KIND enum Action: Timeout Constr 0 | Reveal Constr 1 (preimage)
 # WIRE-DATUM: Constr(tags=0|1;arity=3|4|5)|int|none @ HtlcValidator.scala:14-19
-# WIRE-REDEEMER: Constr(tags=0;arity=0|1)|Constr(tags=1;arity=0|1)|Constr(tags=2;arity=0)|int @ HtlcValidator.scala:23-25
+# WIRE-REDEEMER: Constr(tags=0;arity=0|1)|Constr(tags=1;arity=0|1|2)|Constr(tags=2;arity=0)|int @ HtlcValidator.scala:23-25
 #   row 1: HtlcValidator.scala:57-60
 #   row 2: HtlcValidator.scala:57-60
 #   row 3: HtlcValidator.scala:57-60
@@ -57,26 +57,24 @@
 #   row 45: HtlcValidator.scala:65
 #   row 46: HtlcValidator.scala:54
 #   row 47: HtlcValidator.scala:14-19
+#   row 48: HtlcValidator.scala:23-25
 #!/usr/bin/env python3
-"""Battery CU-022-cardano-foundation-template-htlc-scalus (PARTIAL; Wave 3a open-world re-expression).
+"""Battery CU-022-cardano-foundation-template-htlc-scalus (Wave 3d-3, FAITHFUL).
 Oracle: pinned original htlc/fullstack/scalus/HtlcValidator.scala @ cbc86fc5.
-Timeout: source requires config.timeout <= validRange.from.finite(0) (raw
-lower point, :57-59) + committer signature (:60); the artifact reads the
-ledger's closed-normalised lower bound, so it is exact on closed bounds
-and differs on open/infinite lower bounds (disclosed rows). Reveal: source
-requires finite upper point <= timeout (:62-64), receiver signature (:65)
-and sha3_256(preimage)==image (:66); the artifact spells all three
-(VALIDITY_ENDS_BEFORE, IN Ctx.Signers, SHA3_256), exact on the
-ledger-built half-open interval and stricter on a hand-built closed upper
-bound at the timeout point (disclosed row). The artifact decodes datum and
-redeemer strictly (tag and arity); the source's derived decoders ignore
-the datum tag and trailing fields (disclosed rows). Key hashes are
-ByteString like the source's PubKeyHash, so any width is accepted.
+Timeout: config.timeout <= validRange.from.finite(0) (raw lower point, a
+non-finite lower bound reads as 0, :57-59) + committer signature (:60).
+Reveal: finite upper point <= timeout (:62-64), receiver signature (:65)
+and sha3_256(preimage)==image (:66). The closure flags are never read; the
+artifact reads Ctx.RawValidity. The derived Scalus decoders (FromDataMacros)
+read Config positionally ignoring the tag and trailing fields, and pick the
+Action case by tag alone ignoring the nullary Timeout's fields; the artifact
+decodes the raw Data with UN_CONSTR_TAG/UN_CONSTR_FIELDS/UN_B_DATA/UN_I_DATA
+to match (rows 9 and 22). Key hashes are ByteString like the source's
+PubKeyHash, so any width is accepted.
 Rows 13-14 use a fixed preimage/image pair that does NOT match
 (sha3_256(b"preimage-01") != b"image-digest-..."), so the original rejects
 at :66; the genuine-reveal rows carry a matching sha3_256 image.
-Dual-verdict rows: (name, data, datum, redeemer, orig, art).
-denominators count honored rows only: acc=12/12 rej=28/28 disclosed=7 rows=47."""
+Dual-verdict rows: (name, data, datum, redeemer, orig, art)."""
 import hashlib
 import os, subprocess, sys
 import os as _os
@@ -119,6 +117,7 @@ SHA2_IMAGE = C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(hashlib.sha256(PREI
 GEN_PREIMAGE = b"r30-genuine-preimage"
 GEN_CONFIG = C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(hashlib.sha3_256(GEN_PREIMAGE).digest()), C.i(TIMEOUT)))
 GEN_REVEAL_R = C.Constr(1, (C.b(GEN_PREIMAGE),))
+GEN_REVEAL_EXTRA = C.Constr(1, (C.b(GEN_PREIMAGE), C.i(9)))
 GEN_WRONG_R = C.Constr(1, (C.b(b"not-the-preimage"),))
 REVEAL_NOARG = C.Constr(1, ())
 REVEAL_INT = C.Constr(1, (C.i(7),))
@@ -150,9 +149,9 @@ cases = [
     ("timeout committer-signed lower=1000 upper PosInf (source ACCEPT lower-only)", ctxv(TIMEOUT_R, [COMMITTER], bnds(C.finite(1000), True, POSINF, True)), CONFIG, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:57
     ("timeout committer-signed open lower (1000,False) (source ACCEPT raw t)", ctxv(TIMEOUT_R, [COMMITTER], bnds(C.finite(1000), False, POSINF, True)), CONFIG, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:57
     ("timeout committer-signed lower=1001 no signers (source REJECT)", ctx(TIMEOUT_R, [], 1001), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:60
-    ("timeout redeemer Constr-0-with-extra-field (source ACCEPT nullary+extra; artifact stricter REJECT)", ctx(TIMEOUT_R_EXTRA, [COMMITTER], 1000), CONFIG, TIMEOUT_R_EXTRA, "accept", "reject"),  # HtlcValidator.scala:23-25
-    ("timeout NegInf lower datum timeout=0 (source ACCEPT; artifact disclosed REJECT)", ctxv(TIMEOUT_R, [COMMITTER], bnds(NEGINF, True, POSINF, True), datum=C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(b"image-digest-0123456789abcdef"), C.i(0)))), C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(b"image-digest-0123456789abcdef"), C.i(0))), TIMEOUT_R, "accept", "reject"),  # HtlcValidator.scala:57
-    ("ledger-unreachable open lower bound (LD-A3): timeout committer-signed open lower (999,False) (source REJECT; artifact known ACCEPT)", ctxv(TIMEOUT_R, [COMMITTER], bnds(C.finite(999), False, POSINF, True)), CONFIG, TIMEOUT_R, "reject", "accept"),  # HtlcValidator.scala:57
+    ("timeout redeemer Constr-0-with-extra-field (source ACCEPT nullary Timeout ignores fields)", ctx(TIMEOUT_R_EXTRA, [COMMITTER], 1000), CONFIG, TIMEOUT_R_EXTRA, "accept", "accept"),  # HtlcValidator.scala:23-25
+    ("timeout NegInf lower datum timeout=0 (source ACCEPT finite(0) default)", ctxv(TIMEOUT_R, [COMMITTER], bnds(NEGINF, True, POSINF, True), datum=C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(b"image-digest-0123456789abcdef"), C.i(0)))), C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(b"image-digest-0123456789abcdef"), C.i(0))), TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:57
+    ("timeout committer-signed open lower (999,False) (source REJECT raw 999 < 1000)", ctxv(TIMEOUT_R, [COMMITTER], bnds(C.finite(999), False, POSINF, True)), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:57
     ("timeout NegInf lower timeout=1000 (source REJECT)", ctxv(TIMEOUT_R, [COMMITTER], bnds(NEGINF, True, POSINF, True)), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:57
     ("reveal receiver-signed in-time preimage/image mismatch (source REJECT sha3; artifact agrees REJECT)", ctx(REVEAL_R, [RECEIVER], -999000), CONFIG, REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:66
     ("reveal receiver-signed hi=995 preimage/image mismatch (source REJECT sha3; artifact agrees REJECT)", ctxv(REVEAL_R, [RECEIVER], C.interval_half_open(-999000, 995)), CONFIG, REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:66
@@ -164,22 +163,22 @@ cases = [
     ("timeout datum Nothing (source REJECT)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=None), None, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:54
     ("timeout datum I 0 (source REJECT)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=C.i(0)), C.i(0), TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:54
     ("timeout datum Config 3 fields (source REJECT)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=CONFIG_SHORT3), CONFIG_SHORT3, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:14-19
-    ("timeout datum Config tag 1 (source ACCEPT; artifact stricter REJECT)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=CONFIG_TAG1), CONFIG_TAG1, TIMEOUT_R, "accept", "reject"),  # HtlcValidator.scala:23-25
-    ("timeout datum Config extra trailing field (source ACCEPT; artifact stricter REJECT)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=CONFIG_EXTRA), CONFIG_EXTRA, TIMEOUT_R, "accept", "reject"),  # HtlcValidator.scala:14-19
+    ("timeout datum Config tag 1 (source ACCEPT datum tag ignored)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=CONFIG_TAG1), CONFIG_TAG1, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:23-25
+    ("timeout datum Config extra trailing field (source ACCEPT trailing field ignored)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=CONFIG_EXTRA), CONFIG_EXTRA, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:14-19
     ("timeout redeemer Constr 2 (source REJECT)", ctx(REDEEM_CONSTR2, [COMMITTER], 1000), CONFIG, REDEEM_CONSTR2, "reject", "reject"),  # HtlcValidator.scala:23-25
     ("timeout redeemer I 0 (source REJECT)", ctx(REDEEM_I0, [COMMITTER], 1000), CONFIG, REDEEM_I0, "reject", "reject"),  # HtlcValidator.scala:23-25
     ("timeout minting-purpose (source REJECT MustBeSpending)", ctx(TIMEOUT_R, [COMMITTER], 1001, purpose=MINT), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:43
     ("timeout voting-purpose (source REJECT)", ctx(TIMEOUT_R, [COMMITTER], 1001, purpose=VOTE), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:43
     ("timeout receiver-only lower=1001 (source REJECT)", ctx(TIMEOUT_R, [RECEIVER], 1001), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:60
-    ("timeout NegInf lower datum timeout=-5 (source ACCEPT; artifact disclosed REJECT)", ctxv(TIMEOUT_R, [COMMITTER], bnds(NEGINF, True, POSINF, True), datum=NEG5_CONFIG), NEG5_CONFIG, TIMEOUT_R, "accept", "reject"),  # HtlcValidator.scala:57
+    ("timeout NegInf lower datum timeout=-5 (source ACCEPT finite(0) default)", ctxv(TIMEOUT_R, [COMMITTER], bnds(NEGINF, True, POSINF, True), datum=NEG5_CONFIG), NEG5_CONFIG, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:57
     ("timeout PosInf lower timeout=1000 (source REJECT)", ctxv(TIMEOUT_R, [COMMITTER], bnds(POSINF, True, POSINF, True)), CONFIG, TIMEOUT_R, "reject", "reject"),  # HtlcValidator.scala:57
     ("timeout committer==receiver datum committer-signed lower=1001 (source ACCEPT)", ctxv(TIMEOUT_R, [COMMITTER], C.interval_half_open(1000, 1001000), datum=SELFCOMMIT_CONFIG), SELFCOMMIT_CONFIG, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:60
-    ("reveal(PRE) receiver-signed in-time sha3-image (source ACCEPT; artifact disclosed REJECT)", ctxv(GEN_REVEAL_R, [RECEIVER], C.interval_half_open(-999000, 1000), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:62-66
+    ("reveal(PRE) receiver-signed in-time sha3-image (source ACCEPT)", ctxv(GEN_REVEAL_R, [RECEIVER], C.interval_half_open(-999000, 1000), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:62-66
     ("reveal(PRE) receiver-signed hi=900 sha3-image (source ACCEPT)", ctxv(GEN_REVEAL_R, [RECEIVER], C.interval_half_open(0, 900), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:62-66
     ("reveal(PRE) receiver+other signers hi=1000 (source ACCEPT)", ctxv(GEN_REVEAL_R, [OTHER, RECEIVER], C.interval_half_open(0, 1000), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:65
     ("reveal(PRE) receiver-signed unbounded lower hi=1000 (source ACCEPT lower unused)", ctxv(GEN_REVEAL_R, [RECEIVER], bnds(NEGINF, True, C.finite(1000), False), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:62-66
     ("reveal(PRE) receiver-signed hi=1001 past timeout (source REJECT)", ctxv(GEN_REVEAL_R, [RECEIVER], C.interval_half_open(0, 1001), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:64
-    ("reveal(PRE) receiver-signed closed upper (1000,True) (source ACCEPT raw point)", ctxv(GEN_REVEAL_R, [RECEIVER], bnds(C.finite(0), True, C.finite(1000), True), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "reject"),  # HtlcValidator.scala:62-64
+    ("reveal(PRE) receiver-signed closed upper (1000,True) (source ACCEPT raw point, closure unread)", ctxv(GEN_REVEAL_R, [RECEIVER], bnds(C.finite(0), True, C.finite(1000), True), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:62-64
     ("reveal(PRE) committer-signed only hi=1000 (source REJECT)", ctxv(GEN_REVEAL_R, [COMMITTER], C.interval_half_open(0, 1000), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:65
     ("reveal(PRE) receiver-signed upper PosInf (source REJECT)", ctxv(GEN_REVEAL_R, [RECEIVER], bnds(C.finite(0), True, POSINF, True), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:62
     ("reveal(PRE) receiver-signed upper NegInf (source REJECT)", ctxv(GEN_REVEAL_R, [RECEIVER], bnds(C.finite(0), True, NEGINF, True), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:62
@@ -189,6 +188,7 @@ cases = [
     ("reveal(PRE) committer==receiver datum receiver-signed hi=1000 (source ACCEPT)", ctxv(GEN_REVEAL_R, [COMMITTER], C.interval_half_open(0, 1000), datum=GEN_SELF), GEN_SELF, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:65
     ("reveal(PRE) datum-less (source REJECT)", ctxv(GEN_REVEAL_R, [RECEIVER], C.interval_half_open(0, 1000), datum=None), None, GEN_REVEAL_R, "reject", "reject"),  # HtlcValidator.scala:54
     ("reveal(PRE) 27-byte receiver key signs hi=1000 (source ACCEPT no width check)", ctxv(GEN_REVEAL_R, [R27], C.interval_half_open(0, 1000), datum=GEN_R27), GEN_R27, GEN_REVEAL_R, "accept", "accept"),  # HtlcValidator.scala:14-19
+    ("reveal(PRE) redeemer with a trailing field (source ACCEPT enum case reads args.head only)", ctxv(GEN_REVEAL_EXTRA, [RECEIVER], C.interval_half_open(0, 1000), datum=GEN_CONFIG), GEN_CONFIG, GEN_REVEAL_EXTRA, "accept", "accept"),  # HtlcValidator.scala:23-25
 ]
 
 if __name__ == "__main__":

@@ -5,28 +5,61 @@
 ' source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
 ' source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
 ' license: MIT
-' purpose: spending
+' purpose: minting/spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-27
-' lane: w3-cu-0014-adabasic
+' lane: w3d3-b1-cu-0014-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
-' Decentralized identity (DecentralizedIdentityValidator.scala:62-385),
-' SPENDING leg (spend, :257-346). The own input's script hash is the
-' policy id (:264-268); the datum comes from the script-info datum
-' (`d.getOrFail(..).to[..]`, :273, :312, :329). The first token of the
-' own input under the policy whose name starts with the leg's prefix
-' ("i" identity, "d" delegation, "a" attribute) and quantity > 0 is the
-' leg's token (findTokenWithPrefix, :353-367).
-'   TransferOwnership(newOwner, identityOutIndex): owner and new owner
-'   sign, the output at the index sits at the script with the identity
-'   token and an inline IdentityDatum naming the new owner (:271-307).
-'   RevokeDelegate / RevokeAttribute: the identity owner, found through
-'   the reference input that holds the identity token (findIdentityOwner,
-'   :370-384), signs, and the leg's token is burned (:309-344).
-' The seed parameter and the minting leg (:84-253) are not part of the
-' spending script; the battery discloses them as rows.
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Decentralized identity (DecentralizedIdentityValidator.scala:62-385), a
+' DataParameterizedValidator: ONE script is both the minting policy (mint,
+' :84-253) and the spending validator (spend, :257-346); the spend leg
+' reads its own script hash as the policy id (:264-268). Token names carry
+' a kind prefix: identity "i" ++ uniqueId, delegation "d" ++
+' blake2b_224(identityTn ++ delegatePkh), attribute "a" ++
+' blake2b_224(identityTn ++ key) (:68-80). The validator is a MULTI
+' validator: CASE SPENDING is the spend leg, CASE MINTING the mint leg;
+' every other purpose rejects (the source defines only mint and spend).
+'
+' The source's `param` (the one-shot seed TxOutRef read by CreateIdentity,
+' :89) is the PARAMETER pair SeedTxId/SeedIdx (SUB-PARAM-1): deployment
+' configuration in the --params sidecar, never source text or datum.
+'
+' Mint leg (Ctx.Subject is the policy id):
+'   CreateIdentity(seedIndex, identityOutIndex) (:87-116): the input at
+'   seedIndex is the seed reference; the output at identityOutIndex has an
+'   inline IdentityDatum and sits at the policy script; the first positive
+'   "i" token of its value is minted exactly once and nothing else is
+'   minted under the policy.
+'   AddDelegate(identityRefInputIndex, delegationOutIndex) (:118-171): the
+'   reference input's inline IdentityDatum owner signs, the delegation
+'   output sits at the script with an inline DelegationDatum naming the
+'   identity token (the first positive "i" token of the reference input),
+'   the recomputed delegation token is minted once, held by that output
+'   and alone minted under the policy.
+'   PublishAttribute(delegationRefInputIndex, attributeOutIndex)
+'   (:173-244): the delegation reference input (inline DelegationDatum, at
+'   the script, holding its own recomputed delegation token) names a
+'   delegate who signs; the raw validity interval lies within
+'   [validFrom, validUntil] (:205-211: the start time >= validFrom and a
+'   finite upper bound <= validUntil, closure flags not read; the start
+'   time is getValidityStartTime, which is 0 for a non-finite lower bound,
+'   scalus-core v3/Contexts.scala:1175-1177); the
+'   attribute output carries the matching AttributeDatum and the
+'   recomputed attribute token, which is minted once and alone.
+'   Burn (:246-251): every quantity minted under the policy is negative.
+' Spend leg (:257-346): the own input's script hash is the policy
+' (Ctx.OwnScriptHash); the datum is required (:273, :312, :329).
+'   TransferOwnership(newOwner, identityOutIndex) (:271-307): owner and
+'   new owner sign, the output at the index sits at the policy with the
+'   identity token and an inline IdentityDatum naming the new owner.
+'   RevokeDelegate / RevokeAttribute (:309-344): the identity owner, found
+'   through the first reference input holding the identity token
+'   (findIdentityOwner, :370-384), signs, and the leg's token is burned.
+' The leg token of an input or output is the first token under the policy
+' whose name starts with the leg prefix and whose quantity is > 0
+' (findTokenWithPrefix, :353-367).
 CONTRACT FamilyDecentralizedIdentity
 TARGET Cardano.PlutusV3
 
@@ -54,9 +87,18 @@ CHOICE SpendAction
   CASE RevokeAttribute CONSTR 2
 END CHOICE
 
+CHOICE MintAction
+  CASE CreateIdentity(SeedIndex AS Integer, IdentityOutIndex AS Integer) CONSTR 0
+  CASE AddDelegate(IdentityRefInputIndex AS Integer, DelegationOutIndex AS Integer) CONSTR 1
+  CASE PublishAttribute(DelegationRefInputIndex AS Integer, AttributeOutIndex AS Integer) CONSTR 2
+  CASE Burn CONSTR 3
+END CHOICE
+
+' A transaction input read on the raw wire: reference and the resolved
+' output with its value as policy -> token -> quantity.
 TYPE HeldOut CONSTR 0
   Address AS Data
-  Assets AS MAP OF ByteString TO MAP OF Data TO Integer
+  Assets AS MAP OF ByteString TO MAP OF ByteString TO Integer
   Datum AS Data
   RefScript AS Data
 END TYPE
@@ -66,122 +108,316 @@ TYPE HeldIn CONSTR 0
   Output AS HeldOut
 END TYPE
 
-TYPE RefInput CONSTR 0
-  Ref AS Data
-  Output AS TxOut
+' The raw validity interval (Plutus Interval; each bound is
+' Constr 0 [Extended, closure flag], Extended = NegInf | Finite t | PosInf).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
 END TYPE
 
-VALIDATOR Identity SPENDING CONTEXT Ctx
-  DIM Action AS SpendAction = Ctx.Redeemer
-  DIM Policy AS PolicyId = Ctx.OwnScriptHash
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
 
-  ' Own input: first positive token per prefix under the policy (:353-367).
-  DIM Located AS Boolean = FALSE
-  DIM HasId AS Boolean = FALSE
-  DIM HasDeleg AS Boolean = FALSE
-  DIM HasAttr AS Boolean = FALSE
-  DIM IdName AS ByteString = ByteString("")
-  DIM DelegName AS ByteString = ByteString("")
-  DIM AttrName AS ByteString = ByteString("")
-  FOR EACH I IN Ctx.Inputs
-    DIM E AS HeldIn = I
-    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
-      Located = TRUE
-      SELECT CASE LOOKUP(E.Output.Assets, Policy)
-        CASE Some(Tokens)
-          FOR EACH T IN Tokens
-            DIM Name AS ByteString = T.Credential
-            IF T.Amount > 0 THEN
-              IF (NOT HasId) AND (SLICE(Name, 0, 1) = TextBytes("i")) THEN
-                HasId = TRUE
-                IdName = Name
-              END IF
-              IF (NOT HasDeleg) AND (SLICE(Name, 0, 1) = TextBytes("d")) THEN
-                HasDeleg = TRUE
-                DelegName = Name
-              END IF
-              IF (NOT HasAttr) AND (SLICE(Name, 0, 1) = TextBytes("a")) THEN
-                HasAttr = TRUE
-                AttrName = Name
+CHOICE TokenHit
+  CASE Hit(Name AS ByteString) CONSTR 0
+  CASE NoHit CONSTR 1
+END CHOICE
+
+' findTokenWithPrefix (:353-367): the first token under Policy whose name
+' starts with Prefix and whose quantity is > 0.
+FUNCTION FirstPrefixed(Assets AS MAP OF ByteString TO MAP OF ByteString TO Integer, Policy AS PolicyId, Prefix AS ByteString) AS TokenHit
+  DIM Seen AS Boolean = FALSE
+  DIM First AS ByteString = ByteString("")
+  SELECT CASE LOOKUP(Assets, Policy)
+    CASE Some(Tokens)
+      FOR EACH T IN Tokens
+        DIM Name AS ByteString = T.Credential
+        IF T.Amount > 0 THEN
+          IF (NOT Seen) AND (SLICE(Name, 0, 1) = Prefix) THEN
+            Seen = TRUE
+            First = Name
+          END IF
+        END IF
+      NEXT T
+    CASE None
+      Seen = FALSE
+  END SELECT
+  IF Seen THEN
+    RETURN Hit(First)
+  END IF
+  RETURN NoHit
+END FUNCTION
+
+' Number of token names minted under Pol (tx.mint.tokens(policyId).size).
+FUNCTION MintedNames(M AS MintList, Pol AS PolicyId) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN M
+    DIM Entry AS MintEntry = E
+    IF Entry.Policy = Pol THEN
+      N = N + 1
+    END IF
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' tx.mint.tokens(policyId).forall(qty < 0) (:249).
+FUNCTION OnlyBurns(M AS MintList, Pol AS PolicyId) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH E IN M
+    DIM Entry AS MintEntry = E
+    IF Entry.Policy = Pol THEN
+      IF Entry.Quantity >= 0 THEN
+        Ok = FALSE
+      END IF
+    END IF
+  NEXT E
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Identity MULTI CONTEXT Ctx
+  PARAMETER SeedTxId AS ByteString
+  PARAMETER SeedIdx AS Integer
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      DIM Action AS SpendAction = Ctx.Redeemer
+      DIM Policy AS PolicyId = Ctx.OwnScriptHash
+
+      ' Own input: first positive token per prefix under the policy (:353-367).
+      DIM Located AS Boolean = FALSE
+      DIM IdName AS ByteString = ByteString("")
+      DIM DelegName AS ByteString = ByteString("")
+      DIM AttrName AS ByteString = ByteString("")
+      DIM HasId AS Boolean = FALSE
+      DIM HasDeleg AS Boolean = FALSE
+      DIM HasAttr AS Boolean = FALSE
+      FOR EACH I IN Ctx.Inputs
+        DIM E AS HeldIn = I
+        IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+          Located = TRUE
+          SELECT CASE FirstPrefixed(E.Output.Assets, Policy, TextBytes("i"))
+            CASE Hit(IdHit)
+              HasId = TRUE
+              IdName = IdHit
+            CASE NoHit
+              HasId = FALSE
+          END SELECT
+          SELECT CASE FirstPrefixed(E.Output.Assets, Policy, TextBytes("d"))
+            CASE Hit(DelegHit)
+              HasDeleg = TRUE
+              DelegName = DelegHit
+            CASE NoHit
+              HasDeleg = FALSE
+          END SELECT
+          SELECT CASE FirstPrefixed(E.Output.Assets, Policy, TextBytes("a"))
+            CASE Hit(AttrHit)
+              HasAttr = TRUE
+              AttrName = AttrHit
+            CASE NoHit
+              HasAttr = FALSE
+          END SELECT
+        END IF
+      NEXT I
+      REQUIRE Located
+
+      SELECT CASE Action
+        CASE TransferOwnership(NewOwner, OutIdx)
+          DIM Current AS IdentityDatum = Ctx.Datum
+          REQUIRE HasId
+          REQUIRE Current.OwnerPkh IN Ctx.Signers
+          REQUIRE NewOwner IN Ctx.Signers
+          DIM Returned AS Boolean = FALSE
+          FOR EACH Out AT K IN Ctx.Outputs
+            IF K = OutIdx THEN
+              IF OUTPUT_AT_SCRIPT(Out, Policy) AND (OUTPUT_ASSET(Out, Policy, IdName) = 1) _
+                 AND OUTPUT_HAS_INLINE_DATUM(Out) THEN
+                Returned = (OUTPUT_INLINE_DATUM(Out, IdentityDatum).OwnerPkh = NewOwner)
               END IF
             END IF
-          NEXT T
-        CASE None
-          HasId = FALSE
+          NEXT Out
+          REQUIRE Returned
+          ACCEPT
+
+        CASE RevokeDelegate
+          DIM Deleg AS DelegationDatum = Ctx.Datum
+          REQUIRE HasDeleg
+          DIM OwnerSigned AS Boolean = FALSE
+          DIM RefFound AS Boolean = FALSE
+          FOR EACH R IN Ctx.RefInputs
+            IF (NOT RefFound) AND (IN_ASSET(R, Policy, Deleg.IdentityTokenName) = 1) THEN
+              RefFound = TRUE
+              IF IN_HAS_INLINE_DATUM(R) THEN
+                OwnerSigned = IN_INLINE_DATUM(R, IdentityDatum).OwnerPkh IN Ctx.Signers
+              END IF
+            END IF
+          NEXT R
+          REQUIRE RefFound AND OwnerSigned
+          REQUIRE MINT_QTY(Policy, DelegName) = -1
+          ACCEPT
+
+        CASE RevokeAttribute
+          DIM Attr AS AttributeDatum = Ctx.Datum
+          REQUIRE HasAttr
+          DIM AttrOwnerSigned AS Boolean = FALSE
+          DIM AttrRefFound AS Boolean = FALSE
+          FOR EACH R IN Ctx.RefInputs
+            IF (NOT AttrRefFound) AND (IN_ASSET(R, Policy, Attr.IdentityTokenName) = 1) THEN
+              AttrRefFound = TRUE
+              IF IN_HAS_INLINE_DATUM(R) THEN
+                AttrOwnerSigned = IN_INLINE_DATUM(R, IdentityDatum).OwnerPkh IN Ctx.Signers
+              END IF
+            END IF
+          NEXT R
+          REQUIRE AttrRefFound AND AttrOwnerSigned
+          REQUIRE MINT_QTY(Policy, AttrName) = -1
+          ACCEPT
       END SELECT
-    END IF
-  NEXT I
-  REQUIRE Located
 
-  SELECT CASE Action
-    CASE TransferOwnership(NewOwner, OutIdx)
-      DIM Current AS IdentityDatum = Ctx.Datum
-      REQUIRE HasId
-      REQUIRE Current.OwnerPkh IN Ctx.Signers
-      REQUIRE NewOwner IN Ctx.Signers
-      DIM Returned AS Boolean = FALSE
-      FOR EACH Out AT K IN Ctx.Outputs
-        IF K = OutIdx THEN
-          IF OUTPUT_AT_SCRIPT(Out, Policy) AND (OUTPUT_ASSET(Out, Policy, IdName) = 1) _
-             AND OUTPUT_HAS_INLINE_DATUM(Out) THEN
-            Returned = (OUTPUT_INLINE_DATUM(Out, IdentityDatum).OwnerPkh = NewOwner)
-          END IF
-        END IF
-      NEXT Out
-      REQUIRE Returned
-      ACCEPT
+    CASE MINTING
+      DIM MAct AS MintAction = Ctx.Redeemer
+      DIM MPol AS PolicyId = Ctx.Subject
+      SELECT CASE MAct
+        CASE CreateIdentity(SeedAt, OutAt)
+          ' The input at seedIndex is the parameterized seed (:89-91).
+          DIM SeedOk AS Boolean = FALSE
+          FOR EACH I AT N IN Ctx.Inputs
+            IF N = SeedAt THEN
+              IF IN_TXID(I) = SeedTxId AND IN_INDEX(I) = SeedIdx THEN
+                SeedOk = TRUE
+              END IF
+            END IF
+          NEXT I
+          REQUIRE SeedOk
+          ' The identity output: inline IdentityDatum, at the own script,
+          ' first positive "i" token minted once (:94-112).
+          DIM IdFound AS Boolean = FALSE
+          DIM IdTn AS ByteString = ByteString("")
+          FOR EACH O AT K IN Ctx.Outputs
+            IF K = OutAt THEN
+              REQUIRE OUTPUT_HAS_INLINE_DATUM(O)
+              DIM Ident AS IdentityDatum = OUTPUT_INLINE_DATUM(O, IdentityDatum)
+              REQUIRE OUTPUT_AT_SCRIPT(O, MPol)
+              SELECT CASE FirstPrefixed(OUT_VALUE_DATA(O), MPol, TextBytes("i"))
+                CASE Hit(Found)
+                  IdFound = TRUE
+                  IdTn = Found
+                CASE NoHit
+                  IdFound = FALSE
+              END SELECT
+            END IF
+          NEXT O
+          REQUIRE IdFound
+          REQUIRE MINT_QTY(MPol, IdTn) = 1
+          REQUIRE MintedNames(Ctx.Mint, MPol) = 1
+          ACCEPT
 
-    CASE RevokeDelegate
-      DIM Deleg AS DelegationDatum = Ctx.Datum
-      REQUIRE HasDeleg
-      DIM OwnerSigned AS Boolean = FALSE
-      DIM RefFound AS Boolean = FALSE
-      FOR EACH R IN Ctx.RefInputs
-        DIM RI AS RefInput = R
-        DIM Held AS TxOut = RI.Output
-        IF (NOT RefFound) AND (OUTPUT_ASSET(Held, Policy, Deleg.IdentityTokenName) = 1) THEN
-          RefFound = TRUE
-          IF OUTPUT_HAS_INLINE_DATUM(Held) THEN
-            OwnerSigned = OUTPUT_INLINE_DATUM(Held, IdentityDatum).OwnerPkh IN Ctx.Signers
-          END IF
-        END IF
-      NEXT R
-      REQUIRE RefFound AND OwnerSigned
-      DIM Burned AS Integer = 0
-      FOR EACH M IN Ctx.Mint
-        DIM Entry AS MintEntry = M
-        IF (Entry.Policy = Policy) AND (Entry.Token = DelegName) THEN
-          Burned = Burned + Entry.Quantity
-        END IF
-      NEXT M
-      REQUIRE Burned = -1
-      ACCEPT
+        CASE AddDelegate(RefAt, DelegOutAt)
+          ' The identity reference input: inline IdentityDatum whose owner
+          ' signs, and the identity token name (:120-133).
+          DIM RefFound AS Boolean = FALSE
+          DIM IdTn AS ByteString = ByteString("")
+          FOR EACH R AT N IN Ctx.RefInputs
+            IF N = RefAt THEN
+              REQUIRE IN_HAS_INLINE_DATUM(R)
+              DIM Owner AS IdentityDatum = IN_INLINE_DATUM(R, IdentityDatum)
+              REQUIRE Owner.OwnerPkh IN Ctx.Signers
+              SELECT CASE FirstPrefixed(IN_VALUE_DATA(R), MPol, TextBytes("i"))
+                CASE Hit(Found)
+                  RefFound = TRUE
+                  IdTn = Found
+                CASE NoHit
+                  RefFound = FALSE
+              END SELECT
+            END IF
+          NEXT R
+          REQUIRE RefFound
+          ' The delegation output: at the script, inline DelegationDatum
+          ' naming the identity, holding the recomputed token (:136-167).
+          DIM OutFound AS Boolean = FALSE
+          DIM DelegTn AS ByteString = ByteString("")
+          FOR EACH O AT K IN Ctx.Outputs
+            IF K = DelegOutAt THEN
+              REQUIRE OUTPUT_AT_SCRIPT(O, MPol)
+              REQUIRE OUTPUT_HAS_INLINE_DATUM(O)
+              DIM DD AS DelegationDatum = OUTPUT_INLINE_DATUM(O, DelegationDatum)
+              REQUIRE DD.IdentityTokenName = IdTn
+              DelegTn = TextBytes("d") & BLAKE2B_224(IdTn & DD.DelegatePkh)
+              REQUIRE OUTPUT_ASSET(O, MPol, DelegTn) = 1
+              OutFound = TRUE
+            END IF
+          NEXT O
+          REQUIRE OutFound
+          REQUIRE MINT_QTY(MPol, DelegTn) = 1
+          REQUIRE MintedNames(Ctx.Mint, MPol) = 1
+          ACCEPT
 
-    CASE RevokeAttribute
-      DIM Attr AS AttributeDatum = Ctx.Datum
-      REQUIRE HasAttr
-      DIM AttrOwnerSigned AS Boolean = FALSE
-      DIM AttrRefFound AS Boolean = FALSE
-      FOR EACH R IN Ctx.RefInputs
-        DIM RI AS RefInput = R
-        DIM Held AS TxOut = RI.Output
-        IF (NOT AttrRefFound) AND (OUTPUT_ASSET(Held, Policy, Attr.IdentityTokenName) = 1) THEN
-          AttrRefFound = TRUE
-          IF OUTPUT_HAS_INLINE_DATUM(Held) THEN
-            AttrOwnerSigned = OUTPUT_INLINE_DATUM(Held, IdentityDatum).OwnerPkh IN Ctx.Signers
-          END IF
-        END IF
-      NEXT R
-      REQUIRE AttrRefFound AND AttrOwnerSigned
-      DIM AttrBurned AS Integer = 0
-      FOR EACH M IN Ctx.Mint
-        DIM Entry AS MintEntry = M
-        IF (Entry.Policy = Policy) AND (Entry.Token = AttrName) THEN
-          AttrBurned = AttrBurned + Entry.Quantity
-        END IF
-      NEXT M
-      REQUIRE AttrBurned = -1
-      ACCEPT
+        CASE PublishAttribute(DelegRefAt, AttrOutAt)
+          ' The delegation reference input: inline DelegationDatum at the
+          ' script, holding its recomputed delegation token, signed by the
+          ' delegate, valid over the whole transaction range (:175-211).
+          DIM Iv AS Span = Ctx.RawValidity
+          DIM RefOk AS Boolean = FALSE
+          DIM IdTn AS ByteString = ByteString("")
+          FOR EACH R AT N IN Ctx.RefInputs
+            IF N = DelegRefAt THEN
+              REQUIRE IN_HAS_INLINE_DATUM(R)
+              DIM DD AS DelegationDatum = IN_INLINE_DATUM(R, DelegationDatum)
+              REQUIRE IN_AT_SCRIPT(R, MPol)
+              DIM DelegTn AS ByteString = TextBytes("d") & BLAKE2B_224(DD.IdentityTokenName & DD.DelegatePkh)
+              REQUIRE IN_ASSET(R, MPol, DelegTn) = 1
+              REQUIRE DD.DelegatePkh IN Ctx.Signers
+              SELECT CASE Iv.Lower.Pos
+                CASE Finite(Start)
+                  REQUIRE Start >= DD.ValidFrom
+                CASE NegInf
+                  REQUIRE 0 >= DD.ValidFrom
+                CASE PosInf
+                  REQUIRE 0 >= DD.ValidFrom
+              END SELECT
+              SELECT CASE Iv.Upper.Pos
+                CASE Finite(Stop)
+                  REQUIRE Stop <= DD.ValidUntil
+                CASE NegInf
+                  REJECT "transaction must have a finite upper validity bound"
+                CASE PosInf
+                  REJECT "transaction must have a finite upper validity bound"
+              END SELECT
+              RefOk = TRUE
+              IdTn = DD.IdentityTokenName
+            END IF
+          NEXT R
+          REQUIRE RefOk
+          ' The attribute output: at the script, inline AttributeDatum for
+          ' the same identity, holding the recomputed token (:214-240).
+          DIM OutOk AS Boolean = FALSE
+          DIM AttrTn AS ByteString = ByteString("")
+          FOR EACH O AT K IN Ctx.Outputs
+            IF K = AttrOutAt THEN
+              REQUIRE OUTPUT_AT_SCRIPT(O, MPol)
+              REQUIRE OUTPUT_HAS_INLINE_DATUM(O)
+              DIM AD AS AttributeDatum = OUTPUT_INLINE_DATUM(O, AttributeDatum)
+              REQUIRE AD.IdentityTokenName = IdTn
+              AttrTn = TextBytes("a") & BLAKE2B_224(IdTn & AD.Key)
+              REQUIRE OUTPUT_ASSET(O, MPol, AttrTn) = 1
+              OutOk = TRUE
+            END IF
+          NEXT O
+          REQUIRE OutOk
+          REQUIRE MINT_QTY(MPol, AttrTn) = 1
+          REQUIRE MintedNames(Ctx.Mint, MPol) = 1
+          ACCEPT
+
+        CASE Burn
+          REQUIRE OnlyBurns(Ctx.Mint, MPol)
+          ACCEPT
+      END SELECT
   END SELECT
 END VALIDATOR
 END CONTRACT

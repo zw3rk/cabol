@@ -41,8 +41,10 @@
 #   row 29: PaymentSplitterValidator.scala:39-45
 #   row 30: PaymentSplitterValidator.scala:39-45
 #   row 31: PaymentSplitterValidator.scala:39-45
+#   row 32: PaymentSplitterValidator.scala:67-70
+#   row 33: PaymentSplitterValidator.scala:67-70
 #!/usr/bin/env python3
-"""Battery CU-026 payment-splitter (Scalus, naive variant), PARTIAL (Wave 3a open-world re-expression).
+"""Battery CU-026 payment-splitter (Scalus, naive variant), FAITHFUL (Wave 3d-3 open-world re-expression).
 
 Oracle: pinned original PaymentSplitterValidator.scala @ cbc86fc5:
 NaivePaymentSplitterValidator.spend (:39-45) with the payee list as the
@@ -87,7 +89,7 @@ OTHER = bytes([0x7d]) * 28
 os.makedirs(ART, exist_ok=True)
 _sidecar = os.path.join(ART, "cu026.params.json")
 with open(_sidecar, "w") as _f:
-    _json.dump({"Payees": (A + Bk + Ck).hex()}, _f)
+    _json.dump({"Payees": [h.hex() for h in (A, Bk, Ck)]}, _f)
 
 TXID = bytes.fromhex("dd" * 32)
 INID = bytes.fromhex("ab" * 32)
@@ -166,6 +168,8 @@ cases = [
     ("base split under certifying purpose", ctx(INS, OUTS, None, RI, purpose=C.certifying_script_info()), None, RI, "reject", "reject"),  # PaymentSplitterValidator.scala:39-45 only spend is overridden
     ("base split under voting purpose", ctx(INS, OUTS, None, RI, purpose=C.voting_script_info()), None, RI, "reject", "reject"),  # PaymentSplitterValidator.scala:39-45 only spend is overridden
     ("base split under proposing purpose", ctx(INS, OUTS, None, RI, purpose=C.proposing_script_info()), None, RI, "reject", "reject"),  # PaymentSplitterValidator.scala:39-45 only spend is overridden
+    ("contract input carries a zero-quantity token entry", ctx([(K(A), 10000000), (S, multi(30000000, bytes([9]) * 28, b"tk", 0))], OUTS, None, RI), None, RI, "reject", "reject"),  # PaymentSplitterValidator.scala:67-70 withoutLovelace.isZero is false for a token entry, even at quantity 0
+    ("contract input value without an ADA entry", ctx([(K(A), 10000000), (S, C.Map(((C.b(bytes([9]) * 28), C.Map(((C.b(b"tk"), C.i(1)),))),)))], OUTS, None, RI), None, RI, "reject", "reject"),  # PaymentSplitterValidator.scala:67-70 a value holding only a native token is not ADA only
 ]
 
 if __name__ == "__main__":

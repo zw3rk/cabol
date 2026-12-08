@@ -518,6 +518,7 @@ let parse_decl st : decl =
           advance st;
           let n, _ = ident st in
           let tag = if accept_kw st "constr" then int_lit st else 0 in
+          let open_ = accept_kw st "open" in
           end_of_line st;
           let rec fields () =
             skip_newlines st;
@@ -531,7 +532,7 @@ let parse_decl st : decl =
           expect_kw st "end";
           expect_kw st "type";
           end_of_line st;
-          Type (n, tag, fs, t.loc)
+          Type (n, tag, open_, fs, t.loc)
       | "enum" ->
           advance st;
           let n, _ = ident st in

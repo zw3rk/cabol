@@ -47,8 +47,9 @@ TYPE OutRef CONSTR 0
   Index AS Integer
 END TYPE
 
-' Crowdfunding.scala:33-41.
-TYPE CampaignDatum CONSTR 0
+' Crowdfunding.scala:33-41. Wave 3d-2: OPEN, because the derived Scalus
+' FromData reads the fields by position, so trailing fields are admitted.
+TYPE CampaignDatum CONSTR 0 OPEN
   TotalSum AS Integer
   Goal AS Integer
   Recipient AS ByteString

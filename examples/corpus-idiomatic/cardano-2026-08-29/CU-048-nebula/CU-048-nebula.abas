@@ -26,15 +26,18 @@
 ' script-credential owner needs some input at that script address
 ' (signed_with_input, utils.ak:51-66, IN_AT_SCRIPT with the owner's hash).
 '
-' NOT stated, fail closed: Sell (nebula.ak:21-31) and Buy (nebula.ak:32-47)
-' need the royalty fee trail (validation.ak:18-55,76-102: reference-input
-' royalty-token lookup, RoyaltyInfo decode through a datum-hash dictionary,
-' recipient recursion, accepted*10/fee with min/max clamps), the validator
-' parameters protocol_key / royalty_token, the payment legs
-' (value_paid_to_with_datum, utils.ak:91-107: exactly one output at the
-' address carrying the inline PaymentDatum of the spent input) and the buyer
-' CIP-68 checks (validation.ak:168-258). Both arms reject: every
-' source-accepted Sell or Buy is a disclosed fail-closed difference.
+' Stated (narrow slice): Sell over a Bid with a SpecificValue request
+' (nebula.ak:21-31, validation.ak:18-55 paid_fee with no recipients,
+' validation.ak:56-69 paid_protocol, utils.ak:91-107 value_paid_to_with_datum
+' single-match plus validation.ak:130-167 paid_buyer arm 1) and Buy over a
+' Listing (nebula.ak:32-47: paid_fee, private-listing check, paid_protocol,
+' paid_seller) when the royalty reference input carries an INLINE RoyaltyInfo
+' datum with an empty recipient list (validation.ak:76-102 with no per-recipient
+' legs) and protocol_key is None. Fail closed otherwise: a DatumHash royalty
+' datum needs the transaction datums dictionary (no ETxDatumLookup on this
+' surface), a non-empty recipient list needs the unverified recipient wire
+' order, and SpecificPolicyIdWithConstraints arms 2-3 need the CIP-68 metadata
+' dictionary keys (validation.ak:168-258) not re-verified from source.
 CONTRACT NebulaTrade
 TARGET Cardano.PlutusV3
 
@@ -59,7 +62,7 @@ CHOICE TraitOption
 END CHOICE
 
 CHOICE BidOption
-  CASE SpecificValue(V AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 0
+  CASE SpecificValue(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) CONSTR 0
   CASE SpecificPolicyIdWithConstraints(Policy AS ByteString, Types AS LIST OF ByteString, Traits AS OPTION OF LIST OF TraitOption) CONSTR 1
 END CHOICE
 
@@ -101,7 +104,180 @@ FUNCTION SignedByAddress(Who AS Addr, Ins AS TxInList, Sigs AS SignerList) AS Bo
   RETURN R
 END FUNCTION
 
+' ---- Sell/Buy narrow slice (validation.ak, utils.ak) ----
+
+TYPE PayRef CONSTR 0
+  Tx AS TxId
+  Ix AS Integer
+END TYPE
+
+TYPE PayDatum CONSTR 0
+  Ref AS PayRef
+END TYPE
+
+TYPE PayOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE OutRef CONSTR 0
+  Tx AS TxId
+  Ix AS Integer
+END TYPE
+
+TYPE RoyRecipient CONSTR 0
+  ToAddr AS Addr
+  Fee AS Integer
+  MinFee AS OPTION OF Integer
+  MaxFee AS OPTION OF Integer
+END TYPE
+
+TYPE RoyInfo CONSTR 0
+  Recipients AS LIST OF RoyRecipient
+  Version AS Integer
+  Extra AS Data
+END TYPE
+
+' Point quantity of (P, T) in the flattened value, 0 when absent.
+FUNCTION QtyOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, T AS ByteString) AS Integer
+  SELECT CASE LOOKUP(V, P)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, T)
+        CASE Some(Q)
+          RETURN Q
+      END SELECT
+  END SELECT
+  RETURN 0
+END FUNCTION
+
+' Multiasset equality ignoring the lovelace leg (value.without_lovelace,
+' validation.ak:130-167 arm 1: requested equals paid minus lovelace).
+FUNCTION ValueEquNoAda(A AS MAP OF ByteString TO MAP OF ByteString TO Integer, B AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  FOR EACH P IN A
+    DIM PB AS ByteString = P.Credential
+    IF PB <> ByteString("") THEN
+      SELECT CASE LOOKUP(A, PB)
+        CASE Some(AInner)
+          FOR EACH T IN AInner
+            DIM TB AS ByteString = T.Credential
+            IF QtyOf(A, PB, TB) <> QtyOf(B, PB, TB) THEN
+              Bad = TRUE
+            END IF
+          NEXT T
+      END SELECT
+    END IF
+  NEXT P
+  FOR EACH P IN B
+    DIM PB AS ByteString = P.Credential
+    IF PB <> ByteString("") THEN
+      SELECT CASE LOOKUP(B, PB)
+        CASE Some(BInner)
+          FOR EACH T IN BInner
+            DIM TB AS ByteString = T.Credential
+            IF QtyOf(A, PB, TB) <> QtyOf(B, PB, TB) THEN
+              Bad = TRUE
+            END IF
+          NEXT T
+      END SELECT
+    END IF
+  NEXT P
+  IF Bad THEN
+    RETURN FALSE
+  END IF
+  RETURN TRUE
+END FUNCTION
+
+' Lovelace held by the own input (accepted amount, nebula.ak:18).
+FUNCTION OwnLovelaceOf(Ins AS TxInList, Own AS Data) AS Integer
+  DIM Sum AS Integer = 0
+  FOR EACH I IN Ins
+    IF IN_REF(I) = Own THEN
+      Sum = Sum + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Sum
+END FUNCTION
+
+' Royalty remainder for the empty-recipient slice (validation.ak:76-102):
+' the first reference input carrying exactly one royalty token (list.find
+' order) must hold an inline RoyaltyInfo with no recipients, so the whole
+' accepted amount remains. A DatumHash royalty datum fails here: no
+' transaction-datums lookup on this surface.
+FUNCTION RoyaltyRemaining(Ins AS TxInList, Refs AS TxRefInList, Own AS Data, RP AS ByteString, RN AS ByteString) AS Integer
+  DIM Accepted AS Integer = OwnLovelaceOf(Ins, Own)
+  DIM Saw AS Boolean = FALSE
+  DIM Empty AS Boolean = FALSE
+  FOR EACH R IN Refs
+    IF IN_ASSET(R, RP, RN) = 1 AND NOT Saw THEN
+      Saw = TRUE
+      IF IN_HAS_INLINE_DATUM(R) THEN
+        DIM Got AS RoyInfo = IN_INLINE_DATUM(R, RoyInfo)
+        IF LIST_LEN(Got.Recipients) = 0 THEN
+          Empty = TRUE
+        END IF
+      END IF
+    END IF
+  NEXT R
+  REQUIRE Saw AND Empty
+  RETURN Accepted
+END FUNCTION
+
+' The paid value must be the single match (else the source errors).
+FUNCTION PaidSpecificValue(Outs AS TxOutList, Payee AS Addr, Tx AS TxId, Ix AS Integer, Want AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Found AS Boolean = FALSE
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF O.Address = Payee AND OUTPUT_HAS_INLINE_DATUM(O) THEN
+      DIM PD AS PayDatum = OUTPUT_INLINE_DATUM(O, PayDatum)
+      IF PD.Ref.Tx = Tx AND PD.Ref.Ix = Ix THEN
+        DIM PO AS PayOut = O
+        IF NOT Found THEN
+          Found = TRUE
+          Ok = ValueEquNoAda(Want, PO.Value)
+        ELSE
+          Ok = FALSE
+        END IF
+      END IF
+    END IF
+  NEXT O
+  RETURN Found AND Ok
+END FUNCTION
+
+FUNCTION PaidLovelace(Outs AS TxOutList, Payee AS Addr, Tx AS TxId, Ix AS Integer) AS Integer
+  DIM Sum AS Integer = 0
+  FOR EACH O IN Outs
+    IF O.Address = Payee AND OUTPUT_HAS_INLINE_DATUM(O) THEN
+      DIM PD AS PayDatum = OUTPUT_INLINE_DATUM(O, PayDatum)
+      IF PD.Ref.Tx = Tx AND PD.Ref.Ix = Ix THEN
+        Sum = Sum + OUTPUT_LOVELACE(O)
+      END IF
+    END IF
+  NEXT O
+  RETURN Sum
+END FUNCTION
+
+' paid_protocol (validation.ak:56-69): None always holds; Some needs an
+' output at the key (total credential test).
+FUNCTION ProtocolPaid(Outs AS TxOutList, Key AS ByteString) AS Boolean
+  IF Key = ByteString("") THEN
+    RETURN TRUE
+  END IF
+  DIM Saw AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Key) THEN
+      Saw = TRUE
+    END IF
+  NEXT O
+  RETURN Saw
+END FUNCTION
+
 VALIDATOR Trade SPENDING CONTEXT Ctx
+  PARAMETER RoyaltyPolicy AS ByteString
+  PARAMETER RoyaltyName AS ByteString
+  PARAMETER ProtocolKey AS ByteString
   DIM D AS TradeDatum = Ctx.Datum
   DIM Act AS TradeAction = Ctx.Redeemer
 
@@ -116,9 +292,39 @@ VALIDATOR Trade SPENDING CONTEXT Ctx
 
   SELECT CASE Act
     CASE Sell
-      REJECT "sell cannot be verified"
+      SELECT CASE D
+        CASE Bid(B)
+          DIM OwnOut AS OutRef = Ctx.OwnRef
+          DIM Remaining AS Integer = RoyaltyRemaining(Ctx.Inputs, Ctx.RefInputs, Ctx.OwnRef, RoyaltyPolicy, RoyaltyName)
+          REQUIRE Remaining >= 0
+          REQUIRE ProtocolPaid(Ctx.Outputs, ProtocolKey)
+          SELECT CASE B.RequestedOption
+            CASE SpecificValue(V)
+              REQUIRE PaidSpecificValue(Ctx.Outputs, B.Owner, OwnOut.Tx, OwnOut.Ix, V)
+              ACCEPT
+            CASE SpecificPolicyIdWithConstraints(Policy, Types, Traits)
+              REJECT "policy-constrained buyer checks need CIP-68 metadata keys"
+          END SELECT
+        CASE Listing(L)
+          REJECT "Sell over a Listing datum"
+      END SELECT
     CASE Buy
-      REJECT "buy cannot be verified"
+      SELECT CASE D
+        CASE Listing(L)
+          DIM OwnOut AS OutRef = Ctx.OwnRef
+          DIM Remaining AS Integer = RoyaltyRemaining(Ctx.Inputs, Ctx.RefInputs, Ctx.OwnRef, RoyaltyPolicy, RoyaltyName)
+          REQUIRE Remaining >= 0
+          SELECT CASE L.PrivateListing
+            CASE Some(PrivAddr)
+              REQUIRE SignedByAddress(PrivAddr, Ctx.Inputs, Ctx.Signers)
+            CASE None
+          END SELECT
+          REQUIRE ProtocolPaid(Ctx.Outputs, ProtocolKey)
+          REQUIRE PaidLovelace(Ctx.Outputs, L.Owner, OwnOut.Tx, OwnOut.Ix) >= Remaining
+          ACCEPT
+        CASE Bid(B)
+          REJECT "Buy over a Bid datum"
+      END SELECT
     CASE Cancel
       SELECT CASE D
         CASE Listing(L)

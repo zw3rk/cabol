@@ -9,7 +9,7 @@
 #   datum: contract.py:43-52 KIND SubscriptionDatum(owner_pubkeyhash, model_owner_pubkeyhash, next_payment_date: FinitePOSIXTime, payment_intervall, payment_amount, payment_token: Token, is_paused: bool, pause_start_time: FinitePOSIXTime) (Constr tag 0 arity 8)
 #   redeemer: contract.py:8-40 KIND UnlockPayment (Constr 0, input_index, output_index) / UpdateSubscription (Constr 1) / PauseResumeSubscription (Constr 2, pause: bool)
 # WIRE-DATUM: Constr(tags=0;arity=8)|Constr(tags=0;arity=6)|int|none @ contract.py:43-52
-# WIRE-REDEEMER: Constr(tags=0;arity=2)|Constr(tags=0;arity=1)|Constr(tags=1;arity=0)|Constr(tags=1;arity=1)|Constr(tags=2;arity=1)|Constr(tags=2;arity=0)|Constr(tags=3;arity=0)|int @ contract.py:8-40
+# WIRE-REDEEMER: Constr(tags=0;arity=3)|Constr(tags=0;arity=2)|Constr(tags=0;arity=1)|Constr(tags=1;arity=0)|Constr(tags=1;arity=1)|Constr(tags=2;arity=2)|Constr(tags=2;arity=1)|Constr(tags=2;arity=0)|Constr(tags=3;arity=0)|int @ contract.py:8-40
 #   row 1: contract.py:71-73
 #   row 2: contract.py:71-73
 #   row 3: contract.py:71-73
@@ -93,12 +93,20 @@
 #   row 81: contract.py:43-52
 #   row 82: contract.py:52
 #   row 83: contract.py:21-28
-#   row 84: contract.py:178-179
-#   row 85: contract.py:68
-#   row 86: contract.py:66
-#   row 87: contract.py:66
+#   row 84: contract.py:9-18
+#   row 85: contract.py:116
+#   row 86: contract.py:116
+#   row 87: contract.py:31-37
+#   row 88: contract.py:169
+#   row 89: contract.py:170
+#   row 90: contract.py:169
+#   row 91: contract.py:170
+#   row 92: contract.py:178-179
+#   row 93: contract.py:68
+#   row 94: contract.py:66
+#   row 95: contract.py:66
 #!/usr/bin/env python3
-"""Battery CU-118 smart contracts for AI inference payments (OpShin contract.py), open-world AdaBasic (PARTIAL).
+"""Battery CU-118 smart contracts for AI inference payments (OpShin contract.py), open-world AdaBasic (FAITHFUL, Wave 3d-3: 0 disclosed rows).
 
 Oracle: pinned original onchain/contract.py @ 85fd9d2b, validator(datum,
 redeemer, context) (:58-179), a three-argument OpShin (Plutus V2 style)
@@ -121,13 +129,15 @@ equals the pause/resume datum (:133-170), and the token amount is unchanged
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the harness
 asserts the artifact behaves as documented at default and -O1.
-Disclosed rows are counted differences, never matches: a hash-witnessed
-output datum (resolve_datum_unsafe also resolves tx_info.data), an open
-lower bound on pause/resume (the source reads the raw bound time, the
-artifact the normalised t+1), a PosInf lower bound on unlock (the source's
-compare_extended orders Finite before PosInf), and unread datum fields or
-redeemer fields the source never reads (OpShin attribute access ignores
-tags and extra fields; the artifact decodes the declared shape).
+Wave 3d-3: the artifact resolves a hash-witnessed output datum through
+TX_DATUM_BY_HASH like resolve_datum_unsafe (tx_info.data) and dispatches the
+redeemer by constructor tag with positional OPEN argument views, so the four
+formerly disclosed rows (hash-witnessed continuation datum on unlock, pause
+and resume; update redeemer with an extra field) now match: disclosed == 0.
+Wave 3d-2: the artifact reads Ctx.RawValidity, so the open lower bound on
+pause/resume and the PosInf lower bound on unlock now match the source, and
+the update leg reads the datum owner through an OPEN one-field view, so a
+six-field datum matches.
 """
 import os
 import sys
@@ -296,7 +306,7 @@ cases = [
     ("unlock lower bound well before the date", sctx(unlock(), [MODEL], outs=[uout(600)], validity=vrange(5)), D0, unlock(), "reject", "reject"),  # contract.py:92 too early
     ("unlock finite upper bound ignored", sctx(unlock(), [MODEL], outs=[uout(600)], validity=vrange(NEXT + 1, hi=NEXT + 5000)), D0, unlock(), "accept", "accept"),  # contract.py:92 only the lower bound is compared
     ("unlock no lower bound", sctx(unlock(), [MODEL], outs=[uout(600)], validity=vrange(0, lo_ext=C.Constr(0, ()))), D0, unlock(), "reject", "reject"),  # contract.py:92 NegInf is never after the date
-    ("unlock PosInf lower bound", sctx(unlock(), [MODEL], outs=[uout(600)], validity=C.Constr(0, (C.bound(C.pos_inf(), True), C.bound(C.pos_inf(), True)))), D0, unlock(), "accept", "reject"),  # contract.py:92 opshin compare_extended orders Finite before PosInf, the fence reads an infinite lower bound as false
+    ("unlock PosInf lower bound", sctx(unlock(), [MODEL], outs=[uout(600)], validity=C.Constr(0, (C.bound(C.pos_inf(), True), C.bound(C.pos_inf(), True)))), D0, unlock(), "accept", "accept"),  # contract.py:92 opshin compare_extended orders Finite before PosInf; the artifact's raw lower-bound AfterExt accepts a PosInf bound too
     ("unlock owner signs only", sctx(unlock(), [OWNER], outs=[uout(600)]), D0, unlock(), "reject", "reject"),  # contract.py:82-85 model owner signature missing
     ("unlock nobody signs", sctx(unlock(), [], outs=[uout(600)]), D0, unlock(), "reject", "reject"),  # contract.py:82-85
     ("unlock paused datum", sctx(unlock(), [MODEL], outs=[uout(600)], dat=PAUSED_D), PAUSED_D, unlock(), "reject", "reject"),  # contract.py:88 not while paused
@@ -315,7 +325,7 @@ cases = [
     ("unlock output datum identical to input datum", sctx(unlock(), [MODEL], outs=[uout(600, od=inline(D0))]), D0, unlock(), "accept", "accept"),  # contract.py:116 the resolved datum is not asserted
     ("unlock output without a datum", sctx(unlock(), [MODEL], outs=[uout(600, od=NO_DATUM)]), D0, unlock(), "reject", "reject"),  # contract.py:116 resolve_datum_unsafe fails on NoOutputDatum
     ("unlock output datum hash without a witness", sctx(unlock(), [MODEL], outs=[uout(600, od=hashed(b"\x11" * 32))]), D0, unlock(), "reject", "reject"),  # contract.py:116 the hash is not in tx_info.data
-    ("unlock output datum hash with a witness", sctx(unlock(), [MODEL], outs=[uout(600, od=hashed(b"\x11" * 32))], datums=C.Map(((C.b(b"\x11" * 32), C.Constr(0, ())),))), D0, unlock(), "accept", "reject"),  # contract.py:116 resolve_datum_unsafe reads the witness datum
+    ("unlock output datum hash with a witness", sctx(unlock(), [MODEL], outs=[uout(600, od=hashed(b"\x11" * 32))], datums=C.Map(((C.b(b"\x11" * 32), C.Constr(0, ())),))), D0, unlock(), "accept", "accept"),  # contract.py:116 resolve_datum_unsafe reads the witness datum
     ("unlock redeemer with one index only", sctx(C.Constr(0, (C.i(0),)), [MODEL], outs=[uout(600)]), D0, C.Constr(0, (C.i(0),)), "reject", "reject"),  # contract.py:9-17,79 output_index is missing
     # --- PauseResumeSubscription, pause (contract.py:118-146) ---
     ("pause honest", sctx(PAUSE, [MODEL], outs=[pause_out(5000)], validity=vrange(5000)), D0, PAUSE, "accept", "accept"),  # contract.py:133-146,169-175 the stamp is the lower-bound time
@@ -336,12 +346,12 @@ cases = [
     ("pause no inputs", sctx(PAUSE, [MODEL], ins=[], outs=[pause_out(5000)], validity=vrange(5000)), D0, PAUSE, "reject", "reject"),  # contract.py:127 inputs[0] fails
     ("pause no outputs", sctx(PAUSE, [MODEL], outs=[], validity=vrange(5000)), D0, PAUSE, "reject", "reject"),  # contract.py:128 outputs[0] fails
     ("pause output without a datum", sctx(PAUSE, [MODEL], outs=[txout(value(1000), NO_DATUM)], validity=vrange(5000)), D0, PAUSE, "reject", "reject"),  # contract.py:169 resolve_datum_unsafe fails
-    ("pause output datum hash with the right witness", sctx(PAUSE, [MODEL], outs=[txout(value(1000), hashed(b"\x22" * 32))], validity=vrange(5000), datums=C.Map(((C.b(b"\x22" * 32), datum(paused=True, pstart=fin(5000))),))), D0, PAUSE, "accept", "reject"),  # contract.py:169-170 the witness datum equals the expected datum
+    ("pause output datum hash with the right witness", sctx(PAUSE, [MODEL], outs=[txout(value(1000), hashed(b"\x22" * 32))], validity=vrange(5000), datums=C.Map(((C.b(b"\x22" * 32), datum(paused=True, pstart=fin(5000))),))), D0, PAUSE, "accept", "accept"),  # contract.py:169-170 the witness datum equals the expected datum
     ("pause no lower bound", sctx(PAUSE, [MODEL], outs=[pause_out(5000)], validity=vrange(0, lo_ext=C.Constr(0, ()))), D0, PAUSE, "reject", "reject"),  # contract.py:131 NegInf has no time
     ("pause PosInf lower bound", sctx(PAUSE, [MODEL], outs=[pause_out(5000)], validity=C.Constr(0, (C.bound(C.pos_inf(), True), C.bound(C.pos_inf(), True)))), D0, PAUSE, "reject", "reject"),  # contract.py:131 PosInf has no time
     ("pause finite upper bound ignored", sctx(PAUSE, [MODEL], outs=[pause_out(5000)], validity=vrange(5000, hi=9000)), D0, PAUSE, "accept", "accept"),  # contract.py:131 only the lower bound is read
-    ("pause open lower bound stamp equals the raw bound", sctx(PAUSE, [MODEL], outs=[pause_out(5000)], validity=vrange(5000, closed=False)), D0, PAUSE, "accept", "reject"),  # contract.py:131,145 current_time is the raw bound time 5000; the fence normalises an open bound to 5001
-    ("pause open lower bound stamp equals the normalised bound", sctx(PAUSE, [MODEL], outs=[pause_out(5001)], validity=vrange(5000, closed=False)), D0, PAUSE, "reject", "accept"),  # contract.py:131,145 raw bound time 5000 differs from the stamp 5001
+    ("pause open lower bound stamp equals the raw bound", sctx(PAUSE, [MODEL], outs=[pause_out(5000)], validity=vrange(5000, closed=False)), D0, PAUSE, "accept", "accept"),  # contract.py:131,145 current_time is the raw bound time 5000; the artifact compares the raw lower endpoint
+    ("pause open lower bound stamp equals the normalised bound", sctx(PAUSE, [MODEL], outs=[pause_out(5001)], validity=vrange(5000, closed=False)), D0, PAUSE, "reject", "reject"),  # contract.py:131,145 raw bound time 5000 differs from the stamp 5001; the artifact compares the raw lower endpoint
     ("pause redeemer without the bool", sctx(C.Constr(2, ()), [MODEL], outs=[pause_out(5000)], validity=vrange(5000)), D0, C.Constr(2, ()), "reject", "reject"),  # contract.py:31-37,133 redeemer.pause is missing
     # --- PauseResumeSubscription, resume (contract.py:147-166) ---
     ("resume honest", sctx(RESUME, [MODEL], outs=[resume_out(NEXT + 2000)], validity=vrange(5000), dat=PAUSED_D), PAUSED_D, RESUME, "accept", "accept"),  # contract.py:149-166 extended date = next + (5000 - 3000)
@@ -354,11 +364,19 @@ cases = [
     ("resume funds decreased", sctx(RESUME, [MODEL], outs=[resume_out(NEXT + 2000, qty=999)], validity=vrange(5000), dat=PAUSED_D), PAUSED_D, RESUME, "reject", "reject"),  # contract.py:175
     ("resume lower bound before the pause start", sctx(RESUME, [MODEL], outs=[resume_out(NEXT - 1000)], validity=vrange(2000), dat=PAUSED_D), PAUSED_D, RESUME, "accept", "accept"),  # contract.py:152-155 a negative pause duration is plain arithmetic
     ("resume other field changed", sctx(RESUME, [MODEL], outs=[resume_out(NEXT + 2000, interval=INTERVAL + 1)], validity=vrange(5000), dat=PAUSED_D), PAUSED_D, RESUME, "reject", "reject"),  # contract.py:161,169-170
-    ("resume output datum hash with the right witness", sctx(RESUME, [MODEL], outs=[txout(value(1000), hashed(b"\x33" * 32))], validity=vrange(5000), dat=PAUSED_D, datums=C.Map(((C.b(b"\x33" * 32), datum(nxt=fin(NEXT + 2000), paused=False, pstart=fin(0))),))), PAUSED_D, RESUME, "accept", "reject"),  # contract.py:169-170 the witness datum equals the expected datum
+    ("resume output datum hash with the right witness", sctx(RESUME, [MODEL], outs=[txout(value(1000), hashed(b"\x33" * 32))], validity=vrange(5000), dat=PAUSED_D, datums=C.Map(((C.b(b"\x33" * 32), datum(nxt=fin(NEXT + 2000), paused=False, pstart=fin(0))),))), PAUSED_D, RESUME, "accept", "accept"),  # contract.py:169-170 the witness datum equals the expected datum
     # --- datum and redeemer shapes, purposes ---
-    ("update datum with six fields", sctx(UPDATE, [OWNER], dat=D_SIX), D_SIX, UPDATE, "accept", "reject"),  # contract.py:43-52,71 the update leg reads only owner_pubkeyhash, the artifact decodes the eight-field datum
+    ("update datum with six fields", sctx(UPDATE, [OWNER], dat=D_SIX), D_SIX, UPDATE, "accept", "accept"),  # contract.py:43-52,71 the update leg reads only owner_pubkeyhash positionally; the artifact reads it through an OPEN one-field view
     ("update datum with a malformed pause stamp", sctx(UPDATE, [OWNER], dat=D_BADSTAMP), D_BADSTAMP, UPDATE, "accept", "accept"),  # contract.py:52,71 pause_start_time is never read on update
-    ("update redeemer with an extra field", sctx(C.Constr(1, (C.i(0),)), [OWNER]), D0, C.Constr(1, (C.i(0),)), "accept", "reject"),  # contract.py:21-28,68 isinstance reads the redeemer tag only
+    ("update redeemer with an extra field", sctx(C.Constr(1, (C.i(0),)), [OWNER]), D0, C.Constr(1, (C.i(0),)), "accept", "accept"),  # contract.py:21-28,68 isinstance reads the redeemer tag only
+    ("unlock redeemer with an extra field", sctx(C.Constr(0, (C.i(0), C.i(0), C.i(9))), [MODEL], outs=[uout(600)]), D0, C.Constr(0, (C.i(0), C.i(0), C.i(9))), "accept", "accept"),  # contract.py:9-18,78-79 the indices are read by position, trailing fields ignored
+    ("unlock hash witness is any data", sctx(unlock(), [MODEL], outs=[uout(600, od=hashed(b"\x12" * 32))], datums=C.Map(((C.b(b"\x12" * 32), C.i(42)),))), D0, unlock(), "accept", "accept"),  # contract.py:116 the witness datum is resolved, never compared
+    ("unlock hash witness under another hash only", sctx(unlock(), [MODEL], outs=[uout(600, od=hashed(b"\x11" * 32))], datums=C.Map(((C.b(b"\x13" * 32), C.Constr(0, ())),))), D0, unlock(), "reject", "reject"),  # contract.py:116 tx_info.data lookup of an absent hash fails
+    ("pause redeemer with an extra field", sctx(C.Constr(2, (C.boolean(True), C.i(9))), [MODEL], outs=[pause_out(5000)], validity=vrange(5000)), D0, C.Constr(2, (C.boolean(True), C.i(9))), "accept", "accept"),  # contract.py:31-37,133 the pause flag is read by position
+    ("pause output datum hash without a witness", sctx(PAUSE, [MODEL], outs=[txout(value(1000), hashed(b"\x22" * 32))], validity=vrange(5000)), D0, PAUSE, "reject", "reject"),  # contract.py:169 the hash is not in tx_info.data
+    ("pause output datum hash with a wrong witness", sctx(PAUSE, [MODEL], outs=[txout(value(1000), hashed(b"\x22" * 32))], validity=vrange(5000), datums=C.Map(((C.b(b"\x22" * 32), datum(paused=True, pstart=fin(4999))),))), D0, PAUSE, "reject", "reject"),  # contract.py:170 the witness datum must equal the expected datum
+    ("resume output datum hash without a witness", sctx(RESUME, [MODEL], outs=[txout(value(1000), hashed(b"\x33" * 32))], validity=vrange(5000), dat=PAUSED_D), PAUSED_D, RESUME, "reject", "reject"),  # contract.py:169 the hash is not in tx_info.data
+    ("resume output datum hash with a wrong witness", sctx(RESUME, [MODEL], outs=[txout(value(1000), hashed(b"\x33" * 32))], validity=vrange(5000), dat=PAUSED_D, datums=C.Map(((C.b(b"\x33" * 32), datum(nxt=fin(NEXT + 1999), paused=False, pstart=fin(0))),))), PAUSED_D, RESUME, "reject", "reject"),  # contract.py:170 the witness datum must equal the expected datum
     ("redeemer tag 3", sctx(C.Constr(3, ()), [OWNER, MODEL]), D0, C.Constr(3, ()), "reject", "reject"),  # contract.py:178-179 invalid redeemer
     ("redeemer integer", sctx(C.i(1), [OWNER, MODEL]), D0, C.i(1), "reject", "reject"),  # contract.py:68,178-179 an integer is no Constr
     ("minting purpose", sctx(UPDATE, [OWNER], purpose=C.minting_script_info(POL)), None, UPDATE, "reject", "reject"),  # contract.py:66 spending only

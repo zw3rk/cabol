@@ -27,7 +27,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-147, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 27-row original-shaped wire battery PASS with the approved pluc (3 accept/accept, 22 reject/reject, 2 disclosed fail-closed PresentCredential rows, StateMachine.hs:66-69); every row is cited to StateMachine.hs lines and carries the original's source-derived verdict (Plutus V2 original, not executed on the V3 wire).
+- mechanical state: 33-row wire battery PASS with the approved pluc at default and -O1 (7 accept/accept, 26 reject/reject, 0 disclosed)
 
 ## karda
 

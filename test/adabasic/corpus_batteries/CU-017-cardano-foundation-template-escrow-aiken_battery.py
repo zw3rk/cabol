@@ -95,10 +95,10 @@ address_pub_key is Some only for a VerificationKey payment credential
 are membership/any/all (vodka_extra_signatories.ak:13-15, :27-32, :44-46).
 Two bundle-shape corners are probed: a non-bytes-keyed entry is rejected
 on both sides (row 54: Aiken's typed cast rejects, the artifact's
-Data-to-ByteString conversion fails closed), while a zero-quantity entry
-is rejected by from_asset_list's non-zero predicate but vacuous in the
-artifact's quantity-wise comparison (row 55, disclosed fail-open,
-escrow.ak:68-74).
+Data-to-ByteString conversion fails closed), and a zero-quantity entry
+is rejected by from_asset_list's non-zero predicate (row 55), which the
+artifact renders as BundleStrict on every bundle read from the datum or
+the redeemer (escrow.ak:68-74).
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived by
 hand from the cited source lines) and the ARTIFACT's documented verdict;
@@ -268,7 +268,7 @@ cases = [
     ("deposit under voting purpose", ctx(DIN, DOUT, [], D0, DEP, purpose=C.voting_script_info()), None, DEP, "reject", "reject"),  # escrow.ak:166-168 else fail
     ("deposit under proposing purpose", ctx(DIN, DOUT, [], D0, DEP, purpose=C.proposing_script_info()), None, DEP, "reject", "reject"),  # escrow.ak:166-168 else fail
     ("deposit: int-keyed bundle entry in datum and redeemer", ctx(DIN, [(AS, V_OUT, INLINE(active(rb=RB_INT))), CHG], [], D0, DEP_INT), D0, DEP_INT, "reject", "reject"),  # escrow.ak:68-74 Aiken's typed cast rejects non-bytes keys; the artifact's Data-to-ByteString conversion fails closed
-    ("deposit: zero-quantity entry in datum and redeemer bundles", ctx(DIN, [(AS, V_OUT, INLINE(active(rb=RB_ZERO))), CHG], [], D0, DEP_ZERO), D0, DEP_ZERO, "reject", "accept"),  # escrow.ak:68-74 from_asset_list rejects zero quantities; the artifact's quantity-wise comparison is vacuous on them
+    ("deposit: zero-quantity entry in datum and redeemer bundles", ctx(DIN, [(AS, V_OUT, INLINE(active(rb=RB_ZERO))), CHG], [], D0, DEP_ZERO), D0, DEP_ZERO, "reject", "reject"),  # escrow.ak:68-74 from_asset_list rejects zero quantities; artifact BundleStrict matches
 ]
 
 if __name__ == "__main__":

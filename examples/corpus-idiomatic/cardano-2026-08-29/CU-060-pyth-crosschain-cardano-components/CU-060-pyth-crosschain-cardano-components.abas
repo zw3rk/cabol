@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): withdraw needs state-NFT reference lookup, credential binding + message verification (pyth_price.ak:23-39); the surface refuses the projection below.
 ' unit-id: CU-060-pyth-crosschain-cardano-components
 ' corpus-row: CC-0060
 ' source-repo: pyth-network/pyth-crosschain
@@ -6,21 +5,381 @@
 ' source-path: lazer/contracts/cardano/validators/pyth_price.ak
 ' source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
 ' license: Apache-2.0
-' purpose: certifying/rewarding (the source validator invokes non-spending endpoints; the spending shell below is unreached - check refuses first, and the unit ships nothing)
+' purpose: certifying/rewarding
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
-' lane: w5-cu-0060-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPythPrice
-TARGET PlutusV3
+' lane: w3d3-cu-060-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR PriceFeed
-    SPENDING CONTEXT Ctx
-    DIM PriceInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Pyth Lazer price feed validator pyth_price(pyth_id: StateId)
+' (pyth_price.ak:16-45). pyth_id is the state-NFT policy id, the PARAMETER
+' PythId bound from the --params sidecar.
+'
+' A MULTI validator with one arm per purpose the source handles; every
+' other purpose reaches else(_) { fail } and rejects (pyth_price.ak:42-44).
+'
+' publish (:17-20), CERTIFYING: the invoking certificate (Ctx.Cert, the
+' ScriptInfo payload) must be a RegisterCredential, the Constr-0 TxCert
+' (:18). The redeemer is Never and is never read; the certificate fields
+' are not read either (the pattern is `RegisterCredential { .. }`).
+'
+' withdraw (:22-40), REWARDING, redeemer updates: List<ByteArray> (:22):
+' 1. State lookup (:23-24; lib/state.ak:17-33): the FIRST reference input
+'    whose value is, besides Ada, exactly one policy (pyth_id) holding
+'    exactly one asset "Pyth State" at quantity one (assets.has_nft_strict,
+'    stdlib v3.0.0 assets.ak:299-316). That input must sit at a script
+'    payment credential (state.ak:24) with an inline datum (state.ak:25); a
+'    later reference input is never tried (find_map stops at the first
+'    match, the expects abort). The datum is cast to Pyth (:23):
+'    {governance, trusted_signers, deprecated_withdraw_scripts,
+'    withdraw_script} (pyth-lazer-cardano lib/pyth.ak:24-36); the cast
+'    checks the whole record, so every governance field, signer entry and
+'    deprecated entry is read here.
+' 2. The withdrawn credential must be Script(hash) (:25) and be the active
+'    withdraw_script or a deprecated entry whose validity window includes the
+'    transaction validity range (:26, :47-58). interval.includes is
+'    stdlib v3.0.0 aiken/interval.ak:653-664 (an empty `other` is always
+'    included, an empty `self` never, otherwise both bounds compare on
+'    inclusive-normalised points, interval.ak:388-411, :823-879).
+' 3. Every update message (:27-38, message.parse_and_verify,
+'    pyth-lazer-cardano lib/pyth/message.ak:43-72): magic b9011a82 (4),
+'    ed25519 signature (64), verification key (32), little-endian u16 payload
+'    length (2), exactly that many payload bytes and nothing after
+'    (parser.run, parser.ak:25-28 requires full consumption); the signature
+'    verifies over the payload only (:49-54); the key's FIRST trusted_signers
+'    entry (pairs.get_first, :20) has a window including the validity range
+'    (is_trusted :15-23). An empty updates list accepts (list.for_each).
+' The pyth and pyth/message modules are the aiken.lock-pinned dependency
+' pyth-network/pyth-lazer-cardano (aiken.toml, version main); they are read at
+' the revision 217b5917228b17f015719b27dd616a75ad6bd800 that main held when
+' aiken.lock was generated (etag 5b972db4... at 2026-07-30). The Aiken test
+' blocks (pyth_price.ak:60-214) are test scaffolding, not policy.
+' Disclosed differences: see LIMITATIONS.md ## adabasic.
+CONTRACT PythPrice
+TARGET Cardano.PlutusV3
 
-    REJECT "pyth price update cannot be verified on this surface"
+' Interval bound extent (aiken/interval IntervalBoundType): NegativeInfinity 0 |
+' Finite 1 | PositiveInfinity 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+' aiken/interval Interval = ValidityRange.
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Plutus Credential: key 0 | script 1.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+' The payment credential of an Address; the stake part is not read.
+TYPE PayAddr CONSTR 0 OPEN
+  Payment AS Cred
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+' The carrier of the state: its address and datum are read, nothing else.
+TYPE StateOut CONSTR 0 OPEN
+  Address AS PayAddr
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+END TYPE
+
+' pyth-lazer-cardano lib/pyth.ak:24-36.
+TYPE Governance CONSTR 0
+  Wormhole AS ByteString
+  EmitterChain AS Integer
+  EmitterAddress AS ByteString
+  SeenSequence AS Integer
+END TYPE
+
+TYPE Pyth CONSTR 0
+  Governance AS Governance
+  TrustedSigners AS MAP OF ByteString TO Span
+  DeprecatedScripts AS MAP OF Span TO ByteString
+  WithdrawScript AS ByteString
+END TYPE
+
+' assets.has_nft_strict (stdlib v3.0.0): besides Ada, the value holds exactly
+' the one policy `Id` with exactly the one asset "Pyth State" at quantity 1.
+FUNCTION IsStateNft(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Id AS ByteString) AS Boolean
+  DIM Others AS Integer = 0
+  DIM Hits AS Integer = 0
+  FOR EACH E IN V
+    IF LENGTH(E.Key) > 0 THEN
+      Others = Others + 1
+      IF E.Key = Id THEN
+        DIM Tokens AS Integer = 0
+        DIM Named AS Integer = 0
+        FOR EACH T IN E.Value
+          Tokens = Tokens + 1
+          IF (T.Key = TextBytes("Pyth State")) AND (T.Value = 1) THEN
+            Named = Named + 1
+          END IF
+        NEXT T
+        IF (Tokens = 1) AND (Named = 1) THEN
+          Hits = Hits + 1
+        END IF
+      END IF
+    END IF
+  NEXT E
+  RETURN (Others = 1) AND (Hits = 1)
+END FUNCTION
+
+' interval.is_empty (stdlib v3.0.0 interval.ak:388-411).
+FUNCTION IsEmpty(V AS Span) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE NegInf
+      R = FALSE
+    CASE PosInf
+      SELECT CASE V.Upper.Pos
+        CASE PosInf
+          R = FALSE
+        CASE NegInf
+          R = TRUE
+        CASE Finite(UT)
+          R = TRUE
+      END SELECT
+    CASE Finite(L0)
+      DIM L AS Integer = L0
+      IF NOT V.Lower.Closed THEN
+        L = L0 + 1
+      END IF
+      SELECT CASE V.Upper.Pos
+        CASE NegInf
+          R = TRUE
+        CASE PosInf
+          R = FALSE
+        CASE Finite(Rt)
+          IF V.Upper.Closed THEN
+            R = L > Rt
+          ELSE
+            R = L >= Rt
+          END IF
+      END SELECT
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' Order rank of a bound extent: -inf < finite < +inf.
+FUNCTION Rank(E AS Edge) AS Integer
+  DIM R AS Integer = 1
+  SELECT CASE E
+    CASE NegInf
+      R = 0
+    CASE Finite(T)
+      R = 1
+    CASE PosInf
+      R = 2
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' The finite time of an extent (0 for an infinite one, never compared).
+FUNCTION Point(E AS Edge) AS Integer
+  DIM R AS Integer = 0
+  SELECT CASE E
+    CASE NegInf
+      R = 0
+    CASE Finite(T)
+      R = T
+    CASE PosInf
+      R = 0
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' compare_bound over inclusive_lower_bound / inclusive_upper_bound
+' (interval.ak:823-879): -1 Less, 0 Equal, 1 Greater. An exclusive finite
+' lower bound counts as x + 1, an exclusive finite upper bound as x - 1.
+FUNCTION CompareBound(A AS Bound, B AS Bound, Lower AS Boolean) AS Integer
+  DIM RA AS Integer = Rank(A.Pos)
+  DIM RB AS Integer = Rank(B.Pos)
+  DIM PA AS Integer = Point(A.Pos)
+  DIM PB AS Integer = Point(B.Pos)
+  IF (RA = 1) AND (NOT A.Closed) THEN
+    IF Lower THEN
+      PA = PA + 1
+    ELSE
+      PA = PA - 1
+    END IF
+  END IF
+  IF (RB = 1) AND (NOT B.Closed) THEN
+    IF Lower THEN
+      PB = PB + 1
+    ELSE
+      PB = PB - 1
+    END IF
+  END IF
+  DIM R AS Integer = 0
+  IF RA < RB THEN
+    R = -1
+  ELSEIF RA > RB THEN
+    R = 1
+  ELSEIF RA = 1 THEN
+    IF PA < PB THEN
+      R = -1
+    ELSEIF PA > PB THEN
+      R = 1
+    END IF
+  END IF
+  RETURN R
+END FUNCTION
+
+' interval.includes(self, other) (interval.ak:653-664).
+FUNCTION Includes(Self AS Span, Other AS Span) AS Boolean
+  DIM R AS Boolean = FALSE
+  IF IsEmpty(Other) THEN
+    R = TRUE
+  ELSEIF IsEmpty(Self) THEN
+    R = FALSE
+  ELSE
+    R = (CompareBound(Self.Lower, Other.Lower, TRUE) <= 0) AND (CompareBound(Self.Upper, Other.Upper, FALSE) >= 0)
+  END IF
+  RETURN R
+END FUNCTION
+
+' Every bound of an interval is read once (the Pyth cast checks them all).
+FUNCTION TouchSpan(S AS Span) AS Integer
+  DIM N AS Integer = Rank(S.Lower.Pos) + Rank(S.Upper.Pos) + Point(S.Lower.Pos) + Point(S.Upper.Pos)
+  IF S.Lower.Closed THEN
+    N = N + 1
+  END IF
+  IF S.Upper.Closed THEN
+    N = N + 1
+  END IF
+  RETURN N
+END FUNCTION
+
+' `expect pyth: Pyth = state` (pyth_price.ak:23) checks the whole record: every
+' governance field, every trusted signer entry and every deprecated entry.
+FUNCTION WellFormed(St AS Pyth) AS Boolean
+  DIM N AS Integer = LENGTH(St.Governance.Wormhole) + LENGTH(St.Governance.EmitterAddress) + LENGTH(St.WithdrawScript)
+  DIM Ints AS Integer = St.Governance.EmitterChain + St.Governance.SeenSequence
+  FOR EACH E IN St.TrustedSigners
+    N = N + LENGTH(E.Key) + TouchSpan(E.Value)
+  NEXT E
+  FOR EACH D IN St.DeprecatedScripts
+    N = N + LENGTH(D.Value) + TouchSpan(D.Key)
+  NEXT D
+  RETURN (N >= N) AND (Ints >= Ints)
+END FUNCTION
+
+' is_active_withdraw_script (pyth_price.ak:47-58).
+FUNCTION ActiveScript(St AS Pyth, Range AS Span, Hash AS ByteString) AS Boolean
+  DIM R AS Boolean = St.WithdrawScript = Hash
+  FOR EACH D IN St.DeprecatedScripts
+    IF (D.Value = Hash) AND Includes(D.Key, Range) THEN
+      R = TRUE
+    END IF
+  NEXT D
+  RETURN R
+END FUNCTION
+
+' message.parse_and_verify (message.ak:43-72) of one update.
+FUNCTION UpdateOk(Msg AS ByteString, Signers AS MAP OF ByteString TO Span, Range AS Span) AS Boolean
+  DIM Len AS Integer = LENGTH(Msg)
+  IF Len < 102 THEN
+    REJECT "message shorter than the header"
+  END IF
+  IF SLICE_BYTES(Msg, 0, 4) <> ByteString("b9011a82") THEN
+    REJECT "bad magic"
+  END IF
+  DIM Size AS Integer = BYTES_TO_INT(FALSE, SLICE_BYTES(Msg, 100, 2))
+  IF Len <> 102 + Size THEN
+    REJECT "payload length does not match the message"
+  END IF
+  DIM Sig AS ByteString = SLICE_BYTES(Msg, 4, 64)
+  DIM Key AS ByteString = SLICE_BYTES(Msg, 68, 32)
+  DIM Payload AS ByteString = SLICE_BYTES(Msg, 102, Size)
+  IF NOT VERIFY_ED25519(Key, Payload, Sig) THEN
+    REJECT "signature does not verify"
+  END IF
+  ' is_trusted: the FIRST entry for the key decides (pairs.get_first).
+  DIM Seen AS Boolean = FALSE
+  DIM Trusted AS Boolean = FALSE
+  FOR EACH E IN Signers
+    IF (NOT Seen) AND (E.Key = Key) THEN
+      Seen = TRUE
+      Trusted = Includes(E.Value, Range)
+    END IF
+  NEXT E
+  RETURN Trusted
+END FUNCTION
+
+' withdraw (:22-40) over the resolved state.
+FUNCTION Withdraws(St AS Pyth, Range AS Span, Hash AS ByteString, Updates AS LIST OF ByteString) AS Boolean
+  DIM Ok AS Boolean = WellFormed(St) AND ActiveScript(St, Range, Hash)
+  FOR EACH U IN Updates
+    IF NOT UpdateOk(U, St.TrustedSigners, Range) THEN
+      Ok = FALSE
+    END IF
+  NEXT U
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR PythPrice MULTI CONTEXT Ctx
+  PARAMETER PythId AS ByteString
+  SELECT CASE Ctx.Purpose
+    CASE CERTIFYING
+      ' publish (:17-20): expect RegisterCredential { .. } = certificate.
+      DIM Cert AS Data = Ctx.Cert
+      REQUIRE UN_CONSTR_TAG(Cert) = 0
+      ACCEPT
+    CASE REWARDING
+      ' withdraw (:22-40).
+      DIM Updates AS LIST OF ByteString = Ctx.Redeemer
+      DIM Who AS Cred = Ctx.RewardCred
+      DIM Range AS Span = Ctx.RawValidity
+      ' state.find (:23-24): the first reference input carrying the strict NFT.
+      DIM Found AS Boolean = FALSE
+      FOR EACH X IN Ctx.RefInputs
+        IF (NOT Found) AND IsStateNft(IN_VALUE_DATA(X), PythId) THEN
+          Found = TRUE
+          DIM Carrier AS StateOut = IN_OUTPUT(X)
+          SELECT CASE Carrier.Address.Payment
+            CASE KeyCred(Kh)
+              REJECT "the state NFT sits at a key address"
+            CASE ScriptCred(Sh)
+              REQUIRE LENGTH(Sh) >= 0
+          END SELECT
+          SELECT CASE Carrier.Datum
+            CASE NoDatum
+              REJECT "the state carrier has no datum"
+            CASE DatumHash(Dh)
+              REJECT "the state carrier holds a datum hash"
+            CASE Inline(Raw)
+              DIM St AS Pyth = Raw
+              SELECT CASE Who
+                CASE KeyCred(Wk)
+                  REJECT "the withdrawn credential is not a script"
+                CASE ScriptCred(Wh)
+                  REQUIRE Withdraws(St, Range, Wh, Updates)
+              END SELECT
+          END SELECT
+        END IF
+      NEXT X
+      REQUIRE Found
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) isGoodGuess needs the clear redeemer bytes with sha2_256 equality to the datum digest (Alonzo.hs:120-125); the surface refuses the projection below.
 ' unit-id: CU-141-plutus-apps-use-case-game
 ' corpus-row: CC-0141
 ' source-repo: IntersectMBO/plutus-apps
@@ -8,19 +7,31 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-28
-' lane: w4-cu-0141-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsGame
-TARGET PlutusV3
+' date: 2026-12-08
+' lane: w3d3-cu-0141-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR Guess
-    SPENDING CONTEXT Ctx
-    DIM ClearSecret AS Integer = Ctx.RedeemerBytes
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Alonzo guessing game (Game/Alonzo.hs). The validator mkValidator
+' (Alonzo.hs:120-121) ignores its GameParam and the script context and
+' accepts iff isGoodGuess (:124-125) holds: the datum, a HashedString
+' newtype over a bytestring (:82-83; bare bytes on the wire), equals
+' sha2_256 of the redeemer, a ClearString newtype over a bytestring
+' (:87-88; bare bytes). The datum is read, so a spend without a datum
+' rejects, and a datum or redeemer that is not a bytestring fails the
+' unsafe decode and rejects. GameParam (:72-80) only parameterises the
+' script address and has no on-chain consumer. The off-chain endpoints,
+' hashString/clearString and the PAB client (:127-203) are not on-chain
+' policy.
+CONTRACT AlonzoGame
+TARGET Cardano.PlutusV3
 
-    REJECT "guess cannot be verified"
+VALIDATOR Game SPENDING CONTEXT Ctx
+  ' isGoodGuess (HashedString actual) (ClearString guess') =
+  '   actual == sha2_256 guess' (Alonzo.hs:124-125)
+  DIM Actual AS ByteString = Ctx.Datum
+  DIM Guess AS ByteString = Ctx.Redeemer
+  REQUIRE Actual = SHA2_256(Guess)
+  ACCEPT
 END VALIDATOR
 END CONTRACT

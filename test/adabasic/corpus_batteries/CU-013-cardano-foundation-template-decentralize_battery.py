@@ -42,7 +42,7 @@
 #   row 30: identity.ak:57-62
 #   row 31: identity.ak:54-55
 #!/usr/bin/env python3
-"""Battery CU-013 identity (Wave 3a open-world re-expression, PARTIAL).
+"""Battery CU-013 identity (Wave 3d-2 raw validity bounds).
 
 Oracle: pinned original identity.ak @ cbc86fc5, validator identity.spend
 (:36-111). The state is read from the SPENT INPUT's inline datum (:54-55),
@@ -50,8 +50,9 @@ exactly one output must sit at the spent address with an inline
 IdentityDatum (:57-68), then the redeemer's transition rules apply
 (:70-107). The script-info datum_opt is not read in the body. Validity
 intervals use CLOSED upper bounds (valid_before is `upper < expires`,
-identity.ak:94 via vodka); the one open-upper-bound row is a DISCLOSED
-difference (the fences read the inclusive-normalised bound).
+identity.ak:94 via vodka); the artifact reads Ctx.RawValidity and compares
+the finite upper endpoint exactly, so closed and open upper bounds agree
+with the original (no disclosed row).
 """
 import os
 import sys
@@ -145,7 +146,7 @@ cases = [
     ("transfer owner: no continuing output", ctx(TRANSFER, S2, [C.tx_out(OWNER, 3_000_000)]), S2, TRANSFER, "reject", "reject"),  # identity.ak:61-62 length == 1
     ("transfer owner: continuing output has a datum hash", ctx(TRANSFER, S2, [out(cell(NEWOWNER, [delegate(K2), delegate(K3)]), kind="hash")]), S2, TRANSFER, "reject", "reject"),  # identity.ak:65 expect InlineDatum(output_data)
     ("transfer owner: spent input datum is a hash", ctx(TRANSFER, S2, [out(cell(NEWOWNER, [delegate(K2), delegate(K3)]))], in_kind="hash"), S2, TRANSFER, "reject", "reject"),  # identity.ak:54 expect InlineDatum(input_data)
-    ("add delegate: valid, upper bound EXP-1", ctx(ADD(K4), S2, [out(S3)], validity=VALID), S2, ADD(K4), "accept", "reject"),  # identity.ak:30-34 AddDelegate decodes, :84-96 AddDelegate holds; artifact fences at expires-1 so a CLOSED upper bound EXP-1 is rejected (disclosed fail-closed)
+    ("add delegate: valid, upper bound EXP-1", ctx(ADD(K4), S2, [out(S3)], validity=VALID), S2, ADD(K4), "accept", "accept"),  # identity.ak:30-34 AddDelegate decodes, :84-96 AddDelegate holds; the artifact reads the raw upper bound, so a closed upper bound EXP-1 accepts
     ("add delegate: upper bound equals expires", ctx(ADD(K4), S2, [out(S3)], validity=closed(1000, EXP)), S2, ADD(K4), "reject", "reject"),  # identity.ak:94 valid_before is upper < expires
     ("add delegate: unbounded upper validity", ctx(ADD(K4), S2, [out(S3)], validity=closed(1000, None)), S2, ADD(K4), "reject", "reject"),  # identity.ak:94 infinite upper fails valid_before
     ("add delegate: already a delegate", ctx(ADD(K3), S2, [out(cell(delegates=[delegate(K2), delegate(K3), delegate(K3)]))], validity=VALID), S2, ADD(K3), "reject", "reject"),  # identity.ak:88 not has_delegate(delegates, delegate)

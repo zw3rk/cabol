@@ -6,8 +6,8 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-204-vesting.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-204-vesting.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- FAITHFUL (Wave 3d-2 open-world re-expression, ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Vest SPENDING CONTEXT Ctx` with the `VestingAction` CHOICE) compiled through the shared `Cardano_ir` lowering; the retired v0.1.0 closed-world spelling (refused with [ABAS-E2109]) is replaced. The Wave 3d-2 battery has 19 original-shaped rows: 5 accept/accept, 14 reject/reject, 0 disclosed, at default and -O1 (approved pluc).
+- The datum is the Helios struct as a bare 3-item Data list `[creator, beneficiary, deadline]` (vesting.hl:3-7), read positionally through `FOR EACH` field capture with `REQUIRE N = 3`: a two-field list carries no deadline to read and rejects (vesting.hl:6), and a byte-string deadline fails the Time decode on both sides. The redeemer is the enum `Cancel` constr 0 | `Claim` constr 1 (vesting.hl:9-12), dispatched by `SELECT CASE`. `now` is `tx.time_range.start` (vesting.hl:16): the artifact first requires a finite lower bound at or after -1000000000000000 (no POSIX time lies below it), which the -infinity rows fail exactly as the unreadable `now` fails in the source. Cancel (vesting.hl:19-25) is then lower strictly before the deadline (`NOT VALIDITY_STARTS_AT_OR_AFTER`) with the creator signed; Claim (vesting.hl:26-32) is lower strictly after the deadline (`VALIDITY_STARTS_AFTER`) with the beneficiary signed. Reward and penalty traces are dropped; the unit is spending-only.
 
 ## cabol
 

@@ -8,7 +8,7 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
-' lane: w3c3-cu-025-adabasic
+' lane: w3d3-b1-cu-025-adabasic
 ' reviewer: queued
 
 ' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
@@ -24,13 +24,14 @@
 ' :33), so a context whose fee does not balance the transaction is judged
 ' on that field, exactly as the source does.
 '
-' PARAMETER Payees is the source's script_hashes list (:23) as the
-' concatenation of 28-byte key hashes, applied from the --params sidecar
-' (SUB-PARAM-1 applies bytes and integers). The artifact serves 0 to 8
-' payees (static unroll bound); a repeated payee needs no special case
-' because the source maps over the list (:47-86) and a repeat yields the
-' same net as its first occurrence. An empty list accepts only a
-' transaction with no outputs (:41, :87-94 over an empty list).
+' PARAMETER Payees is the source's script_hashes list (:23), a
+' LIST OF ByteString applied from the --params sidecar as a JSON array of
+' hex key hashes (SUB-PARAM-1): the instance may hold any number of
+' payees, because every leg is a structural FOR EACH fold over that list
+' (no unrolled bound). A repeated payee needs no special case because the
+' source maps over the list (:47-86) and a repeat yields the same net as
+' its first occurrence. An empty list accepts only a transaction with no
+' outputs (:41, :87-94 over an empty list).
 '
 ' Datum (Option<Datum>, :25) and redeemer (:26) are never read by the
 ' source, so the artifact reads neither. The source's else handler
@@ -38,9 +39,6 @@
 ' boundary realises.
 CONTRACT FamilyPaymentSplitter
 TARGET Cardano.PlutusV3
-
-CONST KeyLen AS Integer = 28
-CONST MaxPayees AS Integer = 8
 
 ' Lovelace paid to Key by the outputs (payee_output_sum, :51-62).
 FUNCTION PaidSum(Outs AS TxOutList, Key AS ByteString) AS Integer
@@ -76,34 +74,29 @@ FUNCTION Net(Outs AS TxOutList, Ins AS TxInList, Key AS ByteString, Fee AS Integ
 END FUNCTION
 
 VALIDATOR Split SPENDING CONTEXT Ctx
-  PARAMETER Payees AS ByteString
-  DIM Count AS Integer = LENGTH(Payees) \ KeyLen
-  REQUIRE LENGTH(Payees) MOD KeyLen = 0
-  REQUIRE Count <= MaxPayees
+  PARAMETER Payees AS LIST OF ByteString
 
   ' Closed-set rule (:38-41): every output credential is a payee key.
   FOR EACH Out IN Ctx.Outputs
     DIM Known AS Boolean = FALSE
-    FOR I = 0 TO 7
-      IF (I < Count) AND OUTPUT_PAYS_PKH(Out, SLICE(Payees, I * KeyLen, KeyLen)) THEN
+    FOR EACH P IN Payees
+      IF OUTPUT_PAYS_PKH(Out, P) THEN
         Known = TRUE
       END IF
-    NEXT I
+    NEXT P
     REQUIRE Known
   NEXT Out
 
   ' Equal split (:87-94): every payee's net equals the first payee's.
   DIM First AS Integer = 0
-  FOR I = 0 TO 7
-    IF I < Count THEN
-      DIM Value AS Integer = Net(Ctx.Outputs, Ctx.Inputs, SLICE(Payees, I * KeyLen, KeyLen), Ctx.Fee)
-      IF I = 0 THEN
-        First = Value
-      ELSE
-        REQUIRE Value = First
-      END IF
+  FOR EACH Payee AT I IN Payees
+    DIM Value AS Integer = Net(Ctx.Outputs, Ctx.Inputs, Payee, Ctx.Fee)
+    IF I = 0 THEN
+      First = Value
+    ELSE
+      REQUIRE Value = First
     END IF
-  NEXT I
+  NEXT Payee
   ACCEPT
 END VALIDATOR
 END CONTRACT

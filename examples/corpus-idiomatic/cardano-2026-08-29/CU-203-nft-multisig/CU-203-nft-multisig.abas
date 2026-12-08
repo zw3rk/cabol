@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): NFT1-NFT5 minted-value legs need mint-value projection Ctx.Mint (index.tsx:168-196); the surface refuses the projection below.
 ' unit-id: CU-203-nft-multisig
 ' corpus-row: CC-0203
 ' source-repo: lley154/helios-examples
@@ -8,19 +7,61 @@
 ' license: MIT
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0203-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyNftMultisig
-TARGET PlutusV3
+' date: 2026-09-30
+' lane: w3d2-cu-203-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-VALIDATOR MintNftMultisig
-    SPENDING CONTEXT Ctx
-    DIM MultisigMint AS Integer = Ctx.Mint
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' NFT multisig mint: the Helios `minting nft` policy embedded in the mint
+' page (index.tsx:168-196, attached as the tx witness at :201-204), a
+' one-shot three-signature single-NFT mint. Policy constants are baked into
+' the script text at mint time: TX_ID and output index from the picked
+' wallet UTXO (:170-172), BUYER and SELLER from the form's addresses
+' (:142-143), ADMIN fixed (b9abcf68...7682, :144), and the token name from
+' the form (:181-184). The deployment values ride as typed PARAMETERs
+' from the --params sidecar (SUB-PARAM-1); ADMIN is the source constant
+' and stays a typed CONST. The body (:177-196):
+' NFT1 the tx mints exactly Value(assetclass(own policy, name), 1)
+' (:188): whole-Value equality, so the mint holds exactly one entry and
+' it is (own policy, name, 1) - co-minted extras reject. NFT2 some input
+' spends the funding outputId (:189-191); extra unrelated inputs are
+' accepted, as the source `any` also accepts them. NFT3-NFT5 the tx is
+' signed by BUYER, SELLER and ADMIN (:192-194). The policy never reads
+' the redeemer (the empty Constr 0 [] at :206-209 is ignored), and there
+' is no datum. Other purposes do not match the minting validator. The
+' off-chain flow (:130-167, :210-352) has no on-chain counterpart.
+CONTRACT HeliosNftMultisig
+TARGET Cardano.PlutusV3
 
-    REJECT "nft multisig mint policy cannot be verified on this surface"
+CONST Admin AS PaymentKeyHash = PaymentKeyHash("b9abcf6867519e28042048aa11207214a52e6d5dc288b752d1c27682")
+
+VALIDATOR Nft MINTING CONTEXT Ctx
+  PARAMETER Buyer AS PaymentKeyHash
+  PARAMETER Seller AS PaymentKeyHash
+  PARAMETER NftName AS ByteString
+  PARAMETER OwnTxId AS TxId
+  PARAMETER OwnIdx AS Integer
+  DIM Policy AS PolicyId = Ctx.Subject
+  DIM Entries AS Integer = 0
+  DIM Ours AS Boolean = FALSE
+  FOR EACH M IN Ctx.Mint
+    DIM E AS MintEntry = M
+    Entries = Entries + 1
+    IF E.Policy = Policy AND E.Token = NftName AND E.Quantity = 1 THEN
+      Ours = TRUE
+    END IF
+  NEXT M
+  REQUIRE Entries = 1 AND Ours
+  DIM Funded AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF IN_TXID(I) = OwnTxId AND IN_INDEX(I) = OwnIdx THEN
+      Funded = TRUE
+    END IF
+  NEXT I
+  REQUIRE Funded
+  REQUIRE Buyer IN Ctx.Signers
+  REQUIRE Seller IN Ctx.Signers
+  REQUIRE Admin IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

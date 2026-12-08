@@ -43,7 +43,7 @@
 #   row 31: payment-splitter.ak:102-104
 #   row 32: payment-splitter.ak:102-104
 #!/usr/bin/env python3
-"""Battery CU-025 Cardano Foundation payment splitter (Aiken), Wave 3c-3 open-world re-expression, PARTIAL.
+"""Battery CU-025 Cardano Foundation payment splitter (Aiken), Wave 3d-3 open-world re-expression, FAITHFUL.
 
 Oracle: pinned original payment-splitter.ak @ cbc86fc5, validator
 split_payment (:23) spend (:24-100): the payees are the script_hashes
@@ -63,10 +63,10 @@ Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
 The artifact is open-world Structured BASIC: the payee list is the
-PARAMETER Payees (concatenated 28-byte key hashes from the --params
-sidecar generated here); the instance is the source test's five payees.
-Stated subset (disclosed in LIMITATIONS, not a row): 0-8 payees (static
-unroll bound; the source takes any count).
+PARAMETER Payees AS LIST OF ByteString (a JSON array of hex key hashes
+from the --params sidecar generated here), folded structurally with
+FOR EACH, so an instance of any length serves; the instance fed here is
+the source test's five payees.
 Datum/redeemer rows feed only the declared shapes (Datum Constr 0 [owner],
 Redeemer Constr 0 [message], datum-less): malformed unread data is not fed.
 """
@@ -96,7 +96,7 @@ SCR = bytes([0x5c]) * 28
 os.makedirs(ART, exist_ok=True)
 _sidecar = os.path.join(ART, "cu025.params.json")
 with open(_sidecar, "w") as _f:
-    _json.dump({"Payees": (P1 + P2 + P3 + P4 + P5).hex()}, _f)
+    _json.dump({"Payees": [h.hex() for h in (P1, P2, P3, P4, P5)]}, _f)
 
 TXID = bytes.fromhex("dd" * 32)
 INID = bytes.fromhex("ab" * 32)

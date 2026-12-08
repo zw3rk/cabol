@@ -7,26 +7,262 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-10-13
-' lane: rc-cc0125-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-125-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT HydraOnChainScripts
-TARGET PlutusV3
-TYPE Claim AS CONSTR 0 ()
-TYPE Recover AS CONSTR 1 (n AS Integer)
 
-VALIDATOR Deposit
-    SPENDING CONTEXT Ctx
-    SELECT CASE Ctx.Redeemer
-        CASE Claim
-            REJECT "claim authorization is not expressible"
-        CASE Recover (N AS Integer)
-            REJECT "recover hash is not expressible"
-        CASE ELSE
-            REJECT "redeemer not recognised"
-    END SELECT
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Hydra deposit validator (Aiken spend validator, deposit.ak:58-83). The
+' datum is Constr 0 [head_id, deadline, commits] with commits a list of
+' Commit Constr 0 [OutputReference, preSerializedOutput] (deposit.ak:12-23),
+' the redeemer Claim is Constr 0 and Recover(Int) is Constr 1 (:25-28).
+' The validator has no parameters. The head token name is the util.ak
+' constant hydra_head_v2 = "HydraHeadV2" (hydra-plutus/validators/util.ak at
+' the pinned commit; stdlib 2.1.0 per hydra-plutus/aiken.toml). The
+' else(_) { fail } arm (:80-82) is the SPENDING purpose of the validator.
+'
+' Claim (:67-71): before_deadline (:170-175) the RAW upper bound is Finite
+' and not after the deadline (closure unread); expect_increment_redeemer
+' (:85-114) takes the FIRST input holding exactly one (head_id, HydraHeadV2)
+' token, looks up the redeemer of its Spend purpose in the tx redeemers map
+' (pairs.get_first), requires constructor tag 0 (Increment, :118-120) and
+' that the single IncrementRedeemer field list [_signature, _snapshot_number,
+' claimed, ..] names this deposit as an OutputReference (:131-139).
+' Recover (:72-76): after_deadline (:177-182) the RAW lower bound is Finite
+' and strictly after the deadline; only_own_deposit_spent (:160-168) finds
+' the own input and requires exactly one input at its payment credential
+' (staking part ignored); recover_outputs (:184-199) compares sha2_256 of the
+' concatenated serialised FIRST n outputs (n <= 0 takes none) with sha2_256
+' of the concatenated preSerializedOutput of the commits sorted by output
+' reference (:204-214). The stdlib 2.1.0 list.sort is an insertion sort that
+' places an element before an existing one only when strictly Less, so equal
+' references keep the LATER list element first; the artifact spells the sort
+' as a selection sort (no recursion): OrderKey makes transaction ids of at
+' most 32 bytes compare as integers exactly as bytearray.compare orders
+' them, and After orders (key, index, position).
+CONTRACT HydraDeposit
+TARGET Cardano.PlutusV3
+
+' Raw validity interval (Aiken Interval of Int, same data as V1 Interval).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE OutRef CONSTR 0
+  TxId AS ByteString
+  Index AS Integer
+END TYPE
+
+TYPE Commit CONSTR 0
+  Input AS OutRef
+  Pre AS ByteString
+END TYPE
+
+' The commits list is read only on Recover, as the source reads it only
+' there, so it stays raw Data here.
+TYPE DepositDatum CONSTR 0
+  HeadId AS ByteString
+  Deadline AS Integer
+  Commits AS Data
+END TYPE
+
+CHOICE Action
+  CASE Claim CONSTR 0
+  CASE Recover(N AS Integer) CONSTR 1
+END CHOICE
+
+' ScriptPurpose Spend(OutputReference), the key of the tx redeemers map.
+TYPE SpendPurpose CONSTR 1
+  Ref AS Data
+END TYPE
+
+TYPE LedgerAddr CONSTR 0
+  Payment AS Data
+  Stake AS Data
+END TYPE
+
+TYPE LedgerOutRec CONSTR 0
+  Address AS LedgerAddr
+  Value AS Data
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE LedgerIn CONSTR 0
+  Ref AS Data
+  Output AS LedgerOutRec
+END TYPE
+
+' Item N of a list of Data (the caller has checked the length).
+FUNCTION Field(L AS LIST OF Data, N AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM K AS Integer = 0
+  FOR EACH X IN L
+    IF K = N THEN
+      R = X
+    END IF
+    K = K + 1
+  NEXT X
+  RETURN R
+END FUNCTION
+
+' Order key of a transaction id (at most 32 bytes on the ledger): the id
+' zero-padded to 32 bytes read big-endian, scaled by 64, plus its length. Two
+' ids compare as bytes compare lexicographically (stdlib bytearray.compare)
+' exactly when their keys compare as integers.
+FUNCTION OrderKey(B AS ByteString) AS Integer
+  RETURN BYTES_TO_INT(TRUE, SLICE_BYTES(B & ByteString("0000000000000000000000000000000000000000000000000000000000000000"), 0, 32)) * 64 + LENGTH(B)
+END FUNCTION
+
+' Position (K1, I1, P1) comes after (K2, I2, P2) in the order of stdlib
+' list.sort over output_reference.compare: K is the OrderKey of the
+' transaction id, I the output index, P the position in the list. Equal
+' references keep the later list element first, so a larger position comes
+' earlier.
+FUNCTION After(K1 AS Integer, I1 AS Integer, P1 AS Integer, K2 AS Integer, I2 AS Integer, P2 AS Integer) AS Boolean
+  RETURN (K1 > K2) OR ((K1 = K2) AND (I1 > I2)) OR ((K1 = K2) AND (I1 = I2) AND (P1 < P2))
+END FUNCTION
+
+' hashPreSerializedCommits (deposit.ak:204-214) up to the final sha2_256:
+' the concatenated preSerializedOutput of the commits in sorted order.
+FUNCTION SortedPre(Cs AS LIST OF Commit) AS ByteString
+  DIM Acc AS ByteString = ByteString("")
+  DIM HaveLast AS Boolean = FALSE
+  DIM LastK AS Integer = 0
+  DIM LastI AS Integer = 0
+  DIM LastP AS Integer = 0
+  FOR EACH S IN Cs
+    ' select the smallest commit that comes after the last emitted
+    DIM HaveBest AS Boolean = FALSE
+    DIM BestK AS Integer = 0
+    DIM BestI AS Integer = 0
+    DIM BestP AS Integer = 0
+    DIM BestPre AS ByteString = ByteString("")
+    DIM Pos AS Integer = 0
+    FOR EACH A IN Cs
+      DIM KA AS Integer = OrderKey(A.Input.TxId)
+      DIM Ok AS Boolean = TRUE
+      IF HaveLast THEN
+        Ok = After(KA, A.Input.Index, Pos, LastK, LastI, LastP)
+      END IF
+      IF Ok THEN
+        IF (NOT HaveBest) OR After(BestK, BestI, BestP, KA, A.Input.Index, Pos) THEN
+          HaveBest = TRUE
+          BestK = KA
+          BestI = A.Input.Index
+          BestP = Pos
+          BestPre = A.Pre
+        END IF
+      END IF
+      Pos = Pos + 1
+    NEXT A
+    Acc = Acc & BestPre
+    HaveLast = TRUE
+    LastK = BestK
+    LastI = BestI
+    LastP = BestP
+  NEXT S
+  RETURN Acc
+END FUNCTION
+
+VALIDATOR Deposit SPENDING CONTEXT Ctx
+  DIM D AS DepositDatum = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Iv AS Interval = Ctx.RawValidity
+  SELECT CASE Act
+    CASE Claim
+      ' before_deadline (:170-175).
+      SELECT CASE Iv.Upper.Pos
+        CASE Finite(U)
+          REQUIRE U <= D.Deadline
+        CASE NegInf
+          REJECT "D02"
+        CASE PosInf
+          REJECT "D02"
+      END SELECT
+      ' expect_increment_redeemer (:85-114): the first input holding exactly
+      ' one head token, spent with a redeemer found by its Spend purpose.
+      DIM Found AS Boolean = FALSE
+      DIM HeadRef AS Data = Ctx.OwnRef
+      FOR EACH I IN Ctx.Inputs
+        IF (NOT Found) AND (IN_ASSET(I, ByteString(D.HeadId), TextBytes("HydraHeadV2")) = 1) THEN
+          Found = TRUE
+          HeadRef = IN_REF(I)
+        END IF
+      NEXT I
+      REQUIRE Found
+      DIM Red AS Data = I_DATA(0)
+      SELECT CASE TX_REDEEMER_OF(Ctx, TO_DATA(SpendPurpose(HeadRef)))
+        CASE Some(Rd)
+          Red = Rd
+        CASE None
+          REJECT "D07"
+      END SELECT
+      ' is_head_increment (:118-120).
+      REQUIRE UN_CONSTR_TAG(Red) = 0
+      ' is_claimed_deposit (:131-139).
+      DIM RedFields AS LIST OF Data = UN_CONSTR_FIELDS(Red)
+      REQUIRE LIST_LEN(RedFields) = 1
+      DIM IncFields AS LIST OF Data = UN_CONSTR_FIELDS(Field(RedFields, 0))
+      REQUIRE LIST_LEN(IncFields) >= 3
+      DIM ClaimedRef AS OutRef = Field(IncFields, 2)
+      DIM OwnRef AS OutRef = Ctx.OwnRef
+      REQUIRE (ClaimedRef.TxId = OwnRef.TxId) AND (ClaimedRef.Index = OwnRef.Index)
+      ACCEPT
+    CASE Recover(N)
+      ' after_deadline (:177-182).
+      SELECT CASE Iv.Lower.Pos
+        CASE Finite(L)
+          REQUIRE L > D.Deadline
+        CASE NegInf
+          REJECT "D03"
+        CASE PosInf
+          REJECT "D03"
+      END SELECT
+      ' only_own_deposit_spent (:160-168): the own input, then exactly one
+      ' input at its payment credential.
+      DIM OwnFound AS Boolean = FALSE
+      DIM OwnCred AS Data = I_DATA(0)
+      FOR EACH J IN Ctx.Inputs
+        IF (NOT OwnFound) AND (IN_REF(J) = Ctx.OwnRef) THEN
+          DIM OwnIn AS LedgerIn = J
+          OwnFound = TRUE
+          OwnCred = OwnIn.Output.Address.Payment
+        END IF
+      NEXT J
+      REQUIRE OwnFound
+      DIM OwnCount AS Integer = 0
+      FOR EACH K IN Ctx.Inputs
+        DIM KIn AS LedgerIn = K
+        IF KIn.Output.Address.Payment = OwnCred THEN
+          OwnCount = OwnCount + 1
+        END IF
+      NEXT K
+      REQUIRE OwnCount = 1
+      ' recover_outputs (:184-199): the first n outputs against the commits.
+      DIM OutBytes AS ByteString = ByteString("")
+      DIM Idx AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF Idx < N THEN
+          OutBytes = OutBytes & SERIALISE_DATA(O)
+        END IF
+        Idx = Idx + 1
+      NEXT O
+      DIM Cs AS LIST OF Commit = D.Commits
+      REQUIRE SHA2_256(OutBytes) = SHA2_256(SortedPre(Cs))
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

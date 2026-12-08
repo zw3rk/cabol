@@ -33,12 +33,20 @@
 CONTRACT PysccCancel
 TARGET Cardano.PlutusV3
 
-TYPE CancelDatum CONSTR 0
+' Wave 3d-3: the datum is read positionally and tag-agnostically, as the
+' source does. real_sc.py:4-6 declares the datum as a class with one
+' bytes field and the pyscc runtime reads `datum.pubkeyhash` by field
+' position, without a Constr-tag check. The record is therefore declared
+' OPEN (trailing fields admitted) and the validator re-tags the raw datum
+' to Constr 0 before decoding: UN_CONSTR_FIELDS keeps the field list and
+' drops whatever tag the datum carried.
+TYPE CancelDatum CONSTR 0 OPEN
   PubKeyHash AS ByteString
 END TYPE
 
 VALIDATOR Cancel SPENDING CONTEXT Ctx
-  DIM SpendDatum AS CancelDatum = Ctx.Datum
+  DIM RawDatum AS Data = Ctx.Datum
+  DIM SpendDatum AS CancelDatum = CONSTR_DATA(0, UN_CONSTR_FIELDS(RawDatum))
   ' real_sc.py:14: the key named in the datum has signed the transaction.
   REQUIRE SpendDatum.PubKeyHash IN Ctx.Signers
   ACCEPT

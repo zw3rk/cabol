@@ -27,7 +27,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-166, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 50-row original-shaped wire battery PASS with the approved pluc (14 accept/accept, 31 reject/reject, 5 disclosed: a positive-infinite lower bound and four arity-strict certificate shapes, none ledger-reachable); every row is cited to Certifying.hs lines and carries the original's verdict.
+- mechanical state: compiled clean at default and -O1; 56-row wire battery PASS with the approved pluc (21 accept/accept, 35 reject/reject, 0 disclosed; certificate read as raw Data with positional fields); every row is cited to Certifying.hs lines and carries a source-derived original verdict.
 
 ## karda
 

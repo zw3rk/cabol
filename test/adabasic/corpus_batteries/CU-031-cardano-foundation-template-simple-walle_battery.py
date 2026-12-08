@@ -68,11 +68,16 @@ address pay exactly lovelace_amt (:49-60, :67), the marker is burned
 
 The artifact is open-world Structured BASIC: Owner and WalletScriptHash
 are PARAMETERs applied from the --params sidecar generated here at
-runtime, the validator never reads Ctx.Datum, and ExecuteTx fails closed
-(the surface cannot reproduce the source's order-dependent list.find over
-the flattened input value, :41-48): every ExecuteTx the source accepts is a
-disclosed fail-closed row, and the foreign-marker-first row rejects on both
-sides.
+runtime, the validator never reads Ctx.Datum, and ExecuteTx is modeled:
+exactly one input carries the wallet marker with quantity one, that
+input's inline datum decodes as PaymentIntent, the first INTENT_MARKER
+entry of its flattened value in fold order must be the wallet's (map
+folds preserve the fed pair order, exactly the source list.find,
+:41-48), the recipient outputs sum exactly to lovelace_amt, the
+(wallet, marker, -1) burn entry is required, and the owner must sign.
+The foreign-marker-first row rejects on both sides; a marker name under
+two policies with an adversarial flatten order outside the battery is
+the stated boundary.
 """
 import os, subprocess, sys
 import os as _os
@@ -182,8 +187,8 @@ cases = [
     ("withdraw signers B,A unit datum", wdr_data([K_B, K_A]), D0, WDR, "accept", "accept"),  # funds.ak:75 membership
     ("withdraw other signs unit datum", wdr_data([K_B]), D0, WDR, "reject", "reject"),  # funds.ak:75 owner mismatch
     ("withdraw unsigned unit datum", wdr_data([]), D0, WDR, "reject", "reject"),  # funds.ak:75 no signature
-    ("executeTx valid intent owner signs (source ACCEPT)", exec_data([K_A]), D0, EXEC, "accept", "reject"),  # funds.ak:34-70 valid intent
-    ("executeTx valid intent datum-less owner signs (source ACCEPT)", exec_data([K_A], datum=None), None, EXEC, "accept", "reject"),  # funds.ak:22 datum ignored
+    ("executeTx valid intent owner signs (source ACCEPT)", exec_data([K_A]), D0, EXEC, "accept", "accept"),  # funds.ak:34-70 valid intent; artifact models the arm
+    ("executeTx valid intent datum-less owner signs (source ACCEPT)", exec_data([K_A], datum=None), None, EXEC, "accept", "accept"),  # funds.ak:22 datum ignored; artifact never reads Ctx.Datum
     ("executeTx valid intent other signs", exec_data([K_B]), D0, EXEC, "reject", "reject"),  # funds.ak:67-70 owner must sign
     ("executeTx valid intent unsigned", exec_data([]), D0, EXEC, "reject", "reject"),  # funds.ak:67-70 owner must sign
     ("executeTx no intent input", exec_data([K_A], intents=[]), D0, EXEC, "reject", "reject"),  # funds.ak:35-36 exactly-one intent input
@@ -192,23 +197,23 @@ cases = [
     ("executeTx mint +1 not burn", exec_data([K_A], mint=C.mint_value(WALLET, MARK, 1)), D0, EXEC, "reject", "reject"),  # funds.ak:62-63 quantity must be -1
     ("executeTx burn -2", exec_data([K_A], mint=C.mint_value(WALLET, MARK, -2)), D0, EXEC, "reject", "reject"),  # funds.ak:62-63 quantity must be exactly -1
     ("executeTx burn under foreign policy", exec_data([K_A], mint=C.mint_value(FOREIGN, MARK, -1)), D0, EXEC, "reject", "reject"),  # funds.ak:62-63 wallet policy burn
-    ("executeTx burn plus unrelated mint (source ACCEPT)", exec_data([K_A], mint=mint2([(WALLET, MARK, -1), (LATE, b"zz", 5)])), D0, EXEC, "accept", "reject"),  # funds.ak:62-63 quantity_of only
+    ("executeTx burn plus unrelated mint (source ACCEPT)", exec_data([K_A], mint=mint2([(WALLET, MARK, -1), (LATE, b"zz", 5)])), D0, EXEC, "accept", "accept"),  # funds.ak:62-63 quantity_of only; other entries allowed
     ("executeTx overpays recipient", exec_data([K_A], outs=[C.tx_out(K_C, AMT + 1)]), D0, EXEC, "reject", "reject"),  # funds.ak:65-67 exact equality
     ("executeTx underpays recipient", exec_data([K_A], outs=[C.tx_out(K_C, AMT - 1)]), D0, EXEC, "reject", "reject"),  # funds.ak:65-67 exact equality
     ("executeTx pays other address", exec_data([K_A], outs=[C.tx_out(K_B, AMT)]), D0, EXEC, "reject", "reject"),  # funds.ak:54 recipient address
-    ("executeTx pays recipient split over two outputs (source ACCEPT)", exec_data([K_A], outs=[C.tx_out(K_C, AMT - 1000), C.tx_out(K_C, 1000)]), D0, EXEC, "accept", "reject"),  # funds.ak:49-60 foldl sums outputs
-    ("executeTx pays recipient plus other output (source ACCEPT)", exec_data([K_A], outs=[C.tx_out(K_B, 9_000_000), C.tx_out(K_C, AMT)]), D0, EXEC, "accept", "reject"),  # funds.ak:54-58 other addresses ignored
-    ("executeTx recipient with stake part paid exactly (source ACCEPT)", exec_data([K_A], intents=[intent_input(datum=intent_with(STAKE_ADDR, AMT))], outs=[out_at(STAKE_ADDR, AMT)]), D0, EXEC, "accept", "reject"),  # funds.ak:54 full Address equality
+    ("executeTx pays recipient split over two outputs (source ACCEPT)", exec_data([K_A], outs=[C.tx_out(K_C, AMT - 1000), C.tx_out(K_C, 1000)]), D0, EXEC, "accept", "accept"),  # funds.ak:49-60 foldl sums outputs; artifact sums too
+    ("executeTx pays recipient plus other output (source ACCEPT)", exec_data([K_A], outs=[C.tx_out(K_B, 9_000_000), C.tx_out(K_C, AMT)]), D0, EXEC, "accept", "accept"),  # funds.ak:54-58 other addresses ignored by the recipient sum
+    ("executeTx recipient with stake part paid exactly (source ACCEPT)", exec_data([K_A], intents=[intent_input(datum=intent_with(STAKE_ADDR, AMT))], outs=[out_at(STAKE_ADDR, AMT)]), D0, EXEC, "accept", "accept"),  # funds.ak:54 full Address equality on the datum address
     ("executeTx recipient with stake part paid to bare key", exec_data([K_A], intents=[intent_input(datum=intent_with(STAKE_ADDR, AMT))], outs=[C.tx_out(K_C, AMT)]), D0, EXEC, "reject", "reject"),  # funds.ak:54 stake part differs
-    ("executeTx script recipient paid exactly (source ACCEPT)", exec_data([K_A], intents=[intent_input(datum=intent_with(SCRIPT_REC, AMT))], outs=[out_at(SCRIPT_REC, AMT)]), D0, EXEC, "accept", "reject"),  # funds.ak:54 script-address recipient
-    ("executeTx zero-amount intent no payment (source ACCEPT)", exec_data([K_A], intents=[intent_input(datum=intent_with(REC_ADDR, 0))], outs=[C.tx_out(K_A, 1_000_000)]), D0, EXEC, "accept", "reject"),  # funds.ak:67 0 == 0
+    ("executeTx script recipient paid exactly (source ACCEPT)", exec_data([K_A], intents=[intent_input(datum=intent_with(SCRIPT_REC, AMT))], outs=[out_at(SCRIPT_REC, AMT)]), D0, EXEC, "accept", "accept"),  # funds.ak:54 script-address recipient compares as Data
+    ("executeTx zero-amount intent no payment (source ACCEPT)", exec_data([K_A], intents=[intent_input(datum=intent_with(REC_ADDR, 0))], outs=[C.tx_out(K_A, 1_000_000)]), D0, EXEC, "accept", "accept"),  # funds.ak:67 0 == 0 exact sum holds vacuously
     ("executeTx intent datum not inline (no datum)", exec_data([K_A], intents=[intent_input(od=C.Constr(0, ()))]), D0, EXEC, "reject", "reject"),  # funds.ak:37 expect InlineDatum
     ("executeTx intent datum hash only", exec_data([K_A], intents=[intent_input(od=C.Constr(1, (C.b(bytes([1]) * 32),)))]), D0, EXEC, "reject", "reject"),  # funds.ak:37 expect InlineDatum
     ("executeTx intent datum is integer", exec_data([K_A], intents=[intent_input(datum=C.i(7))]), D0, EXEC, "reject", "reject"),  # funds.ak:38 expect PaymentIntent
     ("executeTx intent datum missing fields", exec_data([K_A], intents=[intent_input(datum=C.Constr(0, (REC_ADDR,)))]), D0, EXEC, "reject", "reject"),  # funds.ak:38 expect PaymentIntent
     ("executeTx marker under foreign policy only", exec_data([K_A], intents=[intent_input(policies=(FOREIGN,))]), D0, EXEC, "reject", "reject"),  # funds.ak:36 inputs_with(wallet_script_hash)
-    ("executeTx marker input at a pubkey address (source ACCEPT)", exec_data([K_A], intents=[intent_input(addr=C.ledger_address(K_B))]), D0, EXEC, "accept", "reject"),  # funds.ak:36 inputs_with ignores the address
-    ("executeTx wallet marker listed first then foreign (source ACCEPT)", exec_data([K_A], intents=[intent_input(policies=(WALLET, LATE))]), D0, EXEC, "accept", "reject"),  # funds.ak:41-48 first INTENT_MARKER asset is the wallet's
+    ("executeTx marker input at a pubkey address (source ACCEPT)", exec_data([K_A], intents=[intent_input(addr=C.ledger_address(K_B))]), D0, EXEC, "accept", "accept"),  # funds.ak:36 inputs_with ignores the address; artifact ignores it too
+    ("executeTx wallet marker listed first then foreign (source ACCEPT)", exec_data([K_A], intents=[intent_input(policies=(WALLET, LATE))]), D0, EXEC, "accept", "accept"),  # funds.ak:41-48 first INTENT_MARKER asset is the wallet's; artifact first-marker find matches
     ("executeTx foreign marker listed before wallet marker (source REJECT)", exec_data([K_A], intents=[intent_input(policies=(FOREIGN, WALLET))]), D0, EXEC, "reject", "reject"),  # funds.ak:41-48 list.find hits the foreign marker first; expect Some((wallet_script_hash,..)) fails
     ("redeemer tag 2 owner signs", wdr_data([K_A], redeemer=C.Constr(2, ())), D0, C.Constr(2, ()), "reject", "reject"),  # funds.ak:15-18 Action decode rejects tag 2
     ("redeemer int owner signs", wdr_data([K_A], redeemer=C.i(1)), D0, C.i(1), "reject", "reject"),  # funds.ak:15-18 Action decode rejects non-Constr

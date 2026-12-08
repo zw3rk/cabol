@@ -45,9 +45,11 @@ Lane uncertainties for the reviewer: Constructor tags for MintingRegistryProof w
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-052-cip-113-programmable-tokens-core.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-052-cip-113-programmable-tokens-core.abas:20:15 (expected end of line, found 'AS').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-minting-own.abas (ABA-20).
+- Wave 3d-3 open-world re-expression. 100-row dual-verdict battery at default and -O1 (approved pluc, default and -O1 agree): 24 accept/accept, 76 reject/reject, 0 disclosed. Open-world Structured BASIC (`VALIDATOR IssuanceMint MINTING`) through the shared Cardano_ir lowering. The four parameters (`ProgrammableLogicBase AS Data`, `RegistryNodeCs AS ByteString`, `MintingLogicCred AS Data`, `ParamsPolicy AS ByteString`) are bound from the `--params` sidecar. The retired v0.1.0 closed-world spelling refused with [ABAS-E2103] at CU-052-cip-113-programmable-tokens-core.abas:20:15 (expected end of line, found 'AS'). The checked-in program is the open-world re-expression.
+- Minting purpose only (issuance_mint.ak:138-140). The redeemer is RefInput Constr 0 [index] or OutputIndex Constr 1 [index]. Some withdrawal key must equal `MintingLogicCred` (issuance_mint.ak:45-51). The indexed output or reference input must hold the strict registry NFT and an inline RegistryNode whose key is the own policy (issuance_mint.ak:178-198).
+- OutputIndex always runs custody. RefInput skips custody only when the first strict `(paramsPolicy, "ProtocolParams")` reference input's delegate covers (issuance_mint.ak:222-265): field 2's Withdraw redeemer has TokenExists(index), or, only when that missed, field 3's third-party redeemer names the same index. An absent withdrawal redeemer is not a cover. A present redeemer of the wrong shape traps.
+- Custody (issuance_mint.ak:157-176) walks every output. A programmable-logic-base output needs Some(Inline stake), no datum hash and no reference script (the whole output is decoded as address, value, datum, reference script). Every other output holds no token of the own policy. Byte-identical outputs both count.
+- Disclosed differences: none (0 rows). A Constr longer than its type is not in the battery. The custody scan decodes the whole address of every output.
 
 ## karda
 

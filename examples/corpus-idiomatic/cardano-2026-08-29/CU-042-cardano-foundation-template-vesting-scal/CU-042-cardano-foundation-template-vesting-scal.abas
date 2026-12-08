@@ -10,25 +10,274 @@
 ' date: 2026-09-23
 ' lane: w1-cu-042-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Linear vesting (Cardano Foundation Scalus template, VestingValidator.scala,
+' VestingValidator.spend :41-122). The datum is Config(beneficiary,
+' startTimestamp, duration, initialAmount) = Constr 0 [bytes, int, int, int]
+' (:14-20) and the redeemer Action(amount) = Constr 0 [int] (:23); both decode
+' strictly (:48-49) and the datum is required (:47). The validator has no
+' deployment parameters and is SPENDING-only.
+'   Guards (:51-81): amount > 0 (:51); the spent input is the purpose out-ref
+'   (:53); exactly one input at its payment credential (:59-62); the
+'   effective time is the raw finite lower bound of the validity interval
+'   (getValidityStartTime, :68; the closure flag is not read, a non-finite
+'   lower bound fails); linearVesting (:124-131) is 0 before start, the full
+'   initialAmount at or after start + duration and otherwise the truncated
+'   linear share; released = initialAmount - contractAmount (:70) and the
+'   requested amount may not exceed vested - released (:72, :78-81); the
+'   beneficiary signs (:74-77).
+'   Accounting (:83-97): over every pubkey-credential input and output of the
+'   beneficiary, ada out = requested + ada in - fee.
+'   Continuation (:99-121): a withdrawal of the whole contract amount ends
+'   there; otherwise exactly one output sits at the vesting credential, at
+'   the identical address (staking part included), carrying the input value
+'   minus the requested lovelace (native tokens unchanged, both ways) and the
+'   identical inline datum.
 CONTRACT FamilyVesting
-TARGET PlutusV3
-USES ConfigV1
+TARGET Cardano.PlutusV3
 
-TYPE Action AS CONSTR 0 ()
+' Config (VestingValidator.scala:14-20).
+TYPE Config CONSTR 0
+  Beneficiary AS ByteString
+  StartTimestamp AS Integer
+  Duration AS Integer
+  InitialAmount AS Integer
+END TYPE
 
-VALIDATOR Vesting
-    SPENDING CONTEXT Ctx
-    DIM VestingConfig AS Config = Ctx.Datum
+' Action (:23).
+TYPE Action CONSTR 0
+  Amount AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Action
-            DIM Requested AS Integer = Ctx.Redeemer
-            REJECT "withdrawal cannot be verified"
+' The raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound,
+' UpperBound], each bound Constr 0 [Extended, closure flag] with Extended =
+' NegInf (0) | Finite t (1) | PosInf (2). The closure flag is never read.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Data
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Ledger shapes the source reads: Credential, Address, OutputDatum, Output
+' and Input. Addr keeps the payment credential as Data (credential equality);
+' KeyAddr reads the same address with the credential decoded.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Data
+  Stake AS Data
+END TYPE
+
+TYPE KeyAddr CONSTR 0
+  Payment AS Cred
+  Stake AS Data
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(DHash AS ByteString) CONSTR 1
+  CASE InlineDatum(Body AS Data) CONSTR 2
+END CHOICE
+
+TYPE ChainOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE ChainIn CONSTR 0
+  Ref AS Data
+  Resolved AS ChainOut
+END TYPE
+
+' The effective time: the raw finite lower bound (getValidityStartTime, :68).
+FUNCTION StartTime(V AS Span) AS Integer
+  DIM P AS Integer = 0
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      P = T
+    CASE ELSE
+      REJECT "validity start time is not finite"
+  END SELECT
+  RETURN P
+END FUNCTION
+
+' linearVesting (:124-131).
+FUNCTION LinearVesting(C AS Config, T AS Integer) AS Integer
+  DIM Vested AS Integer = 0
+  IF T < C.StartTimestamp THEN
+    Vested = 0
+  ELSE
+    IF T >= C.StartTimestamp + C.Duration THEN
+      Vested = C.InitialAmount
+    ELSE
+      Vested = (C.InitialAmount * (T - C.StartTimestamp)) \ C.Duration
+    END IF
+  END IF
+  RETURN Vested
+END FUNCTION
+
+' Value.getLovelace: the ada entry of a value, 0 when absent.
+FUNCTION LovelaceOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  SELECT CASE LOOKUP(V, ByteString(""))
+    CASE Some(Ada)
+      SELECT CASE LOOKUP(Ada, ByteString(""))
+        CASE Some(L)
+          RETURN L
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          RETURN 0
+      END SELECT
+    CASE ELSE
+      RETURN 0
+  END SELECT
+END FUNCTION
+
+' Every non-ada (policy, token, quantity) entry of A is held with the same
+' quantity in B.
+FUNCTION TokensIn(A AS MAP OF ByteString TO MAP OF ByteString TO Integer, B AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH PE IN MAP_ENTRIES(A)
+    IF PE.Key <> ByteString("") THEN
+      FOR EACH TE IN MAP_ENTRIES(PE.Value)
+        SELECT CASE LOOKUP(B, PE.Key)
+          CASE Some(Inner)
+            SELECT CASE LOOKUP(Inner, TE.Key)
+              CASE Some(Q)
+                IF Q <> TE.Value THEN
+                  Ok = FALSE
+                END IF
+              CASE ELSE
+                Ok = FALSE
+            END SELECT
+          CASE ELSE
+            Ok = FALSE
+        END SELECT
+      NEXT TE
+    END IF
+  NEXT PE
+  RETURN Ok
+END FUNCTION
+
+' contractOutput.value === ownInput.value - Value.lovelace(requested)
+' (:113-116): the lovelace drops by the requested amount and every native
+' token is unchanged, both ways.
+FUNCTION ValueAfter(Own AS MAP OF ByteString TO MAP OF ByteString TO Integer, Cont AS MAP OF ByteString TO MAP OF ByteString TO Integer, Req AS Integer) AS Boolean
+  RETURN (LovelaceOf(Cont) = LovelaceOf(Own) - Req) AND TokensIn(Own, Cont) AND TokensIn(Cont, Own)
+END FUNCTION
+
+' contractOutput.datum === OutputDatum.OutputDatum(vestingDatum) (:118-121).
+FUNCTION DatumKept(Out AS OutDatum, Whole AS Data) AS Boolean
+  SELECT CASE Out
+    CASE InlineDatum(Body)
+      RETURN Body = Whole
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' The address is the beneficiary's pubkey credential (:83-86).
+FUNCTION IsBeneficiary(A AS KeyAddr, Who AS ByteString) AS Boolean
+  SELECT CASE A.Payment
+    CASE KeyCred(H)
+      RETURN H = Who
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+VALIDATOR Vesting SPENDING CONTEXT Ctx
+  DIM Whole AS Data = Ctx.Datum
+  DIM Cfg AS Config = Whole
+  DIM Act AS Action = Ctx.Redeemer
+  REQUIRE Act.Amount > 0
+
+  ' findOwnInputOrFail (:53); the contract outputs and the continuation
+  ' (the head of the outputs at the vesting credential) are read once the
+  ' spent input is found.
+  DIM Located AS Boolean = FALSE
+  DIM OwnPay AS Data = Ctx.OwnRef
+  DIM ContractAmount AS Integer = 0
+  DIM ContCount AS Integer = 0
+  DIM ContOk AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    DIM Inp AS ChainIn = I
+    IF (NOT Located) AND (Inp.Ref = Ctx.OwnRef) THEN
+      Located = TRUE
+      DIM OA AS Addr = Inp.Resolved.Address
+      OwnPay = OA.Payment
+      ContractAmount = LovelaceOf(Inp.Resolved.Value)
+      FOR EACH O IN Ctx.Outputs
+        DIM Rec AS ChainOut = O
+        DIM RA AS Addr = Rec.Address
+        IF RA.Payment = OwnPay THEN
+          IF ContCount = 0 THEN
+            ContOk = (Rec.Address = Inp.Resolved.Address) AND ValueAfter(Inp.Resolved.Value, Rec.Value, Act.Amount) AND DatumKept(Rec.Datum, Whole)
+          END IF
+          ContCount = ContCount + 1
+        END IF
+      NEXT O
+    END IF
+  NEXT I
+  REQUIRE Located
+
+  ' Exactly one input at the vesting credential (:59-62).
+  DIM AtCred AS Integer = 0
+  FOR EACH J IN Ctx.Inputs
+    DIM Inp2 AS ChainIn = J
+    DIM A2 AS Addr = Inp2.Resolved.Address
+    IF A2.Payment = OwnPay THEN
+      AtCred = AtCred + 1
+    END IF
+  NEXT J
+  REQUIRE AtCred = 1
+
+  ' released and the vested cap (:70-72, :78-81); the beneficiary signs
+  ' (:74-77).
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Released AS Integer = Cfg.InitialAmount - ContractAmount
+  DIM Available AS Integer = LinearVesting(Cfg, StartTime(Iv)) - Released
+  REQUIRE Cfg.Beneficiary IN Ctx.Signers
+  REQUIRE Act.Amount <= Available
+
+  ' Beneficiary accounting (:83-97): ada out = requested + ada in - fee.
+  DIM AdaIn AS Integer = 0
+  FOR EACH K IN Ctx.Inputs
+    DIM Inp3 AS ChainIn = K
+    DIM KA AS KeyAddr = Inp3.Resolved.Address
+    IF IsBeneficiary(KA, Cfg.Beneficiary) THEN
+      AdaIn = AdaIn + LovelaceOf(Inp3.Resolved.Value)
+    END IF
+  NEXT K
+  DIM AdaOut AS Integer = 0
+  FOR EACH P IN Ctx.Outputs
+    DIM Out2 AS ChainOut = P
+    DIM PA AS KeyAddr = Out2.Address
+    IF IsBeneficiary(PA, Cfg.Beneficiary) THEN
+      AdaOut = AdaOut + LovelaceOf(Out2.Value)
+    END IF
+  NEXT P
+  REQUIRE AdaOut = Act.Amount + AdaIn - Ctx.Fee
+
+  ' A withdrawal of the whole contract amount ends here (:99); otherwise
+  ' exactly one contract output must continue the vesting (:101-121).
+  IF Act.Amount <> ContractAmount THEN
+    REQUIRE ContCount = 1
+    REQUIRE ContOk
+  END IF
+  ACCEPT
 END VALIDATOR
 END CONTRACT

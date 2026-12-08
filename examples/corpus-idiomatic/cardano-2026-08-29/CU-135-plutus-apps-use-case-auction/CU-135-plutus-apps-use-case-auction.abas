@@ -10,25 +10,346 @@
 ' date: 2026-09-24
 ' lane: w2-cu-135-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsAuction
-TARGET PlutusV3
-USES AuctionStateV1
 
-VALIDATOR Auction
-    SPENDING CONTEXT Ctx
-    DIM AuctionDatum AS AuctionState = Ctx.Datum
+' Open-world Structured BASIC. Auction.hs spending validator through
+' SM.mkValidator (Auction.hs:165-167) over mkStateMachine (Auction.hs:157-163).
+' PARAMETER Machine AS Data is Constr 0 [thread currency, owner address,
+' asset value, end], Plutus Data CBOR hex in the --params sidecar.
+' Datum and redeemer are strict decodes. HighestBid is Constr 0
+' [Integer, Address] (Auction.hs:69-73); the amount is a bare integer.
+' AuctionState is Ongoing Constr 0 [HighestBid] or Finished Constr 1
+' [HighestBid] (Auction.hs:80-82). AuctionInput is Bid Constr 0
+' [Integer, Address] or Payout Constr 1 [] (Auction.hs:111-113).
+' Address is Constr 0 [Credential, Maybe StakingCredential].
+'
+' The spent input is the one whose out-ref is the purpose ref. Its value
+' holds exactly one token under the thread currency, named with that
+' output's script hash, quantity one (Auction.hs:160).
+'
+' Bid (Auction.hs:131-142): the new amount is greater than the previous
+' amount. A previous amount of 0 skips the refund and the upper-bound
+' fence (Auction.hs:132-134). Otherwise the previous bidder is repaid
+' that amount and Ctx.RawValidity is below (1 + end). Continuation
+' lovelace is input lovelace - previous + new, and every other asset of
+' the input is locked again at the spent input's whole address (geq per
+' asset, Auction.hs:138-140). Some output carries the next Ongoing state
+' inline (Auction.hs:135-137). The value half and the inline-datum half
+' are independent.
+'
+' Payout from Ongoing (Auction.hs:144-150): Ctx.RawValidity starts at
+' end (Interval.from), the owner is paid the bid in lovelace, and the
+' highest bidder is paid the asset. A final state does not require a
+' continuing output. Any other state and input pair rejects
+' (Auction.hs:152-154).
+CONTRACT Auction
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Bid
-            REJECT "bid policy is not enforceable on this surface"
-        CASE Payout
-            REQUIRE Ctx.ValidityStart >= AuctionDatum.EndTime
-            REJECT "auction payout cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE Cred
+  CASE PubKey(H AS ByteString) CONSTR 0
+  CASE Script(H AS ByteString) CONSTR 1
+END CHOICE
+
+CHOICE StakeCred
+  CASE StakeHash(C AS Cred) CONSTR 0
+  CASE StakePointer(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Pay AS Cred
+  Stake AS OPTION OF StakeCred
+END TYPE
+
+TYPE HighestBid CONSTR 0
+  Amount AS Integer
+  Bidder AS Addr
+END TYPE
+
+CHOICE AuctionState
+  CASE Ongoing(High AS HighestBid) CONSTR 0
+  CASE Finished(High AS HighestBid) CONSTR 1
+END CHOICE
+
+CHOICE AuctionInput
+  CASE Bid(Amount AS Integer, Bidder AS Addr) CONSTR 0
+  CASE Payout CONSTR 1
+END CHOICE
+
+' Raw validity interval (Ctx.RawValidity).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE AuctionParams CONSTR 0
+  Policy AS ByteString
+  Owner AS Addr
+  Asset AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  EndTime AS Integer
+END TYPE
+
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+' Interval.lessThan (1 + end): upper bound below the limit, or equal
+' and open. A negative-infinity upper bound is inside. The lower bound
+' is unread (Auction.hs:134).
+FUNCTION UpperBefore(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = (X < Limit) OR ((X = Limit) AND (NOT V.Upper.Closed))
+    CASE NegInf
+      Ok = TRUE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' Interval.from end: lower bound past end, or equal and closed. A
+' positive-infinity lower bound is inside. The upper bound is unread
+' (Auction.hs:146).
+FUNCTION FromEnd(V AS Span, Deadline AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE PosInf
+      Ok = TRUE
+    CASE Finite(E)
+      Ok = (E > Deadline) OR ((E = Deadline) AND V.Lower.Closed)
+    CASE NegInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION CredFine(C AS Cred) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE C
+    CASE PubKey(H)
+      Ok = LENGTH(H) >= 0
+    CASE Script(H)
+      Ok = LENGTH(H) >= 0
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION AddressFine(A AS Addr) AS Boolean
+  DIM Ok AS Boolean = CredFine(A.Pay)
+  SELECT CASE A.Stake
+    CASE Some(S)
+      SELECT CASE S
+        CASE StakeHash(C)
+          Ok = Ok AND CredFine(C)
+        CASE StakePointer(Slot, TxIx, CertIx)
+          Ok = Ok AND ((Slot = Slot) AND (TxIx = TxIx) AND (CertIx = CertIx))
+      END SELECT
+    CASE None
+      Ok = Ok
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION BidFine(B AS HighestBid) AS Boolean
+  RETURN AddressFine(B.Bidder) AND (B.Amount = B.Amount)
+END FUNCTION
+
+' Read every entry of a Value so a non-map, a non-bytes key, or a
+' non-integer quantity faults the spend (AuctionParams.apAsset).
+FUNCTION TouchValue(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Seen AS Boolean = TRUE
+  FOR EACH E IN V
+    FOR EACH Q IN E.Value
+      IF LENGTH(E.Key) < 0 THEN
+        Seen = FALSE
+      END IF
+      IF LENGTH(Q.Key) < 0 THEN
+        Seen = FALSE
+      END IF
+      IF Q.Value <> Q.Value THEN
+        Seen = FALSE
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Seen
+END FUNCTION
+
+FUNCTION IsAda(P AS ByteString, T AS ByteString) AS Boolean
+  RETURN (LENGTH(P) = 0) AND (LENGTH(T) = 0)
+END FUNCTION
+
+FUNCTION QtyOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, T AS ByteString) AS Integer
+  DIM Sum AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH Q IN E.Value
+        IF Q.Key = T THEN
+          Sum = Sum + Q.Value
+        END IF
+      NEXT Q
+    END IF
+  NEXT E
+  RETURN Sum
+END FUNCTION
+
+' Sum of (P, T) at the whole address. Empty policy and empty name are
+' lovelace (outputsAt / valuePaidTo).
+FUNCTION PaidAt(Outs AS TxOutList, Addr AS Data, P AS ByteString, T AS ByteString) AS Integer
+  DIM Held AS Integer = 0
+  FOR EACH Out IN Outs
+    IF Out.Address = Addr THEN
+      IF IsAda(P, T) THEN
+        Held = Held + OUTPUT_LOVELACE(Out)
+      ELSE
+        Held = Held + OUTPUT_ASSET(Out, P, T)
+      END IF
+    END IF
+  NEXT Out
+  RETURN Held
+END FUNCTION
+
+FUNCTION PaidLovelace(Outs AS TxOutList, Who AS Data, Min AS Integer) AS Boolean
+  RETURN PaidAt(Outs, Who, ByteString(""), ByteString("")) >= Min
+END FUNCTION
+
+' Adjusted lovelace, then every non-ada asset of the input, geq at Addr.
+FUNCTION ShortCont(Outs AS TxOutList, Addr AS Data, Val AS MAP OF ByteString TO MAP OF ByteString TO Integer, NeedAda AS Integer) AS Boolean
+  DIM Bad AS Boolean = PaidAt(Outs, Addr, ByteString(""), ByteString("")) < NeedAda
+  FOR EACH E IN Val
+    FOR EACH Q IN E.Value
+      IF NOT IsAda(E.Key, Q.Key) THEN
+        IF PaidAt(Outs, Addr, E.Key, Q.Key) < Q.Value THEN
+          Bad = TRUE
+        END IF
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Bad
+END FUNCTION
+
+' Every asset of the map, geq at Addr. An empty map holds.
+FUNCTION ShortPay(Outs AS TxOutList, Addr AS Data, Asset AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Bad AS Boolean = FALSE
+  FOR EACH E IN Asset
+    FOR EACH Q IN E.Value
+      IF PaidAt(Outs, Addr, E.Key, Q.Key) < Q.Value THEN
+        Bad = TRUE
+      END IF
+    NEXT Q
+  NEXT E
+  RETURN Bad
+END FUNCTION
+
+' Some output carries Want inline. Another shape compares unequal and
+' is skipped.
+FUNCTION NextDatum(Outs AS TxOutList, Want AS AuctionState) AS Boolean
+  DIM Tagged AS Boolean = FALSE
+  FOR EACH Out IN Outs
+    IF OUTPUT_HAS_INLINE_DATUM(Out) THEN
+      IF OUTPUT_INLINE_DATUM(Out, AuctionState) = Want THEN
+        Tagged = TRUE
+      END IF
+    END IF
+  NEXT Out
+  RETURN Tagged
+END FUNCTION
+
+' Exactly one token name under Policy, that name the spent output's
+' script hash, quantity one (Auction.hs:160).
+FUNCTION ThreadOk(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Policy AS ByteString, Own AS ScriptHash) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE LOOKUP(V, Policy)
+    CASE Some(Inner)
+      DIM Names AS Integer = 0
+      DIM Qty AS Integer = 0
+      FOR EACH T IN Inner
+        Names = Names + 1
+        IF T.Key = Own THEN
+          Qty = T.Value
+        END IF
+      NEXT T
+      Ok = (Names = 1) AND (Qty = 1)
+    CASE None
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Auction SPENDING CONTEXT Ctx
+  PARAMETER Machine AS Data
+  DIM P AS AuctionParams = Machine
+  DIM State AS AuctionState = Ctx.Datum
+  DIM Input AS AuctionInput = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM Found AS Boolean = FALSE
+  DIM Ok AS Boolean = FALSE
+  DIM Go AS Boolean = FALSE
+  DIM InAda AS Integer = 0
+  DIM Need AS Integer = 0
+  IF AddressFine(P.Owner) AND TouchValue(P.Asset) AND (LENGTH(P.Policy) >= 0) AND (P.EndTime = P.EndTime) THEN
+    FOR EACH I IN Ctx.Inputs
+      DIM A AS InputInfo = I
+      IF A.Ref = Ctx.OwnRef THEN
+        Found = TRUE
+        IF ThreadOk(A.Out.Value, P.Policy, Own) THEN
+          SELECT CASE State
+            CASE Ongoing(HB)
+              IF BidFine(HB) THEN
+                SELECT CASE Input
+                  CASE Bid(NewAmt, NewBidder)
+                    IF AddressFine(NewBidder) AND (NewAmt > HB.Amount) THEN
+                      Go = TRUE
+                      IF HB.Amount <> 0 THEN
+                        Go = PaidLovelace(Ctx.Outputs, TO_DATA(HB.Bidder), HB.Amount) AND UpperBefore(Iv, P.EndTime + 1)
+                      END IF
+                      IF Go THEN
+                        InAda = QtyOf(A.Out.Value, ByteString(""), ByteString(""))
+                        Need = InAda - HB.Amount + NewAmt
+                        IF NOT ShortCont(Ctx.Outputs, A.Out.Address, A.Out.Value, Need) THEN
+                          Ok = NextDatum(Ctx.Outputs, Ongoing(HighestBid(NewAmt, NewBidder)))
+                        END IF
+                      END IF
+                    END IF
+                  CASE Payout
+                    IF FromEnd(Iv, P.EndTime) THEN
+                      IF PaidLovelace(Ctx.Outputs, TO_DATA(P.Owner), HB.Amount) THEN
+                        IF NOT ShortPay(Ctx.Outputs, TO_DATA(HB.Bidder), P.Asset) THEN
+                          Ok = TRUE
+                        END IF
+                      END IF
+                    END IF
+                END SELECT
+              END IF
+            CASE Finished(OldBid)
+              IF BidFine(OldBid) THEN
+                Ok = FALSE
+              END IF
+          END SELECT
+        END IF
+      END IF
+    NEXT I
+  END IF
+  REQUIRE Found AND Ok
+  ACCEPT
 END VALIDATOR
 END CONTRACT

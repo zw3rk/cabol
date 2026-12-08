@@ -11,23 +11,32 @@
 ' lane: w2-cu-106-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
 ' Two-party micropayment channel (micropayments.py:68-176), SPENDING.
 ' The datum is PaymentChannel(balance_alice, pubkeyhash_alice,
 ' balance_bob, pubkeyhash_bob, nonce) (micropayments.py:14-21); the
 ' redeemer is Micropayments(payments) or TearDown (:49-65).
-'   TearDown: either party signs (:85-90); every output paying a party
-'   key hash counts toward that party, Alice's key first (:92-100); each
-'   party receives at least their datum balance (:101-106).
-'   Micropayments fails closed (family fail-open ruling). The source
-'   requires the continuing output to keep the locked value per token
-'   (micropayments.py:152-157); the surface reads an asset only through an
-'   exact (policy, name) lookup and map entries are not projectable, so it
-'   cannot compare an unknown locked token set. The artifact therefore
-'   rejects every Micropayments redeemer, so no transaction that drops a
-'   locked token is accepted.
+'   TearDown (:85-106): either party signs; every output whose payment
+'   credential hash (key or script kind, :96) equals a party key hash
+'   counts toward that party, Alice's first (if/elif, :95-100); each party
+'   receives at least their datum balance.
+'   Micropayments (:108-173): a fold over the payments. Each needs
+'   nonce > the running nonce (:115-117), a positive amount (:118-120) and
+'   an Ed25519 signature by the paying party's datum key over the text
+'   str(amount) + str(nonce) (:123-135); Alice paying moves the amount to
+'   Bob and Bob paying moves it to Alice. The first output at the own
+'   input's address must hold, for every (policy, token) of the own input,
+'   at least that quantity (:149-157, a missing entry fails), and carry an
+'   inline datum equal to PaymentChannel with the folded balances, the
+'   unchanged keys and the last payment's nonce (:158-173).
+' Decimal text: str(n) is rendered by DecText below, unrolled to 40
+' digits plus a sign; an amount or nonce of 41 or more digits rejects
+' (fail-closed bound; the source's integers are unbounded).
 CONTRACT FamilyMicropaymentChannel
 TARGET Cardano.PlutusV3
+
+CONST DigitBound AS Integer = 10000000000000000000000000000000000000000
+CONST Guard AS Integer = 100000000000000000000000000000000000000000
 
 TYPE PaymentChannel CONSTR 0
   BalanceAlice AS Integer
@@ -47,6 +56,79 @@ CHOICE ChannelAction
   CASE TearDown CONSTR 1
 END CHOICE
 
+' Payment credential of a ledger Address (micropayments.py:96 reads the hash
+' whatever the credential kind).
+CHOICE Cred
+  CASE PubKeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE AddrView CONSTR 0 OPEN
+  Payment AS Cred
+END TYPE
+
+TYPE OutView CONSTR 0 OPEN
+  Address AS AddrView
+END TYPE
+
+' Ledger TxOut and TxInInfo, read for the own input.
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+FUNCTION CredHash(C AS Cred) AS ByteString
+  DIM H AS ByteString = ByteString("")
+  SELECT CASE C
+    CASE PubKeyCred(K)
+      H = K
+    CASE ScriptCred(S)
+      H = S
+  END SELECT
+  RETURN H
+END FUNCTION
+
+' Decimal digits of N >= 0, most significant first, no leading zeros
+' (at least one digit); N must be below DigitBound. Branch-free: the
+' 40-digit zero-padded text is built by unrolled division, and its length
+' is 1 + the number of powers 10^i (i = 1..40) that N reaches, each
+' indicator [N >= P] being FLOORDIV(N - P + Guard, Guard) for 0 <= N < Guard.
+FUNCTION DecDigits(N AS Integer) AS ByteString
+  DIM Acc AS ByteString = ByteString("")
+  DIM Rest AS Integer = N
+  DIM Pow AS Integer = 1
+  DIM Len AS Integer = 1
+  FOR I = 1 TO 40
+    Acc = CONS_BYTE(48 + FLOORMOD(Rest, 10), Acc)
+    Rest = FLOORDIV(Rest, 10)
+    Pow = Pow * 10
+    Len = Len + FLOORDIV(N - Pow + Guard, Guard)
+  NEXT I
+  RETURN SLICE_BYTES(Acc, 40 - Len, Len)
+END FUNCTION
+
+' Python str(n) as bytes: a leading minus for a negative n.
+FUNCTION DecText(N AS Integer) AS ByteString
+  DIM T AS ByteString = ByteString("")
+  IF N < 0 THEN
+    T = CONS_BYTE(45, DecDigits(0 - N))
+  ELSE
+    T = DecDigits(N)
+  END IF
+  RETURN T
+END FUNCTION
+
+FUNCTION Renders(N AS Integer) AS Boolean
+  RETURN (N < DigitBound) AND (N > 0 - DigitBound)
+END FUNCTION
+
 VALIDATOR Channel SPENDING CONTEXT Ctx
   DIM Action AS ChannelAction = Ctx.Redeemer
   DIM Chan AS PaymentChannel = Ctx.Datum
@@ -57,9 +139,10 @@ VALIDATOR Channel SPENDING CONTEXT Ctx
       DIM ToAlice AS Integer = 0
       DIM ToBob AS Integer = 0
       FOR EACH O IN Ctx.Outputs
-        IF OUTPUT_PAYS_PKH(O, Chan.PkhAlice) THEN
+        DIM V AS OutView = O
+        IF CredHash(V.Address.Payment) = Chan.PkhAlice THEN
           ToAlice = ToAlice + O.Lovelace
-        ELSEIF OUTPUT_PAYS_PKH(O, Chan.PkhBob) THEN
+        ELSEIF CredHash(V.Address.Payment) = Chan.PkhBob THEN
           ToBob = ToBob + O.Lovelace
         END IF
       NEXT O
@@ -68,7 +151,65 @@ VALIDATOR Channel SPENDING CONTEXT Ctx
       ACCEPT
 
     CASE Micropayments(Payments)
-      REJECT "Micropayments: per-token value preservation of the continuing output is not expressible"
+      DIM BalA AS Integer = Chan.BalanceAlice
+      DIM BalB AS Integer = Chan.BalanceBob
+      DIM Last AS Integer = Chan.Nonce
+      DIM Valid AS Boolean = TRUE
+      FOR EACH P IN Payments
+        ' Alice paying is direction +1 (balance_alice -= amount, :128-129),
+        ' Bob paying is -1 (:136-137); one shared signature check follows.
+        DIM Key AS ByteString = ByteString("")
+        DIM Amt AS Integer = 0
+        DIM Nn AS Integer = 0
+        DIM Sg AS ByteString = ByteString("")
+        DIM Dir AS Integer = 0
+        SELECT CASE P
+          CASE PayAlice(A1, N1, S1)
+            Key = Chan.PkhAlice
+            Amt = A1
+            Nn = N1
+            Sg = S1
+            Dir = 1
+          CASE PayBob(A2, N2, S2)
+            Key = Chan.PkhBob
+            Amt = A2
+            Nn = N2
+            Sg = S2
+            Dir = 0 - 1
+        END SELECT
+        Valid = Valid AND (Nn > Last) AND (Amt > 0) AND Renders(Amt) AND Renders(Nn) AND VERIFY_ED25519(Key, DecText(Amt) & DecText(Nn), Sg)
+        BalA = BalA - Dir * Amt
+        BalB = BalB + Dir * Amt
+        Last = Nn
+      NEXT P
+      REQUIRE Valid
+
+      DIM Good AS Boolean = FALSE
+      FOR EACH Raw IN Ctx.Inputs
+        DIM Inp AS InputInfo = Raw
+        IF Inp.Ref = Ctx.OwnRef THEN
+          DIM Seen AS Boolean = FALSE
+          FOR EACH Out IN Ctx.Outputs
+            IF (NOT Seen) AND (Out.Address = Inp.Out.Address) THEN
+              Seen = TRUE
+              DIM Kept AS Boolean = TRUE
+              FOR EACH E IN Inp.Out.Value
+                FOR EACH Q IN E.Value
+                  IF OUTPUT_ASSET(Out, E.Key, Q.Key) < Q.Value THEN
+                    Kept = FALSE
+                  END IF
+                NEXT Q
+              NEXT E
+              IF Kept AND OUTPUT_HAS_INLINE_DATUM(Out) THEN
+                DIM Nd AS PaymentChannel = OUTPUT_INLINE_DATUM(Out, PaymentChannel)
+                Good = (Nd.BalanceAlice = BalA) AND (Nd.PkhAlice = Chan.PkhAlice) AND (Nd.BalanceBob = BalB) AND (Nd.PkhBob = Chan.PkhBob) AND (Nd.Nonce = Last)
+              END IF
+            END IF
+          NEXT Out
+        END IF
+      NEXT Raw
+      REQUIRE Good
+      ACCEPT
   END SELECT
 END VALIDATOR
 END CONTRACT

@@ -31,11 +31,64 @@ CHOICE Script
   CASE RequireAfter(Punixtimestamp AS PosixTime) CONSTR 5
 END CHOICE
 
-' Node kind: 0 composite (AllOf, AnyOf, MOf), 1 RequireSignature held
-' (vkeyhash in signatories, :60-61), 2 RequireSignature not held,
-' 3 RequireAfter, 4 RequireBefore. An unknown constructor tag fails the
-' decode, as the source's else branch asserts False (:106-107).
-FUNCTION Kind(Raw AS Data, Sigs AS SignerList) AS Integer
+' The raw validity interval (Ctx.RawValidity, Wave 3d-2): Constr 0
+' [LowerBound, UpperBound], each bound Constr 0 [Extended, closure flag]
+' with Extended = NegInf (0) | Finite t (1) | PosInf (2). RequireBefore
+' and RequireAfter read the raw finite bound and its closure flag
+' (:80-105), which the normalised VALIDITY_* fences cannot see.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' RequireBefore(Stamp) (:80-92): finite upper bound, closed needs
+' time <= stamp, open needs time < stamp; +inf is False, -inf is True.
+FUNCTION BeforeHolds(V AS Span, Stamp AS Integer) AS Boolean
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T)
+      IF V.Upper.Closed THEN
+        RETURN T <= Stamp
+      END IF
+      RETURN T < Stamp
+    CASE PosInf
+      RETURN FALSE
+    CASE NegInf
+      RETURN TRUE
+  END SELECT
+END FUNCTION
+
+' RequireAfter(Stamp) (:93-105): finite lower bound, closed needs
+' time >= stamp, open needs time > stamp; +inf is True, -inf is False.
+FUNCTION AfterHolds(V AS Span, Stamp AS Integer) AS Boolean
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      IF V.Lower.Closed THEN
+        RETURN T >= Stamp
+      END IF
+      RETURN T > Stamp
+    CASE PosInf
+      RETURN TRUE
+    CASE NegInf
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' Node kind: 0 composite (AllOf, AnyOf, MOf), 1 a leaf that holds
+' (signature held :60-61, time leaf satisfied :80-105), 2 a leaf that does
+' not hold. An unknown constructor tag fails the decode, as the source's
+' else branch asserts False (:106-107).
+FUNCTION Kind(Raw AS Data, Sigs AS SignerList, V AS Span) AS Integer
   DIM S AS Script = Raw
   SELECT CASE S
     CASE RequireSignature(K)
@@ -44,25 +97,17 @@ FUNCTION Kind(Raw AS Data, Sigs AS SignerList) AS Integer
       END IF
       RETURN 2
     CASE RequireAfter(A)
-      RETURN 3
+      IF AfterHolds(V, A) THEN
+        RETURN 1
+      END IF
+      RETURN 2
     CASE RequireBefore(B)
-      RETURN 4
+      IF BeforeHolds(V, B) THEN
+        RETURN 1
+      END IF
+      RETURN 2
     CASE ELSE
       RETURN 0
-  END SELECT
-END FUNCTION
-
-' The millisecond timestamp of a RequireAfter / RequireBefore node
-' (:34, :41).
-FUNCTION TimeOf(Raw AS Data) AS Integer
-  DIM S AS Script = Raw
-  SELECT CASE S
-    CASE RequireAfter(A)
-      RETURN A
-    CASE RequireBefore(B)
-      RETURN B
-    CASE ELSE
-      REJECT "no timestamp"
   END SELECT
 END FUNCTION
 
@@ -101,67 +146,33 @@ END FUNCTION
 ' cyclic helper call graph (CIR-E-CYCLE), so the tree walk is unrolled to a
 ' static depth of three levels: the root, its children and its
 ' grandchildren. A composite at the third level fails the validator (the
-' source accepts such deeper trees; fail-closed). The VALIDITY_* fences take
-' only Ctx.Validity, which cannot be passed to a helper, so each level
-' tests its time leaves in the validator body. Every child of a composite
+' source accepts such deeper trees; fail-closed). Every child of a composite
 ' is visited (the source builds each list eagerly, :63-77), so a malformed
-' child anywhere under a composite fails the validator.
-'
-' Time leaves, through the normalised closed-bound fences (an open bound
-' L counts as L+1, U-1):
-'   RequireAfter(t)  (:93-105): StartsAfter(t+1), lower >= t+2; an open
-'                    finite lower bound L > t is exact, a closed bound
-'                    L = t or t+1 is rejected (the fences cannot see the
-'                    closure flag), +inf lower (:102-103) is rejected.
-'   RequireBefore(t) (:80-92): EndsBefore(t-1), upper < t; exact for an
-'                    open finite upper bound, a closed U = t-1 or t is
-'                    rejected, -inf upper (:90-91) is rejected.
+' child anywhere under a composite fails the validator. The raw validity
+' interval is a plain Span value, so every level shares the leaf helper.
 ' The script itself is a contract parameter in the source (:111-113); a
 ' Script tree is not a bytes/integer PARAMETER, so it is carried as the
 ' spending datum (relocation: the spender writes the tree). A datum-less
 ' spend fails, as does a non-spending purpose.
 VALIDATOR SimpleScript SPENDING CONTEXT Ctx
   DIM Raw AS Data = Ctx.Datum
+  DIM Iv AS Span = Ctx.RawValidity
   DIM Ok AS Boolean = FALSE
-  DIM K0 AS Integer = Kind(Raw, Ctx.Signers)
+  DIM K0 AS Integer = Kind(Raw, Ctx.Signers, Iv)
   IF K0 = 1 THEN
     Ok = TRUE
-  ELSEIF K0 = 3 THEN
-    IF VALIDITY_STARTS_AFTER(Ctx.Validity, TimeOf(Raw) + 1) THEN
-      Ok = TRUE
-    END IF
-  ELSEIF K0 = 4 THEN
-    IF VALIDITY_ENDS_BEFORE(Ctx.Validity, TimeOf(Raw) - 1) THEN
-      Ok = TRUE
-    END IF
   ELSEIF K0 = 0 THEN
     DIM C0 AS Integer = 0
     FOR EACH E1 IN Kids(Raw)
-      DIM K1 AS Integer = Kind(E1, Ctx.Signers)
+      DIM K1 AS Integer = Kind(E1, Ctx.Signers, Iv)
       IF K1 = 1 THEN
         C0 = C0 + 1
-      ELSEIF K1 = 3 THEN
-        IF VALIDITY_STARTS_AFTER(Ctx.Validity, TimeOf(E1) + 1) THEN
-          C0 = C0 + 1
-        END IF
-      ELSEIF K1 = 4 THEN
-        IF VALIDITY_ENDS_BEFORE(Ctx.Validity, TimeOf(E1) - 1) THEN
-          C0 = C0 + 1
-        END IF
       ELSEIF K1 = 0 THEN
         DIM C1 AS Integer = 0
         FOR EACH E2 IN Kids(E1)
-          DIM K2 AS Integer = Kind(E2, Ctx.Signers)
+          DIM K2 AS Integer = Kind(E2, Ctx.Signers, Iv)
           IF K2 = 1 THEN
             C1 = C1 + 1
-          ELSEIF K2 = 3 THEN
-            IF VALIDITY_STARTS_AFTER(Ctx.Validity, TimeOf(E2) + 1) THEN
-              C1 = C1 + 1
-            END IF
-          ELSEIF K2 = 4 THEN
-            IF VALIDITY_ENDS_BEFORE(Ctx.Validity, TimeOf(E2) - 1) THEN
-              C1 = C1 + 1
-            END IF
           ELSEIF K2 = 0 THEN
             REJECT "script tree deeper than the unrolled bound"
           END IF

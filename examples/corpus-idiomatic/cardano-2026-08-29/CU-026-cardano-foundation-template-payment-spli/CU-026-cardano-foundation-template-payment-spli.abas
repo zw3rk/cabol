@@ -8,35 +8,33 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
-' lane: w1-cu-026-adabasic
+' lane: w3d3-b1-cu-026-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
 ' Naive equal-share payment splitter (PaymentSplitterValidator.scala:
 ' 39-128). The UTxOs at the script address are split equally among
 ' the payees; exactly one payee funds the transaction from its own
-' UTxO (:51-77); every output pays a payee and each payee's outputs
-' are summed (:79-92); all payees are paid, every non-funding payee
-' receives the same sum, and the leftover of the contract inputs
-' stays in [0, payee count) (:94-127).
+' UTxO (:51-77); every output pays a payee and each payee's outputs are
+' summed (:79-92); all payees are paid, every non-funding payee
+' receives the same sum, and the leftover of the contract inputs stays
+' in [0, payee count) (:94-127).
 '
-' PARAMETER Payees is the source's payeesData list (:47-49) as the
-' concatenation of 28-byte key hashes, applied from the --params
-' sidecar (SUB-PARAM-1 applies bytes and integers); up to 8 payees,
-' pairwise distinct (a repeated payee makes the source's
-' payees.length === nPayed test, :109, fail on every spend, so the
-' artifact rejects that instance too). Datum and redeemer are never
-' read (:41-43). The contract input is the one at Ctx.OwnScriptHash
-' (the own input resolved through the spent reference, :51-52).
+' PARAMETER Payees is the source's payeesData list (:47-49), a LIST OF
+' ByteString applied from the --params sidecar as a JSON array of hex
+' key hashes (SUB-PARAM-1). Every leg is a structural FOR EACH fold over
+' that list, so an instance of any payee count serves (no unroll bound).
+' The payees must be pairwise distinct: a repeated payee makes the
+' source's payees.length === nPayed test (:109) fail on every spend, so
+' the artifact rejects that instance too; an empty payee list never finds
+' a fee payer (:75-77) and rejects as well. Datum and redeemer are never
+' read (:41-43). The contract input is the one at Ctx.OwnScriptHash (the
+' own input resolved through the spent reference, :51-52).
 '
-' A contract input holds only ADA when its value has the single
-' policy entry (:63-71), which is the ledger-normalised form of
-' withoutLovelace.isZero.
+' A contract input holds only ADA when its value has the single ADA
+' policy entry (:63-71), exactly withoutLovelace.isZero.
 CONTRACT FamilyPaymentSplitterNaive
 TARGET Cardano.PlutusV3
-
-CONST KeyLen AS Integer = 28
-CONST MaxPayees AS Integer = 8
 
 ' TxInInfo: the resolved output is the second field.
 TYPE InInfo CONSTR 0
@@ -52,23 +50,39 @@ TYPE LedgerOut CONSTR 0
   Script AS Data
 END TYPE
 
-FUNCTION PolicyEntries(Out AS LedgerOut) AS Integer
+CHOICE PayeeMatch
+  CASE PayeeIs(Key AS ByteString) CONSTR 0
+  CASE NoPayee CONSTR 1
+END CHOICE
+
+' withoutLovelace.isZero (:67-70, v1/Value.scala isZero = no policy entry
+' once the ADA entry is removed): the value has exactly one policy entry
+' and it is the ADA entry (empty policy id). A value with a native token
+' entry, even at quantity 0, or without an ADA entry is not ADA only.
+FUNCTION AdaOnly(Out AS LedgerOut) AS Boolean
   DIM N AS Integer = 0
   FOR EACH E IN Out.Value
     N = N + 1
   NEXT E
-  RETURN N
+  DIM HasAda AS Boolean = FALSE
+  SELECT CASE LOOKUP(Out.Value, ByteString(""))
+    CASE Some(Entry)
+      HasAda = TRUE
+    CASE None
+      HasAda = FALSE
+  END SELECT
+  RETURN (N = 1) AND HasAda
 END FUNCTION
 
-' Index of the payee that owns Src, or -1.
-FUNCTION PayeeOffset(Src AS TxOut, Payees AS ByteString, Count AS Integer) AS Integer
-  DIM Idx AS Integer = 0 - 1
-  FOR I = 0 TO 7
-    IF (I < Count) AND OUTPUT_PAYS_PKH(Src, SLICE(Payees, I * KeyLen, KeyLen)) THEN
-      Idx = I
+' The payee whose key owns Src (payees.contains(input credential), :59).
+FUNCTION PayeeOf(Src AS TxOut, Payees AS LIST OF ByteString) AS PayeeMatch
+  DIM Found AS PayeeMatch = NoPayee
+  FOR EACH P IN Payees
+    IF OUTPUT_PAYS_PKH(Src, P) THEN
+      Found = PayeeIs(P)
     END IF
-  NEXT I
-  RETURN Idx
+  NEXT P
+  RETURN Found
 END FUNCTION
 
 FUNCTION SumOut(Outs AS TxOutList) AS Integer
@@ -100,81 +114,75 @@ FUNCTION PaidCount(Outs AS TxOutList, Key AS ByteString) AS Integer
 END FUNCTION
 
 VALIDATOR Split SPENDING CONTEXT Ctx
-  PARAMETER Payees AS ByteString
-  DIM Count AS Integer = LENGTH(Payees) \ KeyLen
+  PARAMETER Payees AS LIST OF ByteString
   DIM OwnHash AS ScriptHash = Ctx.OwnScriptHash
-  REQUIRE LENGTH(Payees) MOD KeyLen = 0
-  REQUIRE Count <= MaxPayees
 
   ' Payees are pairwise distinct (:109).
-  FOR I = 0 TO 7
-    FOR J = 0 TO 7
-      IF (I < J) AND (J < Count) THEN
-        REQUIRE SLICE(Payees, I * KeyLen, KeyLen) <> SLICE(Payees, J * KeyLen, KeyLen)
+  FOR EACH P AT I IN Payees
+    FOR EACH Q AT J IN Payees
+      IF I < J THEN
+        REQUIRE P <> Q
       END IF
-    NEXT J
-  NEXT I
+    NEXT Q
+  NEXT P
 
   ' Inputs (:56-77): one payee-funded input, the rest ADA-only
   ' contract inputs, anything else rejects.
   DIM PayerCount AS Integer = 0
-  DIM PayerIdx AS Integer = 0 - 1
+  DIM PayerKey AS ByteString = ByteString("")
   DIM ContractIn AS Integer = 0
   FOR EACH Inp IN Ctx.Inputs
     DIM Info AS InInfo = Inp
     DIM Src AS TxOut = Info.Resolved
-    DIM Idx AS Integer = PayeeOffset(Src, Payees, Count)
-    IF Idx >= 0 THEN
-      PayerCount = PayerCount + 1
-      PayerIdx = Idx
-    ELSEIF OUTPUT_AT_SCRIPT(Src, OwnHash) THEN
-      DIM Rec AS LedgerOut = Info.Resolved
-      REQUIRE PolicyEntries(Rec) = 1
-      ContractIn = ContractIn + Src.Lovelace
-    ELSE
-      REJECT "Input not from the contract or payer"
-    END IF
+    SELECT CASE PayeeOf(Src, Payees)
+      CASE PayeeIs(Key)
+        PayerCount = PayerCount + 1
+        PayerKey = Key
+      CASE NoPayee
+        IF OUTPUT_AT_SCRIPT(Src, OwnHash) THEN
+          DIM Rec AS LedgerOut = Info.Resolved
+          REQUIRE AdaOnly(Rec)
+          ContractIn = ContractIn + Src.Lovelace
+        ELSE
+          REJECT "Input not from the contract or payer"
+        END IF
+    END SELECT
   NEXT Inp
   REQUIRE PayerCount = 1
 
   ' Outputs (:79-92): every output pays a payee key.
-  DIM AllKnown AS Boolean = TRUE
   FOR EACH Out IN Ctx.Outputs
     DIM Known AS Boolean = FALSE
-    FOR I = 0 TO 7
-      IF (I < Count) AND OUTPUT_PAYS_PKH(Out, SLICE(Payees, I * KeyLen, KeyLen)) THEN
+    FOR EACH P IN Payees
+      IF OUTPUT_PAYS_PKH(Out, P) THEN
         Known = TRUE
       END IF
-    NEXT I
-    AllKnown = AllKnown AND Known
+    NEXT P
+    REQUIRE Known
   NEXT Out
-  REQUIRE AllKnown
 
   ' Per-payee sums (:94-109): every payee is paid, the non-payers
   ' receive one identical split.
   DIM HaveSplit AS Boolean = FALSE
   DIM Split AS Integer = 0
   DIM PayerSum AS Integer = 0
-  FOR I = 0 TO 7
-    IF I < Count THEN
-      DIM Key AS ByteString = SLICE(Payees, I * KeyLen, KeyLen)
-      REQUIRE PaidCount(Ctx.Outputs, Key) >= 1
-      DIM S AS Integer = PaidSum(Ctx.Outputs, Key)
-      IF I = PayerIdx THEN
-        PayerSum = S
-      ELSEIF HaveSplit THEN
-        REQUIRE S = Split
-      ELSE
-        Split = S
-        HaveSplit = TRUE
-      END IF
+  FOR EACH Payee IN Payees
+    REQUIRE PaidCount(Ctx.Outputs, Payee) >= 1
+    DIM S AS Integer = PaidSum(Ctx.Outputs, Payee)
+    IF Payee = PayerKey THEN
+      PayerSum = S
+    ELSEIF HaveSplit THEN
+      REQUIRE S = Split
+    ELSE
+      Split = S
+      HaveSplit = TRUE
     END IF
-  NEXT I
+  NEXT Payee
 
   ' Rounding remainder (:110-127).
   IF HaveSplit THEN
     DIM Remainder AS Integer = ContractIn - (SumOut(Ctx.Outputs) - PayerSum + Split)
-    REQUIRE (Remainder >= 0) AND (Remainder < Count)
+    REQUIRE (Remainder >= 0) AND (Remainder < LIST_LEN(Payees))
   END IF
   ACCEPT
 END VALIDATOR

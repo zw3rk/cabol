@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-038-cardano-foundation-template-upgradable-p.abas:18:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-038, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 32-row wire battery PASS with the approved pluc (6 accept/accept, 26 reject/reject, 0 disclosed; Wave 3d-3)
 
 ## cabol
 

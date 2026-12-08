@@ -27,11 +27,20 @@
 ' (index.pebble:61-69). refund (index.pebble:73-82): the buyer signs and
 ' the lower bound is strictly past the deadline. settle
 ' (index.pebble:85-89): both parties sign. recover (index.pebble:92-95)
-' is the source's check-free endpoint for a datum that does not parse;
-' the artifact reads its datum as the typed state, so that route is not
-' rendered (disclosed in LIMITATIONS).
+' is the source's check-free fallback, redeemer Constr 0, reached only when
+' the datum does not parse as a state (offchain/escrow.ts:10,16-17: a state
+' is Constr 0 [deadline]); it is rendered (Wave 3d-3). The datum is read
+' from the spent output (inline, or resolved by its hash through
+' TX_DATUM_BY_HASH; none when the output carries no datum or the hash is
+' unsupplied), so a missing, non-Constr or other-constructor datum takes
+' the recover arm, which accepts under redeemer Constr 0 and rejects every
+' other redeemer.
 '
 ' Endpoint tags follow the source order: accept 0, refund 1, settle 2.
+' Wave 3d-2: the deadline comparisons read the RAW validity interval
+' (Ctx.RawValidity): accept needs a finite raw upper bound at most the
+' deadline (index.pebble:49-50), refund a finite raw lower bound strictly
+' past it (index.pebble:80-81); the closure flags are not read.
 ' The accept arm label is AcceptTrade because a bare Accept is the
 ' ACCEPT keyword.
 CONTRACT PebbleTwoPartyEscrow
@@ -41,6 +50,51 @@ TARGET Cardano.PlutusV3
 TYPE EscrowState CONSTR 0
   Deadline AS PosixTime
 END TYPE
+
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf 0 | Finite t 1 |
+' PosInf 2. A non-finite bound fails the finite destructure of the source.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' const Finite{ n: txLatest } = tx.validityInterval.to.boundary;
+' assert txLatest <= deadline;  (index.pebble:49-50)
+FUNCTION UpperAtMost(V AS Span, Limit AS Integer) AS Boolean
+  SELECT CASE V.Upper.Pos
+    CASE Finite(T)
+      RETURN T <= Limit
+    CASE NegInf
+      RETURN FALSE
+    CASE PosInf
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' const Finite{ n: txEarliest } = tx.validityInterval.from.boundary;
+' assert txEarliest > deadline;  (index.pebble:80-81)
+FUNCTION LowerAbove(V AS Span, Limit AS Integer) AS Boolean
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      RETURN T > Limit
+    CASE NegInf
+      RETURN FALSE
+    CASE PosInf
+      RETURN FALSE
+  END SELECT
+END FUNCTION
 
 ' The three spend endpoints, in source order.
 CHOICE Endpoint
@@ -108,21 +162,94 @@ FUNCTION AcceptLegs(Ins AS TxInList, Outs AS TxOutList, Own AS Data, Seller AS P
   RETURN Ok
 END FUNCTION
 
+' The datum the ledger hands the script is the spent output's datum: an
+' inline datum, or the witness-set datum its hash names (TX_DATUM_BY_HASH).
+' A spent output with no datum (or an unsupplied hash) has none. The
+' constructor of the OutputDatum Data (NoOutputDatum 0 | DatumHash 1 |
+' InlineDatum 2) is read with UN_CONSTR_TAG; its single payload is the hash
+' or the datum itself. The datum is read from the own input rather than
+' Ctx.Datum because Ctx.Datum requires a present datum and the recover
+' endpoint (index.pebble:92-95) runs precisely when there is none.
+
+' Is a Data value a Constr? Its CBOR starts with a tag byte: Constr 0-6 as
+' d8 79..7f, Constr 7-127 as d9 05 xx, any other tag as d8 66 [n, fields];
+' integers, byte strings, lists and maps start with a major-type 0-5 byte
+' and big integers with c2/c3, so the first byte d8 or d9 decides. A bare
+' UN_CONSTR_TAG would fail the whole script on a non-Constr datum.
+FUNCTION IsConstr(V AS Data) AS Boolean
+  DIM First AS ByteString = SLICE(SERIALISE_DATA(V), 0, 1)
+  RETURN (First = ByteString("d8")) OR (First = ByteString("d9"))
+END FUNCTION
+
 VALIDATOR TwoPartyEscrow SPENDING CONTEXT Ctx
   PARAMETER Buyer AS PaymentKeyHash
   PARAMETER Seller AS PaymentKeyHash
   PARAMETER Price AS Integer
-  DIM State AS EscrowState = Ctx.Datum
   DIM Act AS Endpoint = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  ' The spent output's datum (the own input is always among the inputs).
+  DIM OwnCount AS Integer = 0
+  DIM Kind AS Integer = 0
+  DIM Payload AS Data = I_DATA(0)
+  FOR EACH I IN Ctx.Inputs
+    DIM A AS InputRef = I
+    IF A.Ref = Ctx.OwnRef THEN
+      DIM B AS InputInfo = I
+      OwnCount = OwnCount + 1
+      Kind = UN_CONSTR_TAG(B.Out.Datum)
+      FOR EACH F IN UN_CONSTR_FIELDS(B.Out.Datum)
+        Payload = F
+      NEXT F
+    END IF
+  NEXT I
+  REQUIRE OwnCount = 1
+  DIM HasDatum AS Boolean = FALSE
+  DIM D AS Data = I_DATA(0)
+  IF Kind = 2 THEN
+    D = Payload
+    HasDatum = TRUE
+  ELSEIF Kind = 1 THEN
+    SELECT CASE TX_DATUM_BY_HASH(Ctx, UN_B_DATA(Payload))
+      CASE Some(Supplied)
+        D = Supplied
+        HasDatum = TRUE
+      CASE None
+        HasDatum = FALSE
+    END SELECT
+  END IF
+  ' The spend parses as a state only for a present datum that is a Constr 0
+  ' (Escrow = Constr 0 [deadline], offchain/escrow.ts:10).
+  DIM IsState AS Boolean = FALSE
+  IF HasDatum THEN
+    IF IsConstr(D) THEN
+      IF UN_CONSTR_TAG(D) = 0 THEN
+        IsState = TRUE
+      END IF
+    END IF
+  END IF
+  IF NOT IsState THEN
+    ' recover (index.pebble:92-95): the bare fallback, redeemer Constr 0
+    ' (offchain/escrow.ts:16-17), empty body; any other redeemer matches no
+    ' endpoint and rejects.
+    SELECT CASE Act
+      CASE AcceptTrade
+        ACCEPT
+      CASE Refund
+        REJECT "no recover under this redeemer"
+      CASE Settle
+        REJECT "no recover under this redeemer"
+    END SELECT
+  END IF
+  DIM State AS EscrowState = D
   SELECT CASE Act
     CASE AcceptTrade
       REQUIRE Seller IN Ctx.Signers
-      REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, State.Deadline - 1)
+      REQUIRE UpperAtMost(Iv, State.Deadline)
       REQUIRE AcceptLegs(Ctx.Inputs, Ctx.Outputs, Ctx.OwnRef, Seller, Price)
       ACCEPT
     CASE Refund
       REQUIRE Buyer IN Ctx.Signers
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, State.Deadline)
+      REQUIRE LowerAbove(Iv, State.Deadline)
       ACCEPT
     CASE Settle
       REQUIRE Buyer IN Ctx.Signers

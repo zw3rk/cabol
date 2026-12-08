@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-105-opshin-example-marketplace.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-105-opshin-example-marketplace.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-function-ok.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
+- FAITHFUL (Wave 3d-2 re-expression, ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Marketplace SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the retired v0.1.0 closed-world spelling (ABAS-E2109) is replaced. Result: 21-row dual-verdict battery (3 accept/accept, 18 reject/reject, 0 disclosed; approved pluc, default and -O1). The original is an OpShin Python validator that is not executed here: every original verdict is a source-derived oracle cited to marketplace.py lines and the contexts fed are V3 ScriptContexts.
+- Stated: the datum is the original `Listing` = Constr 0 [price: Int, vendor: Address, owner: PubKeyHash] with the full `Address` (Constr 0 [Credential, Option<StakeCredential>]) (marketplace.py:4-11), the redeemer is `Buy` Constr 0 | `Unlist` Constr 1 (marketplace.py:14-26). The spending-purpose gate (marketplace.py:56-58,68-69: only `Spending` reaches the arms), `check_single_utxo_spent` (marketplace.py:39-47,61: exactly one spent input at the own input's address, the own input included; a missing own input counts 0 so `resolve_spent_utxo` fails closed), `check_paid` on Buy (marketplace.py:29-37,62-63: some single output carries at least price lovelace at exactly the whole vendor address, stake part included), and `check_owner_signed` on Unlist (marketplace.py:51-52,64-65: the owner key is among `Ctx.Signers`).
+- The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
 
 ## cabol
 

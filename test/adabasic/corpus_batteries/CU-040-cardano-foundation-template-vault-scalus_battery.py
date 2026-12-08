@@ -58,8 +58,8 @@ test: script hash 0x40*28, owner 0x0a*28, recovery key 0x0b*28, amount
 10_000_000, waitTime 1000. Validity intervals are ledger-shaped (closed
 lower bound, open upper bound) except where a row says otherwise.
 InitiateWithdrawal reads the RAW upper bound (:136); the artifact reads
-it through the inclusive-normalised fences, so a closed-upper-bound
-interval is a DISCLOSED difference (row names it).
+Ctx.RawValidity (Wave 3d-2) and compares the finite endpoint exactly, so the
+closed-upper-bound interval agrees with the original (no disclosed row).
 """
 import os
 import sys
@@ -164,7 +164,7 @@ cases = [
     ("initiate: output stays Idle", ctx(INIT, D_IDLE, [vault_out(AMOUNT, state(deadline=DEADLINE))], signers=[OWNER], validity=IN_V), D_IDLE, INIT, "reject", "reject"),  # VaultValidator.scala:139 MustBePending
     ("initiate: output lovelace below input", ctx(INIT, D_IDLE, [vault_out(AMOUNT - 1, state(status=PENDING, deadline=DEADLINE))], signers=[OWNER], validity=IN_V), D_IDLE, INIT, "reject", "reject"),  # VaultValidator.scala:127-130 ValueNotConserved
     ("initiate: lower bound backdated, upper T", ctx(INIT, D_IDLE, [vault_out(AMOUNT, state(status=PENDING, deadline=DEADLINE))], signers=[OWNER], validity=interval(0, T)), D_IDLE, INIT, "accept", "accept"),  # VaultValidator.scala:136 only the upper bound is read
-    ("initiate: closed upper bound T (raw T read)", ctx(INIT, D_IDLE, [vault_out(AMOUNT, state(status=PENDING, deadline=DEADLINE))], signers=[OWNER], validity=interval(T - 10, T, hi_closed=True)), D_IDLE, INIT, "accept", "reject"),  # VaultValidator.scala:136 raw upper bound value ignores closure; artifact reads the inclusive-normalised bound
+    ("initiate: closed upper bound T (raw T read)", ctx(INIT, D_IDLE, [vault_out(AMOUNT, state(status=PENDING, deadline=DEADLINE))], signers=[OWNER], validity=interval(T - 10, T, hi_closed=True)), D_IDLE, INIT, "accept", "accept"),  # VaultValidator.scala:136 raw upper bound value ignores closure; the artifact reads the raw upper endpoint too
     ("finalize: pending, after deadline, owner paid", ctx(FIN, D_PEND, [pay(OWNER, AMOUNT)], validity=AFTER), D_PEND, FIN, "accept", "accept"),  # VaultValidator.scala:146-161 finalize checks hold
     ("finalize: lower bound equals the deadline", ctx(FIN, D_PEND, [pay(OWNER, AMOUNT)], validity=interval(DEADLINE, DEADLINE + 5000)), D_PEND, FIN, "reject", "reject"),  # VaultValidator.scala:148 isEntirelyAfter is strict
     ("finalize: vault is Idle", ctx(FIN, D_IDLE, [pay(OWNER, AMOUNT)], validity=AFTER), D_IDLE, FIN, "reject", "reject"),  # VaultValidator.scala:147 ContractMustBePending

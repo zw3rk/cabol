@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-154, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 34-row original-shaped wire battery PASS with the approved pluc (11 accept/accept, 20 reject/reject, 3 disclosed rows); every row is cited to Vesting.hs lines and carries the original's source-derived verdict.
+- mechanical state: compiled clean at default and -O1; 37-row wire battery PASS with the approved pluc (15 accept/accept, 22 reject/reject, 0 disclosed); every row is cited to Vesting.hs lines and carries a source-derived original verdict.
 
 ## cabol
 

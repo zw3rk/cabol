@@ -44,8 +44,11 @@
 #   row 32: Vesting.hs:77-81
 #   row 33: Vesting.hs:77-81
 #   row 34: Vesting.hs:110-116
+#   row 35: Vesting.hs:110-116
+#   row 36: Vesting.hs:110-116,126-128
+#   row 37: Vesting.hs:110-116,126-128
 #!/usr/bin/env python3
-"""Battery CU-154 plutus-apps Vesting (Wave 3c-3 open-world re-expression, PARTIAL).
+"""Battery CU-154 plutus-apps Vesting (Wave 3d-2: OPEN unit decoders + raw validity bounds).
 
 Oracle: pinned original Vesting.hs @ dbafa0ff, validate (Vesting.hs:130-146):
 validate VestingParams{t1, t2, owner} () () ctx =
@@ -68,11 +71,13 @@ date 2000, 100_000_000 lovelace + 7 units of CUR/TOK. The artifact carries the
 tranche Values as lovelace plus one native asset class (disclosed narrowing:
 the source Value is an arbitrary multi-asset map).
 
-Disclosed rows (never counted as matches): a unit datum or redeemer that is
-Constr 0 with a field (the family-decided plutus-tx () decoder ruling checks
-only the constructor index while the artifact reads the zero-field record);
-and the ledger-unreachable open lower bound (LD-A3: the artifact reads an open
-lower bound t as t+1, the source compares the raw bound).
+Wave 3d-2: the unit datum/redeemer () is declared OPEN (the plutus-tx ()
+decoder checks the constructor index only, so Constr 0 with a field is
+accepted by both), and the tranche release test reads the RAW validity bound
+(Ctx.RawValidity: finite t releases iff t >= date, whatever the closure flag),
+as Interval.contains compares raw lower bounds. No disclosed rows remain. The
+tranche Values are carried as lovelace plus one native asset class (a stated
+instance narrowing of the source's arbitrary multi-asset Value).
 
 NOT FED: datum-less spends and non-spending purposes (not ledger-reachable for
 the V2 spending validator, whose script input carries its datum); a datum or
@@ -205,9 +210,12 @@ cases = [
     ("fully vested, datum Constr 1 with no fields", sctx(iv(T2), dat=C.Constr(1, ())), C.Constr(1, ()), U, "reject", "reject"),  # Vesting.hs:77-81 the unit datum is constructor index 0
     ("fully vested, integer redeemer", sctx(iv(T2), redeemer=C.i(5)), D0, C.i(5), "reject", "reject"),  # Vesting.hs:77-81 the redeemer is the unit type ()
     ("fully vested, redeemer Constr 1 with no fields", sctx(iv(T2), redeemer=C.Constr(1, ())), D0, C.Constr(1, ()), "reject", "reject"),  # Vesting.hs:77-81 the unit redeemer is constructor index 0
-    ("fully vested, datum Constr 0 with a field (disclosed)", sctx(iv(T2), dat=C.Constr(0, (C.i(1),))), C.Constr(0, (C.i(1),)), U, "accept", "reject"),  # Vesting.hs:77-81 family ruling: the plutus-tx () decoder checks the constructor index only; the artifact reads the zero-field record
-    ("fully vested, redeemer Constr 0 with a field (disclosed)", sctx(iv(T2), redeemer=C.Constr(0, (C.i(1),))), D0, C.Constr(0, (C.i(1),)), "accept", "reject"),  # Vesting.hs:77-81 family ruling: the plutus-tx () decoder checks the constructor index only; the artifact reads the zero-field record
-    ("ledger-unreachable open lower bound (LD-A3) (T2-1,False), nothing re-locked", sctx(C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(T2 - 1), False), C.bound(C.finite(T2 + 1_000_000), False)))), D0, U, "reject", "accept"),  # Vesting.hs:110-116 raw lower bound T2-1 is before the second date; the artifact reads an open lower bound as T2
+    ("fully vested, datum Constr 0 with a field ", sctx(iv(T2), dat=C.Constr(0, (C.i(1),))), C.Constr(0, (C.i(1),)), U, "accept", "accept"),  # Vesting.hs:77-81 family ruling: the plutus-tx () decoder checks the constructor index only; the artifact declares Unit OPEN and ignores the field
+    ("fully vested, redeemer Constr 0 with a field ", sctx(iv(T2), redeemer=C.Constr(0, (C.i(1),))), D0, C.Constr(0, (C.i(1),)), "accept", "accept"),  # Vesting.hs:77-81 family ruling: the plutus-tx () decoder checks the constructor index only; the artifact declares Unit OPEN and ignores the field
+    ("open lower bound (T2-1,False), nothing re-locked: raw bound is below the second date", sctx(C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(T2 - 1), False), C.bound(C.finite(T2 + 1_000_000), False)))), D0, U, "reject", "reject"),  # Vesting.hs:110-116 raw lower bound T2-1 is before the second date; the artifact compares the raw bound, not t+1
+    ("open lower bound (T2,False), nothing re-locked: open bound at the date still releases", sctx(C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(T2), False), C.bound(C.finite(T2 + 1_000_000), False)))), D0, U, "accept", "accept"),  # Vesting.hs:110-116 Interval.from T2 (closed) starts before the open (T2 range, so it contains it
+    ("open lower bound (T1,False), only tranche 2 re-locked: open bound at the first date releases tranche 1", sctx(C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(T1), False), C.bound(C.finite(T1 + 1_000), False))), outputs=[lock(ADA2, Q2)]), D0, U, "accept", "accept"),  # Vesting.hs:110-116,126-128 raw lower bound T1 is not before the first date
+    ("open lower bound (T1-1,False), only tranche 2 re-locked: tranche 1 still owed", sctx(C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(T1 - 1), False), C.bound(C.finite(T1 + 1_000), False))), outputs=[lock(ADA2, Q2)]), D0, U, "reject", "reject"),  # Vesting.hs:110-116,126-128 raw lower bound T1-1 is before the first date
 ]
 
 if __name__ == "__main__":

@@ -29,33 +29,93 @@
 ' inside Interval.from CollectionDeadline (Crowdfunding.hs:130-132,150-152):
 ' the range starts at or after CollectionDeadline. The datum is read as a
 ' plain ByteString, as the source reads a PubKeyHash newtype over bytes.
+'
+' Validity (Wave 3d-2): the source tests Interval.contains on the RAW
+' tx range (Crowdfunding.hs:154-160, :146-152): the window's lower bound
+' Deadline (closed) must not exceed the tx lower bound, whatever its
+' closure, and the tx upper bound must not exceed the open upper bound
+' CollectionDeadline (a closed upper bound AT CollectionDeadline is
+' outside). The artifact reads Ctx.RawValidity and compares exactly this,
+' with no effective-bound normalisation.
 CONTRACT Crowdfunding
 TARGET Cardano.PlutusV3
 
-' CampaignAction (Crowdfunding.hs:99).
-CHOICE CampaignAction
-  CASE Collect CONSTR 0
-  CASE Refund CONSTR 1
+' Raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound, UpperBound],
+' each Constr 0 [Extended, closure], Extended = NegInf 0 | Finite t 1 | PosInf 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
 END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' LowerBound (Finite T) closed <= the tx lower bound (Plutus Ord: values
+' first; on equal values every closure passes). NegInf fails; PosInf passes.
+FUNCTION LowerReaches(V AS Span, T AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      Ok = X >= T
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' the tx upper bound <= UpperBound (Finite T) open: below T, or equal to T
+' and itself open. NegInf passes; PosInf fails.
+FUNCTION UpperWithin(V AS Span, T AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = (X < T) OR ((X = T) AND (NOT V.Upper.Closed))
+    CASE NegInf
+      Ok = TRUE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
 
 VALIDATOR Campaign SPENDING CONTEXT Ctx
   PARAMETER Owner AS PaymentKeyHash
   PARAMETER Deadline AS PosixTime
   PARAMETER CollectionDeadline AS PosixTime
   DIM Contributor AS ByteString = Ctx.Datum
-  DIM Act AS CampaignAction = Ctx.Redeemer
-  SELECT CASE Act
-    CASE Collect
+  ' CampaignAction (Crowdfunding.hs:99) is Collect (tag 0) | Refund (tag 1).
+  ' Its TH-derived decode (unstableMakeIsData, Crowdfunding.hs:101) tests the
+  ' constructor index only, so the artifact dispatches on UN_CONSTR_TAG of
+  ' the raw redeemer Data (the CU-146 idiom): a redeemer carrying fields
+  ' still decodes by its tag, a third tag or a non-constructor redeemer
+  ' fails closed.
+  DIM RawR AS Data = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  SELECT CASE UN_CONSTR_TAG(RawR)
+    CASE 0
       ' validCollection (Crowdfunding.hs:154-160).
       REQUIRE Owner IN Ctx.Signers
-      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Deadline)
-      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, CollectionDeadline)
+      REQUIRE LowerReaches(Iv, Deadline)
+      REQUIRE UpperWithin(Iv, CollectionDeadline)
       ACCEPT
-    CASE Refund
+    CASE 1
       ' validRefund (Crowdfunding.hs:146-152).
       REQUIRE Contributor IN Ctx.Signers
-      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, CollectionDeadline)
+      REQUIRE LowerReaches(Iv, CollectionDeadline)
       ACCEPT
+    CASE ELSE
+      ' Crowdfunding.hs:99,171-175: there is no third action.
+      REJECT
   END SELECT
 END VALIDATOR
 END CONTRACT

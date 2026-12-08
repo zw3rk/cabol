@@ -83,6 +83,35 @@
    (run %{test}))))
 
 (test
+ (name test_adabasic_wave3d)
+ (modules test_adabasic_wave3d)
+ (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 unix zarith str)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_adabasic_w3d3_b6)
+ (modules test_adabasic_w3d3_b6)
+ (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 unix zarith str)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_adabasic_w3d3_cu162)
+ (modules test_adabasic_w3d3_cu162)
+ (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 unix zarith str)
+ (deps %{exe:../../src/adabasic/adabasic_main.exe})
+ (action
+  (setenv ADABASIC_CLI %{exe:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
  (name test_adabasic_cli)
  (modules test_adabasic_cli)
  (libraries ab_support cabol.adabasic cabol.backend cabol.common ounit2 unix
@@ -95,3 +124,12 @@
   (setenv ADABASIC_CLI %{exe:../../src/adabasic/adabasic_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+(test
+ (name test_adabasic_w3d3_b1)
+ (modules test_adabasic_w3d3_b1)
+ (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 unix zarith str)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

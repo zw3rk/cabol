@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-135-plutus-apps-use-case-auction.abas:18:1: error: [ABAS-E2109]
+- command: `nix develop -c python3 test/adabasic/corpus_batteries/CU-135-plutus-apps-use-case-auction_battery.py` (`adabasic check`, then `adabasic compile` default and `-O 1`, with `--params` sidecar)
+- exit: 0
+- mechanical state: 30-row wire battery, 8 accept/accept, 22 reject/reject, disclosed 0, dflt and -O1 agree
+- diagnostic: `BATTERY-RESULT: CU-135-plutus-apps-use-case-auction PASS rows=30 b=8 d=22 disclosed=0 dflt_o1_agree=True`
 
 ## cabol
 

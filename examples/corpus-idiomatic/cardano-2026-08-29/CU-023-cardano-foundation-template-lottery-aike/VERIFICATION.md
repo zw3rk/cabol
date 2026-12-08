@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-023, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 68-row wire battery PASS with the approved pluc (13 accept/accept, 54 reject/reject, 1 disclosed: 40-digit numeral bound)
+- mechanical state: compiled clean at default and -O1; 69-row original-shaped wire battery PASS with the approved pluc (15 accept/accept, 54 reject/reject, 0 disclosed; Wave 3d-2 numeral scan up to 64 bytes); every row is cited to lottery.ak lines and carries the original's verdict.
 
 ## cabol
 

@@ -7,29 +7,240 @@
 ' license: MIT
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-28
-' lane: w4-cu-0110-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-110-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinPool
-TARGET PlutusV3
-USES PoolDatumV1
 
-VALIDATOR Pool
-    SPENDING CONTEXT Ctx
-    DIM PoolState AS PoolDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' OpShin constant-product pool validator (pool_validator.py:59-130).
+' The datum is the OpShin Tuple[AssetClass, AssetClass, AssetClass,
+' PolicyId, int, int] (pool_validator.py:68-71), a bare six-item Plutus
+' LIST [token_a, token_b, pool_nft, lp_token, minted_lp_tokens, swap_fee]
+' with AssetClass = Constr 0 [symbol, name] (:6-10); the redeemer is a data
+' Integer, Swap 0 | Deposit 1 | Withdraw 2 (:13-15). Any other purpose is
+' the Invalid purpose assert (:62-65), any other integer the Invalid
+' redeemer assert (:129-130).
+'
+' As in the source the datum is resolved from the own INPUT (:63-70
+' resolve_datum_unsafe: inline, or by hash through the tx datums map), not
+' from the ScriptInfo; the own input is found by its output reference
+' (own_spent_utxo, :63).
+' The own output is the FIRST output whose quantity of the pool NFT is
+' exactly 1 (find_own_output, :51-56). quantity_of_asset is
+' value[symbol][name] (:18-19), so an output scanned before the match that
+' lacks the NFT policy or name is a KeyError (reject) while outputs after
+' the match are never scanned. The reserves are read the same strict way on
+' the own input and the own output (:76-80); the input holds exactly one
+' pool NFT (:98); the own output carries an inline datum (:82-88) and no
+' reference script (:99-100); its datum keeps token_a, token_b, pool_nft,
+' lp_token and swap_fee (:101-105). new_minted_lp is the mint quantity of
+' (lp_token, pool_nft.name), 0 when absent (quantity_of, :22-26,74).
+' Deposit (:107-112): minted_lp + new == out minted_lp, new > 0 and
+' out_minted^2 <= out_a * out_b. Withdraw (:113-118): the same with new < 0.
+' Swap (:119-128): minted_lp unchanged, new == 0 and check_swap (:39-48):
+' 1000^2 * old_a * old_b <= (new_a*1000 - diff_a*fee) * (new_b*1000 -
+' diff_b*fee) with diff = max(new - old, 0).
+CONTRACT OpshinPool
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE DexRedeemerSwap
-            REJECT "swap cannot be verified"
-        CASE DexRedeemerDepositLiquidity
-            REJECT "deposit liquidity cannot be verified"
-        CASE DexRedeemerWithdrawLiquidity
-            REJECT "withdraw liquidity cannot be verified"
-        CASE ELSE
-            REJECT "invalid redeemer"
-    END SELECT
+TYPE AssetClass CONSTR 0
+  Symbol AS ByteString
+  Name AS ByteString
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+' The ledger Maybe ScriptHash of a TxOut reference script.
+CHOICE ScriptRef
+  CASE HasScript(H AS ByteString) CONSTR 0
+  CASE NoScript CONSTR 1
+END CHOICE
+
+TYPE PoolOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS ScriptRef
+END TYPE
+
+' value[asset.symbol][asset.name] (pool_validator.py:18-19): a missing
+' policy or name is a KeyError, which fails the validator.
+FUNCTION AssetQty(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, A AS AssetClass) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, A.Symbol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, A.Name)
+        CASE Some(N)
+          Q = N
+        CASE None
+          REJECT "KeyError"
+      END SELECT
+    CASE None
+      REJECT "KeyError"
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' quantity_of (pool_validator.py:22-26): 0 when the policy or name is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
+        CASE None
+          Q = 0
+      END SELECT
+    CASE None
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' Item N of an OpShin Tuple carried as a Plutus list (the caller has
+' checked the length).
+FUNCTION Field(L AS LIST OF Data, N AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM K AS Integer = 0
+  FOR EACH X IN L
+    IF K = N THEN
+      R = X
+    END IF
+    K = K + 1
+  NEXT X
+  RETURN R
+END FUNCTION
+
+FUNCTION GetDiff(New AS Integer, Old AS Integer) AS Integer
+  DIM R AS Integer = 0
+  IF New - Old < 0 THEN
+    R = 0
+  ELSE
+    R = New - Old
+  END IF
+  RETURN R
+END FUNCTION
+
+' check_swap (pool_validator.py:39-48), fee_den = 1000.
+FUNCTION CheckSwap(Fee AS Integer, OldA AS Integer, OldB AS Integer, NewA AS Integer, NewB AS Integer) AS Boolean
+  RETURN 1000 * 1000 * OldA * OldB <= (NewA * 1000 - GetDiff(NewA, OldA) * Fee) * (NewB * 1000 - GetDiff(NewB, OldB) * Fee)
+END FUNCTION
+
+VALIDATOR Pool SPENDING CONTEXT Ctx
+  DIM Act AS Integer = Ctx.Redeemer
+
+  ' own_spent_utxo (:63) and resolve_datum_unsafe (:68-70): the own input's
+  ' value and its datum, inline or by hash through the tx datums map.
+  DIM InFound AS Boolean = FALSE
+  DIM InVal AS MAP OF ByteString TO MAP OF ByteString TO Integer = Ctx.MintData
+  DIM InDatum AS Data = Ctx.OwnRef
+  FOR EACH I IN Ctx.Inputs
+    IF IN_REF(I) = Ctx.OwnRef THEN
+      DIM IP AS PoolOut = IN_OUTPUT(I)
+      InFound = TRUE
+      InVal = IP.Value
+      SELECT CASE IP.Datum
+        CASE Inline(D)
+          InDatum = D
+        CASE DatumHash(H)
+          SELECT CASE TX_DATUM_BY_HASH(Ctx, H)
+            CASE Some(HD)
+              InDatum = HD
+            CASE None
+              REJECT "datum not in the witness set"
+          END SELECT
+        CASE NoDatum
+          REJECT "no datum on the own input"
+      END SELECT
+    END IF
+  NEXT I
+  REQUIRE InFound
+
+  DIM InFields AS LIST OF Data = UN_LIST_DATA(InDatum)
+  REQUIRE LIST_LEN(InFields) = 6
+  DIM TokenA AS AssetClass = Field(InFields, 0)
+  DIM TokenB AS AssetClass = Field(InFields, 1)
+  DIM PoolNft AS AssetClass = Field(InFields, 2)
+  DIM LpToken AS ByteString = UN_B_DATA(Field(InFields, 3))
+  DIM MintedLp AS Integer = UN_I_DATA(Field(InFields, 4))
+  DIM SwapFee AS Integer = UN_I_DATA(Field(InFields, 5))
+
+  ' find_own_output (:51-56): the first output holding exactly one pool NFT;
+  ' earlier outputs are read strictly, later ones are never scanned.
+  DIM OutFound AS Boolean = FALSE
+  DIM OutVal AS MAP OF ByteString TO MAP OF ByteString TO Integer = Ctx.MintData
+  DIM OutDat AS OutDatum = NoDatum
+  DIM OutScript AS ScriptRef = NoScript
+  FOR EACH O IN Ctx.Outputs
+    IF NOT OutFound THEN
+      DIM OP AS PoolOut = O
+      IF AssetQty(OP.Value, PoolNft) = 1 THEN
+        OutFound = TRUE
+        OutVal = OP.Value
+        OutDat = OP.Datum
+        OutScript = OP.RefScript
+      END IF
+    END IF
+  NEXT O
+  REQUIRE OutFound
+
+  DIM NewMinted AS Integer = QuantityOf(Ctx.MintData, LpToken, PoolNft.Name)
+  DIM InA AS Integer = AssetQty(InVal, TokenA)
+  DIM InB AS Integer = AssetQty(InVal, TokenB)
+  DIM OutA AS Integer = AssetQty(OutVal, TokenA)
+  DIM OutB AS Integer = AssetQty(OutVal, TokenB)
+
+  ' The own output carries an inline datum (:82-88).
+  DIM OutRaw AS Data = Ctx.OwnRef
+  SELECT CASE OutDat
+    CASE Inline(OD)
+      OutRaw = OD
+    CASE DatumHash(OH)
+      REJECT "Missing inline output datum"
+    CASE NoDatum
+      REJECT "Missing inline output datum"
+  END SELECT
+  DIM OutFields AS LIST OF Data = UN_LIST_DATA(OutRaw)
+  REQUIRE LIST_LEN(OutFields) = 6
+  DIM OutMinted AS Integer = UN_I_DATA(Field(OutFields, 4))
+
+  REQUIRE AssetQty(InVal, PoolNft) = 1
+  SELECT CASE OutScript
+    CASE HasScript(SH)
+      REJECT "reference script on the own output"
+    CASE NoScript
+      REQUIRE TRUE
+  END SELECT
+  REQUIRE Field(InFields, 0) = Field(OutFields, 0)
+  REQUIRE Field(InFields, 1) = Field(OutFields, 1)
+  REQUIRE Field(InFields, 2) = Field(OutFields, 2)
+  REQUIRE LpToken = UN_B_DATA(Field(OutFields, 3))
+  REQUIRE SwapFee = UN_I_DATA(Field(OutFields, 5))
+
+  SELECT CASE Act
+    CASE 1
+      REQUIRE MintedLp + NewMinted = OutMinted
+      REQUIRE NewMinted > 0
+      REQUIRE OutMinted * OutMinted <= OutA * OutB
+      ACCEPT
+    CASE 2
+      REQUIRE MintedLp + NewMinted = OutMinted
+      REQUIRE NewMinted < 0
+      REQUIRE OutMinted * OutMinted <= OutA * OutB
+      ACCEPT
+    CASE 0
+      REQUIRE MintedLp = OutMinted
+      REQUIRE NewMinted = 0
+      REQUIRE CheckSwap(SwapFee, InA, InB, OutA, OutB)
+      ACCEPT
+    CASE ELSE
+      REJECT "Invalid redeemer"
+  END SELECT
 END VALIDATOR
 END CONTRACT

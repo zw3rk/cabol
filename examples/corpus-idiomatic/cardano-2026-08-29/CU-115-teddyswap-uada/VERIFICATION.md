@@ -30,10 +30,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-115-teddyswap-uada.abas:19:34: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-115, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 86-row dual-verdict battery PASS with the approved pluc (30 accept/accept, 56 reject/reject, 0 disclosed; Wave 3d-3 open-world re-expression)
 
 ## karda
 

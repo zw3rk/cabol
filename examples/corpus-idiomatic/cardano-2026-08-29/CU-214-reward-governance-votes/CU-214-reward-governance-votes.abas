@@ -8,27 +8,164 @@
 ' purpose: spending (dual spend entries; rendered as redeemer selection)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
-' lane: w5-cu-0214-adabasic
+' lane: w3d3-cu-0214-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyRewardVotes
-TARGET PlutusV3
-USES RewardVotesParamsV1
 
-VALIDATOR RewardVotes
-    SPENDING CONTEXT Ctx
-    DIM VoteRecord AS RewardVotesParams = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' contract RewardVotes (index.pebble:2-26): two spend endpoints dispatched
+' by redeemer constructor index in declaration order, rewardVote 0 and
+' recoverExpired 1 (index.pebble:8, :18).
+'
+' rewardVote (index.pebble:8-16): the datum is the expected Voter
+' (index.pebble:11; `Some` of the optional datum, so a spend with no datum
+' fails the destructure). The datum is read from the spent output (the own
+' input, found by Ctx.OwnRef): inline, or resolved by its hash through
+' TX_DATUM_BY_HASH; a spent output with no datum, or an unsupplied hash,
+' has none. It is read there rather than as Ctx.Datum because Ctx.Datum
+' requires a present datum for the whole validator, and recoverExpired
+' (index.pebble:18-24) must run with none. The endpoint requires that tx.votes holds an entry for
+' that voter whose inner map holds govActionId (index.pebble:14). The
+' artifact reads the voter as Data and looks it up in Ctx.Votes (the
+' TxInfo votes map, Voter -> Map GovernanceActionId Vote), so voter
+' equality is whole-value: class tag and credential kind both count. The
+' inner map is read as a map of Data, so unrelated malformed entries are
+' not decoded. The vote value is never examined (presence only).
+' govActionId is applied as two deployment parameters, GovTxId and
+' GovIndex (a record cannot be a --params value); the lookup key is the
+' rebuilt Constr 0 [tx id, index].
+'
+' recoverExpired (index.pebble:18-24): the datum is not read, so a
+' datum-less spend takes this endpoint exactly as the source does. The RAW
+' lower bound of the validity interval (Ctx.RawValidity) must be Finite
+' and strictly greater than Expiry (index.pebble:21; the closure flag is
+' not read, and an infinite bound fails the finite() of the source);
+' exactly one output exists (index.pebble:22) and its payment credential
+' hash equals OwnerPkh (index.pebble:23).
+CONTRACT RewardGovVotes
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE RewardVote
-            REJECT "vote cannot be verified"
-        CASE RecoverExpired
-            REQUIRE Ctx.ValidityStart > VoteRecord.Expiry
-            REJECT "expired recovery cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' contract RewardVotes: param govActionId: TxOutRef (index.pebble:4); the
+' GovernanceActionId map key is Constr 0 [tx id, action index].
+TYPE ActionId CONSTR 0
+  Id AS TxId
+  Index AS Integer
+END TYPE
+
+' Ledger Credential (key 0 | script 1), the payment part of an Address.
+CHOICE Cred
+  CASE KeyCred(Hash AS ByteString) CONSTR 0
+  CASE ScriptCred(Hash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS Data
+END TYPE
+
+TYPE ResolvedOut CONSTR 0
+  Address AS Addr
+  Value AS Data
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+CHOICE Endpoint
+  CASE RewardVote CONSTR 0
+  CASE RecoverExpired CONSTR 1
+END CHOICE
+
+VALIDATOR RewardVotes SPENDING CONTEXT Ctx
+  PARAMETER GovTxId AS TxId
+  PARAMETER GovIndex AS Integer
+  PARAMETER Expiry AS Integer
+  PARAMETER OwnerPkh AS PaymentKeyHash
+  DIM Act AS Endpoint = Ctx.Redeemer
+  SELECT CASE Act
+    CASE RewardVote
+      ' index.pebble:11: the spent output's datum, if any. Its OutputDatum is
+      ' a Constr: NoOutputDatum 0 | DatumHash 1 [hash] | InlineDatum 2 [datum].
+      DIM OwnCount AS Integer = 0
+      DIM Kind AS Integer = 0
+      DIM Payload AS Data = I_DATA(0)
+      FOR EACH I IN Ctx.Inputs
+        IF IN_REF(I) = Ctx.OwnRef THEN
+          DIM Spent AS ResolvedOut = IN_OUTPUT(I)
+          OwnCount = OwnCount + 1
+          Kind = UN_CONSTR_TAG(Spent.Datum)
+          FOR EACH F IN UN_CONSTR_FIELDS(Spent.Datum)
+            Payload = F
+          NEXT F
+        END IF
+      NEXT I
+      REQUIRE OwnCount = 1
+      DIM HasDatum AS Boolean = FALSE
+      DIM Voter AS Data = I_DATA(0)
+      IF Kind = 2 THEN
+        Voter = Payload
+        HasDatum = TRUE
+      ELSEIF Kind = 1 THEN
+        SELECT CASE TX_DATUM_BY_HASH(Ctx, UN_B_DATA(Payload))
+          CASE Some(Supplied)
+            Voter = Supplied
+            HasDatum = TRUE
+          CASE None
+            HasDatum = FALSE
+        END SELECT
+      END IF
+      REQUIRE HasDatum
+      SELECT CASE LOOKUP(Ctx.Votes, Voter)
+        CASE Some(Inner)
+          DIM Actions AS MAP OF Data TO Data = Inner
+          SELECT CASE LOOKUP(Actions, ActionId(GovTxId, GovIndex))
+            CASE Some(V)
+              ACCEPT
+            CASE None
+              REJECT "missing vote"
+          END SELECT
+        CASE None
+          REJECT "missing vote"
+      END SELECT
+    CASE RecoverExpired
+      DIM Iv AS Interval = Ctx.RawValidity
+      SELECT CASE Iv.Lower.Pos
+        CASE Finite(T)
+          REQUIRE T > Expiry
+        CASE NegInf
+          REJECT "not expired yet"
+        CASE PosInf
+          REJECT "not expired yet"
+      END SELECT
+      DIM N AS Integer = 0
+      DIM Owned AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        DIM R AS ResolvedOut = O
+        N = N + 1
+        SELECT CASE R.Address.Payment
+          CASE KeyCred(H)
+            Owned = (H = OwnerPkh)
+          CASE ScriptCred(H)
+            Owned = (H = OwnerPkh)
+        END SELECT
+      NEXT O
+      REQUIRE N = 1
+      REQUIRE Owned
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

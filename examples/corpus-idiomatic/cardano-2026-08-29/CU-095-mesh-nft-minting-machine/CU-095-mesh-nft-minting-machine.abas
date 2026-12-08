@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): RMint/RBurn legs need tx.mint inspection (plutus_nft.ak:23-46); the surface refuses the projection below.
 ' unit-id: CU-095-mesh-nft-minting-machine
 ' corpus-row: CC-0095
 ' source-repo: MeshJS/mesh
@@ -9,28 +8,149 @@
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-27
-' lane: w3-cu-0095-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusNftMint
-TARGET PlutusV3
+' lane: w3d3-b5-cu-095-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-TYPE RMint AS CONSTR 0 ()
-TYPE RBurn AS CONSTR 1 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Mesh NFT minting machine (plutus_nft.ak, mint handler :19-36),
+' parameterised over collection_name and the oracle NFT policy oracle_nft
+' (plutus_nft.ak:18); both are PARAMETERs. The redeemer MintPolarity is
+' RMint Constr 0 | RBurn Constr 1 (plutus_nft.ak:13-16). Any other purpose
+' reaches else(_) { fail } (plutus_nft.ak:38-40).
+'
+' RMint (plutus_nft.ak:21-32): exactly one input holds a token of the oracle
+' policy (inputs_with_policy, :23); its datum is inline (:24) and an
+' OracleDatum Constr 0 [count, lovelace_price, fee_address] (:25, the shape
+' of the file's own tests :54-58); the minted name is
+' collection_name ++ " (" ++ decimal(count) ++ ")" (:26-30) and the whole
+' mint is exactly that one token at quantity 1 under the own policy
+' (only_minted_token, :31). RBurn (plutus_nft.ak:34): no own-policy mint
+' entry is positive or zero (check_policy_only_burn).
+'
+' The vodka helpers (inputs_with_policy, only_minted_token,
+' check_policy_only_burn, convert_int_to_bytes) are outside the pinned
+' snapshot and are read as their documented meaning; convert_int_to_bytes
+' writes the decimal digits without leading zeros (a single digit below
+' ten). The count is written by a statically bounded digit loop over 29
+' digits: a count of 30 or more digits names a token over the 32-byte
+' ledger bound that no mint can carry, so rejecting it is exact on every
+' ledger-valid transaction.
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT MeshNftMintingMachine
+TARGET Cardano.PlutusV3
 
-VALIDATOR PlutusNft
-    SPENDING CONTEXT Ctx
-    DIM MintedValue AS Integer = Ctx.Mint
+CHOICE MintPolarity
+  CASE RMint CONSTR 0
+  CASE RBurn CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE RMint
-            REJECT "mint leg cannot be verified on this surface"
-        CASE RBurn
-            REJECT "burn leg cannot be verified on this surface"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' OracleDatum {count, lovelace_price, fee_address}; only the count is read.
+TYPE OracleDatum CONSTR 0
+  Count AS Integer
+  LovelacePrice AS Data
+  FeeAddress AS Data
+END TYPE
+
+' OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | InlineDatum 2.
+CHOICE OutDatum
+  CASE NoOutDatum CONSTR 0
+  CASE HashOutDatum(DatumHash AS ByteString) CONSTR 1
+  CASE InlineOutDatum(Inline AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Addr AS Data
+  Val AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Dat AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE LedgerIn CONSTR 0
+  Ref AS Data
+  Out AS LedgerOut
+END TYPE
+
+' inputs_with_policy: the value holds a token of the policy.
+FUNCTION HoldsPolicy(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      Found = TRUE
+    END IF
+  NEXT E
+  RETURN Found
+END FUNCTION
+
+' convert_int_to_bytes: one byte i + 48 below ten, otherwise the decimal
+' digits most significant first, written by a bounded loop (29 digits).
+FUNCTION DecimalBytes(N AS Integer) AS ByteString
+  DIM Digits AS ByteString = ByteString("")
+  IF N < 10 THEN
+    Digits = CONS_BYTE(N + 48, ByteString(""))
+  ELSE
+    DIM Rest AS Integer = N
+    FOR I = 0 TO 28
+      IF Rest > 0 THEN
+        Digits = CONS_BYTE((Rest MOD 10) + 48, Digits)
+        Rest = Rest \ 10
+      END IF
+    NEXT I
+    REQUIRE Rest = 0
+  END IF
+  RETURN Digits
+END FUNCTION
+
+VALIDATOR PlutusNft MINTING CONTEXT Ctx
+  PARAMETER CollectionName AS ByteString
+  PARAMETER OracleNft AS ByteString
+  DIM Act AS MintPolarity = Ctx.Redeemer
+  DIM Policy AS PolicyId = Ctx.Subject
+  SELECT CASE Act
+    CASE RMint
+      ' expect [auth_input] = inputs_with_policy(inputs, oracle_nft), its
+      ' inline datum an OracleDatum.
+      DIM AuthCount AS Integer = 0
+      DIM AuthInline AS Boolean = FALSE
+      DIM Count AS Integer = 0
+      FOR EACH X IN Ctx.Inputs
+        DIM Inp AS LedgerIn = X
+        IF HoldsPolicy(Inp.Out.Val, OracleNft) THEN
+          AuthCount = AuthCount + 1
+          SELECT CASE Inp.Out.Dat
+            CASE InlineOutDatum(Inl)
+              DIM Oracle AS OracleDatum = Inl
+              Count = Oracle.Count
+              AuthInline = TRUE
+            CASE ELSE
+              AuthInline = FALSE
+          END SELECT
+        END IF
+      NEXT X
+      REQUIRE AuthCount = 1
+      REQUIRE AuthInline
+      ' only_minted_token(mint, policy_id, asset_name, 1)
+      DIM Name AS ByteString = CollectionName & ByteString("2028") & DecimalBytes(Count) & ByteString("29")
+      DIM Entries AS Integer = 0
+      DIM Matches AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        Entries = Entries + 1
+        IF (M.Policy = Policy) AND (ByteString(M.Token) = Name) AND (M.Quantity = 1) THEN
+          Matches = Matches + 1
+        END IF
+      NEXT M
+      REQUIRE Entries = 1
+      REQUIRE Matches = 1
+      ACCEPT
+    CASE RBurn
+      ' check_policy_only_burn: every own-policy mint entry is negative.
+      DIM Kept AS Integer = 0
+      FOR EACH B IN Ctx.Mint
+        IF (B.Policy = Policy) AND (B.Quantity >= 0) THEN
+          Kept = Kept + 1
+        END IF
+      NEXT B
+      REQUIRE Kept = 0
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

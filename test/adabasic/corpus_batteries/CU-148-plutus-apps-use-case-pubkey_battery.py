@@ -44,8 +44,9 @@ artifact behaves as documented at default and -O1. The artifact is the
 Wave 3a open-world rewrite: `PARAMETER Key AS PaymentKeyHash` is the
 applied instance key (PubKey.hs:47-48), supplied through the --params
 sidecar generated here at runtime; the compiled instance takes a bare
-ScriptContext. Datum and redeemer are decoded as the empty product
-`TYPE Unit CONSTR 0`.
+ScriptContext. Datum and redeemer are decoded as the open tag-shape
+`TYPE Unit CONSTR 0 OPEN` (Wave 3d-2): the tag must be 0 and trailing
+fields are accepted, rendering the source's index-only nullary decode.
 """
 import os, subprocess, sys
 import os as _os
@@ -96,10 +97,10 @@ cases = [
     ("other-key signs datum=C0[] red=C0[]", ctx([K_B], D0), D0, R0, "reject", "reject"),  # PubKey.hs:39 txSignedBy fails on key mismatch
     ("unsigned datum=C0[] red=C0[]", ctx([], D0), D0, R0, "reject", "reject"),  # PubKey.hs:44-52 no signature
     ("key signs red=C1[]", ctx([K_A], D0, redeemer=R1), D0, R1, "reject", "reject"),  # PubKey.hs:44 strict () decode rejects tag 1
-    ("key signs red=C0[B]", ctx([K_A], D0, redeemer=R0X), D0, R0X, "accept", "reject"),  # PubKey.hs:44-52 mkUntypedValidator index-only nullary decode accepts Constr 0 [B]; artifact Unit decode is arity-exact (stricter, disclosed)
+    ("key signs red=C0[B]", ctx([K_A], D0, redeemer=R0X), D0, R0X, "accept", "accept"),  # PubKey.hs:44-52 mkUntypedValidator index-only nullary decode accepts Constr 0 [B]; artifact OPEN tag-shape accepts trailing fields
     ("key signs red=int", ctx([K_A], D0, redeemer=RI0), D0, RI0, "reject", "reject"),  # PubKey.hs:44 strict () decode rejects non-Constr
     ("key signs red=bytes", ctx([K_A], D0, redeemer=RB), D0, RB, "reject", "reject"),  # PubKey.hs:44 strict () decode rejects non-Constr
-    ("key signs datum=C0[B]", ctx([K_A], D0X), D0X, R0, "accept", "reject"),  # PubKey.hs:39 index-only nullary decode accepts Constr 0 [B]; artifact Unit decode is arity-exact (stricter, disclosed)
+    ("key signs datum=C0[B]", ctx([K_A], D0X), D0X, R0, "accept", "accept"),  # PubKey.hs:39 index-only nullary decode accepts Constr 0 [B]; artifact OPEN tag-shape accepts trailing fields
     ("key signs datum=C1[]", ctx([K_A], D1), D1, R0, "reject", "reject"),  # PubKey.hs:39 strict () decode rejects tag 1
     ("key signs datum=bytes", ctx([K_A], DB), DB, R0, "reject", "reject"),  # PubKey.hs:39 strict () decode rejects non-Constr
     ("key signs datum-less", ctx([K_A], None), None, R0, "reject", "reject"),  # PubKey.hs:39 mkUntypedValidator decodes a datum that is absent

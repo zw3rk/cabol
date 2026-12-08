@@ -5,24 +5,202 @@
 ' source-path: onchain_token_verification/contracts/token_trust.py
 ' source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
 ' license: unknown
-' purpose: spending/minting (dual-purpose; rendered as spending)
+' purpose: spending/minting (dual-purpose MULTI)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0116-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-116-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMuesliSwapTokenTrust
-TARGET PlutusV3
-USES RegistrationDatumV1
 
-VALIDATOR TokenTrust
-    SPENDING CONTEXT Ctx
-    DIM Registration AS RegistrationDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' MuesliSwap token-trust registry (token_trust.py:15-48): one OpShin
+' validator for the minting and spending purposes; every other purpose is
+' the Wrong purpose assert (:26-27).
+' The datum Registration { subject: Token, signer: PubKeyHash, metadata }
+' (:5-9) is read positionally: only field 1, the signer, is ever used
+' (:22, :46-47), and OpShin's attribute access does not check the
+' constructor tag, so the artifact reads the fields tag- and
+' arity-agnostically (UN_CONSTR_FIELDS and an indexed Field helper; a
+' non-Constr datum or fewer than two fields fails the read).
+' The imported cip68/util modules are outside the fetched bytes and are
+' modelled: own_address(pid) is Address(Script(pid), no staking part),
+' resolve_spent_utxo the input named by the spent out-ref, and
+' policy_id_from_address the payment credential hash (see LIMITATIONS.md).
+'
+' Purposes. Minting (:17-19): own_addr = own_address(policy_id), pid =
+' policy_id. Spending (:20-25): the datum signer must be a signatory
+' (:21-23); own_addr is the spent input's address and pid its payment
+' credential hash.
+' Output loop (:28-48) over EVERY output (no deduplication): an output
+' holding a positive quantity of (pid, "trusted") (:12,32) must sit at
+' own_addr, the full Address (:33); an output at own_addr needs a datum
+' (:35-45): inline, or a datum hash resolved in the tx datums map (a missing
+' witness becomes Nothing(), which has no signer field, so it fails); a bare
+' NoOutputDatum fails; the successor datum's signer must be a signatory or
+' a key of the mint field (:46-48).
+CONTRACT MuesliTokenTrust
+TARGET Cardano.PlutusV3
 
-    REQUIRE Registration.Signer IN Ctx.Signers
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
 
-    REJECT "output token and registration policy cannot be verified on this surface"
+' The ledger Maybe StakingCredential of an Address: Just 0 | Nothing 1.
+CHOICE StakeRef
+  CASE StakeSome(Staking AS Data) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS StakeRef
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' value.get(policy, {b"": 0}).get(name, 0) (token_trust.py:32).
+FUNCTION AmountOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
+        CASE None
+          Q = 0
+      END SELECT
+    CASE None
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' Item N of the fields of a Registration datum (the caller reads it with
+' UN_CONSTR_FIELDS); an absent item yields an Integer so that the bytes
+' read of it fails.
+FUNCTION Field(L AS LIST OF Data, N AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM K AS Integer = 0
+  FOR EACH X IN L
+    IF K = N THEN
+      R = X
+    END IF
+    K = K + 1
+  NEXT X
+  RETURN R
+END FUNCTION
+
+' datum.signer (token_trust.py:8,22,46): field 1 read as bytes.
+FUNCTION SignerOf(Reg AS Data) AS ByteString
+  RETURN UN_B_DATA(Field(UN_CONSTR_FIELDS(Reg), 1))
+END FUNCTION
+
+VALIDATOR TokenTrust MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE MINTING
+      ' own_address(policy_id) and pid = policy_id (:17-19).
+      DIM Policy AS PolicyId = Ctx.Subject
+      DIM Pid AS ByteString = ByteString(Policy)
+      DIM Own AS Addr = Addr(ScriptCred(ByteString(Policy)), NoStake)
+      ' The output loop (:28-48), shared by both purposes.
+      FOR EACH O IN Ctx.Outputs
+        DIM P AS LedgerOut = O
+        IF AmountOf(P.Value, Pid, ByteString("74727573746564")) > 0 THEN
+          REQUIRE P.Address = Own
+        END IF
+        IF P.Address = Own THEN
+          DIM Succ AS Data = I_DATA(0)
+          SELECT CASE P.Datum
+            CASE Inline(ID)
+              Succ = ID
+            CASE DatumHash(DH)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, DH)
+                CASE Some(W)
+                  Succ = W
+                CASE None
+                  REJECT "datum hash not in the witness set"
+              END SELECT
+            CASE NoDatum
+              REJECT "Outputs to contract address need a datum"
+          END SELECT
+          DIM Signer AS ByteString = SignerOf(Succ)
+          DIM Minter AS Boolean = FALSE
+          FOR EACH MK IN MAP_KEYS(Ctx.MintData)
+            IF MK = Signer THEN
+              Minter = TRUE
+            END IF
+          NEXT MK
+          REQUIRE (Signer IN Ctx.Signers) OR Minter
+        END IF
+      NEXT O
+      ACCEPT
+    CASE SPENDING
+      ' The designated signer signs (:21-23); own_addr and pid come from
+      ' the spent input (:24-25).
+      DIM Reg AS Data = Ctx.Datum
+      REQUIRE SignerOf(Reg) IN Ctx.Signers
+      DIM Found AS Boolean = FALSE
+      DIM Pid AS ByteString = ByteString("")
+      DIM Own AS Addr = Addr(ScriptCred(ByteString("")), NoStake)
+      FOR EACH J IN Ctx.Inputs
+        IF IN_REF(J) = Ctx.OwnRef THEN
+          DIM OwnOut AS LedgerOut = IN_OUTPUT(J)
+          DIM A AS Addr = OwnOut.Address
+          Found = TRUE
+          Own = A
+          SELECT CASE A.Payment
+            CASE KeyCred(K)
+              Pid = K
+            CASE ScriptCred(S)
+              Pid = S
+          END SELECT
+        END IF
+      NEXT J
+      REQUIRE Found
+      ' The output loop (:28-48), shared by both purposes.
+      FOR EACH O IN Ctx.Outputs
+        DIM P AS LedgerOut = O
+        IF AmountOf(P.Value, Pid, ByteString("74727573746564")) > 0 THEN
+          REQUIRE P.Address = Own
+        END IF
+        IF P.Address = Own THEN
+          DIM Succ AS Data = I_DATA(0)
+          SELECT CASE P.Datum
+            CASE Inline(ID)
+              Succ = ID
+            CASE DatumHash(DH)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, DH)
+                CASE Some(W)
+                  Succ = W
+                CASE None
+                  REJECT "datum hash not in the witness set"
+              END SELECT
+            CASE NoDatum
+              REJECT "Outputs to contract address need a datum"
+          END SELECT
+          DIM Signer AS ByteString = SignerOf(Succ)
+          DIM Minter AS Boolean = FALSE
+          FOR EACH MK IN MAP_KEYS(Ctx.MintData)
+            IF MK = Signer THEN
+              Minter = TRUE
+            END IF
+          NEXT MK
+          REQUIRE (Signer IN Ctx.Signers) OR Minter
+        END IF
+      NEXT O
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

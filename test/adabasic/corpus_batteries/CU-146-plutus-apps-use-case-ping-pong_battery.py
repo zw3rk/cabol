@@ -45,6 +45,10 @@
 #   row 33: PingPong.hs:92
 #   row 34: PingPong.hs:92, OnChain.hs:139
 #   row 35: PingPong.hs:92, OnChain.hs:134-139
+#   row 36: PingPong.hs:92, OnChain.hs:134-139
+#   row 37: PingPong.hs:92, OnChain.hs:134-139
+#   row 38: PingPong.hs:92, OnChain.hs:134-139
+#   row 39: PingPong.hs:92, OnChain.hs:134-139
 #!/usr/bin/env python3
 """Battery CU-146 ping-pong state machine (Wave 3a open-world re-expression).
 
@@ -59,13 +63,15 @@ exact address summed, Value leq) covers the own input value, AND some
 output (any address) carries inline datum == new state; any other
 (state, input) pair is S6 and rejects.
 
-The artifact (open-world AdaBasic) states the same legs. Disclosed
-differences: (a) datum/redeemer decode is arity-exact (the source's
-TH-derived decode tests only the constructor index, so Constr 0 [B] still
-decodes to Pinged and Constr 2 [B] still decodes to Stop); (b) a
-token-bearing own input is rejected (native-asset preservation is not
-stated); (c) an output carrying a non-state inline datum fails the
-artifact's typed decode closed although the source just skips that output.
+The artifact (open-world AdaBasic) states the same legs, including the
+per-asset Value leq (every (policy, token) of the own input must be covered
+by the sum over the outputs at the own address). Datum and redeemer dispatch
+on UN_CONSTR_TAG of the raw Data (the CU-234 idiom): the source's TH-derived
+decode tests only the constructor index (PingPong.hs:53, :62), so Constr 0
+[B] decodes to Pinged and Constr 2 [B] decodes to Stop on both sides.
+Non-Constr Data fails the unConstrData builtin and a missing datum fails
+Ctx.Datum, both fail-closed like the source's strict decode. Disclosed
+differences: none (0 rows).
 """
 import os, subprocess, sys
 import os as _os
@@ -154,10 +160,10 @@ cases = [
     ("Stop datum-less", ctx([K_A], None, STOP), None, STOP, "reject", "reject"),  # PingPong.hs:53 typed decode needs datum
     ("Stop datum=I 7", ctx([K_A], DI7, STOP), DI7, STOP, "reject", "reject"),  # PingPong.hs:53 strict decode rejects non-Constr
     ("Stop datum=tag-3", ctx([K_A], C.Constr(3, ()), STOP), C.Constr(3, ()), STOP, "reject", "reject"),  # PingPong.hs:53 strict decode rejects tag 3
-    ("Stop datum=C0[B]", ctx([K_A], D0X, STOP), D0X, STOP, "accept", "reject"),  # PingPong.hs:53 index-only nullary decode accepts Constr 0 [B] as Pinged; artifact decode is arity-exact (stricter, disclosed)
+    ("Stop datum=C0[B]", ctx([K_A], D0X, STOP), D0X, STOP, "accept", "accept"),  # PingPong.hs:53 index-only nullary decode accepts Constr 0 [B] as Pinged; artifact dispatches on UN_CONSTR_TAG (tag 0)
     ("Stop + Pinged rewarding", ctx([K_A], PINGED, STOP, purpose=C.rewarding_script_info()), PINGED, STOP, "reject", "reject"),  # PingPong.hs:102-104 spending only
     ("Stop + Pinged certifying", ctx([K_A], PINGED, STOP, purpose=C.certifying_script_info()), PINGED, STOP, "reject", "reject"),  # PingPong.hs:102-104 spending only
-    ("Stop + Pinged red=C2[B]", ctx([K_A], PINGED, STOPX), PINGED, STOPX, "accept", "reject"),  # PingPong.hs:62 index-only nullary decode accepts Constr 2 [B] as Stop; artifact decode is arity-exact (stricter, disclosed)
+    ("Stop + Pinged red=C2[B]", ctx([K_A], PINGED, STOPX), PINGED, STOPX, "accept", "accept"),  # PingPong.hs:62 index-only nullary decode accepts Constr 2 [B] as Stop; artifact dispatches on UN_CONSTR_TAG (tag 2)
     ("Pong + Pinged continuing Ponged output", ctx([K_A], PINGED, PONG, outputs=[cont(PONGED)]), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 turn accepts with S5 output at own address; OnChain.hs:132-139
     ("Ping + Ponged continuing Pinged output", ctx([K_A], PONGED, PING, outputs=[cont(PINGED)], own=own_input(datum=PONGED)), PONGED, PING, "accept", "accept"),  # PingPong.hs:93 turn accepts with S5 output at own address; OnChain.hs:132-139
     ("Pong + Pinged output carries 6 ada", ctx([K_A], PINGED, PONG, outputs=[cont(PONGED, 6_000_000)]), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 Value leq: paid 6 ada covers locked 5 ada; OnChain.hs:132-139
@@ -172,9 +178,13 @@ cases = [
     ("Pong + Pinged other output datum has a field", ctx([K_A], PINGED, PONG, outputs=[out(OADDR, 1_000_000, D0X), cont(PONGED)]), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 Constr 0 [B] is not equal to Ponged, so that output is skipped; OnChain.hs:134-139
     ("Pong + Pinged other output datum tag 9", ctx([K_A], PINGED, PONG, outputs=[out(OADDR, 1_000_000, C.Constr(9, ())), cont(PONGED)]), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 an out-of-range tag is not equal to Ponged, so that output is skipped; OnChain.hs:134-139
     ("Pong + Pinged field-carrying output datum only", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, C.Constr(1, (C.b(bytes([1])),)))]), PINGED, PONG, "reject", "reject"),  # PingPong.hs:92 Constr 1 [B] is not equal to Ponged (Data equality); OnChain.hs:134-139
-    ("Pong + Pinged token-bearing input, token preserved", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, PONGED, native=1)], own=own_input(native=1)), PINGED, PONG, "accept", "reject"),  # PingPong.hs:92 Value leq holds when the token is preserved; artifact rejects a token-bearing own input (stricter, disclosed)
+    ("Pong + Pinged token-bearing input, token preserved", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, PONGED, native=1)], own=own_input(native=1)), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 Value leq holds when the token is preserved; OnChain.hs:134-139
     ("Pong + Pinged token-bearing input, token dropped", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, PONGED)], own=own_input(native=1)), PINGED, PONG, "reject", "reject"),  # PingPong.hs:92 Value leq fails when the token is dropped; OnChain.hs:139
     ("Pong + Pinged unrelated own address input", ctx([K_A], PINGED, PONG, outputs=[out(OADDR, 5_000_000, PONGED)], own=own_input(addr=OADDR)), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 the machine address is the own input address, not a fixed hash; OnChain.hs:134-139
+    ("Pong + Pinged token-bearing input, token partly paid", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, PONGED, native=1)], own=own_input(native=2)), PINGED, PONG, "reject", "reject"),  # PingPong.hs:92 Value leq fails when one of two tokens is paid; OnChain.hs:139
+    ("Pong + Pinged token-bearing input, token surplus paid", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, PONGED, native=3)], own=own_input(native=1)), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 Value leq holds when more tokens are paid than locked; OnChain.hs:134-139
+    ("Pong + Pinged token split over two own-address outputs", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 3_000_000, PONGED), out(SADDR, 2_000_000, native=1)], own=own_input(native=1)), PINGED, PONG, "accept", "accept"),  # PingPong.hs:92 valuePaidTo sums ada and tokens over all outputs at the address; OnChain.hs:134-139
+    ("Pong + Pinged token paid to another address", ctx([K_A], PINGED, PONG, outputs=[out(SADDR, 5_000_000, PONGED), out(OADDR, 2_000_000, native=1)], own=own_input(native=1)), PINGED, PONG, "reject", "reject"),  # PingPong.hs:92 the token must be paid to the own input address; OnChain.hs:139
 ]
 
 if __name__ == "__main__":

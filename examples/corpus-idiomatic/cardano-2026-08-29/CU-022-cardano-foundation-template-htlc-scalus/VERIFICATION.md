@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-022, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 47-row wire battery PASS with the approved pluc (12 accept/accept, 28 reject/reject, 7 disclosed)
+- mechanical state: compiled clean at default and -O1; 48-row wire battery PASS with the approved pluc (19 accept/accept, 29 reject/reject, 0 disclosed; Wave 3d-3 raw validity bounds and tag-agnostic positional decode)
 
 ## cabol
 

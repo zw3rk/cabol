@@ -27,10 +27,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-060-pyth-crosschain-cardano-components.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-060, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 73-row dual-verdict battery PASS with the approved pluc (22 accept/accept, 51 reject/reject, 0 disclosed; Wave 3d-3 open-world re-expression)
 
 ## karda
 

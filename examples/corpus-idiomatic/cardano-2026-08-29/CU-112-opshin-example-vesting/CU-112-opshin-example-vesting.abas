@@ -17,25 +17,75 @@
 ' vesting.py:5-8), the beneficiary is among the signatories
 ' (vesting.py:11-12,36) and the whole validity range lies at or after the
 ' deadline (vesting.py:15-20,28,37). The redeemer is never read
-' (vesting.py:31). The datum wire tag is the OpShin record hash tag
-' 1441327542, so the artifact declares CONSTR 1441327542.
+' (vesting.py:31). The datum wire tag is usually the OpShin record hash
+' tag 1441327542, but the source reads fields positionally with no tag
+' check (type_impls.py:596-611), so tags 0 and 1 decode alike; the
+' artifact gates tags 0/1/1441327542 explicitly and retags positionally.
 ' Whole-range containment contains(make_from(deadline), range)
 ' (vesting.py:19-20) has an always-true upper side (PosInf closed upper
-' bound), so it reduces to a lower-bound test: the VALIDITY_STARTS_AT_OR_AFTER
-' fence over the effective lower bound (closed t reads t, open t reads t+1).
-' Disclosed strictness differences are listed in LIMITATIONS.md ## adabasic.
+' bound), so it reduces to a lower-bound test over the RAW lower bound
+' (Ctx.RawValidity, Wave 3d-2): a finite lower bound t passes when t is at
+' least the deadline, whether the bound is closed or open (an open bound
+' at t orders after the closed deadline from t on); a PosInf lower bound
+' orders after the deadline and passes; a NegInf lower bound fails.
+' The datum is read positionally (type_impls.py:596-611), declared OPEN so
+' trailing fields are accepted. Disclosed differences are listed in
+' LIMITATIONS.md ## adabasic.
 CONTRACT OpshinVesting
 TARGET Cardano.PlutusV3
 
-TYPE VestingParams CONSTR 1441327542
+TYPE VestingParams CONSTR 1441327542 OPEN
   Beneficiary AS ByteString
   Deadline AS PosixTime
 END TYPE
 
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2). Only the lower endpoint is read (the upper side is always
+' contained in make_from).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The raw lower bound does not precede the deadline (vesting.py:15-20).
+FUNCTION LowerAtLeast(V AS Span, Limit AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      Ok = T >= Limit
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
 VALIDATOR Claim SPENDING CONTEXT Ctx
-  DIM Params AS VestingParams = Ctx.Datum
+  ' vesting.py:5-8 with type_impls.py:596-611: the VestingParams fields are
+  ' read positionally with no tag check, so tags 0 and 1 decode exactly like
+  ' the OpShin record hash tag 1441327542. The artifact gates the tag
+  ' explicitly, then retags the positional fields into VestingParams (the
+  ' CU-234/CU-024 idiom); any other tag fails closed here.
+  DIM RawD AS Data = Ctx.Datum
+  DIM Tag AS Integer = UN_CONSTR_TAG(RawD)
+  REQUIRE ((Tag = 0) OR (Tag = 1)) OR (Tag = 1441327542)
+  DIM Params AS VestingParams = CONSTR_DATA(1441327542, UN_CONSTR_FIELDS(RawD))
   REQUIRE Params.Beneficiary IN Ctx.Signers
-  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Params.Deadline)
+  DIM Iv AS Span = Ctx.RawValidity
+  REQUIRE LowerAtLeast(Iv, Params.Deadline)
   ACCEPT
 END VALIDATOR
 END CONTRACT

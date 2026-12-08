@@ -34,7 +34,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-146, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 35-row wire battery PASS with the approved pluc (13 accept/accept, 19 reject/reject, 3 disclosed stricter-artifact rows)
+- mechanical state: 39-row wire battery PASS with the approved pluc at default and -O1 (18 accept/accept, 21 reject/reject, 0 disclosed; Wave 3d-3 tag dispatch closes the 2 index-only nullary decode rows)
 
 ## karda
 

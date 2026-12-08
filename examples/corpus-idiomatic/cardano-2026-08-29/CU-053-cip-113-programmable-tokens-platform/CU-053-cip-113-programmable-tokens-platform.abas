@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): blacklist init/insert/remove need input/output scans, mint quantities + datum decodes (blacklist_mint.ak:27-139); the surface refuses the projection below.
 ' unit-id: CU-053-cip-113-programmable-tokens-platform
 ' corpus-row: CC-0053
 ' source-repo: cardano-foundation/cip113-programmable-tokens-platform
@@ -9,31 +8,300 @@
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-27
-' lane: w3-cu-0053-adabasic
+' lane: w3d3-b5-cu-053-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyBlacklistMint
-TARGET PlutusV3
 
-TYPE BlacklistInit AS CONSTR 0 ()
-TYPE BlacklistInsert AS CONSTR 1 ()
-TYPE BlacklistRemove AS CONSTR 2 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' CIP-113 blacklist minting policy (blacklist_mint.ak:21-145): maintains the
+' linked list of sanctioned addresses as node UTxOs. The deployment
+' parameters utxo_ref and manager_pkh (blacklist_mint.ak:21) ride as
+' PARAMETERs; the OutputReference is two parameters, UtxoTx and UtxoIx
+' (a record cannot be a --params value). Redeemer BlacklistRedeemer =
+' BlacklistInit Constr 0 | BlacklistInsert{key} Constr 1 [key] |
+' BlacklistRemove{key} Constr 2 [key] (types.ak:99-106); the node datum
+' BlacklistNode{key, next} is Constr 0 [bytes, bytes] (types.ak:36-41). Any
+' other purpose fails (blacklist_mint.ak:143-145).
+'
+' Helpers read from the pinned linked_list.ak / utils.ak / types.ak:
+' - collect_node_ios (linked_list.ak:77-108): node inputs / outputs hold the
+'   own policy in their value; when a node input exists every node output
+'   sits at the address of the FIRST node input.
+' - validate_blacklist_node_output (linked_list.ak:47-74): inline
+'   BlacklistNode datum, exactly two (policy, name) tokens in the value,
+'   exactly one token under the own policy with quantity 1 whose name is
+'   the node key or the empty origin name, key < next by byte order
+'   (builtin.less_than_bytearray, spelled here by zero-padding both sides
+'   to the longer length and comparing big-endian integers, shorter first
+'   on a tie).
+' Every node input and output is checked in every leg: a node output that
+' is invalid, or a node input without an inline BlacklistNode datum, fails
+' each of the three legs of the source (Init needs no node input and one
+' valid node output, Insert needs one node input and validates all node
+' outputs, Remove validates every node input and the one node output), so
+' the artifact folds the inputs and outputs once before the leg dispatch.
+'
+' Init (blacklist_mint.ak:27-35, linked_list.ak:136-155): UtxoRef is spent,
+' exactly one node output, valid, key empty, next the 30-byte all-ff bound,
+' no node input, the origin token (empty name) minted with quantity 1.
+' Insert (:37-88): manager signed; exactly one node input (the covering
+' node); the key token minted with quantity 1; all node outputs valid and
+' exactly two; key is 28 bytes with covering.key < key < covering.next; one
+' output is (covering.key -> key) and one is (key -> covering.next).
+' Remove (:90-139): manager signed; exactly two node inputs (A before B in
+' input order); exactly one node output; the key token burned (-1); the
+' removed node (the first of A, B whose key is the redeemer key) merges into
+' its cover: out.key = cover.key, out.next = removed.next, cover.next = key.
+' Disclosed differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT BlacklistMintPolicy
+TARGET Cardano.PlutusV3
 
-VALIDATOR BlacklistMint
-    SPENDING CONTEXT Ctx
-    DIM BlacklistInputs AS Integer = Ctx.Inputs
+TYPE BlacklistNode CONSTR 0
+  Key AS ByteString
+  Nxt AS ByteString
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE BlacklistInit
-            REJECT "blacklist init cannot be verified"
-        CASE BlacklistInsert
-            REJECT "blacklist insert cannot be verified"
-        CASE BlacklistRemove
-            REJECT "blacklist remove cannot be verified"
+CHOICE BlacklistRedeemer
+  CASE BlacklistInit CONSTR 0
+  CASE BlacklistInsert(InsKey AS ByteString) CONSTR 1
+  CASE BlacklistRemove(RemKey AS ByteString) CONSTR 2
+END CHOICE
+
+' OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | InlineDatum 2.
+CHOICE OutDatum
+  CASE NoOutDatum CONSTR 0
+  CASE HashOutDatum(DatumHash AS ByteString) CONSTR 1
+  CASE InlineOutDatum(Inline AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Addr AS Data
+  Val AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Dat AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE LedgerIn CONSTR 0
+  Ref AS Data
+  Out AS LedgerOut
+END TYPE
+
+' The spent OutputReference as the context hands it over.
+TYPE SpentRef CONSTR 0
+  Id AS TxId
+  Ix AS Integer
+END TYPE
+
+' has_currency_symbol (utils.ak:37-41): the value has the policy key.
+FUNCTION HoldsPolicy(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS PolicyId) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      Found = TRUE
+    END IF
+  NEXT E
+  RETURN Found
+END FUNCTION
+
+' count_unique_tokens (utils.ak:44-47): every (policy, name) entry.
+FUNCTION UniqueTokens(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN V
+    FOR EACH T IN E.Value
+      N = N + 1
+    NEXT T
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' dict.size(tokens(value, policy)): the number of names under the policy.
+FUNCTION OwnTokens(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS PolicyId) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        N = N + 1
+      NEXT T
+    END IF
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' The name of the (last) token under the policy; the sole one when
+' OwnTokens is 1.
+FUNCTION OwnName(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS PolicyId) AS ByteString
+  DIM Name AS ByteString = ByteString("")
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        Name = T.Key
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Name
+END FUNCTION
+
+' The quantity of the (last) token under the policy.
+FUNCTION OwnQty(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS PolicyId) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH E IN V
+    IF E.Key = P THEN
+      FOR EACH T IN E.Value
+        Q = T.Value
+      NEXT T
+    END IF
+  NEXT E
+  RETURN Q
+END FUNCTION
+
+' bytearray_lt (utils.ak:103-105): builtin less_than_bytearray, the
+' lexicographic order with a shorter prefix first. Both sides are
+' zero-padded to the longer length and read as big-endian integers; equal
+' padded values order by length.
+FUNCTION BytesLt(A AS ByteString, B AS ByteString) AS Boolean
+  DIM LA AS Integer = LENGTH(A)
+  DIM LB AS Integer = LENGTH(B)
+  DIM W AS Integer = LA
+  IF LB > LA THEN
+    W = LB
+  END IF
+  DIM PA AS Integer = BYTES_TO_INT(TRUE, A & INT_TO_BYTES(TRUE, W - LA, 0))
+  DIM PB AS Integer = BYTES_TO_INT(TRUE, B & INT_TO_BYTES(TRUE, W - LB, 0))
+  RETURN (PA < PB) OR ((PA = PB) AND (LA < LB))
+END FUNCTION
+
+' validate_blacklist_node_output (linked_list.ak:47-74) as a predicate.
+FUNCTION ValidNode(O AS LedgerOut, P AS PolicyId) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE O.Dat
+    CASE InlineOutDatum(D)
+      DIM N AS BlacklistNode = D
+      Ok = (UniqueTokens(O.Val) = 2) AND (OwnTokens(O.Val, P) = 1) AND BytesLt(N.Key, N.Nxt) AND (OwnQty(O.Val, P) = 1) AND ((OwnName(O.Val, P) = N.Key) OR (OwnName(O.Val, P) = ByteString("")))
+    CASE ELSE
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR BlacklistMint MINTING CONTEXT Ctx
+  PARAMETER UtxoTx AS TxId
+  PARAMETER UtxoIx AS Integer
+  PARAMETER ManagerPkh AS ByteString
+  DIM Act AS BlacklistRedeemer = Ctx.Redeemer
+  DIM Policy AS PolicyId = Ctx.Subject
+  DIM Key AS ByteString = ByteString("")
+  SELECT CASE Act
+    CASE BlacklistInsert(K)
+      Key = K
+    CASE BlacklistRemove(K)
+      Key = K
+    CASE ELSE
+      Key = ByteString("")
+  END SELECT
+
+  ' Node inputs (collect_node_ios, linked_list.ak:82-86): in input order the
+  ' first is A (and fixes the expected address), the second is B.
+  DIM SpentRef AS Boolean = FALSE
+  DIM NodeIns AS Integer = 0
+  DIM FirstAddr AS Data = I_DATA(0)
+  DIM AKey AS ByteString = ByteString("")
+  DIM ANext AS ByteString = ByteString("")
+  DIM BKey AS ByteString = ByteString("")
+  DIM BNext AS ByteString = ByteString("")
+  FOR EACH X IN Ctx.Inputs
+    DIM Inp AS LedgerIn = X
+    IF Inp.Ref = SpentRef(UtxoTx, UtxoIx) THEN
+      SpentRef = TRUE
+    END IF
+    IF HoldsPolicy(Inp.Out.Val, Policy) THEN
+      SELECT CASE Inp.Out.Dat
+        CASE InlineOutDatum(D)
+          DIM N AS BlacklistNode = D
+          IF NodeIns = 0 THEN
+            FirstAddr = Inp.Out.Addr
+            AKey = N.Key
+            ANext = N.Nxt
+          ELSE
+            BKey = N.Key
+            BNext = N.Nxt
+          END IF
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          REJECT "node input without an inline datum"
+      END SELECT
+      NodeIns = NodeIns + 1
+    END IF
+  NEXT X
+
+  ' Node outputs (linked_list.ak:89-93): the address gate against the first
+  ' node input, validity, and the shape of the insertion outputs.
+  DIM NodeOuts AS Integer = 0
+  DIM AllValid AS Boolean = TRUE
+  DIM AddrOk AS Boolean = TRUE
+  DIM OutKey AS ByteString = ByteString("")
+  DIM OutNext AS ByteString = ByteString("")
+  DIM Updated AS Boolean = FALSE
+  DIM Inserted AS Boolean = FALSE
+  FOR EACH Y IN Ctx.Outputs
+    DIM O AS LedgerOut = Y
+    IF HoldsPolicy(O.Val, Policy) THEN
+      NodeOuts = NodeOuts + 1
+      AllValid = AllValid AND ValidNode(O, Policy)
+      AddrOk = AddrOk AND ((NodeIns = 0) OR (O.Addr = FirstAddr))
+      SELECT CASE O.Dat
+        CASE InlineOutDatum(D)
+          DIM N AS BlacklistNode = D
+          OutKey = N.Key
+          OutNext = N.Nxt
+          IF (N.Key = AKey) AND (N.Nxt = Key) THEN
+            Updated = TRUE
+          END IF
+          IF (N.Key = Key) AND (N.Nxt = ANext) THEN
+            Inserted = TRUE
+          END IF
+        CASE ELSE
+          AllValid = FALSE
+      END SELECT
+    END IF
+  NEXT Y
+  REQUIRE AddrOk
+  REQUIRE AllValid
+
+  SELECT CASE Act
+    CASE BlacklistInit
+      REQUIRE SpentRef
+      REQUIRE NodeOuts = 1
+      REQUIRE NodeIns = 0
+      REQUIRE OutKey = ByteString("")
+      REQUIRE OutNext = ByteString("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")
+      REQUIRE MINT_QTY(Policy, ByteString("")) = 1
+      ACCEPT
+    CASE BlacklistInsert(InsertKey)
+      REQUIRE ManagerPkh IN Ctx.Signers
+      REQUIRE NodeIns = 1
+      REQUIRE MINT_QTY(Policy, InsertKey) = 1
+      REQUIRE NodeOuts = 2
+      REQUIRE LENGTH(InsertKey) = 28
+      REQUIRE BytesLt(AKey, InsertKey)
+      REQUIRE BytesLt(InsertKey, ANext)
+      REQUIRE Updated
+      REQUIRE Inserted
+      ACCEPT
+    CASE BlacklistRemove(RemoveKey)
+      REQUIRE ManagerPkh IN Ctx.Signers
+      REQUIRE NodeIns = 2
+      REQUIRE NodeOuts = 1
+      REQUIRE MINT_QTY(Policy, RemoveKey) = -1
+      IF AKey = RemoveKey THEN
+        REQUIRE OutKey = BKey
+        REQUIRE OutNext = ANext
+        REQUIRE BNext = RemoveKey
+      ELSEIF BKey = RemoveKey THEN
+        REQUIRE OutKey = AKey
+        REQUIRE OutNext = BNext
+        REQUIRE ANext = RemoveKey
+      ELSE
+        REJECT "neither input matches the key to remove"
+      END IF
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

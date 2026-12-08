@@ -40,8 +40,15 @@
 #   row 28: micropayments.py:153-157
 #   row 29: micropayments.py:153-157
 #   row 30: micropayments.py:73
+#   row 31: micropayments.py:96
+#   row 32: micropayments.py:96
+#   row 33: micropayments.py:125
+#   row 34: micropayments.py:125
+#   row 35: micropayments.py:130-135
+#   row 36: micropayments.py:153-157
+#   row 37: micropayments.py:153-157
 #!/usr/bin/env python3
-"""Battery CU-106 micropayments (Wave 3a open-world re-expression, PARTIAL).
+"""Battery CU-106 micropayments (Wave 3d-2 open-world re-expression).
 
 Oracle: pinned original micropayments.py @ 870817746f, validator(context)
 (:68-176): spending only (:73), the channel datum of the own spent UTxO
@@ -59,11 +66,12 @@ Fixtures: Micropayments rows use real Ed25519 keys (raw 32-byte public
 keys stored in the datum fields, as the source uses them) with signatures
 made by the `cryptography` library; TearDown rows use 28-byte key hashes.
 The verdict of a signature row is the verdict of the signature itself.
-The artifact fails closed on Micropayments (the nested per-token
-comparison of :153-157 is not expressible, and a lovelace-only check
-would accept a continuation that drops a locked token): every
-Micropayments the source accepts is a disclosed fail-closed row; the
-token-decrease row rejects on both sides.
+The artifact states the whole Micropayments fold: nonce and amount gates,
+the Ed25519 check over the decimal text (rendered branch-free to 40 digits
+plus a sign), the balance fold, the first output at the own address keeping
+every locked (policy, token) quantity, and inline datum equality. An amount
+or nonce of 41 or more digits rejects (stated bound, not row-tested).
+Disclosed rows: none.
 """
 import json
 import os
@@ -167,9 +175,9 @@ cases = [
     ("teardown: both overpaid", sctx(TEAR, T_D, PAYS(700, 450), signers=[PKH_A]), T_D, TEAR, "accept", "accept"),  # micropayments.py:101-106 at least the balance
     ("teardown: alice paid in two outputs", sctx(TEAR, T_D, [C.tx_out(PKH_A, 250), C.tx_out(PKH_A, 350), C.tx_out(PKH_B, 400)], signers=[PKH_A]), T_D, TEAR, "accept", "accept"),  # micropayments.py:94-98 amounts accumulate over outputs
     ("teardown: nobody pays bob", sctx(TEAR, T_D, [C.tx_out(PKH_A, 600)], signers=[PKH_A]), T_D, TEAR, "reject", "reject"),  # micropayments.py:104-106 amount_bob = 0
-    ("micropayment: one signed alice payment", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6)]), M_D, micro(pay_a(100, 6)), "accept", "reject"),  # micropayments.py:49-65 Micropayments decodes, :114-129 alice pays bob, :167-173 state matches
-    ("micropayment: one signed bob payment", sctx(micro(pay_b(50, 6)), M_D, [NEXT(1050, 450, 6)]), M_D, micro(pay_b(50, 6)), "accept", "reject"),  # micropayments.py:130-137 bob pays alice
-    ("micropayment: three payments in sequence", sctx(micro(pay_a(100, 6), pay_b(30, 7), pay_a(20, 8)), M_D, [NEXT(910, 590, 8)]), M_D, micro(pay_a(100, 6), pay_b(30, 7), pay_a(20, 8)), "accept", "reject"),  # micropayments.py:114-139 folded in order
+    ("micropayment: one signed alice payment", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6)]), M_D, micro(pay_a(100, 6)), "accept", "accept"),  # micropayments.py:49-65 Micropayments decodes, :114-129 alice pays bob, :167-173 state matches
+    ("micropayment: one signed bob payment", sctx(micro(pay_b(50, 6)), M_D, [NEXT(1050, 450, 6)]), M_D, micro(pay_b(50, 6)), "accept", "accept"),  # micropayments.py:130-137 bob pays alice
+    ("micropayment: three payments in sequence", sctx(micro(pay_a(100, 6), pay_b(30, 7), pay_a(20, 8)), M_D, [NEXT(910, 590, 8)]), M_D, micro(pay_a(100, 6), pay_b(30, 7), pay_a(20, 8)), "accept", "accept"),  # micropayments.py:114-139 folded in order
     ("micropayment: nonce equal to the datum nonce", sctx(micro(pay_a(100, 5)), M_D, [NEXT(900, 600, 5)]), M_D, micro(pay_a(100, 5)), "reject", "reject"),  # micropayments.py:115-117 replay detected
     ("micropayment: nonce repeated in the sequence", sctx(micro(pay_a(100, 6), pay_b(30, 6)), M_D, [NEXT(930, 570, 6)]), M_D, micro(pay_a(100, 6), pay_b(30, 6)), "reject", "reject"),  # micropayments.py:115-117 nonce must increase
     ("micropayment: amount zero", sctx(micro(pay_a(0, 6)), M_D, [NEXT(1000, 500, 6)]), M_D, micro(pay_a(0, 6)), "reject", "reject"),  # micropayments.py:118-120 amount must be positive
@@ -179,16 +187,23 @@ cases = [
     ("micropayment: wrong balances in the continuation", sctx(micro(pay_a(100, 6)), M_D, [NEXT(901, 600, 6)]), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:167-173 state must equal the fold
     ("micropayment: continuation datum is a hash", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, kind="hash")]), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:159-161 must inline the datum
     ("micropayment: continuation lovelace decreased", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, lovelace=1499)]), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:153-157 locked value must not decrease
-    ("micropayment: continuation lovelace increased", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, lovelace=1600)]), M_D, micro(pay_a(100, 6)), "accept", "reject"),  # micropayments.py:155 only a decrease fails
+    ("micropayment: continuation lovelace increased", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, lovelace=1600)]), M_D, micro(pay_a(100, 6)), "accept", "accept"),  # micropayments.py:155 only a decrease fails
     ("micropayment: no continuation output", sctx(micro(pay_a(100, 6)), M_D, [C.tx_out(STRANGER, 1500)]), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:149-151 [0] of an empty list
     ("micropayment: first output at the address is wrong", sctx(micro(pay_a(100, 6)), M_D, [NEXT(1000, 500, 5), NEXT(900, 600, 6)]), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:149-151 the first matching output is used
     ("micropayment: continuation nonce not updated", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 5)]), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:167-173 nonce is the last payment's
-    ("micropayment: empty payment list, state unchanged", sctx(micro(), M_D, [NEXT(1000, 500, 5)]), M_D, micro(), "accept", "reject"),  # micropayments.py:114-173 the fold over no payments keeps the state
-    ("micropayment: nonce with seven digits", sctx(micro(pay_a(100, 1000000)), M_D, [NEXT(900, 600, 1000000)]), M_D, micro(pay_a(100, 1000000)), "accept", "reject"),  # micropayments.py:125 str(amount) + str(nonce)
-    ("micropayment: amount 10^12, balance goes negative", sctx(micro(pay_a(10**12, 6)), M_D, [NEXT(1000 - 10**12, 500 + 10**12, 6)]), M_D, micro(pay_a(10**12, 6)), "accept", "reject"),  # micropayments.py:128-129 no balance floor
+    ("micropayment: empty payment list, state unchanged", sctx(micro(), M_D, [NEXT(1000, 500, 5)]), M_D, micro(), "accept", "accept"),  # micropayments.py:114-173 the fold over no payments keeps the state
+    ("micropayment: nonce with seven digits", sctx(micro(pay_a(100, 1000000)), M_D, [NEXT(900, 600, 1000000)]), M_D, micro(pay_a(100, 1000000)), "accept", "accept"),  # micropayments.py:125 str(amount) + str(nonce)
+    ("micropayment: amount 10^12, balance goes negative", sctx(micro(pay_a(10**12, 6)), M_D, [NEXT(1000 - 10**12, 500 + 10**12, 6)]), M_D, micro(pay_a(10**12, 6)), "accept", "accept"),  # micropayments.py:128-129 no balance floor
     ("micropayment: locked token missing from the continuation", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6)], own_token=5), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:153-157 cont_tx_out.value[pid][tokenname] fails for a token the continuation lacks; the artifact compares lovelace only
-    ("micropayment: locked token kept", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, token_qty=5)], own_token=5), M_D, micro(pay_a(100, 6)), "accept", "reject"),  # micropayments.py:153-157 token quantity not decreased
+    ("micropayment: locked token kept", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, token_qty=5)], own_token=5), M_D, micro(pay_a(100, 6)), "accept", "accept"),  # micropayments.py:153-157 token quantity not decreased
     ("minting purpose", sctx(TEAR, None, PAYS(600, 400), signers=[PKH_A], purpose=MINTING), None, TEAR, "reject", "reject"),  # micropayments.py:73 can only spend from the contract
+    ("teardown: party paid through a script-credential output with the party's hash", sctx(TEAR, T_D, [out(None, 600, address=C.Constr(0, (C.Constr(1, (C.b(PKH_A),)), C.nothing()))), C.tx_out(PKH_B, 400)], signers=[PKH_A]), T_D, TEAR, "accept", "accept"),  # micropayments.py:96 the credential hash is compared whatever the credential kind
+    ("teardown: both parties share one key hash, bob's share paid to it", sctx(TEAR, chan(600, PKH_A, 400, PKH_A, 3), [C.tx_out(PKH_A, 1000)], signers=[PKH_A]), chan(600, PKH_A, 400, PKH_A, 3), TEAR, "reject", "reject"),  # micropayments.py:95-100 if/elif credits every output to alice, bob receives 0
+    ("micropayment: negative datum nonce, signed text str(amount)+str(nonce) carries a minus", sctx(micro(pay_a(100, -3)), chan(1000, VK_A, 500, VK_B, -5), [out(chan(900, VK_A, 600, VK_B, -3))]), chan(1000, VK_A, 500, VK_B, -5), micro(pay_a(100, -3)), "accept", "accept"),  # micropayments.py:125 str(-3) is "-3"
+    ("micropayment: amount of 31 digits", sctx(micro(pay_a(10**30, 6)), M_D, [NEXT(1000 - 10**30, 500 + 10**30, 6)]), M_D, micro(pay_a(10**30, 6)), "accept", "accept"),  # micropayments.py:125 arbitrary-size str(amount)
+    ("micropayment: bob payment signed by alice's key", sctx(micro(pay_b(50, 6, sk=SK_A)), M_D, [NEXT(1050, 450, 6)]), M_D, micro(pay_b(50, 6, sk=SK_A)), "reject", "reject"),  # micropayments.py:130-135 Bob's datum key verifies bob's payment
+    ("micropayment: locked token quantity decreased", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, token_qty=4)], own_token=5), M_D, micro(pay_a(100, 6)), "reject", "reject"),  # micropayments.py:153-157 amount <= cont value fails
+    ("micropayment: locked token quantity increased", sctx(micro(pay_a(100, 6)), M_D, [NEXT(900, 600, 6, token_qty=9)], own_token=5), M_D, micro(pay_a(100, 6)), "accept", "accept"),  # micropayments.py:153-157 only a decrease fails
 ]
 
 if __name__ == "__main__":

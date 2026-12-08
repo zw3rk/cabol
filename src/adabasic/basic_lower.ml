@@ -254,11 +254,10 @@ and elab_field cx ?expect e x f =
               fail ~code:"ABAS-E2311" loc
                 (Printf.sprintf "TxOut has no field '%s' (.Lovelace, .Address)" f))
       | DataAs t, _ -> project t (IR.EUnop (IR.DecodeData t, xe, loc))
-      | Plain, IR.TTuple [ _; _ ] -> (
+      | Plain, IR.TTuple [ key_ty; val_ty ] -> (
           match fk with
-          | "credential" | "key" -> Val (IR.EProject (xe, 0, loc), opaque)
-          | "amount" | "value" ->
-              Val (IR.EProject (xe, 1, loc), plain IR.TInt)
+          | "credential" | "key" -> Val (IR.EProject (xe, 0, loc), plain key_ty)
+          | "amount" | "value" -> Val (IR.EProject (xe, 1, loc), plain val_ty)
           | _ ->
               fail ~code:"ABAS-E2311" loc
                 "pairs have .Key and .Value (withdrawals: .Credential and \
@@ -280,6 +279,8 @@ and elab_ctx_field cx ?expect loc fk f =
            (match purpose with
            | SC.Certifying -> "in a CERTIFYING validator (or a CASE CERTIFYING arm)"
            | SC.Proposing -> "in a PROPOSING validator (or a CASE PROPOSING arm)"
+           | SC.Voting -> "in a VOTING validator (or a CASE VOTING arm)"
+           | SC.Rewarding -> "in a REWARDING validator (or a CASE REWARDING arm)"
            | _ -> "under its own purpose"))
   in
   let view name = (List.assoc name view_kinds) in
@@ -315,6 +316,11 @@ and elab_ctx_field cx ?expect loc fk f =
       spending "Ctx.OwnRef";
       Val (IR.EOwnTxOutRef loc, opaque)
   | "validity" -> ValidityV
+  | "rawvalidity" ->
+      (* The raw validity interval as opaque Data: decode it with
+         [DIM V AS <Interval type> = Ctx.RawValidity] to read a bound's
+         finite value and closure instead of the effective-bound fences. *)
+      Val (IR.EValidTime loc, opaque)
   | "purpose" ->
       fail ~code:"ABAS-E2315" loc
         "Ctx.Purpose is only the selector of SELECT CASE in a MULTI \
@@ -327,6 +333,22 @@ and elab_ctx_field cx ?expect loc fk f =
   | "proposal" ->
       gated SC.Proposing "Ctx.Proposal";
       Val (IR.EScriptInfoArg (IR.SIProposal, loc), opaque)
+  | "voter" ->
+      gated SC.Voting "Ctx.Voter";
+      Val (IR.EScriptInfoArg (IR.SIVoter, loc), opaque)
+  | "rewardcred" ->
+      gated SC.Rewarding "Ctx.RewardCred";
+      Val (IR.EScriptInfoArg (IR.SIRewardCred, loc), opaque)
+  | "certindex" ->
+      gated SC.Certifying "Ctx.CertIndex";
+      Val (IR.EScriptInfoArg (IR.SICertIndex, loc), plain IR.TInt)
+  | "proposalindex" ->
+      gated SC.Proposing "Ctx.ProposalIndex";
+      Val (IR.EScriptInfoArg (IR.SIProposalIndex, loc), plain IR.TInt)
+  | "votes" ->
+      (* voter -> governance-action map: LOOKUP, MAP_KEYS, FOR EACH *)
+      Val (IR.ETxVotes loc, plain Basic_v3.votes_ty)
+  | "mintdata" -> Val (IR.ETxMintData loc, plain Basic_v3.value_ty)
   | "signers" -> mk_view "signerlist"
   | "outputs" -> mk_view "txoutlist"
   | "inputs" -> mk_view "txinlist"
@@ -341,7 +363,8 @@ and elab_ctx_field cx ?expect loc fk f =
            "the context has no field '%s' (Datum, Redeemer, Subject, \
             OwnScriptHash, OwnRef, Fee, TxId, Cert, Proposal, Validity, \
             Signers, Outputs, Inputs, RefInputs, Mint, Certs, Proposals, \
-            Withdrawals)" f)
+            Withdrawals, Votes, MintData, Voter, RewardCred, CertIndex, \
+            ProposalIndex)" f)
 
 and elab_binop cx loc op a b =
   let bin irop ta tb tres what =
@@ -478,6 +501,13 @@ and elab_call cx ?expect e name args =
     let c, tc = as_val cx (nth 2) in
     ignore (ta, tb, tc, what);
     Val (IR.ETernop (op, a, b, c, loc), plain IR.TBool)
+  in
+  let ctx_arg i =
+    match elab cx (nth i) with
+    | CtxV -> ()
+    | _ ->
+        fail ~code:"ABAS-E2317" (nth i).loc
+          (name ^ " takes the context name first")
   in
   let fence f =
     arity 2;
@@ -638,6 +668,15 @@ and elab_call cx ?expect e name args =
             ~have:lt.ir
           |> ignore;
           assert false)
+  | "to_data" ->
+      (* [TO_DATA(x)]: the plain [Data] encoding of any typed value (a
+         record or CHOICE value encodes as its Constr, a LIST as a list), for
+         use where a raw [Data] argument is required, e.g. the ScriptPurpose
+         key of [TX_REDEEMER_OF]. A [Data] value is returned unchanged. *)
+      arity 1;
+      let x, t = as_val cx (nth 0) in
+      if t.ir = IR.TOpaqueData then Val (x, opaque)
+      else Val (IR.EUnop (IR.EncodeData t.ir, x, loc), opaque)
   | "serialise_data" ->
       arity 1;
       let x, t = as_val cx (nth 0) in
@@ -719,6 +758,65 @@ and elab_call cx ?expect e name args =
   | "verify_ed25519" -> tern IR.VerifyEd25519 name
   | "verify_ecdsa_secp256k1" -> tern IR.VerifyEcdsaSecp256k1 name
   | "verify_schnorr_secp256k1" -> tern IR.VerifySchnorrSecp256k1 name
+  | "tx_datum_by_hash" ->
+      arity 2;
+      ctx_arg 0;
+      let h = as_bytes cx name (nth 1) in
+      Val (IR.ETxDatumLookup (h, loc), plain Basic_v3.data_option_ty)
+  | "tx_redeemer_of" ->
+      arity 2;
+      ctx_arg 0;
+      Val (IR.ETxRedeemerLookup (data_arg 1, loc), plain Basic_v3.data_option_ty)
+  | "out_datum_hash" ->
+      arity 1;
+      Val (IR.ETxOutProj (IR.OutDatumHash, txout_arg 0, loc), plain IR.THash32)
+  | "out_value_data" ->
+      arity 1;
+      Val
+        ( IR.ETxOutProj (IR.OutValueData, txout_arg 0, loc),
+          plain Basic_v3.value_ty )
+  | "in_datum_hash" ->
+      arity 1;
+      Val
+        ( IR.ETxInProj (IR.InTxOut IR.OutDatumHash, txin_arg 0, loc),
+          plain IR.THash32 )
+  | "in_value_data" ->
+      arity 1;
+      Val
+        ( IR.ETxInProj (IR.InTxOut IR.OutValueData, txin_arg 0, loc),
+          plain Basic_v3.value_ty )
+  | "map_keys" | "map_entries" -> (
+      arity 1;
+      let m, mt = as_val cx (nth 0) in
+      match mt.ir with
+      | IR.TMap { key; value } ->
+          if k = "map_keys" then
+            Val (IR.EMapKeys (m, loc), plain (IR.TList key))
+          else
+            Val
+              ( IR.EMapEntries (m, loc),
+                plain (IR.TList (IR.TTuple [ key; value ])) )
+      | _ ->
+          mismatch (nth 0).loc name
+            ~want:(IR.TMap { key = IR.TBytes; value = IR.TInt })
+            ~have:mt.ir)
+  | _ when Basic_v3.find k <> None -> (
+      match Basic_v3.find k with
+      | None -> assert false
+      | Some sp ->
+          arity (List.length sp.args);
+          let xs =
+            List.mapi
+              (fun i a ->
+                let x, t = as_val cx (nth i) in
+                if not (Basic_v3.arg_ok a t.ir) then
+                  mismatch (nth i).loc
+                    (Printf.sprintf "%s argument %d" name (i + 1))
+                    ~want:(Basic_v3.arg_ty a) ~have:t.ir;
+                x)
+              sp.args
+          in
+          Val (sp.build xs loc, sp.res))
   | "lookup" -> (
       arity 2;
       let m, mt = as_val cx (nth 0) in
@@ -1333,7 +1431,7 @@ let check_unused st =
           (fun inst () acc ->
             acc
             || inst = key
-            || (String.length inst > String.length key
+            || (String.length inst >= String.length key + 2
                && String.sub inst 0 (String.length key + 2) = key ^ "__"))
           st.instances false
       in

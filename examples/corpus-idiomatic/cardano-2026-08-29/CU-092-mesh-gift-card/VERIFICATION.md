@@ -27,10 +27,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-092-mesh-gift-card.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile <artifact> --params <sidecar>` (battery CU-092, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 17-row wire battery PASS with the approved pluc (5 accept/accept, 12 reject/reject, 0 disclosed; Wave 3d-2 re-expression)
 
 ## karda
 

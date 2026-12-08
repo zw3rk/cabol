@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): redeem leg needs tx.mint inspection amount==-1 (oneshot.ak:11-18); the surface refuses the projection below.
 ' unit-id: CU-092-mesh-gift-card
 ' corpus-row: CC-0092
 ' source-repo: MeshJS/mesh
@@ -6,21 +5,93 @@
 ' source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
 ' source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
 ' license: Apache-2.0
-' purpose: spending/minting
+' purpose: spending/minting (the `redeem` spend validator and the `gift_card` mint validator)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0092-adabasic
+' date: 2026-09-30
+' lane: w3d2-cu-092-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+
+' Open-world Structured BASIC (Wave 3d-2 re-expression, ADDENDUM 13(3)).
+' MeshJS gift-card validators (validators/oneshot.ak): `redeem` is the
+' spend validator parameterised over token_name and policy_id (:10) and
+' `gift_card` is the mint validator parameterised over token_name and
+' utxo_ref (:25), with the Action redeemer Mint (Constr 0) or Burn
+' (Constr 1, :25-28). Both routines demand exactly one (asset_name,
+' amount) pair under the gift policy (the `expect [Pair(asset_name,
+' amount)]` over assets.tokens(policy_id), :13-15 and :35-38).
+' - redeem spend arm (:11-18): the single pair must burn, amount == -1
+'   with asset_name == token_name (:17). The datum (Option<Data>) and
+'   redeemer (Data) are ignored (:11), so no datum or redeemer shape is
+'   read; any other purpose fails (else fail, :20-22).
+' - gift_card mint arm (:30-44): the Mint leg additionally requires
+'   amount == 1 with the deployed token name (:41-43) and the pinned
+'   utxo_ref spent (:40, list.find over the inputs); the Burn leg
+'   requires amount == -1 with the deployed token name (:46). Any other
+'   purpose fails (:48-50).
+' The deployment values (token_name, policy_id, utxo_ref) are
+' per-instance script parameters; they ride as typed PARAMETERs from the
+' --params sidecar (SUB-PARAM-1). The Action redeemer strict-casts to the
+' two-constructor CHOICE (a Constr 2 or another tag fails on both sides,
+' like the source typed decode).
 CONTRACT FamilyMeshGiftCard
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-VALIDATOR Redeem
-    SPENDING CONTEXT Ctx
-    DIM BurnedMintValue AS Integer = Ctx.Mint
+CHOICE Action
+  CASE Mint CONSTR 0
+  CASE Burn CONSTR 1
+END CHOICE
 
-    REJECT "gift card burn cannot be verified on this surface"
+VALIDATOR Gift MULTI CONTEXT Ctx
+  PARAMETER GiftName AS ByteString
+  PARAMETER GiftPolicy AS PolicyId
+  PARAMETER UtxoTxId AS TxId
+  PARAMETER UtxoIdx AS Integer
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      DIM Pairs AS Integer = 0
+      DIM Burned AS Boolean = FALSE
+      FOR EACH M IN Ctx.Mint
+        DIM E AS MintEntry = M
+        IF E.Policy = GiftPolicy THEN
+          Pairs = Pairs + 1
+          IF E.Token = GiftName AND E.Quantity = -1 THEN
+            Burned = TRUE
+          END IF
+        END IF
+      NEXT M
+      REQUIRE Pairs = 1 AND Burned
+      ACCEPT
+    CASE MINTING
+      DIM A AS Action = Ctx.Redeemer
+      DIM Policy AS PolicyId = Ctx.Subject
+      DIM Pairs AS Integer = 0
+      DIM NameOk AS Boolean = FALSE
+      DIM Qty AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM E AS MintEntry = M
+        IF E.Policy = Policy THEN
+          Pairs = Pairs + 1
+          IF E.Token = GiftName THEN
+            NameOk = TRUE
+            Qty = E.Quantity
+          END IF
+        END IF
+      NEXT M
+      REQUIRE Pairs = 1 AND NameOk
+      SELECT CASE A
+        CASE Mint
+          DIM Found AS Boolean = FALSE
+          FOR EACH I IN Ctx.Inputs
+            IF IN_TXID(I) = UtxoTxId AND IN_INDEX(I) = UtxoIdx THEN
+              Found = TRUE
+            END IF
+          NEXT I
+          REQUIRE Found AND Qty = 1
+          ACCEPT
+        CASE Burn
+          REQUIRE Qty = -1
+          ACCEPT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

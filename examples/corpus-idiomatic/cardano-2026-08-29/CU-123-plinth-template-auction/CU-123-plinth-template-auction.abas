@@ -7,31 +7,207 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-123-adabasic
+' date: 2026-12-08
+' lane: w3d3-cu-123-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlinthAuction
-TARGET PlutusV3
-USES AuctionDatumV1
 
-TYPE NewBid AS CONSTR 0 ()
-TYPE Payout AS CONSTR 1 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Plinth template auction (AuctionValidator.hs:84-214): a first-price
+' English auction spending validator. AuctionParams (seller key, auctioned
+' currency symbol and token name, minimum bid, end time; :20-38) are applied
+' at deployment (:231-233) and ride the --params sidecar as the five
+' PARAMETERs below. The datum is the newtype AuctionDatum over Maybe Bid
+' (:65): Just bid = Constr 0 [bid], Nothing = Constr 1 []; Bid = Constr 0
+' [bAddr bytes, bPkh bytes, bAmount int] (:40-52). The redeemer is NewBid bid
+' = Constr 0 [bid] | Payout = Constr 1 [] (:78-82). The validator needs a
+' spend with an inline datum (:103-109) and a decodable datum and redeemer
+' (:97-108); decoding is exact (the derived FromData is strict).
+'
+' NewBid (:113-123): sufficientBid (:132-135) the first bid is at least
+' minBid, a later one strictly above the highest; validBidTime (:136-137)
+' `to endTime` contains the validity range: the RAW upper bound is NegInf or
+' a Finite time at most endTime, closure unread (PosInf fails);
+' refundsPreviousHighestBid (:138-149) when a bid exists some output at that
+' bidder's payment key (any staking part) carries exactly the bid's
+' lovelace; correctOutput (:156-184) exactly one output at the spent
+' input's whole address (getContinuingOutputs: every output counts), its
+' inline datum decodes to Just bid' with bid' == bid on key and amount only
+' (the Eq instance ignores bAddr, :54-60), its lovelace equals the bid
+' amount and it holds exactly one auctioned token.
+' Payout (:124-131): validPayoutTime (:185-186) `from endTime` contains the
+' range: the RAW lower bound is PosInf or a Finite time at least endTime,
+' closure unread (NegInf fails); sellerGetsHighestBid (:188-199) when a bid
+' exists some output at the seller's key carries exactly the bid lovelace;
+' highestBidderGetsAsset (:201-214) some output at the highest bidder's key
+' (the seller when there is no bid) holds exactly one auctioned token.
+' The Show/Eq helper code and the asData block (:235-259) are encoding
+' plumbing, not policy.
+CONTRACT PlinthAuction
+TARGET Cardano.PlutusV3
 
-VALIDATOR Auction
-    SPENDING CONTEXT Ctx
-    DIM AuctionState AS AuctionDatum = Ctx.Datum
+TYPE Bid CONSTR 0
+  BAddr AS ByteString
+  Pkh AS ByteString
+  Amount AS Integer
+END TYPE
 
-    REQUIRE Ctx.SellerOutputCount >= 1
-    SELECT CASE REDEEMER
-        CASE NewBid
-            REJECT "new bid cannot be verified on this surface"
-        CASE Payout
-            REJECT "auction payout cannot be verified on this surface"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' AuctionDatum is a newtype over Maybe Bid: Just 0 | Nothing 1.
+CHOICE Highest
+  CASE JustBid(B AS Bid) CONSTR 0
+  CASE NoBid CONSTR 1
+END CHOICE
+
+CHOICE Action
+  CASE NewBid(B AS Bid) CONSTR 0
+  CASE Payout CONSTR 1
+END CHOICE
+
+' The raw validity interval (V1 Interval of POSIXTime).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
+END CHOICE
+
+TYPE LedgerOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+' Some output at payment key Who carries exactly Lovelace (:142-149,
+' :192-199): toPubKeyHash addr == Just who && lovelaceValueOf value == amt.
+FUNCTION PaidLovelace(Outs AS TxOutList, Who AS ByteString, Amt AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Who) AND (OUTPUT_LOVELACE(O) = Amt) THEN
+      Ok = TRUE
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+' Some output at payment key Who holds exactly one auctioned token (:207-214).
+FUNCTION PaidAsset(Outs AS TxOutList, Who AS ByteString, Pol AS ByteString, Tok AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH O IN Outs
+    IF OUTPUT_PAYS_PKH(O, Who) AND (OUTPUT_ASSET(O, Pol, Tok) = 1) THEN
+      Ok = TRUE
+    END IF
+  NEXT O
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Auction SPENDING CONTEXT Ctx
+  PARAMETER AuctionSeller AS ByteString
+  PARAMETER AuctionPolicy AS ByteString
+  PARAMETER AuctionToken AS ByteString
+  PARAMETER AuctionMinBid AS Integer
+  PARAMETER AuctionEnd AS Integer
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Prev AS Highest = Ctx.Datum
+  DIM Iv AS Interval = Ctx.RawValidity
+  SELECT CASE Act
+    CASE NewBid(Bid)
+      ' sufficientBid (:132-135).
+      SELECT CASE Prev
+        CASE JustBid(PB)
+          REQUIRE Bid.Amount > PB.Amount
+        CASE NoBid
+          REQUIRE Bid.Amount >= AuctionMinBid
+      END SELECT
+      ' validBidTime (:136-137): the upper bound is within `to endTime`.
+      SELECT CASE Iv.Upper.Pos
+        CASE NegInf
+          REQUIRE TRUE
+        CASE Finite(T)
+          REQUIRE T <= AuctionEnd
+        CASE PosInf
+          REJECT "bid too late"
+      END SELECT
+      ' refundsPreviousHighestBid (:138-149).
+      SELECT CASE Prev
+        CASE JustBid(RB)
+          REQUIRE PaidLovelace(Ctx.Outputs, RB.Pkh, RB.Amount)
+        CASE NoBid
+          REQUIRE TRUE
+      END SELECT
+      ' correctOutput (:156-184): exactly one continuing output (every
+      ' output at the spent input's whole address counts).
+      DIM OwnFound AS Boolean = FALSE
+      DIM OwnAddr AS Data = Ctx.OwnRef
+      FOR EACH J IN Ctx.Inputs
+        IF (NOT OwnFound) AND (IN_REF(J) = Ctx.OwnRef) THEN
+          DIM OwnOut AS LedgerOut = IN_OUTPUT(J)
+          OwnFound = TRUE
+          OwnAddr = OwnOut.Address
+        END IF
+      NEXT J
+      REQUIRE OwnFound
+      DIM N AS Integer = 0
+      DIM Good AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        DIM P AS LedgerOut = O
+        IF P.Address = OwnAddr THEN
+          N = N + 1
+          DIM DatumOk AS Boolean = FALSE
+          SELECT CASE P.Datum
+            CASE Inline(ND)
+              DIM NewHigh AS Highest = ND
+              SELECT CASE NewHigh
+                CASE JustBid(NB)
+                  DatumOk = (NB.Pkh = Bid.Pkh) AND (NB.Amount = Bid.Amount)
+                CASE NoBid
+                  REJECT "Invalid output datum: expected Just Bid, got Nothing"
+              END SELECT
+            CASE DatumHash(DH)
+              REJECT "Expected OutputDatum, got OutputDatumHash"
+            CASE NoDatum
+              REJECT "Expected OutputDatum, got NoOutputDatum"
+          END SELECT
+          Good = DatumOk AND (OUTPUT_LOVELACE(O) = Bid.Amount) AND (OUTPUT_ASSET(O, AuctionPolicy, AuctionToken) = 1)
+        END IF
+      NEXT O
+      REQUIRE N = 1
+      REQUIRE Good
+      ACCEPT
+    CASE Payout
+      ' validPayoutTime (:185-186): the lower bound is within `from endTime`.
+      SELECT CASE Iv.Lower.Pos
+        CASE PosInf
+          REQUIRE TRUE
+        CASE Finite(T2)
+          REQUIRE T2 >= AuctionEnd
+        CASE NegInf
+          REJECT "payout too early"
+      END SELECT
+      ' sellerGetsHighestBid (:188-199) and highestBidderGetsAsset (:201-214).
+      SELECT CASE Prev
+        CASE JustBid(HB)
+          REQUIRE PaidLovelace(Ctx.Outputs, AuctionSeller, HB.Amount)
+          REQUIRE PaidAsset(Ctx.Outputs, HB.Pkh, AuctionPolicy, AuctionToken)
+        CASE NoBid
+          REQUIRE PaidAsset(Ctx.Outputs, AuctionSeller, AuctionPolicy, AuctionToken)
+      END SELECT
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

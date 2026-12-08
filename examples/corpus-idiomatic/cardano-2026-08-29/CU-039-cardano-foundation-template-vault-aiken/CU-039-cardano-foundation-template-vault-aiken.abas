@@ -10,22 +10,30 @@
 ' date: 2026-09-22
 ' lane: w1-cu-039-adabasic
 ' reviewer: queued
-' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
 ' Time-locked vault with a two-step withdrawal (Cardano Foundation Aiken
 ' template, validator vault/spend, vault.ak:30-99). The source validator
 ' vault(owner, waitTime) (vault.ak:30) bakes owner and waitTime into the
 ' script: PARAMETER Owner and WaitTime are those typed deployment values
 ' (SUB-PARAM-1) and travel in the --params sidecar, never in the datum.
 ' The datum is Option<WithdrawDatum> with WithdrawDatum { lock_time: Int }
-' (vault.ak:26-28, :32); only the FINALIZE leg reads it (vault.ak:75), and
-' only that arm declares Ctx.Datum. The spending preamble nevertheless
-' unwraps the datum for the whole validator, so a datum-less spend is
-' rejected on every leg (disclosed; the source accepts it on WITHDRAW and
-' CANCEL). Strict decoding likewise rejects datum/redeemer shapes the
-' source reads leniently (disclosed, see LIMITATIONS). The redeemer is Action
-' = WITHDRAW | FINALIZE | CANCEL (Constr 0 | 1 | 2, vault.ak:20-24). The
-' source's catch-all else(_) fail (vault.ak:101-103) is the SPENDING
-' purpose of this VALIDATOR.
+' (vault.ak:26-28, :32); only the FINALIZE leg reads it (vault.ak:75).
+' So the datum is NOT declared through Ctx.Datum, which would make the
+' spending preamble unwrap it for every leg: it is read in the FINALIZE
+' arm alone from the resolved spent input, which is where the ledger takes
+' the ScriptInfo datum from (an inline datum, or the witness-set datum named
+' by a datum hash, TX_DATUM_BY_HASH; none for a datum-less UTxO or an
+' unsupplied hash). WITHDRAW and CANCEL therefore accept a datum-less spend,
+' as the source does. The source reads lock_time by position
+' (vault.ak:75-78), so the FINALIZE datum is normalised to Constr 0 over its
+' own fields (CONSTR_DATA(0, UN_CONSTR_FIELDS(..))) before the OPEN
+' WithdrawDatum decode: a tag-1 datum or one with trailing fields decodes
+' like the source. The redeemer is Action = WITHDRAW | FINALIZE | CANCEL
+' (Constr 0 | 1 | 2, vault.ak:20-24); `when redeemer is` (vault.ak:39)
+' switches on the constructor index, so it is read as raw Data and
+' dispatched on UN_CONSTR_TAG (a non-constructor redeemer faults, an unknown
+' index rejects). The source's catch-all else(_) fail (vault.ak:101-103) is
+' the SPENDING purpose of this VALIDATOR.
 '   WITHDRAW (vault.ak:45-69): the own input is located (find_input,
 '     :46); the lovelace of every output at the spent input's address must
 '     sum to the spent lovelace (:47-51, :66); every such output carrying a
@@ -39,13 +47,9 @@
 CONTRACT FamilyVault
 TARGET Cardano.PlutusV3
 
-CHOICE VaultAction
-  CASE Withdraw CONSTR 0
-  CASE Finalize CONSTR 1
-  CASE Cancel CONSTR 2
-END CHOICE
-
-TYPE WithdrawDatum CONSTR 0
+' OPEN: the source reads lock_time by position (vault.ak:75-78), so a datum
+' with trailing fields is admitted.
+TYPE WithdrawDatum CONSTR 0 OPEN
   LockTime AS Integer
 END TYPE
 
@@ -66,78 +70,108 @@ END TYPE
 VALIDATOR Vault SPENDING CONTEXT Ctx
   PARAMETER Owner AS PaymentKeyHash
   PARAMETER WaitTime AS Integer
-  DIM Action AS VaultAction = Ctx.Redeemer
+  DIM Action AS Data = Ctx.Redeemer
+  DIM Tag AS Integer = UN_CONSTR_TAG(Action)
 
-  SELECT CASE Action
-    CASE Withdraw
-      ' find_input(inputs, utxo) (vault.ak:46): the first input whose
-      ' reference is the spent one.
-      DIM Located AS Boolean = FALSE
-      DIM SpentAddr AS Data = Ctx.OwnRef
-      DIM SpentLovelace AS Integer = 0
-      FOR EACH I IN Ctx.Inputs
-        IF (NOT Located) AND (IN_REF(I) = Ctx.OwnRef) THEN
-          DIM Resolved AS TxOut = IN_OUTPUT(I)
-          Located = TRUE
-          SpentAddr = Resolved.Address
-          SpentLovelace = Resolved.Lovelace
-        END IF
-      NEXT I
-      REQUIRE Located
-      ' vault.ak:47-51: lovelace returning to the spent address.
-      DIM Back AS Integer = 0
-      FOR EACH O IN Ctx.Outputs
-        IF O.Address = SpentAddr THEN
-          Back = Back + O.Lovelace
-        END IF
-      NEXT O
-      ' vault.ak:52-64: every continuing output with a datum is an inline
-      ' WithdrawDatum whose lock_time is already in the past.
-      FOR EACH O IN Ctx.Outputs
-        IF O.Address = SpentAddr THEN
-          DIM X AS VaultOut = O
-          SELECT CASE X.Datum
-            CASE DatumHash(H)
-              REJECT "continuing output datum is not inline"
-            CASE InlineDatum(Payload)
-              DIM W AS WithdrawDatum = Payload
-              REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, W.LockTime)
-          END SELECT
-        END IF
-      NEXT O
-      REQUIRE Back = SpentLovelace
-      REQUIRE Owner IN Ctx.Signers
-      ACCEPT
+  IF Tag = 0 THEN
+    ' WITHDRAW. find_input(inputs, utxo) (vault.ak:46): the first input
+    ' whose reference is the spent one.
+    DIM Located AS Boolean = FALSE
+    DIM SpentAddr AS Data = Ctx.OwnRef
+    DIM SpentLovelace AS Integer = 0
+    FOR EACH I IN Ctx.Inputs
+      IF (NOT Located) AND (IN_REF(I) = Ctx.OwnRef) THEN
+        DIM Resolved AS TxOut = IN_OUTPUT(I)
+        Located = TRUE
+        SpentAddr = Resolved.Address
+        SpentLovelace = Resolved.Lovelace
+      END IF
+    NEXT I
+    REQUIRE Located
+    ' vault.ak:47-51: lovelace returning to the spent address.
+    DIM Back AS Integer = 0
+    FOR EACH O IN Ctx.Outputs
+      IF O.Address = SpentAddr THEN
+        Back = Back + O.Lovelace
+      END IF
+    NEXT O
+    ' vault.ak:52-64: every continuing output with a datum is an inline
+    ' WithdrawDatum whose lock_time is already in the past.
+    FOR EACH O IN Ctx.Outputs
+      IF O.Address = SpentAddr THEN
+        DIM X AS VaultOut = O
+        SELECT CASE X.Datum
+          CASE DatumHash(H)
+            REJECT "continuing output datum is not inline"
+          CASE InlineDatum(Payload)
+            DIM W AS WithdrawDatum = Payload
+            REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, W.LockTime)
+        END SELECT
+      END IF
+    NEXT O
+    REQUIRE Back = SpentLovelace
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+  END IF
 
-    CASE Finalize
-      ' vault.ak:75: expect Some(withdraw_datum) = datum.
-      DIM D AS WithdrawDatum = Ctx.Datum
-      REQUIRE Owner IN Ctx.Signers
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, WaitTime + D.LockTime)
-      ACCEPT
+  IF Tag = 1 THEN
+    ' FINALIZE (vault.ak:74-80). expect Some(withdraw_datum) = datum (:75):
+    ' the ScriptInfo datum of the spent input, read here only.
+    DIM FLocated AS Boolean = FALSE
+    DIM FRaw AS Data = Ctx.OwnRef
+    FOR EACH I IN Ctx.Inputs
+      IF (NOT FLocated) AND (IN_REF(I) = Ctx.OwnRef) THEN
+        DIM FResolved AS TxOut = IN_OUTPUT(I)
+        DIM FOut AS VaultOut = FResolved
+        FLocated = TRUE
+        SELECT CASE FOut.Datum
+          CASE NoDatum
+            REJECT "no datum on the spent input"
+          CASE DatumHash(FH)
+            SELECT CASE TX_DATUM_BY_HASH(Ctx, FH)
+              CASE Some(Supplied)
+                FRaw = Supplied
+              CASE None
+                REJECT "datum hash not supplied"
+            END SELECT
+          CASE InlineDatum(FPayload)
+            FRaw = FPayload
+        END SELECT
+      END IF
+    NEXT I
+    REQUIRE FLocated
+    DIM FNorm AS Data = CONSTR_DATA(0, UN_CONSTR_FIELDS(FRaw))
+    DIM D AS WithdrawDatum = FNorm
+    REQUIRE Owner IN Ctx.Signers
+    REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, WaitTime + D.LockTime)
+    ACCEPT
+  END IF
 
-    CASE Cancel
-      DIM CLocated AS Boolean = FALSE
-      DIM CSpentAddr AS Data = Ctx.OwnRef
-      DIM CSpentLovelace AS Integer = 0
-      FOR EACH I IN Ctx.Inputs
-        IF (NOT CLocated) AND (IN_REF(I) = Ctx.OwnRef) THEN
-          DIM CResolved AS TxOut = IN_OUTPUT(I)
-          CLocated = TRUE
-          CSpentAddr = CResolved.Address
-          CSpentLovelace = CResolved.Lovelace
-        END IF
-      NEXT I
-      REQUIRE CLocated
-      DIM CBack AS Integer = 0
-      FOR EACH O IN Ctx.Outputs
-        IF O.Address = CSpentAddr THEN
-          CBack = CBack + O.Lovelace
-        END IF
-      NEXT O
-      REQUIRE CBack = CSpentLovelace
-      REQUIRE Owner IN Ctx.Signers
-      ACCEPT
-  END SELECT
+  IF Tag = 2 THEN
+    ' CANCEL (vault.ak:85-97).
+    DIM CLocated AS Boolean = FALSE
+    DIM CSpentAddr AS Data = Ctx.OwnRef
+    DIM CSpentLovelace AS Integer = 0
+    FOR EACH I IN Ctx.Inputs
+      IF (NOT CLocated) AND (IN_REF(I) = Ctx.OwnRef) THEN
+        DIM CResolved AS TxOut = IN_OUTPUT(I)
+        CLocated = TRUE
+        CSpentAddr = CResolved.Address
+        CSpentLovelace = CResolved.Lovelace
+      END IF
+    NEXT I
+    REQUIRE CLocated
+    DIM CBack AS Integer = 0
+    FOR EACH O IN Ctx.Outputs
+      IF O.Address = CSpentAddr THEN
+        CBack = CBack + O.Lovelace
+      END IF
+    NEXT O
+    REQUIRE CBack = CSpentLovelace
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+  END IF
+
+  REJECT "no such Action constructor"
 END VALIDATOR
 END CONTRACT

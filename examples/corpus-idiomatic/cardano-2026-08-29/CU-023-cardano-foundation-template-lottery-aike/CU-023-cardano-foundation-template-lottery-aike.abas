@@ -40,13 +40,13 @@
 ' LOTTERY_TOKEN, quantity -1.
 '
 ' int.from_utf8 (lottery.ak:127-128) is spelled as a bounded decimal
-' scan (at most 32 bytes, optional leading minus, digits only); the
+' scan (at most 64 bytes, optional leading minus, digits only); the
 ' winner needs only the parity of each number, which is the parity of
 ' its last digit.
 CONTRACT FamilyLottery
 TARGET Cardano.PlutusV3
 
-CONST MaxDigits AS Integer = 16
+CONST MaxDigits AS Integer = 64
 
 ' TxInInfo (Constr 0 [OutputReference, Output]); the output stays opaque
 ' until the own input has been picked.
@@ -141,7 +141,7 @@ FUNCTION DecimalParity(S AS ByteString) AS Integer
     REJECT "numeral longer than the bounded scan"
   END IF
   DIM Digits AS Integer = 0
-  FOR I = 0 TO 15
+  FOR I = 0 TO 63
     IF I < Len THEN
       DIM B AS Integer = INDEX_BYTE(S, I)
       IF B >= 48 AND B <= 57 THEN

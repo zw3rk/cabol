@@ -67,8 +67,10 @@
 #   row 55: simple_script.py:111-113
 #   row 56: simple_script.py:113-116
 #   row 57: simple_script.py:111-113
+#   row 58: simple_script.py:62-65,98-99
+#   row 59: simple_script.py:62-65,84-86
 #!/usr/bin/env python3
-"""Battery CU-111 OpShin simple script (Wave 3c-3 open-world re-expression, PARTIAL).
+"""Battery CU-111 OpShin simple script (Wave 3c-3 open-world re-expression; Wave 3d-2 raw validity, PARTIAL).
 
 Oracle: pinned original examples/smart_contracts/simple_script.py @ 87081774,
 validate_script (simple_script.py:54-108) and validator (:113-116). The
@@ -82,26 +84,21 @@ rows: (name, data, datum, redeemer, orig, art); the harness asserts the
 artifact behaves as documented at default and -O1.
 The artifact reads the Script tree from the spending datum (the source takes
 it as a build parameter, :111-113: relocation) and unrolls validate_script to
-three levels (the shared lowering rejects a cyclic helper call graph). Disclosed rows
-(where the original and the artifact differ), all fail-closed except the
-relocation row:
-- closed lower bound t and t+1 under RequireAfter(t) (:98-99), closed upper
-  bound t-1 and t under RequireBefore(t) (:84-86): the fences read the
-  normalised bound and cannot see the closure flag, so the artifact asks for
-  lower >= t+2 and upper <= t-2, exact for the open bounds of :87-88 and
-  :100-101.
-- positive-infinity lower bound under RequireAfter (:102-103) and
-  negative-infinity upper bound under RequireBefore (:90-91): the fences
-  read an infinite bound as false.
+three levels (the shared lowering rejects a cyclic helper call graph). Wave
+3d-2: the time leaves read the RAW validity interval (Ctx.RawValidity: closure
+flag, positive/negative infinity), so the former six closure/infinity rows now
+match. Disclosed rows (where the original and the artifact differ), all
+fail-closed except the relocation row:
 - a composite on the third nesting level (:62-79): the static depth bound
   rejects it.
-- an extra datum field (:8, :41): the artifact decodes strictly.
+- an extra datum field (:8, :41): the CHOICE decode is arity-exact (no OPEN
+  tag-shape on CHOICE arms).
 - a datum-less spend and a non-spending purpose (:111-116): the source never
   reads the datum or the purpose; the artifact has no script to read.
 - datum script differs from the deployed script (:111-113): the spender
   writes the datum, so the artifact accepts a tree the deployed script would
   reject (the only row where the original rejects and the artifact accepts).
-denominators count honored rows only: acc=22/22 rej=22/22 disclosed=13 rows=57.
+denominators count honored rows only: acc=30/30 rej=22/22 disclosed=7 rows=59.
 """
 import os
 import os as _os
@@ -188,10 +185,10 @@ cases = [
     ("after open lower T-1", ctx(AFT, [], iv(T - 1, False), RED, None), AFT, RED, "reject", "reject"),  # simple_script.py:100-101 open lower below t
     ("after open lower a day past T", ctx(AFT, [], iv(T + 86400000, False), RED, None), AFT, RED, "accept", "accept"),  # simple_script.py:100-101 open lower well past t
     ("after closed lower T+2", ctx(AFT, [], iv(T + 2), RED, None), AFT, RED, "accept", "accept"),  # simple_script.py:98-99 closed finite lower: L >= t
-    ("after closed lower T+1", ctx(AFT, [], iv(T + 1), RED, None), AFT, RED, "accept", "reject"),  # simple_script.py:98-99 closed lower above t, the fence reads t+2 (disclosed)
-    ("after closed lower T", ctx(AFT, [], iv(T), RED, None), AFT, RED, "accept", "reject"),  # simple_script.py:98-99 closed lower at t, the fence reads t+2 (disclosed)
+    ("after closed lower T+1", ctx(AFT, [], iv(T + 1), RED, None), AFT, RED, "accept", "accept"),  # simple_script.py:98-99 closed lower above t (the artifact reads the raw bound)
+    ("after closed lower T", ctx(AFT, [], iv(T), RED, None), AFT, RED, "accept", "accept"),  # simple_script.py:98-99 closed lower at t (the artifact reads the raw bound)
     ("after closed lower T-1", ctx(AFT, [], iv(T - 1), RED, None), AFT, RED, "reject", "reject"),  # simple_script.py:98-99 closed lower below t
-    ("after positive-infinity lower", ctx(AFT, [], POSINF_LOWER, RED, None), AFT, RED, "accept", "reject"),  # simple_script.py:102-103 +inf lower accepts in the source, the fence reads infinity as false (disclosed)
+    ("after positive-infinity lower", ctx(AFT, [], POSINF_LOWER, RED, None), AFT, RED, "accept", "accept"),  # simple_script.py:102-103 +inf lower accepts in the source (the artifact reads the raw bound)
     ("after negative-infinity lower", ctx(AFT, [], iv(), RED, None), AFT, RED, "reject", "reject"),  # simple_script.py:104-105 -inf lower rejects
     ("after ignores signers and the upper bound", ctx(AFT, [S1], iv(T + 5, False, T + 99, False), RED, None), AFT, RED, "accept", "accept"),  # simple_script.py:93-101 signers and the upper bound are not read
     ("before open upper T-1", ctx(BEF, [], iv(None, True, T - 1, False), RED, None), BEF, RED, "accept", "accept"),  # simple_script.py:87-88 open finite upper: U < t
@@ -199,11 +196,11 @@ cases = [
     ("before open upper T+1", ctx(BEF, [], iv(None, True, T + 1, False), RED, None), BEF, RED, "reject", "reject"),  # simple_script.py:87-88 open upper above t
     ("before open upper a day below T", ctx(BEF, [], iv(None, True, T - 86400000, False), RED, None), BEF, RED, "accept", "accept"),  # simple_script.py:87-88 open upper well below t
     ("before closed upper T-2", ctx(BEF, [], iv(None, True, T - 2, True), RED, None), BEF, RED, "accept", "accept"),  # simple_script.py:84-86 closed finite upper: U <= t
-    ("before closed upper T-1", ctx(BEF, [], iv(None, True, T - 1, True), RED, None), BEF, RED, "accept", "reject"),  # simple_script.py:84-86 closed upper below t, the fence reads t-2 (disclosed)
-    ("before closed upper T", ctx(BEF, [], iv(None, True, T, True), RED, None), BEF, RED, "accept", "reject"),  # simple_script.py:84-86 closed upper at t, the fence reads t-2 (disclosed)
+    ("before closed upper T-1", ctx(BEF, [], iv(None, True, T - 1, True), RED, None), BEF, RED, "accept", "accept"),  # simple_script.py:84-86 closed upper below t (the artifact reads the raw bound)
+    ("before closed upper T", ctx(BEF, [], iv(None, True, T, True), RED, None), BEF, RED, "accept", "accept"),  # simple_script.py:84-86 closed upper at t (the artifact reads the raw bound)
     ("before closed upper T+1", ctx(BEF, [], iv(None, True, T + 1, True), RED, None), BEF, RED, "reject", "reject"),  # simple_script.py:84-86 closed upper above t
     ("before positive-infinity upper", ctx(BEF, [], iv(), RED, None), BEF, RED, "reject", "reject"),  # simple_script.py:88-89 +inf upper rejects
-    ("before negative-infinity upper", ctx(BEF, [], NEGINF_UPPER, RED, None), BEF, RED, "accept", "reject"),  # simple_script.py:90-91 -inf upper accepts in the source, the fence reads infinity as false (disclosed)
+    ("before negative-infinity upper", ctx(BEF, [], NEGINF_UPPER, RED, None), BEF, RED, "accept", "accept"),  # simple_script.py:90-91 -inf upper accepts in the source (the artifact reads the raw bound)
     ("allof both signers present", ctx(allof(SIG1, SIG2), [S1, S2], ALWAYS, RED, None), allof(SIG1, SIG2), RED, "accept", "accept"),  # simple_script.py:62-65 every child holds
     ("allof second signer missing", ctx(allof(SIG1, SIG2), [S1], ALWAYS, RED, None), allof(SIG1, SIG2), RED, "reject", "reject"),  # simple_script.py:62-65 one child fails
     ("allof empty", ctx(allof(), [], ALWAYS, RED, None), allof(), RED, "accept", "accept"),  # simple_script.py:62-65 all of an empty list is true
@@ -236,6 +233,8 @@ cases = [
     ("spend without a datum", ctx(None, [S1], ALWAYS, RED, None), None, RED, "accept", "reject"),  # simple_script.py:111-113 the script is a build parameter, never a datum (relocation, disclosed)
     ("minting purpose", ctx(None, [S1], ALWAYS, RED, MINT), None, RED, "accept", "reject"),  # simple_script.py:113-116 the source never reads the purpose (spending vehicle, disclosed)
     ("datum script differs from the deployed script", ctx(SIGX, [SX], ALWAYS, RED, None), SIGX, RED, "reject", "accept"),  # simple_script.py:111-113 deployed script is Sig(S1), the spender-written datum Sig(SX) holds (relocation, disclosed)
+    ("allof(after) closed lower T under a composite", ctx(allof(AFT), [], iv(T), RED, None), allof(AFT), RED, "accept", "accept"),  # simple_script.py:62-65,98-99 a closed lower bound at t satisfies a RequireAfter child
+    ("allof(allof(before)) closed upper T on the second level", ctx(allof(allof(BEF)), [], iv(None, True, T, True), RED, None), allof(allof(BEF)), RED, "accept", "accept"),  # simple_script.py:62-65,84-86 a closed upper bound at t satisfies a RequireBefore leaf
 ]
 
 if __name__ == "__main__":

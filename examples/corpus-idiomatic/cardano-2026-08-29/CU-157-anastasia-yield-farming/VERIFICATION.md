@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-157-anastasia-yield-farming.abas:19:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --params <sidecar>` (battery CU-157, default and -O1)
+- exit: 0
+- mechanical state: 59-row wire battery PASS with the approved pluc at default and -O1 (17 accept/accept, 42 reject/reject, 0 disclosed)
 
 ## karda
 

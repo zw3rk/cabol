@@ -31,7 +31,13 @@ CONTRACT PlutusAppsPubKey
 TARGET Cardano.PlutusV3
 
 ' The source's () type (PubKey.hs:44-45): Constr tag 0, no fields.
-TYPE Unit CONSTR 0
+' Wave 3d-2: declared OPEN (was exact in Wave 3a). The TH-derived ()
+' decode (unsafeReconstructCase, PubKey.hs:52) tests the constructor
+' index only and never reads the field list, so Constr 0 with extra
+' fields decodes too; the OPEN tag-shape checks the tag and accepts
+' trailing fields, rendering that index-only decode exactly. A
+' non-Constr or another tag still fails, as in the source.
+TYPE Unit CONSTR 0 OPEN
 END TYPE
 
 VALIDATOR Spend SPENDING CONTEXT Ctx

@@ -7,33 +7,184 @@
 ' license: CC0-1.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-28
-' lane: w4-cu-0130-adabasic
+' date: 2026-12-09
+' lane: w3d3-cu-130-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilySpectrumPool
-TARGET PlutusV3
-USES PoolConfigDatumV1
 
-VALIDATOR Pool
-    SPENDING CONTEXT Ctx
-    DIM PoolConfig AS PoolConfigDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Spectrum Finance (ErgoDex) constant-product AMM pool, a Plutarch script
+' (PPool.hs, built for a V2 context; (:N) cites are that file unless another
+' path is named). poolValidatorT (:186-282) is applied by wrapValidator
+' (PValidators.hs:28-36) to the spending DATUM, the redeemer and the context,
+' so PoolConfig (:34-48) is the datum: a record read by position
+' [poolNft, poolX, poolY, poolLq (an AssetClass = [currency symbol, token
+' name]), feeNum, stakeAdminPolicy (a list of currency symbols), lqBound]. The
+' redeemer PoolRedeemer (:91-100) is [action, selfIx]; the action integer reads
+' Deposit 0, Redeem 1, Swap 2, Destroy 3 and every other integer, a negative
+' one included, as ChangeStakingPool (:77-89). Constants: maxLqCap =
+' 0x7fffffffffffffff (Contracts/Pool.hs:68), burnLqInitial = 1000
+' (Contracts/Pool.hs:72), feeDen = 1000 (PApi.hs:41-42), the stake-change
+' token name "746e" (PConstants.hs:32-39). The config, its asset classes and
+' the redeemer are OPEN records: fields are read by position and trailing
+' fields are tolerated, as the source reads PDataRecord fields.
+'
+' Preamble (:198-211): the own input is inputs[selfIx] (pelemAt; an index
+' out of range or negative traps), its out-ref must equal the Spending
+' purpose's out-ref, and s0 = readPoolState (:141-162) of that output: the
+' quantities of poolX and poolY and liquidity = maxLqCap - the poolLq
+' quantity (the pool holds its LQ tokens negatively).
+' Destroy (:215): liquidity of s0 <= 1000; nothing else is read.
+' Every other action first (:217-261) finds the FIRST output holding exactly
+' one poolNft (findPoolOutput :165-175; none traps), requires the spent
+' output and that successor to carry inline datums (:238-239) and reads their
+' reserves. Then:
+'   Swap (:263-274): equal count of (policy, token) value entries on both
+'     outputs, lqBound <= 2 * rx0, equal inline datum, equal address, dlq = 0
+'     and the two-branch constant-product bound with feeNum / 1000
+'     (dx = 0 takes the second branch).
+'   ChangeStakingPool (:177-184, :275): the transaction mints exactly one of
+'     (head of stakeAdminPolicy, "tn"); nothing else is compared.
+'   Deposit / Redeem (:276-279): equal entry count, datum and address and
+'     dlq * rx0 <= dx * lq0 and dlq * ry0 <= dy * lq0.
+'
+' Disclosed out-of-battery corners: the source examines no constructor tag of
+' the config, the asset classes or the redeemer while the OPEN records here
+' require tag 0 (the encoding of the original's own types); the config's
+' poolNft is decoded as an asset class only outside Destroy, which never reads
+' it; lqBound is read as an integer only in the Swap arm
+' (the source's plet may force it in the other non-Destroy arms) and feeNum
+' only in Swap; pelemAt is the library definition (PExtra.List/Plutarch, not
+' the pinned file) and is read as the n-th list item; the trace strings are
+' dropped.
+CONTRACT SpectrumPool
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Deposit
-            REJECT "deposit cannot be verified"
-        CASE Redeem
-            REJECT "redeem cannot be verified"
-        CASE Swap
-            REJECT "swap cannot be verified"
-        CASE Destroy
-            REJECT "destroy cannot be verified"
-        CASE ChangeStakingPool
-            REJECT "change staking pool cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer action"
-    END SELECT
+' maxLqCap (Contracts/Pool.hs:68), burnLqInitial (:72), feeDen (PApi.hs:42).
+CONST MaxLqCap AS Integer = 9223372036854775807
+CONST BurnLqInitial AS Integer = 1000
+CONST FeeDen AS Integer = 1000
+' poolStakeChangeMintTokenName (PConstants.hs:33).
+CONST StakeTn AS ByteString = ByteString("746e")
+
+' AssetClass (PExtra/API.hs:69-80): [currency symbol, token name]. OPEN: the
+' source reads the two fields by position and ignores trailing ones.
+TYPE AssetClass CONSTR 0 OPEN
+  Cs AS ByteString
+  Tn AS ByteString
+END TYPE
+
+' PoolConfig (:34-48). The fields the Destroy arm never reads, and the
+' integers only some arms read, stay raw Data and are decoded where used.
+TYPE PoolConfig CONSTR 0 OPEN
+  PoolNft AS Data
+  PoolX AS AssetClass
+  PoolY AS AssetClass
+  PoolLq AS AssetClass
+  FeeNum AS Data
+  StakeAdminPolicy AS Data
+  LqBound AS Data
+END TYPE
+
+' PoolRedeemer (:91-100): the action integer and the own input index.
+TYPE PoolRedeemer CONSTR 0 OPEN
+  Action AS Integer
+  SelfIx AS Integer
+END TYPE
+
+' pValueLength (PExtra/API.hs:217-224): the number of (policy, token) entries.
+FUNCTION ValueLength(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH E IN MAP_ENTRIES(V)
+    FOR EACH F IN MAP_ENTRIES(E.Value)
+      N = N + 1
+    NEXT F
+  NEXT E
+  RETURN N
+END FUNCTION
+
+' The arm of poolValidatorT for the spent output SelfOut (:210-279).
+FUNCTION PoolArm(SelfOut AS TxOut, Outs AS TxOutList, Conf AS PoolConfig, Action AS Integer) AS Boolean
+  ' readPoolState conf selfInput (:141-162).
+  DIM RX0 AS Integer = OUTPUT_ASSET(SelfOut, Conf.PoolX.Cs, Conf.PoolX.Tn)
+  DIM RY0 AS Integer = OUTPUT_ASSET(SelfOut, Conf.PoolY.Cs, Conf.PoolY.Tn)
+  DIM LQ0 AS Integer = MaxLqCap - OUTPUT_ASSET(SelfOut, Conf.PoolLq.Cs, Conf.PoolLq.Tn)
+  DIM Res AS Boolean = FALSE
+  IF Action = 3 THEN
+    ' Destroy (:215): all tokens except the permanently locked ones are gone.
+    Res = (LQ0 <= BurnLqInitial)
+  ELSE
+    ' findPoolOutput (:165-175): the first output holding exactly one NFT.
+    DIM Nft AS AssetClass = Conf.PoolNft
+    DIM Found AS Boolean = FALSE
+    FOR EACH O IN Outs
+      IF NOT Found THEN
+        IF OUTPUT_ASSET(O, Nft.Cs, Nft.Tn) = 1 THEN
+          Found = TRUE
+          DIM DX AS Integer = OUTPUT_ASSET(O, Conf.PoolX.Cs, Conf.PoolX.Tn) - RX0
+          DIM DY AS Integer = OUTPUT_ASSET(O, Conf.PoolY.Cs, Conf.PoolY.Tn) - RY0
+          DIM DLQ AS Integer = MaxLqCap - OUTPUT_ASSET(O, Conf.PoolLq.Cs, Conf.PoolLq.Tn) - LQ0
+          ' Both outputs must carry inline datums (:238-239).
+          REQUIRE OUTPUT_HAS_INLINE_DATUM(SelfOut)
+          REQUIRE OUTPUT_HAS_INLINE_DATUM(O)
+          ' confPreserved (:246), noMoreTokens (:252-256), scriptPreserved (:261).
+          DIM Kept AS Boolean = FALSE
+          IF OUTPUT_INLINE_DATUM(SelfOut, Data) = OUTPUT_INLINE_DATUM(O, Data) THEN
+            IF ValueLength(OUT_VALUE_DATA(SelfOut)) = ValueLength(OUT_VALUE_DATA(O)) THEN
+              IF SelfOut.Address = O.Address THEN
+                Kept = TRUE
+              END IF
+            END IF
+          END IF
+          IF Action = 2 THEN
+            ' Swap (:263-274).
+            DIM LqBound AS Integer = UN_I_DATA(Conf.LqBound)
+            DIM FeeNum AS Integer = UN_I_DATA(Conf.FeeNum)
+            DIM DXF AS Integer = DX * FeeNum
+            DIM DYF AS Integer = DY * FeeNum
+            DIM ValidSwap AS Boolean = FALSE
+            IF 0 < DX THEN
+              ValidSwap = ((0 - DY) * (RX0 * FeeDen + DXF) <= RY0 * DXF)
+            ELSE
+              ValidSwap = ((0 - DX) * (RY0 * FeeDen + DYF) <= RX0 * DYF)
+            END IF
+            Res = Kept AND (LqBound <= RX0 * 2) AND (DLQ = 0) AND ValidSwap
+          ELSEIF (Action = 0) OR (Action = 1) THEN
+            ' Deposit or Redeem (:276-279).
+            Res = Kept AND (DLQ * RX0 <= DX * LQ0) AND (DLQ * RY0 <= DY * LQ0)
+          ELSE
+            ' ChangeStakingPool (:177-184, :275): the head stake admin policy
+            ' mints exactly one stake-change token.
+            DIM Admins AS LIST OF Data = UN_LIST_DATA(Conf.StakeAdminPolicy)
+            FOR EACH A AT AI IN Admins
+              IF AI = 0 THEN
+                Res = (MINT_QTY(UN_B_DATA(A), StakeTn) = 1)
+              END IF
+            NEXT A
+          END IF
+        END IF
+      END IF
+    NEXT O
+    REQUIRE Found
+  END IF
+  RETURN Res
+END FUNCTION
+
+VALIDATOR Pool SPENDING CONTEXT Ctx
+  ' The spending datum is the PoolConfig, the redeemer PoolRedeemer.
+  DIM Conf AS PoolConfig = Ctx.Datum
+  DIM Red AS PoolRedeemer = Ctx.Redeemer
+
+  ' selfIn = pelemAt selfIx inputs, whose out-ref must be the purpose's (:198-207).
+  DIM Verdict AS Boolean = FALSE
+  FOR EACH X AT I IN Ctx.Inputs
+    IF I = Red.SelfIx THEN
+      IF IN_REF(X) = Ctx.OwnRef THEN
+        DIM SelfOut AS TxOut = IN_OUTPUT(X)
+        Verdict = PoolArm(SelfOut, Ctx.Outputs, Conf, Red.Action)
+      END IF
+    END IF
+  NEXT X
+  REQUIRE Verdict
+  ACCEPT
 END VALIDATOR
 END CONTRACT

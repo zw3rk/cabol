@@ -30,7 +30,7 @@ hash-verified provenance; each lane re-verified independently (5/5 provenance_ok
 ## adabasic
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.abas
-- Purpose (header): spending/minting (dual-purpose; built as spending). Source validator payment (validators/payment-multi-validator.ak:13-149) serves mint (InitSubscripton, TerminateSubscription) and spend (Extend, MerchantWithdraw, Unsubscribe, SubscriberWithdraw); purpose preserved, never swapped. Only SPENDING is sanctioned on the locked surface (ABA-20), so the artifact is built as spending and the minting half is a recorded capability gap (CU-052/CU-113/CU-142/CU-150 precedent).
+- Purpose (header): spending/minting (dual-purpose MULTI validator). Source validator payment (validators/payment-multi-validator.ak:13-149) serves mint (InitSubscripton, TerminateSubscription) and spend (Extend, MerchantWithdraw, Unsubscribe, SubscriberWithdraw); both arms are authored in one MULTI validator, purpose preserved, never swapped.
 - Provenance verified by lane: yes
 
 ## karda

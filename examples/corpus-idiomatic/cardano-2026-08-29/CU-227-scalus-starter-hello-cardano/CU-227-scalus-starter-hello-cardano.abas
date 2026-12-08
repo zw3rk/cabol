@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): mint policy needs tx.mint lookup, single-token match and upper-bound deadline (MintingPolicy.scala:81-97); the surface refuses the projection below.
 ' unit-id: CU-227-scalus-starter-hello-cardano
 ' corpus-row: CC-0227
 ' source-repo: scalus3/scalus-starter
@@ -8,19 +7,81 @@
 ' license: unknown
 ' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-27
-' lane: w3-cu-0227-adabasic
+' date: 2026-12-08
+' lane: w3d3-b8-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyScalusHelloMinting
-TARGET PlutusV3
 
-VALIDATOR MintHelloToken
-    SPENDING CONTEXT Ctx
-    DIM MintedTokens AS Integer = Ctx.Mint
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Scalus starter minting policy (MintingPolicy.scala:41-124,
+' DataParameterizedValidator.mint). The MintingConfig(adminPubKeyHash,
+' tokenName) the source decodes from its script parameter (:24-28,
+' :120-121) rides as the two typed deployment parameters AdminPkh and
+' TokenName; no key or name is invented. The deadline is the source
+' literal mintDeadline = 1893456000000 (:50). The redeemer is never read
+' (:114-121), so every redeemer value behaves alike.
+' Rules (mintingPolicy, :73-98). (1) The own-policy mint is a singleton:
+' the flattened mint entries under this policy's own id number exactly
+' one (tx.mint.tokens(ownPolicyId).toList matched against
+' Cons((tokName, amount), Nil), :81-86); zero entries and two or more
+' entries fail (:93-94). (2) That entry's name equals tokenName (:87),
+' whatever its quantity, a present zero-quantity entry included. (3) A
+' positive quantity is a mint and needs the RAW validity upper bound
+' Finite and at most the deadline (finiteOrFail then to <= mintDeadline,
+' :90-92; the closure flag is not consulted, so a closed upper bound
+' exactly at the deadline passes and an infinite upper bound fails); a
+' zero or negative quantity (a burn) skips the fence. (4) The transaction
+' is signed by the admin key (isSignedBy, :97). Any purpose other than
+' minting fails closed. Source error strings are dropped.
+CONTRACT ScalusStarterHelloCardano
+TARGET Cardano.PlutusV3
 
-    REJECT "hello cardano mint policy cannot be verified on this surface"
+CONST MintDeadline AS Integer = 1893456000000
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Interval CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+VALIDATOR MintHello MINTING CONTEXT Ctx
+  PARAMETER AdminPkh AS PaymentKeyHash
+  PARAMETER TokenName AS ByteString
+  DIM Own AS PolicyId = Ctx.Subject
+  DIM Count AS Integer = 0
+  DIM NameOk AS Boolean = FALSE
+  DIM Amount AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    DIM E AS MintEntry = M
+    IF E.Policy = Own THEN
+      Count = Count + 1
+      NameOk = (E.Token = TokenName)
+      Amount = E.Quantity
+    END IF
+  NEXT M
+  REQUIRE Count = 1
+  REQUIRE NameOk
+  IF Amount > 0 THEN
+    DIM Iv AS Interval = Ctx.RawValidity
+    SELECT CASE Iv.Upper.Pos
+      CASE Finite(Upto)
+        REQUIRE Upto <= MintDeadline
+      CASE NegInf
+        REJECT "no finite upper bound"
+      CASE PosInf
+        REJECT "no finite upper bound"
+    END SELECT
+  END IF
+  REQUIRE AdminPkh IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

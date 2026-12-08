@@ -1,9 +1,0 @@
-' Capability probe (Wave 3a, open-world AdaBasic). Refusing probe: the context has no field 'Votes'
-CONTRACT VotesProbe
-TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING CONTEXT Ctx
-  FOR EACH X IN Ctx.Votes
-  NEXT X
-  ACCEPT
-END VALIDATOR
-END CONTRACT

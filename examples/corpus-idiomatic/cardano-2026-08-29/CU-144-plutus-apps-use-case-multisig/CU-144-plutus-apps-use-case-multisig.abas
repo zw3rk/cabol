@@ -32,7 +32,11 @@ CONTRACT PlutusAppsUseCaseMultiSig
 TARGET Cardano.PlutusV3
 
 ' The source's () type (MultiSig.hs:67-69): Constr tag 0, no fields.
-TYPE Unit CONSTR 0
+' Wave 3d-2: declared OPEN (was exact in Wave 3c-3). The TH-derived ()
+' decode (unsafeReconstructCase) tests the constructor index only, so
+' Constr 0 with extra fields decodes too; the OPEN tag-shape renders
+' that exactly. A non-Constr or another tag still fails, as in the source.
+TYPE Unit CONSTR 0 OPEN
 END TYPE
 
 VALIDATOR MultiSig SPENDING CONTEXT Ctx

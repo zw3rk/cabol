@@ -2,4 +2,3 @@
 {"tag": "ABA-20", "probe": "ABA-20-rational.abas", "control": "ABA-20-rational-control.abas", "refusal": "[ABAS-E2202]", "detail": "unknown type 'Rational'"}
 {"tag": "ABA-03", "probe": "ABA-03-address-field.abas", "control": "ABA-03-address-field-control.abas", "refusal": "[ABAS-E2202]", "detail": "unknown type 'Address'"}
 {"tag": "ABA-21", "probe": "ABA-21-bound-value.abas", "control": "ABA-21-bound-value-control.abas", "refusal": "[ABAS-E2317]", "detail": "Validity is only an argument of the VALIDITY_* fences"}
-{"tag": "ABA-08", "probe": "ABA-08-ctx-votes.abas", "control": "ABA-08-ctx-votes-control.abas", "refusal": "[ABAS-E2311]", "detail": "the context has no field 'Votes'"}

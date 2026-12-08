@@ -5,28 +5,360 @@
 ' source-path: uada/onchain/uada.py
 ' source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
 ' license: unknown
-' purpose: minting/spending/rewarding (multi-purpose; built as spending)
+' purpose: minting/spending/rewarding (multi-purpose MULTI validator)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
-' lane: w7-cu-0115-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyTeddySwapUAda
-TARGET PlutusV3
+' lane: w3d3-b6-cu-115-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
 
-TYPE WithdrawUAdaStakingPosition AS CONSTR 2 ()
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' TeddySwap uADA (uada.py:119-215): ONE OpShin validator parameterised by
+' parameter_auth_nft_policy_id (:120) serving three ScriptInfo purposes;
+' every other purpose, datum or redeemer combination reaches assert False
+' (:214-215) and, in a MULTI dispatch, has no arm. The sibling modules are
+' util.py (get_script_hash :21-33, UAdaStakingPosition :36-45,
+' check_mint_exactly_n_with_name :137-145, token_present_in_output :158-167)
+' and ext_fraction.py (mul_fraction_int :4-6, with ceil_fraction from OpShin
+' 0.20.0 std/fractions.py:110-111; both outside the pinned snapshot).
+'
+' OpShin reads datum, redeemer and fee-parameter fields positionally and
+' lazily (a cast is not an integrity check), and isinstance against a Union
+' member tests only the constructor tag. So every datum is read as raw Data:
+' OPEN records for the tag-tested redeemer and datum, and UN_CONSTR_FIELDS /
+' Nth for the fee parameters, so a field is read exactly where the source
+' reads it and an unread malformed field is never inspected.
+'
+' The source targets the V2 ledger API (tx_info.wdrl, StakingHash); this
+' wire is Plutus V3, where the withdrawal key and the rewarding payload are
+' the Credential itself (key = Constr 0, script = Constr 1, hash in field
+' 0). own_script_hash (:135, util.py:21-33) is evaluated before the branch
+' is chosen: under Spending it is the spent input's payment-credential hash
+' (an own reference absent from the inputs rejects), under Minting the policy
+' id, under Rewarding the credential hash.
+'
+' (1) Minting (:138-145): only check_withdrawal_invoked (:70-80): the own
+' ScriptCredential is a key of the withdrawals map (:79).
+' (2) Spending (:147-162): datum tag 1 (UAdaStakingPosition, fields
+' policy_id, token_name), redeemer tag 1 (WithdrawUAdaStakingPosition,
+' field unique_nft_input_index); the withdrawal coupling (:155) holds and the
+' resolved output of the transaction input at that Python index (a negative
+' index counts from the end, an out-of-range one is an error) holds a
+' quantity of (policy_id, token_name) above zero (:159-162, util.py:164-167).
+' (3) Rewarding (:163-213): redeemer tag 2 (ContractInteractionRedeemer,
+' int fields parameter_auth_nft_ref_utxo_index, treasury_payout_tx_out_index).
+' expected_diff = lovelace locked in outputs at the own script credential
+' minus lovelace unlocked from inputs at it (:37-67, :178; a missing ada
+' entry reads as 0). The mint field holds mint[own][b"uADA"] == expected_diff
+' (the key must exist) and exactly one token name under the own policy
+' (util.py:144-145). The reference input at the redeemer index must hold a
+' positive quantity of (parameter_auth_nft_policy_id, b"") (:187-189); its
+' datum, inline or resolved from the transaction datums by hash (an absent
+' hash or no datum is an error: prelude.py:77-90), is the UAdaFeeParams
+' (CONSTR_ID 5, :18-31: fields 0 mint_fee_min, 1 mint_fee_percent, 2
+' withdrawal_fee_min, 3 withdrawal_fee_percent, 4 treasury_address, 5
+' treasury_out_datum). A net burn (expected_diff < 0) charges the
+' withdrawal fee on volume -expected_diff (:194-203), otherwise the mint fee
+' on expected_diff (:204-213). compute_fee (:83-96): the min fee, or
+' ceil(percent * volume) when that is larger and the percent is a Fraction
+' (tag 1, fields numerator, denominator; ceil_fraction is
+' (num + den - sign(den)) // den with Python floor division, an error for
+' den = 0; any other tag is read as Nothing). check_pays_fee_to_treasury
+' (:99-116): a fee below 1_000_000 lovelace needs no payout; otherwise the
+' output at the (wrapped) payout index must have an address equal to the
+' treasury address, a datum equal to treasury_out_datum, and
+' value[b""][b""] >= the fee.
+' The OpShin semantics assumed outside the pinned snapshot (OpShin 0.20.0,
+' as pinned by pyproject.toml): a list subscript wraps a negative index by the
+' list length (compiler.py:655-667), sign(x) is -1 below zero else 1
+' (std/math.py:10-11), ceil_fraction as above. Disclosed differences are
+' listed in LIMITATIONS.md ## adabasic.
+CONTRACT TeddySwapUada
+TARGET Cardano.PlutusV3
 
-VALIDATOR UAda
-    SPENDING CONTEXT Ctx
+' UAdaStakingPosition (util.py:36-45), CONSTR_ID 1: read by position.
+TYPE Position CONSTR 1 OPEN
+  PolicyId AS ByteString
+  TokenName AS ByteString
+END TYPE
 
-    REQUIRE Ctx.OwnWithdrawalCount >= 1
-    SELECT CASE REDEEMER
-        CASE WithdrawUAdaStakingPosition
-            REJECT "staking position withdrawal cannot be verified on this surface"
-        CASE ELSE
-            REJECT "invalid purpose, datum or redeemer combination"
-    END SELECT
+' WithdrawUAdaStakingPosition (uada.py:5-9), CONSTR_ID 1.
+TYPE WithdrawRedeemer CONSTR 1 OPEN
+  UniqueNftInputIndex AS Integer
+END TYPE
+
+' ContractInteractionRedeemer (uada.py:11-16), CONSTR_ID 2.
+TYPE InteractionRedeemer CONSTR 2 OPEN
+  ParamRefIndex AS Integer
+  PayoutIndex AS Integer
+END TYPE
+
+' The Plutus ScriptCredential, Constr 1 [hash]; the arity is exact, as the
+' equality with ScriptCredential(own_script_hash) is (uada.py:77-79).
+TYPE ScriptCred CONSTR 1
+  Hash AS ByteString
+END TYPE
+
+' Item N of a positional field list; a missing field is an error, as a
+' positional read past the end is in OpShin.
+FUNCTION Nth(L AS LIST OF Data, N AS Integer) AS Data
+  DIM R AS Data = I_DATA(0)
+  DIM Found AS Boolean = FALSE
+  FOR EACH X AT K IN L
+    IF K = N THEN
+      R = X
+      Found = TRUE
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN R
+END FUNCTION
+
+' Python list subscript: a negative index counts from the end. A result that
+' is still negative, or at or past the length, matches no element.
+FUNCTION PyIndex(I AS Integer, Len AS Integer) AS Integer
+  DIM K AS Integer = I
+  IF I < 0 THEN
+    K = I + Len
+  END IF
+  RETURN K
+END FUNCTION
+
+' credential_hash of a Credential, either constructor (util.py:27, :31).
+FUNCTION CredHash(C AS Data) AS ByteString
+  RETURN UN_B_DATA(Nth(UN_CONSTR_FIELDS(C), 0))
+END FUNCTION
+
+' value.get(P, {}).get(N, 0) (util.py:164-167, uada.py:50, :66): 0 when the
+' policy or the name is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, P AS ByteString, N AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, P)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, N)
+        CASE Some(Amount)
+          Q = Amount
+        CASE None
+          Q = 0
+      END SELECT
+    CASE None
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' own_script_hash under Spending (util.py:26-27): the payment-credential hash
+' of the resolved output of the input carrying the purpose reference.
+FUNCTION OwnInputHash(Ins AS TxInList, Ref AS Data) AS ByteString
+  DIM R AS ByteString = ByteString("")
+  DIM Found AS Boolean = FALSE
+  FOR EACH X IN Ins
+    IF (NOT Found) AND (IN_REF(X) = Ref) THEN
+      Found = TRUE
+      DIM O AS TxOut = IN_OUTPUT(X)
+      R = CredHash(Nth(UN_CONSTR_FIELDS(O.Address), 0))
+    END IF
+  NEXT X
+  REQUIRE Found
+  RETURN R
+END FUNCTION
+
+' check_withdrawal_invoked (:70-80): StakingHash(ScriptCredential(own)) is a
+' key of the withdrawals map. A key credential with the same hash is not equal.
+FUNCTION Withdrawn(Ws AS WithdrawalList, Own AS ByteString) AS Boolean
+  DIM Hit AS Boolean = FALSE
+  FOR EACH W IN Ws
+    DIM K AS Data = W.Credential
+    IF UN_CONSTR_TAG(K) = 1 THEN
+      DIM C AS ScriptCred = K
+      IF C.Hash = Own THEN
+        Hit = TRUE
+      END IF
+    END IF
+  NEXT W
+  RETURN Hit
+END FUNCTION
+
+' all_lovelace_unlocked_from_script (:37-51): every input at the own script
+' credential counts, with no deduplication.
+FUNCTION LovelaceIn(Ins AS TxInList, Own AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH X IN Ins
+    IF IN_AT_SCRIPT(X, Own) THEN
+      Total = Total + QuantityOf(IN_VALUE_DATA(X), ByteString(""), ByteString(""))
+    END IF
+  NEXT X
+  RETURN Total
+END FUNCTION
+
+' all_lovelace_locked_in_script (:54-67).
+FUNCTION LovelaceOut(Outs AS TxOutList, Own AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH O IN Outs
+    IF OUTPUT_AT_SCRIPT(O, Own) THEN
+      Total = Total + QuantityOf(OUT_VALUE_DATA(O), ByteString(""), ByteString(""))
+    END IF
+  NEXT O
+  RETURN Total
+END FUNCTION
+
+' check_mint_exactly_n_with_name (util.py:144-145): mint[own][b"uADA"] == N,
+' the key must exist, and the own policy holds exactly one token name.
+FUNCTION MintedExactly(M AS MAP OF ByteString TO MAP OF ByteString TO Integer, Own AS ByteString, N AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE LOOKUP(M, Own)
+    CASE Some(Names)
+      DIM Count AS Integer = 0
+      FOR EACH E IN Names
+        Count = Count + 1
+      NEXT E
+      SELECT CASE LOOKUP(Names, TextBytes("uADA"))
+        CASE Some(Q)
+          Ok = (Q = N) AND (Count = 1)
+        CASE None
+          REJECT "uADA not minted under the own policy"
+      END SELECT
+    CASE None
+      REJECT "no own-policy mint entry"
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' ceil_fraction (OpShin std/fractions.py:110-111) of Num / Den:
+' (num + den - sign(den)) // den with Python floor division; den = 0 divides
+' by zero and fails, as in the source.
+FUNCTION CeilFraction(Num AS Integer, Den AS Integer) AS Integer
+  DIM Sign AS Integer = 1
+  IF Den < 0 THEN
+    Sign = -1
+  END IF
+  RETURN FLOORDIV(Num + Den - Sign, Den)
+END FUNCTION
+
+' compute_fee (:83-96): the min fee, or ceil(percent * volume) when larger and
+' the percent is a Fraction (tag 1, fields numerator, denominator); any other
+' tag is read as Nothing.
+FUNCTION ComputeFee(Volume AS Integer, Percent AS Data, MinFee AS Integer) AS Integer
+  DIM Fee AS Integer = MinFee
+  IF UN_CONSTR_TAG(Percent) = 1 THEN
+    DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Percent)
+    DIM Num AS Integer = UN_I_DATA(Nth(Fs, 0))
+    DIM Den AS Integer = UN_I_DATA(Nth(Fs, 1))
+    DIM Frac AS Integer = CeilFraction(Num * Volume, Den)
+    IF Frac > Fee THEN
+      Fee = Frac
+    END IF
+  END IF
+  RETURN Fee
+END FUNCTION
+
+' check_pays_fee_to_treasury (:99-116): the payout is demanded only from
+' 1_000_000 lovelace up (:110), at the output of Python index PayIdx.
+FUNCTION PaysTreasury(Outs AS TxOutList, Fee AS Integer, PayIdx AS Integer, Treasury AS Data, TreasuryDatum AS Data) AS Boolean
+  IF Fee >= 1000000 THEN
+    DIM Len AS Integer = 0
+    FOR EACH C IN Outs
+      Len = Len + 1
+    NEXT C
+    DIM K AS Integer = PyIndex(PayIdx, Len)
+    DIM Found AS Boolean = FALSE
+    FOR EACH O AT J IN Outs
+      IF J = K THEN
+        Found = TRUE
+        REQUIRE O.Address = Treasury
+        REQUIRE Nth(UN_CONSTR_FIELDS(O), 2) = TreasuryDatum
+        REQUIRE QuantityOf(OUT_VALUE_DATA(O), ByteString(""), ByteString("")) >= Fee
+      END IF
+    NEXT O
+    REQUIRE Found
+  END IF
+  RETURN TRUE
+END FUNCTION
+
+VALIDATOR UAda MULTI CONTEXT Ctx
+  PARAMETER ParameterAuthNftPolicyId AS ByteString
+  SELECT CASE Ctx.Purpose
+    CASE MINTING
+      ' (1) :138-145. The datum and the redeemer are never inspected.
+      DIM Policy AS ByteString = Ctx.Subject
+      REQUIRE Withdrawn(Ctx.Withdrawals, Policy)
+      ACCEPT
+    CASE SPENDING
+      ' (2) :147-162.
+      DIM Own AS ByteString = OwnInputHash(Ctx.Inputs, Ctx.OwnRef)
+      DIM D AS Position = Ctx.Datum
+      DIM Red AS WithdrawRedeemer = Ctx.Redeemer
+      REQUIRE Withdrawn(Ctx.Withdrawals, Own)
+      DIM Len AS Integer = 0
+      FOR EACH C IN Ctx.Inputs
+        Len = Len + 1
+      NEXT C
+      DIM K AS Integer = PyIndex(Red.UniqueNftInputIndex, Len)
+      DIM Found AS Boolean = FALSE
+      FOR EACH X AT J IN Ctx.Inputs
+        IF J = K THEN
+          Found = TRUE
+          REQUIRE QuantityOf(IN_VALUE_DATA(X), D.PolicyId, D.TokenName) > 0
+        END IF
+      NEXT X
+      REQUIRE Found
+      ACCEPT
+    CASE REWARDING
+      ' (3) :163-213.
+      DIM Own AS ByteString = CredHash(Ctx.RewardCred)
+      DIM Red AS InteractionRedeemer = Ctx.Redeemer
+      DIM Diff AS Integer = LovelaceOut(Ctx.Outputs, Own) - LovelaceIn(Ctx.Inputs, Own)
+      REQUIRE MintedExactly(Ctx.MintData, Own, Diff)
+
+      ' The reference input at the redeemer index carries the auth NFT.
+      DIM RefLen AS Integer = 0
+      FOR EACH Z IN Ctx.RefInputs
+        RefLen = RefLen + 1
+      NEXT Z
+      DIM RefK AS Integer = PyIndex(Red.ParamRefIndex, RefLen)
+      DIM RefFound AS Boolean = FALSE
+      DIM AuthQty AS Integer = 0
+      DIM ParamDatum AS Data = I_DATA(0)
+      FOR EACH Y AT H IN Ctx.RefInputs
+        IF H = RefK THEN
+          RefFound = TRUE
+          AuthQty = QuantityOf(IN_VALUE_DATA(Y), ParameterAuthNftPolicyId, ByteString(""))
+          DIM YOut AS TxOut = IN_OUTPUT(Y)
+          ParamDatum = Nth(UN_CONSTR_FIELDS(YOut), 2)
+        END IF
+      NEXT Y
+      REQUIRE RefFound
+      REQUIRE AuthQty > 0
+
+      ' resolve_datum_unsafe (prelude.py:77-90): an inline datum (tag 2), or
+      ' the witness of a datum hash (tag 1); no datum, or a hash without a
+      ' witness, is an error.
+      DIM Params AS Data = I_DATA(0)
+      DIM DTag AS Integer = UN_CONSTR_TAG(ParamDatum)
+      IF DTag = 2 THEN
+        Params = Nth(UN_CONSTR_FIELDS(ParamDatum), 0)
+      ELSEIF DTag = 1 THEN
+        SELECT CASE TX_DATUM_BY_HASH(Ctx, UN_B_DATA(Nth(UN_CONSTR_FIELDS(ParamDatum), 0)))
+          CASE Some(Witness)
+            Params = Witness
+          CASE None
+            REJECT "datum hash has no witness"
+        END SELECT
+      ELSE
+        REJECT "the parameter reference input carries no datum"
+      END IF
+
+      ' UAdaFeeParams (:18-31), fields read by position.
+      DIM Fs AS LIST OF Data = UN_CONSTR_FIELDS(Params)
+      DIM Treasury AS Data = Nth(Fs, 4)
+      DIM TreasuryDatum AS Data = Nth(Fs, 5)
+      DIM Fee AS Integer = 0
+      IF Diff < 0 THEN
+        Fee = ComputeFee(0 - Diff, Nth(Fs, 3), UN_I_DATA(Nth(Fs, 2)))
+      ELSE
+        Fee = ComputeFee(Diff, Nth(Fs, 1), UN_I_DATA(Nth(Fs, 0)))
+      END IF
+      REQUIRE PaysTreasury(Ctx.Outputs, Fee, Red.PayoutIndex, Treasury, TreasuryDatum)
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

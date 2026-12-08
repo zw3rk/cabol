@@ -33,7 +33,11 @@
 CONTRACT VestingOracleFee
 TARGET Cardano.PlutusV3
 
-TYPE VestingParams CONSTR 0
+' Wave 3d-2/3d-3: OPEN, because OpShin attribute access reads the datum
+' fields by position with no arity check (contract.py:5-22, 93), so a datum
+' with a seventh field is admitted. The datum tag is not checked either, so
+' the validator retags the raw fields into this record (see the VALIDATOR).
+TYPE VestingParams CONSTR 0 OPEN
   Source     AS ByteString
   Beneficiary AS ByteString
   FeeAddress AS ByteString
@@ -47,11 +51,6 @@ TYPE PublishParams CONSTR 0
   Deadline AS Data
   Info     AS Integer
 END TYPE
-
-CHOICE VestingAction
-  CASE Claim  CONSTR 0
-  CASE Refund CONSTR 1
-END CHOICE
 
 ' Ledger Maybe ScriptHash (Some = Constr 0, Nothing = Constr 1) and
 ' OutputDatum (NoOutputDatum 0, OutputDatumHash 1, OutputDatum 2) shapes of
@@ -80,11 +79,19 @@ TYPE ReferenceInput CONSTR 0
 END TYPE
 
 VALIDATOR Vesting SPENDING CONTEXT Ctx
-  DIM Vest AS VestingParams = Ctx.Datum
-  DIM Act AS VestingAction = Ctx.Redeemer
+  ' Wave 3d-3: the source reads the redeemer by its constructor tag only
+  ' (isinstance, contract.py:39-48, 56, 92) and the datum fields by position
+  ' with no tag or arity check (contract.py:5-22, 93). The artifact reads the
+  ' raw redeemer tag (a non-constructor redeemer fails closed) and retags the
+  ' positional datum fields into VestingParams (the CU-112 idiom), so a datum
+  ' with any tag and a Claim/Refund redeemer carrying fields decode as the
+  ' source does.
+  DIM RawD AS Data = Ctx.Datum
+  DIM Vest AS VestingParams = CONSTR_DATA(0, UN_CONSTR_FIELDS(RawD))
+  DIM RawR AS Data = Ctx.Redeemer
 
-  SELECT CASE Act
-    CASE Claim
+  SELECT CASE UN_CONSTR_TAG(RawR)
+    CASE 0
       ' contract.py:61-66: beneficiary signs, deadline has passed.
       REQUIRE Vest.Beneficiary IN Ctx.Signers
       REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Vest.Deadline)
@@ -123,10 +130,13 @@ VALIDATOR Vesting SPENDING CONTEXT Ctx
       NEXT Ref
       REQUIRE OracleOk
       ACCEPT
-    CASE Refund
+    CASE 1
       ' contract.py:93: the source reclaims at any time by signing.
       REQUIRE Vest.Source IN Ctx.Signers
       ACCEPT
+    CASE ELSE
+      ' contract.py:94-95: any other redeemer tag is a wrong redeemer.
+      REJECT
   END SELECT
 END VALIDATOR
 END CONTRACT

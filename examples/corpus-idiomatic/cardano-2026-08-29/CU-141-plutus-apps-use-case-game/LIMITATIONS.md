@@ -47,9 +47,10 @@ Lane uncertainties for the reviewer: Two LINKAGE compositions are authority-grou
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-141-plutus-apps-use-case-game.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-141-plutus-apps-use-case-game.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
+- Wave 3d-3 state: FAITHFUL. 15-row dual-verdict battery at default and -O1 (approved pluc, default and -O1 agree): 3 accept/accept, 12 reject/reject, 0 disclosed. Open-world Structured BASIC (`VALIDATOR Game SPENDING CONTEXT Ctx`) through the shared `Cardano_ir` lowering; the Wave 3a refusal of the retired v0.1.0 spelling is superseded.
+- Wire shape (Alonzo.hs:82-88): the datum HashedString and the redeemer ClearString are newtypes over a bytestring, bare bytes on the wire (no constructor tag). The artifact reads both as `ByteString` and requires datum = `SHA2_256(redeemer)` (isGoodGuess, Alonzo.hs:124-125); the GameParam and the script context are ignored (:120-121). A spend without a datum, a non-bytes datum or redeemer, and every non-spending purpose reject.
+- Not battery-witnessed and not claimed: a V2 script context (rows are fed the V3 ScriptContext only); the off-chain endpoints (Alonzo.hs:127-203).
+- Fail-open audit: no battery row where the original rejects and the artifact accepts; no row where the original accepts and the artifact rejects.
 
 ## karda
 

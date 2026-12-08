@@ -10,24 +10,349 @@
 ' date: 2026-09-22
 ' lane: w1-cu-037-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' Open-world Structured BASIC (Wave 3d-3 re-expression, ADDENDUM 13(3)).
+' Upgradable proxy (Cardano Foundation Aiken template, proxy.ak): validator
+' proxy(utxo_ref) (:37) with the mint handler (:38-148), the spend handler
+' (:150-276) and the catch-all else(_) fail (:278-280), hosted by one MULTI
+' validator (other purposes fail closed). The seed utxo_ref is the
+' OutputReference parameter (:37), a typed PARAMETER pair SeedTxId /
+' SeedIdx delivered through the --params sidecar (SUB-PARAM-1). The state
+' token name is sha3_256(txid ++ int.to_string(index)) (:55-61, :175-181);
+' DecimalBytes renders the decimal ASCII string with a bounded 10-digit
+' loop, so a seed index outside 0 .. 10^10-1 (a transaction cannot carry
+' that many outputs) fails closed. ProxyDatum is Constr 0 [script_pointer,
+' script_owner] (:27-30); ProxyMintRedeemer MINT 0 | INIT 1 (:22-25) and
+' ProxySpendRedeemer SPEND 0 | UPDATE 1 (:32-35). The spend handler's datum
+' is unread (:151), so Ctx.Datum is not declared.
+'   INIT (:67-100): some input is the seed; exactly one output sits at
+'     from_script(policy) (script credential, no staking part) and holds the
+'     policy (:70-79); its inline datum decodes to ProxyDatum (:81-84);
+'     exactly one token name is minted under the policy (a count, the
+'     quantity is not read) and it equals the state token name; the datum
+'     owner signs (:86-99).
+'   MINT (:105-146): the state token name is not minted (:140); the FIRST
+'     reference input holding the state token at from_script(policy)
+'     (:114-133) carries an inline ProxyDatum (:134-135) whose
+'     script_pointer is a Script key of the withdrawals (:137-144).
+'   SPEND (:241-274): the spent input is at a Script credential (:166), does
+'     NOT hold the state token, and the first state-token reference input
+'     points at a withdrawn script (:242-272).
+'   UPDATE (:194-236): the spent input holds the state token; the FIRST
+'     output at from_script(policy) holding the state token (list.find,
+'     :195-212) carries an inline ProxyDatum, the spent input datum is an
+'     inline ProxyDatum (:222-226), the old owner signs and the new owner
+'     either equals it or also signs (:228-235).
 CONTRACT FamilyUpgradableProxy
-TARGET PlutusV3
-USES ProxyDatumV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR Proxy
-    SPENDING CONTEXT Ctx
-    DIM ProxyState AS ProxyDatum = Ctx.Datum
+' ProxyDatum (proxy.ak:27-30).
+TYPE ProxyDatum CONSTR 0
+  ScriptPointer AS ByteString
+  ScriptOwner AS ByteString
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Update
-            REJECT "update cannot be verified"
-        CASE Spend
-            REJECT "spend cannot be verified"
+CHOICE MintRedeemer
+  CASE ProxyMint CONSTR 0
+  CASE ProxyInit CONSTR 1
+END CHOICE
+
+CHOICE SpendRedeemer
+  CASE ProxySpend CONSTR 0
+  CASE ProxyUpdate CONSTR 1
+END CHOICE
+
+' Ledger shapes the source reads: Credential, Address, OutputDatum, Output
+' and Input.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS OPTION OF Data
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(DHash AS ByteString) CONSTR 1
+  CASE InlineDatum(Body AS Data) CONSTR 2
+END CHOICE
+
+TYPE ChainOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE ChainIn CONSTR 0
+  Ref AS Data
+  Resolved AS ChainOut
+END TYPE
+
+' int.to_string(n) for 0 <= n < 10^10 (proxy.ak:59, :179): the decimal ASCII
+' digits, without leading zeros (a lone 0 stays "0").
+FUNCTION DecimalBytes(N AS Integer) AS ByteString
+  DIM Digits AS ByteString = ByteString("")
+  DIM Started AS Boolean = FALSE
+  DIM Pow AS Integer = 10000000000
+  FOR K = 1 TO 10
+    Pow = Pow \ 10
+    DIM Dg AS Integer = (N \ Pow) MOD 10
+    IF Started OR (Dg > 0) OR (K = 10) THEN
+      Digits = Digits & CONS_BYTE(48 + Dg, ByteString(""))
+      Started = TRUE
+    END IF
+  NEXT K
+  RETURN Digits
+END FUNCTION
+
+' output.address == from_script(policy): a script credential and no
+' staking part (proxy.ak:74, :128, :209, :256).
+FUNCTION IsScriptAt(A AS Addr, Policy AS ByteString) AS Boolean
+  SELECT CASE A.Payment
+    CASE ScriptCred(H)
+      SELECT CASE A.Stake
+        CASE None
+          RETURN H = Policy
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          RETURN FALSE
+      END SELECT
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' list.has(policies(value), policy) (proxy.ak:74-77).
+FUNCTION HasPolicy(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Policy AS ByteString) AS Boolean
+  SELECT CASE LOOKUP(V, Policy)
+    CASE Some(Toks)
+      RETURN TRUE
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' list.has(keys(tokens(value, policy)), name) (proxy.ak:124, :187, :205).
+FUNCTION HoldsToken(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Policy AS ByteString, Name AS ByteString) AS Boolean
+  SELECT CASE LOOKUP(V, Policy)
+    CASE Some(Toks)
+      SELECT CASE LOOKUP(Toks, Name)
+        CASE Some(Q)
+          RETURN TRUE
+        CASE ELSE
+          RETURN FALSE
+      END SELECT
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' state_token_name (proxy.ak:55-61, :175-181); an index outside 0 .. 10^10-1
+' fails closed.
+FUNCTION StateTokenName(TxId AS ByteString, Idx AS Integer) AS ByteString
+  REQUIRE (Idx >= 0) AND (Idx < 10000000000)
+  RETURN SHA3_256(TxId & DecimalBytes(Idx))
+END FUNCTION
+
+' Script(hash) is the withdrawal key (proxy.ak:141-144, :269-272).
+FUNCTION IsScriptKey(Cr AS Cred, Hash AS ByteString) AS Boolean
+  SELECT CASE Cr
+    CASE ScriptCred(H)
+      RETURN H = Hash
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+VALIDATOR Proxy MULTI CONTEXT Ctx
+  PARAMETER SeedTxId AS ByteString
+  PARAMETER SeedIdx AS Integer
+
+  SELECT CASE Ctx.Purpose
+    CASE MINTING
+      DIM Policy AS ByteString = Ctx.Subject
+      DIM StateName AS ByteString = StateTokenName(SeedTxId, SeedIdx)
+      DIM MR AS MintRedeemer = Ctx.Redeemer
+      SELECT CASE MR
+        CASE ProxyInit
+          ' expect list.any(inputs, input.output_reference == utxo_ref) (:68-69).
+          DIM SeedHere AS Boolean = FALSE
+          FOR EACH I IN Ctx.Inputs
+            IF (IN_TXID(I) = SeedTxId) AND (IN_INDEX(I) = SeedIdx) THEN
+              SeedHere = TRUE
+            END IF
+          NEXT I
+          REQUIRE SeedHere
+          ' outputs_to_script (:70-79), its head's inline ProxyDatum (:81-84).
+          DIM ScriptOuts AS Integer = 0
+          DIM Owner AS ByteString = ByteString("")
+          FOR EACH O IN Ctx.Outputs
+            DIM Rec AS ChainOut = O
+            DIM OA AS Addr = Rec.Address
+            IF IsScriptAt(OA, Policy) AND HasPolicy(Rec.Value, Policy) THEN
+              ScriptOuts = ScriptOuts + 1
+              SELECT CASE Rec.Datum
+                CASE InlineDatum(Raw)
+                  DIM Pd AS ProxyDatum = Raw
+                  Owner = Pd.ScriptOwner
+                CASE ELSE
+                  REJECT "state output datum is not inline"
+              END SELECT
+            END IF
+          NEXT O
+          REQUIRE ScriptOuts = 1
+          ' minted_tokens under the policy (:86-92): exactly one name (the
+          ' quantity is not read) and it is the state token name.
+          DIM Minted AS Integer = 0
+          DIM FirstName AS AssetName = AssetName("")
+          FOR EACH M IN Ctx.Mint
+            DIM E AS MintEntry = M
+            IF E.Policy = Policy THEN
+              IF Minted = 0 THEN
+                FirstName = E.Token
+              END IF
+              Minted = Minted + 1
+            END IF
+          NEXT M
+          REQUIRE Minted = 1
+          REQUIRE FirstName = StateName
+          REQUIRE Owner IN Ctx.Signers
+          ACCEPT
+
+        CASE ProxyMint
+          ' !list.has(minted_tokens, state_token_name) (:140).
+          DIM StateMinted AS Boolean = FALSE
+          FOR EACH M IN Ctx.Mint
+            DIM E AS MintEntry = M
+            IF (E.Policy = Policy) AND (E.Token = StateName) THEN
+              StateMinted = TRUE
+            END IF
+          NEXT M
+          REQUIRE NOT StateMinted
+          ' The pointer from the first state reference input (:114-135).
+          DIM Found AS Boolean = FALSE
+          DIM Pointer AS ByteString = ByteString("")
+          FOR EACH R IN Ctx.RefInputs
+            DIM RI AS ChainIn = R
+            DIM RA AS Addr = RI.Resolved.Address
+            IF (NOT Found) AND HoldsToken(RI.Resolved.Value, Policy, StateName) AND IsScriptAt(RA, Policy) THEN
+              Found = TRUE
+              SELECT CASE RI.Resolved.Datum
+                CASE InlineDatum(Raw)
+                  DIM Pd AS ProxyDatum = Raw
+                  Pointer = Pd.ScriptPointer
+                CASE ELSE
+                  REJECT "pointer datum is not inline"
+              END SELECT
+            END IF
+          NEXT R
+          REQUIRE Found
+          ' list.has(keys(withdrawals), Script(pointer)) (:141-144).
+          DIM Withdrawn AS Boolean = FALSE
+          FOR EACH W IN Ctx.Withdrawals
+            DIM Cr AS Cred = W.Credential
+            IF IsScriptKey(Cr, Pointer) THEN
+              Withdrawn = TRUE
+            END IF
+          NEXT W
+          REQUIRE Withdrawn
+          ACCEPT
+      END SELECT
+
+    CASE SPENDING
+      DIM SR AS SpendRedeemer = Ctx.Redeemer
+      DIM StateName AS ByteString = StateTokenName(SeedTxId, SeedIdx)
+      ' expect Some(spent_input) = find_input(inputs, spent_output_ref) and
+      ' expect Script(policy_id) = the payment credential (:165-166).
+      DIM Located AS Boolean = FALSE
+      DIM SPolicy AS ByteString = ByteString("")
+      DIM Locked AS Boolean = FALSE
+      DIM InInline AS Boolean = FALSE
+      DIM InBody AS Data = Ctx.OwnRef
+      FOR EACH I IN Ctx.Inputs
+        DIM Inp AS ChainIn = I
+        IF (NOT Located) AND (Inp.Ref = Ctx.OwnRef) THEN
+          Located = TRUE
+          DIM IA AS Addr = Inp.Resolved.Address
+          SELECT CASE IA.Payment
+            CASE ScriptCred(H)
+              SPolicy = H
+            CASE ELSE
+              REJECT "spent input is not at a script credential"
+          END SELECT
+          ' state_token_still_locked is the input NOT holding the state token
+          ' (:186-187).
+          Locked = NOT HoldsToken(Inp.Resolved.Value, SPolicy, StateName)
+          SELECT CASE Inp.Resolved.Datum
+            CASE InlineDatum(Raw)
+              InInline = TRUE
+              InBody = Raw
+            CASE ELSE
+              InInline = FALSE
+          END SELECT
+        END IF
+      NEXT I
+      REQUIRE Located
+
+      SELECT CASE SR
+        CASE ProxyUpdate
+          REQUIRE NOT Locked
+          ' list.find: the FIRST output at from_script(policy) holding the
+          ' state token (:195-212) with an inline ProxyDatum (:214-220).
+          DIM SFound AS Boolean = FALSE
+          DIM NewOwner AS ByteString = ByteString("")
+          FOR EACH O IN Ctx.Outputs
+            DIM Rec AS ChainOut = O
+            DIM OA AS Addr = Rec.Address
+            IF (NOT SFound) AND HoldsToken(Rec.Value, SPolicy, StateName) AND IsScriptAt(OA, SPolicy) THEN
+              SFound = TRUE
+              SELECT CASE Rec.Datum
+                CASE InlineDatum(Raw)
+                  DIM Nd AS ProxyDatum = Raw
+                  NewOwner = Nd.ScriptOwner
+                CASE ELSE
+                  REJECT "state output datum is not inline"
+              END SELECT
+            END IF
+          NEXT O
+          REQUIRE SFound
+          REQUIRE InInline
+          DIM Od AS ProxyDatum = InBody
+          REQUIRE Od.ScriptOwner IN Ctx.Signers
+          REQUIRE (NewOwner = Od.ScriptOwner) OR (NewOwner IN Ctx.Signers)
+          ACCEPT
+
+        CASE ProxySpend
+          REQUIRE Locked
+          DIM PFound AS Boolean = FALSE
+          DIM PPointer AS ByteString = ByteString("")
+          FOR EACH R IN Ctx.RefInputs
+            DIM RI AS ChainIn = R
+            DIM RA AS Addr = RI.Resolved.Address
+            IF (NOT PFound) AND HoldsToken(RI.Resolved.Value, SPolicy, StateName) AND IsScriptAt(RA, SPolicy) THEN
+              PFound = TRUE
+              SELECT CASE RI.Resolved.Datum
+                CASE InlineDatum(Raw)
+                  DIM Pd AS ProxyDatum = Raw
+                  PPointer = Pd.ScriptPointer
+                CASE ELSE
+                  REJECT "pointer datum is not inline"
+              END SELECT
+            END IF
+          NEXT R
+          REQUIRE PFound
+          DIM PWithdrawn AS Boolean = FALSE
+          FOR EACH W IN Ctx.Withdrawals
+            DIM Cr AS Cred = W.Credential
+            IF IsScriptKey(Cr, PPointer) THEN
+              PWithdrawn = TRUE
+            END IF
+          NEXT W
+          REQUIRE PWithdrawn
+          ACCEPT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

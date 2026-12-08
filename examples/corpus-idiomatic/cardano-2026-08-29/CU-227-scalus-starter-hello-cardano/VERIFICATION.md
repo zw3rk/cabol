@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-227-scalus-starter-hello-cardano.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile <artifact>` (battery CU, default and -O1)-227
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 26-row wire battery PASS with the approved pluc (11 accept/accept, 15 reject/reject, 0 disclosed; Wave 3d-3 re-expression)
 
 ## karda
 

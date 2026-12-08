@@ -28,11 +28,15 @@
 '   the pair (:127-128); the output datum equals the datum with the pause
 '   flag flipped and the stamp / extended date updated (:133-170); the
 '   payment-token amount is unchanged (:172-175).
-' current_time is the lower-bound time of the validity range (:131). The
-' surface reads a lower bound only through fences, so each stamp or date is
-' read from the output datum and the lower bound is required to equal the
-' value the source computes from current_time: fence StartsAtOrAfter and not
-' StartsAfter pin the (normalised) lower bound to that integer.
+' current_time is the lower-bound time of the validity range (:131). Wave
+' 3d-2: the artifact reads Ctx.RawValidity and compares the raw finite
+' lower endpoint exactly (each stamp or date is read from the output datum
+' and the raw lower bound must equal the value the source computes from
+' current_time; a non-finite lower bound fails like the source's .time
+' read). The unlock due date uses the strict after_ext helper over the raw
+' lower bound (utils.py:17-22): a finite lower bound strictly above the date,
+' or an open one at the date, or a PosInf bound, passes. The update leg reads
+' only the owner field of the datum (:71), positionally.
 CONTRACT FamilyAiInferencePayments
 TARGET Cardano.PlutusV3
 
@@ -56,29 +60,110 @@ TYPE SubscriptionDatum CONSTR 0
   PauseStartTime AS FinitePosix
 END TYPE
 
-CHOICE PaymentRedeemer
-  CASE UnlockPayment(InputIndex AS Integer, OutputIndex AS Integer) CONSTR 0
-  CASE UpdateSubscription CONSTR 1
-  CASE PauseResumeSubscription(Pause AS Boolean) CONSTR 2
+' The redeemer arguments, read positionally (contract.py:8-40): the source
+' selects the arm by constructor tag and reads fields by index, so trailing
+' fields are ignored.
+TYPE UnlockArgs CONSTR 0 OPEN
+  InputIndex AS Integer
+  OutputIndex AS Integer
+END TYPE
+
+TYPE PauseArgs CONSTR 2 OPEN
+  Pause AS Boolean
+END TYPE
+
+' The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 | OutputDatum 2.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS Data) CONSTR 2
 END CHOICE
 
-VALIDATOR Subscription SPENDING CONTEXT Ctx
-  DIM Sd AS SubscriptionDatum = Ctx.Datum
-  DIM Act AS PaymentRedeemer = Ctx.Redeemer
-  DIM Pol AS ByteString = Sd.PaymentToken.PolicyId
-  DIM Tok AS ByteString = Sd.PaymentToken.TokenName
+TYPE LedgerOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
 
-  SELECT CASE Act
-    CASE UpdateSubscription
+' The update leg's view of the datum: only owner_pubkeyhash is read, by
+' position, so trailing fields are ignored (contract.py:71).
+TYPE OwnerHead CONSTR 0 OPEN
+  OwnerPkh AS ByteString
+END TYPE
+
+' The raw validity interval: Constr 0 [LowerBound, UpperBound], each bound
+' Constr 0 [Extended, closure flag], Extended = NegInf (0) | Finite t (1) |
+' PosInf (2). Only the lower bound is read.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' after_ext(valid_range, date) (utils.py:17-22): the whole range is after the
+' date: a finite lower bound strictly above it, an open finite bound at it,
+' or a PosInf lower bound (Finite orders before PosInf); NegInf fails.
+FUNCTION AfterExt(V AS Span, Date AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      Ok = (T > Date) OR ((T = Date) AND (NOT V.Lower.Closed))
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' The raw lower bound is finite and equals Want (contract.py:131 .time).
+FUNCTION LowerIs(V AS Span, Want AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(T)
+      Ok = T = Want
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Subscription SPENDING CONTEXT Ctx
+  DIM Red AS Data = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+
+  SELECT CASE UN_CONSTR_TAG(Red)
+    CASE 1
       ' contract.py:71-73
-      REQUIRE Sd.OwnerPkh IN Ctx.Signers
+      DIM Head AS OwnerHead = Ctx.Datum
+      REQUIRE Head.OwnerPkh IN Ctx.Signers
       ACCEPT
 
-    CASE UnlockPayment(InIdx, OutIdx)
+    CASE 0
+      ' contract.py:78-79: the redeemer's two indices.
+      DIM Ua AS UnlockArgs = Red
+      DIM InIdx AS Integer = Ua.InputIndex
+      DIM OutIdx AS Integer = Ua.OutputIndex
       ' contract.py:82-92: model owner signs, not paused, due date passed.
+      DIM Sd AS SubscriptionDatum = Ctx.Datum
+      DIM Pol AS ByteString = Sd.PaymentToken.PolicyId
+      DIM Tok AS ByteString = Sd.PaymentToken.TokenName
       REQUIRE Sd.ModelOwnerPkh IN Ctx.Signers
       REQUIRE NOT Sd.IsPaused
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Sd.NextPaymentDate.T)
+      REQUIRE AfterExt(Iv, Sd.NextPaymentDate.T)
 
       ' contract.py:78, :95-97: the indexed input's resolved token amount.
       DIM InFound AS Boolean = FALSE
@@ -99,7 +184,22 @@ VALIDATOR Subscription SPENDING CONTEXT Ctx
         IF M = OutIdx THEN
           OutFound = TRUE
           OutAmt = OUTPUT_ASSET(O, Pol, Tok)
-          OutResolves = OUTPUT_HAS_INLINE_DATUM(O)
+          ' resolve_datum_unsafe(own_output) (:116): inline, or a hash
+          ' found in the datum witnesses; anything else fails.
+          DIM Lo AS LedgerOut = O
+          SELECT CASE Lo.Datum
+            CASE Inline(ID)
+              OutResolves = TRUE
+            CASE DatumHash(DH)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, DH)
+                CASE Some(W)
+                  OutResolves = TRUE
+                CASE None
+                  REJECT "datum hash not in the witness set"
+              END SELECT
+            CASE NoDatum
+              REJECT "output has no datum"
+          END SELECT
         END IF
       NEXT O
       REQUIRE OutFound
@@ -109,8 +209,14 @@ VALIDATOR Subscription SPENDING CONTEXT Ctx
       REQUIRE OutResolves
       ACCEPT
 
-    CASE PauseResumeSubscription(Pause)
+    CASE 2
+      ' contract.py:133: the pause flag.
+      DIM Pa AS PauseArgs = Red
+      DIM Pause AS Boolean = Pa.Pause
       ' contract.py:121-124
+      DIM Sd AS SubscriptionDatum = Ctx.Datum
+      DIM Pol AS ByteString = Sd.PaymentToken.PolicyId
+      DIM Tok AS ByteString = Sd.PaymentToken.TokenName
       REQUIRE Sd.ModelOwnerPkh IN Ctx.Signers
 
       ' contract.py:127, :173: input 0 token amount.
@@ -135,18 +241,33 @@ VALIDATOR Subscription SPENDING CONTEXT Ctx
         IF M = 0 THEN
           OutFound = TRUE
           OutAmt = OUTPUT_ASSET(O, Pol, Tok)
-          IF OUTPUT_HAS_INLINE_DATUM(O) THEN
-            DIM Od AS SubscriptionDatum = OUTPUT_INLINE_DATUM(O, SubscriptionDatum)
-            IF Pause THEN
-              ' contract.py:135-146: pausing stamps current_time.
-              Cur = Od.PauseStartTime.T
-              DatumOk = (NOT Sd.IsPaused) AND (Od = SubscriptionDatum(Sd.OwnerPkh, Sd.ModelOwnerPkh, Sd.NextPaymentDate, Sd.PaymentIntervall, Sd.PaymentAmount, Sd.PaymentToken, TRUE, FinitePosix(Cur)))
-            ELSE
-              ' contract.py:149-166: resuming extends the date by the pause
-              ' duration current_time - pause_start_time.
-              Cur = Od.NextPaymentDate.T - Sd.NextPaymentDate.T + Sd.PauseStartTime.T
-              DatumOk = Sd.IsPaused AND (Od = SubscriptionDatum(Sd.OwnerPkh, Sd.ModelOwnerPkh, FinitePosix(Sd.NextPaymentDate.T + (Cur - Sd.PauseStartTime.T)), Sd.PaymentIntervall, Sd.PaymentAmount, Sd.PaymentToken, FALSE, FinitePosix(0)))
-            END IF
+          ' resolve_datum_unsafe(own_output) (:169): inline, or a datum
+          ' hash found in the datum witnesses; anything else fails.
+          DIM Lo AS LedgerOut = O
+          DIM Raw AS Data = I_DATA(0)
+          SELECT CASE Lo.Datum
+            CASE Inline(ID)
+              Raw = ID
+            CASE DatumHash(DH)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, DH)
+                CASE Some(W)
+                  Raw = W
+                CASE None
+                  REJECT "datum hash not in the witness set"
+              END SELECT
+            CASE NoDatum
+              REJECT "output has no datum"
+          END SELECT
+          DIM Od AS SubscriptionDatum = Raw
+          IF Pause THEN
+            ' contract.py:135-146: pausing stamps current_time.
+            Cur = Od.PauseStartTime.T
+            DatumOk = (NOT Sd.IsPaused) AND (Od = SubscriptionDatum(Sd.OwnerPkh, Sd.ModelOwnerPkh, Sd.NextPaymentDate, Sd.PaymentIntervall, Sd.PaymentAmount, Sd.PaymentToken, TRUE, FinitePosix(Cur)))
+          ELSE
+            ' contract.py:149-166: resuming extends the date by the pause
+            ' duration current_time - pause_start_time.
+            Cur = Od.NextPaymentDate.T - Sd.NextPaymentDate.T + Sd.PauseStartTime.T
+            DatumOk = Sd.IsPaused AND (Od = SubscriptionDatum(Sd.OwnerPkh, Sd.ModelOwnerPkh, FinitePosix(Sd.NextPaymentDate.T + (Cur - Sd.PauseStartTime.T)), Sd.PaymentIntervall, Sd.PaymentAmount, Sd.PaymentToken, FALSE, FinitePosix(0)))
           END IF
         END IF
       NEXT O
@@ -154,12 +275,15 @@ VALIDATOR Subscription SPENDING CONTEXT Ctx
       REQUIRE DatumOk
 
       ' contract.py:131: the lower-bound time equals Cur.
-      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Cur)
-      REQUIRE NOT VALIDITY_STARTS_AFTER(Ctx.Validity, Cur)
+      REQUIRE LowerIs(Iv, Cur)
 
       ' contract.py:175
       REQUIRE InAmt = OutAmt
       ACCEPT
+
+    CASE ELSE
+      ' contract.py:178-179
+      REJECT "Invalid Redeemer"
   END SELECT
 END VALIDATOR
 END CONTRACT

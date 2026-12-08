@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-113-opshin-example-wrapped-token.abas:20:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-113, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 43-row wire battery PASS with the approved pluc (16 accept/accept, 27 reject/reject, 0 disclosed; Wave 3d-3 MULTI re-expression)
 
 ## karda
 

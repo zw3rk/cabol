@@ -51,13 +51,19 @@
 #   row 39: crowdfund.ak:121
 #   row 40: crowdfund.ak:121
 #   row 41: crowdfund.ak:121
-#   row 42: crowdfund.ak:23-25
-#   row 43: crowdfund.ak:23-25
-#   row 44: crowdfund.ak:17-21
-#   row 45: crowdfund.ak:17-21
-#   row 46: crowdfund.ak:125-127
-#   row 47: crowdfund.ak:125-127
-#   row 48: crowdfund.ak:125-127
+#   row 42: crowdfund.ak:32
+#   row 43: crowdfund.ak:119-121
+#   row 44: crowdfund.ak:66
+#   row 45: crowdfund.ak:48
+#   row 46: crowdfund.ak:23-25
+#   row 47: crowdfund.ak:17-21
+#   row 48: crowdfund.ak:23-25
+#   row 49: crowdfund.ak:23-25
+#   row 50: crowdfund.ak:17-21
+#   row 51: crowdfund.ak:17-21
+#   row 52: crowdfund.ak:125-127
+#   row 53: crowdfund.ak:125-127
+#   row 54: crowdfund.ak:125-127
 #!/usr/bin/env python3
 """Battery CU-011 crowdfund-aiken (Wave 3a open-world re-expression).
 
@@ -79,9 +85,15 @@ as "the first output at the full address"; every row has at most one
 output at the script address, and wallet maps hold distinct keys, so
 dict.from_pairs duplicate handling is not probed.
 
+Datum-less spends (:119-121): `None -> True` accepts unconditionally. A
+datum-less UTxO, or an OutputDatumHash the transaction does not supply
+in its witness datums, has ScriptInfo datum None (rows 39-41, 43); a
+supplied hash datum is read exactly like an inline one (rows 42, 44-46).
+The redeemer is decoded before the datum match, so an unknown Action
+rejects even a datum-less spend (row 47, crowdfund.ak:17-21).
+
 Instance: beneficiary = BEN, goal = GOAL, deadline = T (the --params
-sidecar, generated here at runtime). The artifact's datum-less spends
-reject while the source accepts them (:121): three disclosed rows.
+sidecar, generated here at runtime).
 """
 import json as _json
 import os
@@ -163,13 +175,29 @@ MINT_PURPOSE = C.minting_script_info(bytes([5]) * 28)
 WALLET_IN = C.tx_in(bytes.fromhex("bb" * 32), 1, D3, 5_000_000)
 
 
+HASH_D = bytes([0xCC]) * 32
+
+
 def ctx(red, signers, d, lovelace, outs=(), lo=5, validity=None, purpose=None,
-        si=0, pre=()):
-    """Spend of the own crowdfund UTxO (TXID#0) holding `lovelace`, datum `d`."""
-    own = C.Constr(0, (C.tx_out_ref(TXID, 0), txout(addr(), lovelace, inline(d) if d is not None else NODATUM)))
+        si=0, pre=(), ohash=False, supplied=True):
+    """Spend of the own crowdfund UTxO (TXID#0) holding `lovelace`, datum `d`.
+
+    ohash: the own UTxO carries OutputDatumHash(HASH_D); `supplied` puts `d`
+    in the transaction's witness datums (ScriptInfo datum Some d) or leaves
+    the map empty (ScriptInfo datum None)."""
+    if ohash:
+        od = C.Constr(1, (C.b(HASH_D),))
+        dm = C.Map(((C.b(HASH_D), d),)) if supplied else None
+        if not supplied:
+            si = None
+    else:
+        od = inline(d) if d is not None else NODATUM
+        dm = None
+    own = C.Constr(0, (C.tx_out_ref(TXID, 0), txout(addr(), lovelace, od)))
     info = C.tx_info(inputs=list(pre) + [own], outputs=list(outs),
                      signatories=list(signers),
-                     validity=validity if validity is not None else IV(lo))
+                     validity=validity if validity is not None else IV(lo),
+                     datums=dm)
     sd = d if si == 0 else si
     sp = purpose if purpose is not None else C.spending_script_info(TXID, 0, sd)
     return C.script_context(info, red, sp)
@@ -224,9 +252,16 @@ cases = [
     ("donate continuing datum hash", ctx(DONATE, [], W2, 5_000_000, [cont(10_000_000, None, form="hash")]), W2, DONATE, "reject", "reject"),  # crowdfund.ak:104 expect InlineDatum
     ("donate output at another script", ctx(DONATE, [], W2, 5_000_000, [cont(10_000_000, W2, sh=OTHER_SH)]), W2, DONATE, "reject", "reject"),  # crowdfund.ak:101-102 address match
     # --- datum-less spends (crowdfund.ak:119-121) ---------------------
-    ("datum-less DONATE", ctx(DONATE, [], None, 5_000_000, [], si=None), None, DONATE, "accept", "reject"),  # crowdfund.ak:121 None -> True; artifact decodes Ctx.Datum
-    ("datum-less WITHDRAW unsigned", ctx(WITHDRAW, [], None, 1, [], si=None), None, WITHDRAW, "accept", "reject"),  # crowdfund.ak:121 None -> True; artifact decodes Ctx.Datum
-    ("datum-less RECLAIM unsigned", ctx(RECLAIM, [], None, 1, [], si=None), None, RECLAIM, "accept", "reject"),  # crowdfund.ak:121 None -> True; artifact decodes Ctx.Datum
+    ("datum-less DONATE", ctx(DONATE, [], None, 5_000_000, [], si=None), None, DONATE, "accept", "accept"),  # crowdfund.ak:121 None -> True
+    ("datum-less WITHDRAW unsigned", ctx(WITHDRAW, [], None, 1, [], si=None), None, WITHDRAW, "accept", "accept"),  # crowdfund.ak:121 None -> True
+    ("datum-less RECLAIM unsigned", ctx(RECLAIM, [], None, 1, [], si=None), None, RECLAIM, "accept", "accept"),  # crowdfund.ak:121 None -> True
+    # --- datum-hash UTxOs and the redeemer-first decode ---------------
+    ("hash datum supplied reclaim drain", ctx(RECLAIM, [D1], W2, 4_000_000, lo=T + 1, ohash=True), W2, RECLAIM, "accept", "accept"),  # crowdfund.ak:32 supplied hash datum read as Some(datum)
+    ("hash datum unsupplied withdraw unsigned", ctx(WITHDRAW, [], W2, 1, lo=T + 1, ohash=True, supplied=False), W2, WITHDRAW, "accept", "accept"),  # crowdfund.ak:121 unsupplied hash -> None -> True
+    ("hash datum supplied reclaim drain early", ctx(RECLAIM, [D1], W2, 4_000_000, lo=T, ohash=True), W2, RECLAIM, "reject", "reject"),  # crowdfund.ak:66 valid_after strict, datum read
+    ("hash datum supplied withdraw below goal", ctx(WITHDRAW, [BEN], W2, GOAL - 1, lo=T + 1, ohash=True), W2, WITHDRAW, "reject", "reject"),  # crowdfund.ak:48 >= goal, datum read
+    ("hash datum supplied malformed integer", ctx(WITHDRAW, [BEN], D_INT, GOAL, lo=T + 1, ohash=True), D_INT, WITHDRAW, "reject", "reject"),  # crowdfund.ak:23-25 expect CrowdfundDatum on the supplied datum
+    ("datum-less redeemer Constr 3", ctx(R3, [], None, 1, [], si=None), None, R3, "reject", "reject"),  # crowdfund.ak:17-21 Action decoded before the datum match
     # --- malformed inputs / purposes ----------------------------------
     ("withdraw datum integer", ctx(WITHDRAW, [BEN], D_INT, GOAL, lo=T + 1), D_INT, WITHDRAW, "reject", "reject"),  # crowdfund.ak:23-25 expect CrowdfundDatum
     ("withdraw datum without wallets field", ctx(WITHDRAW, [BEN], D_EMPTY, GOAL, lo=T + 1), D_EMPTY, WITHDRAW, "reject", "reject"),  # crowdfund.ak:23-25 wallets field required

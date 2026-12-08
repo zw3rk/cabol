@@ -60,8 +60,14 @@
 #   row 48: Certifying.hs:67
 #   row 49: Certifying.hs:49-51
 #   row 50: Certifying.hs:72-74
+#   row 51: Certifying.hs:70
+#   row 52: Certifying.hs:74
+#   row 53: Certifying.hs:67
+#   row 54: Certifying.hs:67
+#   row 55: Certifying.hs:49-51,74
+#   row 56: Certifying.hs:49
 #!/usr/bin/env python3
-"""Battery CU-166 Plinth/Plutarch certifying delegation (Wave 3c-3 open-world re-expression, PARTIAL).
+"""Battery CU-166 Plinth/Plutarch certifying delegation (Wave 3d-3 open-world re-expression, FAITHFUL).
 
 Oracle: pinned original Certifying.hs @ e2153266, mkCertifyingValidator
 (Certifying.hs:83-90). The body runs only for a certifying ScriptInfo
@@ -74,14 +80,17 @@ threshold, open one time >= threshold, NegInf False, PosInf True); indexes
 other index is False (:77). The expiration (expirationData, :84-85) is the
 applied-validator parameter, fixed to 1000 in the tested instance through
 the --params sidecar. The ScriptInfo index and the redeemer are never read.
-Disclosed rows (orig != art): the PosInf lower bound that the source accepts
-(:40) and the arity-strict certificate/DRep/delegatee reads (the source reads
-only constructor indexes and the cited fields, :61-63, :66-67, :49-51, :72-74).
+Wave 3d-2: the deregistration arm reads the RAW validity interval
+(Ctx.RawValidity), so the PosInf lower bound that the source accepts (:40) now
+matches. Wave 3d-3: the certificate and delegatee are decoded as raw Data (UN_CONSTR_TAG
+/ UN_CONSTR_FIELDS, positional field reads), exactly as the source reads them
+(:44-51, :61-63, :70, :74), so the four arity rows the typed decode
+rejected now match the source's accept and nothing is disclosed.
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines; the original was not executed on this wire) and the
 ARTIFACT's documented verdict; the harness asserts the artifact behaves as
 documented at default and -O1.
-denominators count honored rows only: acc=14/14 rej=31/31 disclosed=5 rows=50.
+denominators count honored rows only: acc=21/21 rej=35/35 disclosed=0 rows=56.
 """
 import json as _json
 import os
@@ -183,7 +192,7 @@ cases = [
     ("deregistration, lower bound closed 999", cctx(unreg(), validity=fin(999)), None, U, "reject", "reject"),  # Certifying.hs:38 999 is not after 1000
     ("deregistration, lower bound open 999", cctx(unreg(), validity=fin(999, False)), None, U, "reject", "reject"),  # Certifying.hs:38 999 >= 1000 is false
     ("deregistration, lower bound negative infinity", cctx(unreg(), validity=lower(NEGINF, False)), None, U, "reject", "reject"),  # Certifying.hs:39 a NegInf lower bound is False
-    ("deregistration, lower bound positive infinity", cctx(unreg(), validity=lower(C.pos_inf(), True)), None, U, "accept", "reject"),  # Certifying.hs:40 a PosInf lower bound is True (ledger-unreachable; fences reject it, disclosed)
+    ("deregistration, lower bound positive infinity", cctx(unreg(), validity=lower(C.pos_inf(), True)), None, U, "accept", "accept"),  # Certifying.hs:40 a PosInf lower bound is True (ledger-unreachable; the artifact reads the raw bound)
     ("delegation to the abstain DRep", cctx(deleg(dvote(DREP_ABSTAIN))), None, U, "accept", "accept"),  # Certifying.hs:69-70,48-51
     ("delegation to abstain, unbounded-below range", cctx(deleg(dvote(DREP_ABSTAIN)), validity=lower(NEGINF, False)), None, U, "accept", "accept"),  # Certifying.hs:69-70 the delegation arm reads no range
     ("delegation to the no-confidence DRep", cctx(deleg(dvote(DREP_NOCONF))), None, U, "reject", "reject"),  # Certifying.hs:49-51 DRep index 2 is not 1
@@ -214,10 +223,16 @@ cases = [
     ("rewarding purpose twin", cctx(reg(), purpose=C.rewarding_script_info()), None, U, "reject", "reject"),  # Certifying.hs:90 a rewarding ScriptInfo meets the perror arm
     ("voting purpose twin", cctx(reg(), purpose=C.voting_script_info()), None, U, "reject", "reject"),  # Certifying.hs:90 a voting ScriptInfo meets the perror arm
     ("proposing purpose twin", cctx(reg(), purpose=C.proposing_script_info()), None, U, "reject", "reject"),  # Certifying.hs:90 a proposing ScriptInfo meets the perror arm
-    ("registration with three fields", cctx(C.Constr(0, (CRED, C.nothing(), C.i(1)))), None, U, "accept", "reject"),  # Certifying.hs:66 the registration arm reads no field (arity is checked here, disclosed)
-    ("deregistration with no fields, after the expiration", cctx(C.Constr(1, ()), validity=AFTER), None, U, "accept", "reject"),  # Certifying.hs:67 the deregistration arm reads no field (arity is checked here, disclosed)
-    ("delegation to abstain, abstain DRep carrying a field", cctx(deleg(dvote(C.Constr(1, (C.i(0),))))), None, U, "accept", "reject"),  # Certifying.hs:49-51 only the DRep index is read (arity is checked here, disclosed)
-    ("registration with delegation, two fields only", cctx(C.Constr(3, (CRED, dvote(DREP_ABSTAIN)))), None, U, "accept", "reject"),  # Certifying.hs:72-74 the arm reads fields 0-1 only (arity is checked here, disclosed)
+    ("registration with three fields", cctx(C.Constr(0, (CRED, C.nothing(), C.i(1)))), None, U, "accept", "accept"),  # Certifying.hs:66 the registration arm reads no field, so extra fields pass
+    ("deregistration with no fields, after the expiration", cctx(C.Constr(1, ()), validity=AFTER), None, U, "accept", "accept"),  # Certifying.hs:67 the deregistration arm reads no field, so none is needed
+    ("delegation to abstain, abstain DRep carrying a field", cctx(deleg(dvote(C.Constr(1, (C.i(0),))))), None, U, "accept", "accept"),  # Certifying.hs:49-51 only the DRep index is read, so a carried field is ignored
+    ("registration with delegation, two fields only", cctx(C.Constr(3, (CRED, dvote(DREP_ABSTAIN)))), None, U, "accept", "accept"),  # Certifying.hs:72-74 the arm reads fields 0-1 only, so a missing deposit is never noticed
+    ("delegation with three fields", cctx(C.Constr(2, (CRED, dvote(DREP_ABSTAIN), C.i(7)))), None, U, "accept", "accept"),  # Certifying.hs:70 only field 1 is read, trailing fields are ignored
+    ("registration with delegation, one field only", cctx(C.Constr(3, (CRED,))), None, U, "reject", "reject"),  # Certifying.hs:74 phead of ptail of one field fails
+    ("deregistration with a trailing field, after the expiration", cctx(C.Constr(1, (CRED, C.nothing(), C.i(5))), validity=AFTER), None, U, "accept", "accept"),  # Certifying.hs:67 the deregistration arm reads no field
+    ("deregistration with no fields, not after the expiration", cctx(C.Constr(1, ()), validity=fin(999)), None, U, "reject", "reject"),  # Certifying.hs:67 pisEntirelyAfter decides: 999 is not after 1000
+    ("registration with delegation, no-confidence DRep carrying a field", cctx(regdeleg(dvote(C.Constr(2, (C.i(0),))))), None, U, "reject", "reject"),  # Certifying.hs:49-51,74 DRep index 2 is not 1 whatever it carries
+    ("delegation with an empty vote delegatee", cctx(deleg(C.Constr(1, ()))), None, U, "reject", "reject"),  # Certifying.hs:49 phead of an empty field list fails
 ]
 
 if __name__ == "__main__":

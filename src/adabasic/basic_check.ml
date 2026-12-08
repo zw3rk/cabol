@@ -120,6 +120,8 @@ let builtin_types : (string * vty) list =
     ("policyid", plain IR.THash28); ("assetname", plain IR.TAssetName);
     ("txid", plain IR.THash32); ("txout", { ir = IR.TOpaqueData; tag = TxOutT });
     ("credential", opaque); ("data", opaque);
+    ("g1element", plain IR.TBlsG1); ("g2element", plain IR.TBlsG2);
+    ("mlresult", plain IR.TBlsMlResult);
     ("mintentry", plain mint_entry_ty);
   ]
 
@@ -243,12 +245,13 @@ let build ~filename (c : contract) : (genv, D.t list) result =
               claim n loc;
               ignore (resolve_val g ty);
               Hashtbl.replace g.consts (norm n) (ty, e, loc)
-          | Type (n, tag, fs, loc) ->
+          | Type (n, tag, open_, fs, loc) ->
               claim n loc;
               dup_fields fs loc;
               let rty =
                 IR.TRecord
-                  { name = n; constr_tag = tag; arity = IR.Exact_arity;
+                  { name = n; constr_tag = tag;
+                    arity = (if open_ then IR.Open_arity else IR.Exact_arity);
                     fields = fields_of fs }
               in
               Hashtbl.replace g.types (norm n) (plain rty);
