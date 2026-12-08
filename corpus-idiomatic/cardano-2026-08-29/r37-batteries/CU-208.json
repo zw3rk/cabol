@@ -1,0 +1,145 @@
+{
+ "unit": "CU-208-helios-time-lock",
+ "corpus_row": "CC-0208",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard",
+ "oracle": {
+  "repo": "wowica/helios-time-lock",
+  "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973",
+  "path": "validator.hl",
+  "fetched_blob_sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893",
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: Helios struct Datum as a bare 3-item list [lockUntil, owner, beneficiary] (validator.hl:3-7), no redeemer (validator.hl:18), tx.time_range.is_after read as a strict lower-bound fence with an unbounded lower bound not after (validator.hl:20); verdicts read from the pinned validator.hl (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the spending validator renders the after-lock beneficiary branch (validator.hl:22-25) and the before-lock owner branch (validator.hl:25-28) over the bare-list datum and the strict is_after fence, with short and ill-typed datums and datum-less spends failing closed like the source; see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-208.json",
+ "reason": "Wave 3c FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-owner-before-lock",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the lock has not passed and the owner signed (validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "acc-owner-at-lock-boundary",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: is_after is strict, a lower bound equal to lockUntil has not passed, so the owner branch applies (validator.hl:20, validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "acc-owner-unbounded-lower",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: an unbounded lower bound is not after lockUntil, so the owner branch applies (validator.hl:20, validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "acc-beneficiary-after-lock",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the lock has passed and the beneficiary signed (validator.hl:23-24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "acc-beneficiary-extra-signer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: is_signed_by only needs the beneficiary among the signatories (validator.hl:24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000005000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "acc-redeemer-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: main takes no redeemer, so any redeemer value passes (validator.hl:18)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (I 99) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-owner-after-lock",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the lock has passed, so the beneficiary must sign and the owner does not suffice (validator.hl:23-24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-beneficiary-before-lock",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the lock has not passed, so the owner must sign and the beneficiary does not suffice (validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-beneficiary-at-boundary",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a lower bound equal to lockUntil has not passed, so the beneficiary does not suffice (validator.hl:20, validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-beneficiary-unbounded-lower",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: an unbounded lower bound is not after lockUntil, so the owner branch needs the owner (validator.hl:20, validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-unsigned-after-lock",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the lock has passed and nobody signed (validator.hl:23-24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-unsigned-before-lock",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the lock has not passed and nobody signed (validator.hl:26-27)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-short-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a one-item datum list has no owner field for the owner branch (source lines 5 and 27 of validator.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-lock-not-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a byte-string lockUntil field fails the Time decode (source line 4 of validator.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #6c61746572) (B #57575757575757575757575757575757575757575757575757575757) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a spend without a datum leaves main no datum argument (source line 18 of validator.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-minting-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 18 of validator.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #57575757575757575757575757575757575757575757575757575757)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  }
+ ]
+}

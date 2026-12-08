@@ -1,0 +1,55 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-208.json
+unit: CU-208-helios-time-lock  corpus-row: CC-0208
+oracle: {"repo": "wowica/helios-time-lock", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "path": "validator.hl", "fetched_blob_sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: Helios struct Datum as a bare 3-item list [lockUntil, owner, beneficiary] (validator.hl:3-7), no redeemer (validator.hl:18), tx.time_range.is_after read as a strict lower-bound fence with an unbounded lower bound not after (validator.hl:20); verdicts read from the pinned validator.hl (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: HeliosTimeLock
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x60 (post-opt x6, pre-opt x54); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 37 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-owner-before-lock                      expect=accept default=accept o1=accept OK
+  why: source accepts: the lock has not passed and the owner signed (validator.hl:26-27)
+row acc-owner-at-lock-boundary                 expect=accept default=accept o1=accept OK
+  why: source accepts: is_after is strict, a lower bound equal to lockUntil has not passed, so the owner branch applies (validator.hl:20, validator.hl:26-27)
+row acc-owner-unbounded-lower                  expect=accept default=accept o1=accept OK
+  why: source accepts: an unbounded lower bound is not after lockUntil, so the owner branch applies (validator.hl:20, validator.hl:26-27)
+row acc-beneficiary-after-lock                 expect=accept default=accept o1=accept OK
+  why: source accepts: the lock has passed and the beneficiary signed (validator.hl:23-24)
+row acc-beneficiary-extra-signer               expect=accept default=accept o1=accept OK
+  why: source accepts: is_signed_by only needs the beneficiary among the signatories (validator.hl:24)
+row acc-redeemer-ignored                       expect=accept default=accept o1=accept OK
+  why: source accepts: main takes no redeemer, so any redeemer value passes (validator.hl:18)
+row rej-owner-after-lock                       expect=reject default=reject o1=reject OK
+  why: source rejects: the lock has passed, so the beneficiary must sign and the owner does not suffice (validator.hl:23-24)
+row rej-beneficiary-before-lock                expect=reject default=reject o1=reject OK
+  why: source rejects: the lock has not passed, so the owner must sign and the beneficiary does not suffice (validator.hl:26-27)
+row rej-beneficiary-at-boundary                expect=reject default=reject o1=reject OK
+  why: source rejects: a lower bound equal to lockUntil has not passed, so the beneficiary does not suffice (validator.hl:20, validator.hl:26-27)
+row rej-beneficiary-unbounded-lower            expect=reject default=reject o1=reject OK
+  why: source rejects: an unbounded lower bound is not after lockUntil, so the owner branch needs the owner (validator.hl:20, validator.hl:26-27)
+row rej-unsigned-after-lock                    expect=reject default=reject o1=reject OK
+  why: source rejects: the lock has passed and nobody signed (validator.hl:23-24)
+row rej-unsigned-before-lock                   expect=reject default=reject o1=reject OK
+  why: source rejects: the lock has not passed and nobody signed (validator.hl:26-27)
+row rej-short-datum                            expect=reject default=reject o1=reject OK
+  why: source rejects: a one-item datum list has no owner field for the owner branch (source lines 5 and 27 of validator.hl)
+row rej-lock-not-integer                       expect=reject default=reject o1=reject OK
+  why: source rejects: a byte-string lockUntil field fails the Time decode (source line 4 of validator.hl)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: source rejects: a spend without a datum leaves main no datum argument (source line 18 of validator.hl)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 18 of validator.hl)
+rows_tested=16 accepts_matched=6 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED FAITHFUL

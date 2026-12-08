@@ -1,61 +1,5 @@
-(** Family CU-208 Helios time lock: two-phase vesting spending validator
-    (wowica variation of the Helios Book time-lock example, spending
-    purpose) in the PasCard route register (PAS-17 shell 2, FC01-claim
-    record/body shape, FC06 strict StartsAfter). The source main accepts
-    beneficiary-signed transactions once the validity lower bound is
-    after datum.lockUntil, and otherwise owner-signed transactions
-    before it. RECORDED GAP (lane 88 r28; the r27 PARTIAL below is
-    superseded): the unit refuses at check time with a located
-    diagnostic and ships no artifact. Two gaps force this, and the
-    first is dispositive. First, the wire shape: Helios encodes a
-    multi-field struct Datum as a bare List, while the surface's datum
-    cast decodes Constr 0 only and has no list spelling — a decoding
-    artifact would accept Constr-0 datums the source rejects and reject
-    every source-shaped List datum (lane 88 r28 wire probes,
-    corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu208_wire.r28.log, both levels). Second, the
-    owner arm's not-after time condition: the surface has no before-form
-    and no negation (PAS-15(11)), so the honest StartsBefore guard below
-    trips the located unknown-predicate refusal. (Correction, lane 88
-    r28: the "no conditional branch" sentence of the r27 header was
-    wrong — the surface if/else does compile the branch structure, as
-    the r28 probe showed; it cannot save the unit because the wire
-    shape stays wrong either way.) The beneficiary unlock arm below —
-    SignedBy(beneficiary) and a validity lower bound strictly after
-    lockUntil — is the expressible subset; the owner-before-lock arm is
-    not dropped silently (cf. CU-041's owner clawback): its time guard
-    is spelled honestly and trips the refusal. Strictness is grounded
-    in the pinned
-    HeliosLang compiler source (__helios__timerange__is_after): on a
-    closed finite lower bound b it evaluates t < b (strictly beyond b);
-    an open bound b evaluates t <= b, i.e. b+1 > t at the source's
-    millisecond grain; a negative-infinity bound is false — every
-    finite arm reduces to effective-lower-bound > lockUntil, the same
-    reduction PAS-16 pins for vodka valid_after, so StartsAfter, not
-    StartsAtOrAfter (cf. CU-005/CU-041 precedents). lockUntil keeps the
-    source's POSIX-milliseconds convention (validator.js seeds it from
-    Date.getTime()) in an Integer field by the stale convention (the
-    retired wording denied a PosixTime type (retired form, superseded
-    r32); PosixTime is in the locked vocabulary); no unit conversion.
-    owner and beneficiary are the source
-    PubKeyHash fields as PaymentKeyHash; owner is declared in source
-    field order to preserve the datum shape and is read by the owner
-    arm's SignedBy below (the arm's time guard trips the refusal first).
-    The source main takes no
-    redeemer, so none is dispatched or constrained. The traceIfFalse
-    helper and its two trace messages are dropped (no function
-    declarations, no trace or I/O on this surface; a failed require
-    aborts silently). The trailing TIME_LOCK/OWNER/BENEFICIARY consts
-    and DATUM instantiation are off-chain application scaffolding
-    (validator.js changeParam placeholders, empty key hashes) — not
-    validator policy; nothing is fabricated for them and the policy is
-    fully datum-parameterized. The source has no value, output, or mint
-    constraint; none is added. Net acceptance relation of the retired
-    r27 single-arm artifact: it was strictly stronger than the source
-    on Constr-0-decoded inputs (fail-closed there) but wire-wrong
-    overall — it accepted Constr-0 datums the source rejects and
-    rejected every source-shaped List datum (r28 wire probes above).
-    The current unit ships no artifact, so the net relation is
-    liveness-only; review sets the posture (PAS-19).
+(** Family CU-208 Helios time lock under the Wave 3c-2 compositional
+    surface.
 
     unit-id: CU-208-helios-time-lock
     corpus-row: CC-0208
@@ -66,49 +10,83 @@
     license: unknown
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-208-pascard
-    reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    date: 2026-12-08
+    lane: w3c-cu-0208-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
 
-    RECORDED GAP (lane 88 r28 batch R28-208): the r27 single-arm artifact
-    is retired — it decoded Constr 0 where Helios reads List (see the
-    RECORDED GAP paragraph above and the r28 wire probes). The body now
-    spells both arms' honest guards; the owner arm's StartsBefore trips
-    the located unknown-predicate refusal, so `pascard check` and
-    `pascard compile` (default and -O1) refuse and no artifact is
-    written. Battery refs: r28 wire probes cu208_wire.r28.log (gap proof
-    vs the retired form, both levels) and the r28 refusal battery
-    (refusal, rows [], CLAIM-VERIFIED).
- *)
+    Wave 3c FAITHFUL re-expression (lane w3c, 2026-12-08): the Wave 3A
+    refusal (retired form) is retired. The artifact keeps the original
+    wire shape: the Helios struct Datum is a bare three-item list
+    [lockUntil, owner, beneficiary] decoded as `list of Data` and indexed
+    by position, and main takes no redeemer so any redeemer is accepted
+    (row acc-redeemer-ignored). A Spending ScriptInfo is required through
+    the `as TSpendingScript` cast, so any other purpose fails closed (row
+    rej-minting-purpose).
+
+    - hasTimeLockPassed (validator.hl:20): `tx.time_range.is_after` of
+      lockUntil is the strict StartsAfter fence on the lower bound; a lower
+      bound equal to lockUntil and an unbounded lower bound have not
+      passed (rows acc-owner-at-lock-boundary, acc-owner-unbounded-lower,
+      rej-beneficiary-at-boundary and rej-beneficiary-unbounded-lower).
+    - After the lock (validator.hl:22-25): the beneficiary must sign. Rows
+      acc-beneficiary-after-lock and acc-beneficiary-extra-signer accept;
+      rows rej-owner-after-lock and rej-unsigned-after-lock reject.
+    - Before the lock (validator.hl:25-28): the owner must sign. Rows
+      acc-owner-before-lock accepts; rows rej-beneficiary-before-lock and
+      rej-unsigned-before-lock reject.
+    - The datum fields are read when the branch needs them: a one-item
+      datum or a byte-string lockUntil rejects (rows rej-short-datum and
+      rej-lock-not-integer) and a spend without a datum rejects (row
+      rej-no-datum).
+    - No disclosed difference remains on ledger-reachable ranges: every
+      battery row matches the source verdict at both levels with zero
+      fail-open rows, so the claim is FAITHFUL (r37-batteries CU-208.json,
+      pinned pluc, both -O3/default and -O1). The traceIfFalse messages
+      are dropped: no reject channel exists (PAS-15(4)). The trailing
+      TIME_LOCK, OWNER and BENEFICIARY constants are off-chain
+      application scaffolding and are not translated.
+*)
 program HeliosTimeLock;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
 
 type
-  TimeLockDatum = record
-    lockUntil: Integer;
-    owner: PaymentKeyHash;
-    beneficiary: PaymentKeyHash;
+  { An empty constructor used as a not-yet-read field placeholder: it fails
+    every Integer or key decode, like a datum list that is too short. }
+  TAbsent = record [constr 1]
   end;
 
+params Ctx: TScriptContext;
+
 var
-  Spend: PlutusV3.SpendingScript;
-  D: TimeLockDatum;
+  Spend : TSpendingScript;
+  Fields: list of Data;
+  Item  : Data;
+  Ix    : Integer;
+  Lock  : Data;
+  Owner : Data;
+  Benef : Data;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as TimeLockDatum;
-  require(SignedBy(ctx.TxInfo, D.beneficiary));
-  require(StartsAfter(ctx.TxInfo.Validity, D.lockUntil));
-  require(StartsBefore(ctx.TxInfo.Validity, D.lockUntil));
-  require(SignedBy(ctx.TxInfo, D.owner));
-  accept;
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  { Helios struct Datum is a bare list [lockUntil, owner, beneficiary]. }
+  Fields := Spend.Datum as list of Data;
+  Ix := 0;
+  Lock := TAbsent();
+  Owner := TAbsent();
+  Benef := TAbsent();
+  for Item in Fields do
+  begin
+    if Ix = 0 then Lock := Item;
+    if Ix = 1 then Owner := Item;
+    if Ix = 2 then Benef := Item;
+    Ix := Ix + 1
+  end;
+  { hasTimeLockPassed = tx.time_range.is_after(datum.lockUntil): the lower
+    bound is strictly after lockUntil; an unbounded lower bound is not. }
+  if StartsAfter(Ctx.TxInfo.Validity, Lock as Integer) then
+    require(SignedBy(Ctx.TxInfo, Benef as PaymentKeyHash))
+  else
+    require(SignedBy(Ctx.TxInfo, Owner as PaymentKeyHash));
+  accept
 end.
