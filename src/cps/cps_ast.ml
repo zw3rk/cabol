@@ -109,6 +109,13 @@ type primop =
   (* ByteString <-> Integer conversion *)
   | PIntegerToByteString
   | PByteStringToInteger
+  (* Chang-era population-count, bit-search, RIPEMD-160, modular exponentiation *)
+  | PCountSetBits
+  | PFindFirstSetBit
+  | PRipemd_160
+  | PExpModInteger
+  (* Empty native integer list (writeBits indices base) *)
+  | PMkNilIntegerList
   (* ByteString operations *)
   | PAppendByteString
   | PSliceByteString

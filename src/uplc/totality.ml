@@ -34,6 +34,7 @@ let total_static_arity = function
   | FstPair | SndPair | HeadList | TailList | NullList | MapData
   | ListData | IData | BData | UnConstrData | UnMapData | UnListData
   | UnIData | UnBData | MkNilData | MkNilPairData | SerialiseData
+  | CountSetBits | FindFirstSetBit | Ripemd_160
   | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
   | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
       Some 1
@@ -53,7 +54,7 @@ let total_static_arity = function
   | SliceByteString | VerifyEd25519Signature
   | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
   | AndByteString | OrByteString | XorByteString | WriteBitByteString
-  | IntegerToByteString ->
+  | IntegerToByteString | ExpModInteger ->
       Some 3
   | _ -> None
 

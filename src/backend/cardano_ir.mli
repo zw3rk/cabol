@@ -41,6 +41,9 @@ type ty =
     }
   | TVariant of { name : string; arms : variant_arm list }
   | TOpaqueData  (** Arbitrary Plutus [Data] passthrough. *)
+  | TBlsG1  (** Opaque BLS12-381 G1 element (never [Data]-encoded). *)
+  | TBlsG2  (** Opaque BLS12-381 G2 element (never [Data]-encoded). *)
+  | TBlsMlResult  (** Opaque BLS12-381 Miller-loop result. *)
 
 and arity =
   | Exact_arity  (** Fail closed unless the field list has exactly [n]. *)
@@ -65,6 +68,24 @@ type binop =
           length; the shorter is right-padded with the identity ([0xff] for
           [BitAnd], [0x00] for [BitOr]/[BitXor]). Equal-length operands —
           the normal case — are unaffected. *)
+  | ShiftBytes  (** [(bs, n)]: bytes-like × int-like → [TBytes]. *)
+  | RotateBytes  (** [(bs, n)]: bytes-like × int-like → [TBytes]. *)
+  | ReadBit  (** [(bs, i)]: bytes-like × int-like → [TBool]. *)
+  | ByteStringToInteger
+      (** [(big_endian, bs)]: [TBool] × bytes-like → [TInt]. *)
+  | ConstrData
+      (** [(tag, fields)]: [TInt] × [TList TOpaqueData] → [TOpaqueData]. *)
+  | BlsG1Add  (** [TBlsG1] × [TBlsG1] → [TBlsG1]. *)
+  | BlsG1Equal  (** [TBlsG1] × [TBlsG1] → [TBool]. *)
+  | BlsG1ScalarMul  (** Int-like × [TBlsG1] → [TBlsG1]. *)
+  | BlsG1HashToGroup  (** Bytes-like × bytes-like → [TBlsG1]. *)
+  | BlsG2Add  (** [TBlsG2] × [TBlsG2] → [TBlsG2]. *)
+  | BlsG2Equal  (** [TBlsG2] × [TBlsG2] → [TBool]. *)
+  | BlsG2ScalarMul  (** Int-like × [TBlsG2] → [TBlsG2]. *)
+  | BlsG2HashToGroup  (** Bytes-like × bytes-like → [TBlsG2]. *)
+  | BlsMillerLoop  (** [TBlsG1] × [TBlsG2] → [TBlsMlResult]. *)
+  | BlsMulMlResult  (** [TBlsMlResult] × [TBlsMlResult] → [TBlsMlResult]. *)
+  | BlsFinalVerify  (** [TBlsMlResult] × [TBlsMlResult] → [TBool]. *)
 
 (** Pure unary operators. *)
 type unop =
@@ -72,9 +93,34 @@ type unop =
   | ByteLength
   | ComplementBytes
   | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
+  | Ripemd160  (** [TBytes] (20-byte digest); argument bytes-like. *)
+  | CountSetBits  (** Population count; bytes-like argument, [TInt]. *)
+  | FindFirstSetBit
+      (** Index of the lowest set bit (bit 0 = LSB of the last byte),
+          [-1] when no bit is set; bytes-like argument, [TInt]. *)
   | EncodeData of ty
   | DecodeData of ty
   | SerialiseData  (** Argument must lower to Plutus [Data]. *)
+  | IData  (** [TInt] → [TOpaqueData] ([IData]). *)
+  | BData  (** Bytes-like → [TOpaqueData] ([BData]). *)
+  | ListData  (** [TList TOpaqueData] → [TOpaqueData] ([ListData]). *)
+  | MapData
+      (** [TList (TTuple [TOpaqueData; TOpaqueData])] → [TOpaqueData]
+          ([MapData] over the pair list). *)
+  | UnConstrTag  (** [TOpaqueData] → [TInt] (constr tag). *)
+  | UnConstrFields  (** [TOpaqueData] → [TList TOpaqueData]. *)
+  | UnIData  (** [TOpaqueData] → [TInt]. *)
+  | UnBData  (** [TOpaqueData] → [TBytes]. *)
+  | UnListData  (** [TOpaqueData] → [TList TOpaqueData]. *)
+  | UnMapData
+      (** [TOpaqueData] → [TList (TTuple [TOpaqueData; TOpaqueData])]
+          (entry list, reverse map order — see [EMapKeys]). *)
+  | BlsG1Neg  (** [TBlsG1] → [TBlsG1]. *)
+  | BlsG1Compress  (** [TBlsG1] → [TBytes]. *)
+  | BlsG1Uncompress  (** Bytes-like → [TBlsG1]. *)
+  | BlsG2Neg  (** [TBlsG2] → [TBlsG2]. *)
+  | BlsG2Compress  (** [TBlsG2] → [TBytes]. *)
+  | BlsG2Uncompress  (** Bytes-like → [TBlsG2]. *)
 
 (** Pure ternary operators. *)
 type ternop =
@@ -83,6 +129,13 @@ type ternop =
   | VerifyEd25519  (** [(key, msg, sig)]. *)
   | VerifyEcdsaSecp256k1  (** [(key, msg, sig)]. *)
   | VerifySchnorrSecp256k1  (** [(key, msg, sig)]. *)
+  | IntegerToByteString
+      (** [(big_endian, width, value)]: [TBool] × int-like × int-like →
+          [TBytes]. *)
+  | WriteBits
+      (** [(bs, indices, flag)]: bytes-like × [TList TInt] × [TBool] →
+          [TBytes]. *)
+  | ExpModInteger  (** [(base, exp, m)]: int-like triple → [TInt]. *)
 
 (** Validity-range fences with exact Plutus V3 integral [IntervalBound]
     semantics. Plutus V3 time is integral, so each finite bound is first
@@ -101,10 +154,21 @@ type time_fence =
     [SICert] is the [TxCert] at field 1 of a [CertifyingScript] payload;
     [SIProposal] is the [ProposalProcedure] at field 1 of a
     [ProposingScript] payload. Both are [TOpaqueData] and fail closed at
-    runtime unless the script purpose matches. *)
+    runtime unless the script purpose matches. [SIVoter] is the [Voter] at
+    field 0 of a [VotingScript] payload; [SIRewardCred] the staking
+    [Credential] at field 0 of a [RewardingScript] payload (both
+    [TOpaqueData]); [SICertIndex]/[SIProposalIndex] are the index fields
+    ([TInt]) of [CertifyingScript]/[ProposingScript] payloads. *)
 type scriptinfo_arg =
   | SICert
   | SIProposal
+  | SIVoter  (** Voting only: the [Voter] at field 0, as [TOpaqueData]. *)
+  | SIRewardCred
+      (** Rewarding only: the staking [Credential] at field 0, as
+          [TOpaqueData]. *)
+  | SICertIndex  (** Certifying only: the cert index at field 0 ([TInt]). *)
+  | SIProposalIndex
+      (** Proposing only: the proposal index at field 0 ([TInt]). *)
 
 (** Ledger collections for statically terminating folds. *)
 type collection =
@@ -145,6 +209,13 @@ and txout_proj =
           bytes-like ([TBytes]/[THash28]/[THash32]/[TAssetName]). *)
   | OutInlineDatum  (** [TOpaqueData]: fails closed unless inline datum. *)
   | OutHasInlineDatum  (** [TBool]. *)
+  | OutDatumHash
+      (** [THash32]: the datum hash of an [OutputDatumHash] datum
+          ([Constr 1 [hash]]); fails closed on any other datum shape. *)
+  | OutValueData
+      (** The raw [Value] map as
+          [TMap {key = TBytes; value = TMap {key = TBytes; value = TInt}}]:
+          iterate with a [UserList] fold for policy/token enumeration. *)
 
 and dispatch_arm = {
   dispatch_purpose : Cabol_kernel.Script_context.purpose;
@@ -209,6 +280,32 @@ and expr =
       (** [TxInInfo] projection over a [TxInInfo] [Data] value. *)
   | ETxFee of span  (** [TInt]: the [TxInfo] fee (lovelace). *)
   | ETxId of span  (** [THash32]: the [TxInfo] transaction id. *)
+  | ETxDatumLookup of expr * span
+      (** Bytes-like datum hash → [TOption {some_tag = 0; none_tag = 1;
+          elem = TOpaqueData}] over [TxInfo] field 10 ([datums]). A hit
+          binds the datum [Data]; a miss is [None] (total,
+          fail-closed-on-malformed-map). *)
+  | ETxRedeemerLookup of expr * span
+      (** [TOpaqueData] script-purpose [Data] (e.g. [Constr 2 [cred]] for
+          Rewarding) → the same [TOption] shape over [TxInfo] field 9
+          ([redeemers]). Unblocks withdraw-zero and delegated-redeemer
+          contracts. *)
+  | ETxCerts of span  (** [TList TOpaqueData]: [TxInfo] field 5. *)
+  | ETxVotes of span
+      (** [TMap {key = TOpaqueData; value = TOpaqueData}]: [TxInfo]
+          field 12 (voter → governance-action map). *)
+  | ETxProposals of span  (** [TList TOpaqueData]: [TxInfo] field 13. *)
+  | ETxMintData of span
+      (** The raw mint [Value] as
+          [TMap {key = TBytes; value = TMap {key = TBytes; value = TInt}}]:
+          [TxInfo] field 4. *)
+  | EMapKeys of expr * span
+      (** [TMap {key; value}] → [TList key]: the map's keys in reverse
+          map order (cons-built, so folds that commute — sums, counts,
+          existence — are unaffected; order-sensitive uses must sort). *)
+  | EMapEntries of expr * span
+      (** [TMap {key; value}] → [TList (TTuple [key; value])]: entries in
+          the same reverse map order as [EMapKeys]. *)
   | EWithdrawOf of expr * span
       (** [TInt]: lovelace withdrawn for a staking credential ([TOpaqueData]
           credential [Data]); missing entry = 0. *)
@@ -292,8 +389,10 @@ type program = {
     params are in scope in helpers and the body), purpose legality
     ([EOwnTxOutRef]/[EOwnScriptHash]/[EDatum] only under [Spending] or
     inside the [Spending] arm of an [EDispatch];
-    [EScriptInfoArg SICert]/[SIProposal] only under [Certifying]/[Proposing]
-    or inside the matching dispatch arm; every [EDispatch] arm must name
+    [EScriptInfoArg SICert]/[SICertIndex] only under [Certifying],
+    [SIProposal]/[SIProposalIndex] only under [Proposing], [SIVoter] only
+    under [Voting], [SIRewardCred] only under [Rewarding] (or inside the
+    matching dispatch arm); every [EDispatch] arm must name
     the fixed [program.purpose] when one is set), and hygiene: every user
     binder (let/match/fold/find binders, script params, helper names and
     parameters) is rejected with [CIR-E-RESERVED] when it starts with

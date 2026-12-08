@@ -231,6 +231,10 @@ let builtin_of_string = function
   | "byteStringToInteger" -> Uplc_ast.ByteStringToInteger
   | "blake2b_224" -> Uplc_ast.Blake2b_224
   | "keccak_256" -> Uplc_ast.Keccak_256
+  | "countSetBits" -> Uplc_ast.CountSetBits
+  | "findFirstSetBit" -> Uplc_ast.FindFirstSetBit
+  | "ripemd_160" -> Uplc_ast.Ripemd_160
+  | "expModInteger" -> Uplc_ast.ExpModInteger
   | "bls12_381_G1_add" -> Uplc_ast.Bls12_381_G1_add
   | "bls12_381_G1_neg" -> Uplc_ast.Bls12_381_G1_neg
   | "bls12_381_G1_scalarMul" -> Uplc_ast.Bls12_381_G1_scalarMul

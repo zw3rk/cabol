@@ -97,6 +97,11 @@ let builtin_arity = function
   (* Conversion operations *)
   | IntegerToByteString -> 3  (* Bool -> Integer -> Integer -> ByteString *)
   | ByteStringToInteger -> 2  (* Bool -> ByteString -> Integer *)
+  (* Chang-era population-count, bit-search, RIPEMD-160, modular exponentiation *)
+  | CountSetBits -> 1  (* ByteString -> Integer *)
+  | FindFirstSetBit -> 1  (* ByteString -> Integer *)
+  | Ripemd_160 -> 1  (* ByteString -> ByteString *)
+  | ExpModInteger -> 3  (* Integer -> Integer -> Integer -> Integer *)
   
   (* Cryptographic verification *)
   | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature 

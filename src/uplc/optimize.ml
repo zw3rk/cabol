@@ -1332,6 +1332,7 @@ let static_arity = function
   | FstPair | SndPair | HeadList | TailList | NullList | MapData
   | ListData | IData | BData | UnConstrData | UnMapData | UnListData
   | UnIData | UnBData | MkNilData | MkNilPairData | SerialiseData
+  | CountSetBits | FindFirstSetBit | Ripemd_160
   | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
   | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
       Some 1
@@ -1354,7 +1355,7 @@ let static_arity = function
   | SliceByteString | VerifyEd25519Signature
   | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
   | AndByteString | OrByteString | XorByteString | WriteBitByteString
-  | IntegerToByteString ->
+  | IntegerToByteString | ExpModInteger ->
       Some 3
   | _ -> None
 
@@ -1368,10 +1369,11 @@ let static_builtin_result b arg_tys =
     | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
     | QuotientInteger | RemainderInteger | ModInteger
     | LengthOfByteString | IndexByteString | ByteStringToInteger
+    | CountSetBits | FindFirstSetBit | ExpModInteger
     | UnIData ->
         Some SInt
     | AppendByteString | ConsByteString | SliceByteString | Sha2_256
-    | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
+    | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256 | Ripemd_160
     | ComplementByteString | ShiftByteString | RotateByteString
     | ReplicateByte | IntegerToByteString | EncodeUtf8 | SerialiseData
     | Bls12_381_G1_compress | Bls12_381_G2_compress | UnBData ->
@@ -3035,8 +3037,9 @@ let factor_first_order_arity = function
   | AndByteString | OrByteString | XorByteString -> Some 2
   | ComplementByteString -> Some 1
   | ShiftByteString | RotateByteString | TestBitByteString -> Some 2
-  | WriteBitByteString | IntegerToByteString -> Some 3
+  | WriteBitByteString | IntegerToByteString | ExpModInteger -> Some 3
   | ReplicateByte | ByteStringToInteger -> Some 2
+  | CountSetBits | FindFirstSetBit | Ripemd_160 -> Some 1
   | AppendString | EqualsString | EqualsData -> Some 2
   | ConstrData | MkPairData -> Some 2
   | MapData | ListData | IData | BData | SerialiseData | NullList | MkNilData

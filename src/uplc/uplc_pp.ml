@@ -160,8 +160,8 @@ let pp_default_fun ppf = function
   | ComplementByteString -> fprintf ppf "complementByteString"
   | ShiftByteString -> fprintf ppf "shiftByteString"
   | RotateByteString -> fprintf ppf "rotateByteString"
-  | TestBitByteString -> fprintf ppf "testBitByteString"
-  | WriteBitByteString -> fprintf ppf "writeBitByteString"
+  | TestBitByteString -> fprintf ppf "readBit"
+  | WriteBitByteString -> fprintf ppf "writeBits"
   | ReplicateByte -> fprintf ppf "replicateByte"
   (* Conversion operations *)
   | IntegerToByteString -> fprintf ppf "integerToByteString"
@@ -169,6 +169,11 @@ let pp_default_fun ppf = function
   (* Additional cryptographic *)
   | Blake2b_224 -> fprintf ppf "blake2b_224"
   | Keccak_256 -> fprintf ppf "keccak_256"
+  (* Chang-era population-count, bit-search, RIPEMD-160, modular exponentiation. *)
+  | CountSetBits -> fprintf ppf "countSetBits"
+  | FindFirstSetBit -> fprintf ppf "findFirstSetBit"
+  | Ripemd_160 -> fprintf ppf "ripemd_160"
+  | ExpModInteger -> fprintf ppf "expModInteger"
   (* BLS12-381 G1 operations *)
   | Bls12_381_G1_add -> fprintf ppf "bls12_381_G1_add"
   | Bls12_381_G1_neg -> fprintf ppf "bls12_381_G1_neg"

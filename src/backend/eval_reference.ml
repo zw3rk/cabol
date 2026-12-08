@@ -157,6 +157,10 @@ let builtin_arity = function
       2
   | Uplc_ast.SliceByteString -> 3
   | Uplc_ast.LengthOfByteString -> 1
+  (* Chang-era population-count, bit-search, RIPEMD-160, modular exponentiation *)
+  | Uplc_ast.CountSetBits | Uplc_ast.FindFirstSetBit | Uplc_ast.Ripemd_160 ->
+      1
+  | Uplc_ast.ExpModInteger -> 3
   (* Cryptographic — arity known, evaluation support varies *)
   | Uplc_ast.Sha2_256 | Uplc_ast.Sha3_256 | Uplc_ast.Blake2b_256
   | Uplc_ast.Blake2b_224 | Uplc_ast.Keccak_256 ->
@@ -262,6 +266,11 @@ let unsupported_reason (b : Uplc_ast.default_fun) : string option =
        ^ ": needs a Plutus-conformant CBOR serialiser (indefinite-length \
           encodings per the ledger spec); not implemented in the reference \
           evaluator")
+  | Uplc_ast.Ripemd_160 ->
+      Some
+        (name
+       ^ ": RIPEMD-160 needs a RIPEMD-160 implementation; none is linked \
+          in-tree and crypto is not faked")
   | _ -> None
 
 let as_integer = function
@@ -901,6 +910,52 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       match (as_bool a, as_bytestring c) with
       | Some big_endian, Some xs -> bytestring_to_integer ~big_endian xs
       | _ -> Error (Step_fail "byteStringToInteger: expected bool and bytestring"))
+  (* ---- Chang-era population-count, bit-search, modular exponentiation ---- *)
+  | Uplc_ast.CountSetBits, [ a ] -> (
+      match as_bytestring a with
+      | Some xs ->
+          let n = ref 0 in
+          Bytes.iter
+            (fun c ->
+              let v = ref (Char.code c) in
+              while !v <> 0 do
+                n := !n + (!v land 1);
+                v := !v lsr 1
+              done)
+            xs;
+          Ok (VConst (Uplc_ast.Integer (Z.of_int !n)))
+      | _ -> Error (Step_fail "countSetBits: non-bytestring arg"))
+  | Uplc_ast.FindFirstSetBit, [ a ] -> (
+      match as_bytestring a with
+      | Some xs ->
+          let total = 8 * Bytes.length xs in
+          let rec go i =
+            if i >= total then Z.minus_one
+            else if bs_test_bit xs i then Z.of_int i
+            else go (i + 1)
+          in
+          Ok (VConst (Uplc_ast.Integer (go 0)))
+      | _ -> Error (Step_fail "findFirstSetBit: non-bytestring arg"))
+  | Uplc_ast.ExpModInteger, [ a; c; d ] -> (
+      match (as_integer a, as_integer c, as_integer d) with
+      | Some base, Some exp, Some m ->
+          if Z.sign m <= 0 then
+            Error (Step_fail "expModInteger: non-positive modulus")
+          else if Z.sign exp < 0 then (
+            (* Negative exponent: modular inverse power, mirroring the
+               ledger ([2^-1 mod 5 = 3]). Fails when the base is not
+               invertible modulo [m]. *)
+            match (try Some (Z.invert base m) with _ -> None) with
+            | None ->
+                Error (Step_fail "expModInteger: base not invertible")
+            | Some inv ->
+                Ok
+                  (VConst
+                     (Uplc_ast.Integer
+                        (Z.powm inv (Z.neg exp) m))))
+          else Ok (VConst (Uplc_ast.Integer (Z.powm base exp m)))
+      | _ ->
+          Error (Step_fail "expModInteger: expected three integers"))
   (* ---- String family. The AST stores UPLC strings as their UTF-8
      bytes (OCaml string), so encode is the identity and decode is
      validation + identity. ---- *)

@@ -24,6 +24,9 @@ type ty =
     }
   | TVariant of { name : string; arms : variant_arm list }
   | TOpaqueData
+  | TBlsG1
+  | TBlsG2
+  | TBlsMlResult
 
 and arity = Exact_arity | Open_arity
 
@@ -38,23 +41,37 @@ type binop =
   | Eq | Neq | Lt | Lte | Gt | Gte
   | And | Or
   | AppendBytes | ConsByte | IndexByte | BitAnd | BitOr | BitXor
+  | ShiftBytes | RotateBytes | ReadBit | ByteStringToInteger | ConstrData
+  | BlsG1Add | BlsG1Equal | BlsG1ScalarMul | BlsG1HashToGroup
+  | BlsG2Add | BlsG2Equal | BlsG2ScalarMul | BlsG2HashToGroup
+  | BlsMillerLoop | BlsMulMlResult | BlsFinalVerify
 
 type unop =
   | Neg | Not
   | ByteLength
   | ComplementBytes
   | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
+  | Ripemd160 | CountSetBits | FindFirstSetBit
   | EncodeData of ty
   | DecodeData of ty
   | SerialiseData
+  | IData | BData | ListData | MapData
+  | UnConstrTag | UnConstrFields | UnIData | UnBData | UnListData | UnMapData
+  | BlsG1Neg | BlsG1Compress | BlsG1Uncompress
+  | BlsG2Neg | BlsG2Compress | BlsG2Uncompress
 
 type ternop =
   | MulDiv | SliceBytes | VerifyEd25519 | VerifyEcdsaSecp256k1
   | VerifySchnorrSecp256k1
+  | IntegerToByteString | WriteBits | ExpModInteger
 
 type scriptinfo_arg =
   | SICert
   | SIProposal
+  | SIVoter
+  | SIRewardCred
+  | SICertIndex
+  | SIProposalIndex
 
 type time_fence =
   | StartsAtOrAfter | StartsAfter | EndsBefore | EndsAtOrBefore
@@ -70,6 +87,8 @@ and txout_proj =
   | OutAddressData | OutLovelace
   | OutAsset of { policy : expr; token : expr }
   | OutInlineDatum | OutHasInlineDatum
+  | OutDatumHash
+  | OutValueData
 
 and txin_proj =
   | InOutRef
@@ -109,6 +128,14 @@ and expr =
   | ETxInProj of txin_proj * expr * span
   | ETxFee of span
   | ETxId of span
+  | ETxDatumLookup of expr * span
+  | ETxRedeemerLookup of expr * span
+  | ETxCerts of span
+  | ETxVotes of span
+  | ETxProposals of span
+  | ETxMintData of span
+  | EMapKeys of expr * span
+  | EMapEntries of expr * span
   | EWithdrawOf of expr * span
   | EMintQty of expr * expr * span
   | EListLen of expr * span
@@ -178,7 +205,8 @@ let rec equal_ty a b =
   match (a, b) with
   | TUnit, TUnit | TBool, TBool | TInt, TInt | TBytes, TBytes
   | THash28, THash28 | THash32, THash32 | TAssetName, TAssetName
-  | TPosixTime, TPosixTime | TOpaqueData, TOpaqueData ->
+  | TPosixTime, TPosixTime | TOpaqueData, TOpaqueData
+  | TBlsG1, TBlsG1 | TBlsG2, TBlsG2 | TBlsMlResult, TBlsMlResult ->
       true
   | TOption x, TOption y ->
       x.some_tag = y.some_tag && x.none_tag = y.none_tag
@@ -219,6 +247,15 @@ let is_data_ty = function
       true
   | _ -> false
 
+(** Canonical multi-asset [Value] shape:
+    [TMap (CurrencySymbol, TMap (TokenName, Integer))]. *)
+let value_ty =
+  TMap
+    {
+      key = TBytes;
+      value = TMap { key = TBytes; value = TInt };
+    }
+
 let collection_elem_ty = function
   | TxInputs | TxRefInputs | TxOutputs | TxCerts | TxProposals -> TOpaqueData
   | TxWithdrawals -> TTuple [ TOpaqueData; TInt ]
@@ -237,10 +274,13 @@ let span_of_expr = function
   | EMakeRecord (_, _, s) | EProject (_, _, s) | EMakeVariant (_, _, _, s)
   | EOwnTxOutRef s | EOwnScriptHash s | EDatum (_, s) | ERedeemer (_, s)
   | EScriptSubject s | EScriptInfoArg (_, s) | ETxFee s | ETxId s
-  | EValidTime s | EFence (_, _, s) | ETxOutProj (_, _, s)
-  | ETxInProj (_, _, s) | EWithdrawOf (_, s) | EMintQty (_, _, s)
-  | EListLen (_, s) | EListMem (_, _, s) | EFold (_, s) | EFindUnique (_, s)
-  | EMapLookup (_, _, s) | ERequire (_, s) | EReject (_, _, s) ->
+  | ETxDatumLookup (_, s) | ETxRedeemerLookup (_, s) | ETxCerts s
+  | ETxVotes s | ETxProposals s | ETxMintData s | EMapKeys (_, s)
+  | EMapEntries (_, s) | EValidTime s | EFence (_, _, s)
+  | ETxOutProj (_, _, s) | ETxInProj (_, _, s) | EWithdrawOf (_, s)
+  | EMintQty (_, _, s) | EListLen (_, s) | EListMem (_, _, s)
+  | EFold (_, s) | EFindUnique (_, s) | EMapLookup (_, _, s)
+  | ERequire (_, s) | EReject (_, _, s) ->
       s
   | EMatchVariant (_, _, s) | EDispatch (_, s) -> s
 
@@ -406,12 +446,68 @@ and infer cx e =
       infer_match cx ts e arms
   | EOwnTxOutRef _ -> TOpaqueData
   | EOwnScriptHash _ -> THash28
-  | EDatum (ty, _) -> ty
-  | ERedeemer (ty, _) -> ty
+  | EDatum (ty, sp) -> (
+      match ty with
+      | TBlsG1 | TBlsG2 | TBlsMlResult ->
+          error cx "CIR-E-TYPE" "EDatum to a BLS point has no Data decoding"
+            sp;
+          ty
+      | _ -> ty)
+  | ERedeemer (ty, sp) -> (
+      match ty with
+      | TBlsG1 | TBlsG2 | TBlsMlResult ->
+          error cx "CIR-E-TYPE" "ERedeemer to a BLS point has no Data decoding"
+            sp;
+          ty
+      | _ -> ty)
   | EScriptSubject _ -> TOpaqueData
-  | EScriptInfoArg _ -> TOpaqueData
+  | EScriptInfoArg (a, _) -> (
+      match a with
+      | SICertIndex | SIProposalIndex -> TInt
+      | SICert | SIProposal | SIVoter | SIRewardCred -> TOpaqueData)
   | ETxFee _ -> TInt
   | ETxId _ -> THash32
+  | ETxDatumLookup (h, sp) ->
+      let th = infer cx h in
+      if not (is_bytes_like th) then
+        error cx "CIR-E-TYPE" "ETxDatumLookup needs a bytes-like datum hash"
+          sp;
+      TOption { some_tag = 0; none_tag = 1; elem = TOpaqueData }
+  | ETxRedeemerLookup (p, sp) ->
+      let tp = infer cx p in
+      if not (equal_ty tp TOpaqueData) then
+        error cx "CIR-E-TYPE"
+          "ETxRedeemerLookup needs a script-purpose Data value" sp;
+      TOption { some_tag = 0; none_tag = 1; elem = TOpaqueData }
+  | ETxCerts _ -> TList TOpaqueData
+  | ETxVotes _ -> TMap { key = TOpaqueData; value = TOpaqueData }
+  | ETxProposals _ -> TList TOpaqueData
+  | ETxMintData _ -> value_ty
+  | EMapKeys (m, sp) -> (
+      match infer cx m with
+      | TMap { key; _ } -> (
+          match key with
+          | TBlsG1 | TBlsG2 | TBlsMlResult ->
+              error cx "CIR-E-TYPE" "EMapKeys over BLS keys is not supported"
+                sp;
+              TList TOpaqueData
+          | _ -> TList key)
+      | _ ->
+          error cx "CIR-E-TYPE" "EMapKeys needs a TMap" sp;
+          TList TOpaqueData)
+  | EMapEntries (m, sp) -> (
+      match infer cx m with
+      | TMap { key; value } -> (
+          match (key, value) with
+          | (TBlsG1 | TBlsG2 | TBlsMlResult), _
+          | _, (TBlsG1 | TBlsG2 | TBlsMlResult) ->
+              error cx "CIR-E-TYPE"
+                "EMapEntries over BLS keys/values is not supported" sp;
+              TList (TTuple [ TOpaqueData; TOpaqueData ])
+          | _ -> TList (TTuple [ key; value ]))
+      | _ ->
+          error cx "CIR-E-TYPE" "EMapEntries needs a TMap" sp;
+          TList (TTuple [ TOpaqueData; TOpaqueData ]))
   | EWithdrawOf (cred, sp) ->
       let tc = infer cx cred in
       if not (equal_ty tc TOpaqueData) then
@@ -577,18 +673,110 @@ and infer_unop cx op a sp =
   | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256 ->
       ignore (need_bytes "hash");
       TBytes
-  | EncodeData ty ->
-      if not (equal_ty ta ty) then
-        error cx "CIR-E-TYPE" "EncodeData argument type mismatch" sp;
-      TOpaqueData
-  | DecodeData ty ->
-      if not (is_data_ty ta) then
-        error cx "CIR-E-TYPE" "DecodeData needs a Data value" sp;
-      ty
+  | Ripemd160 ->
+      ignore (need_bytes "Ripemd160");
+      TBytes
+  | CountSetBits ->
+      ignore (need_bytes "CountSetBits");
+      TInt
+  | FindFirstSetBit ->
+      ignore (need_bytes "FindFirstSetBit");
+      TInt
+  | EncodeData ty -> (
+      match ty with
+      | TBlsG1 | TBlsG2 | TBlsMlResult ->
+          error cx "CIR-E-TYPE"
+            "EncodeData over a BLS point: G1/G2/Miller results have no \
+             Data encoding" sp;
+          TOpaqueData
+      | _ ->
+          if not (equal_ty ta ty) then
+            error cx "CIR-E-TYPE" "EncodeData argument type mismatch" sp;
+          TOpaqueData)
+  | DecodeData ty -> (
+      match ty with
+      | TBlsG1 | TBlsG2 | TBlsMlResult ->
+          error cx "CIR-E-TYPE"
+            "DecodeData to a BLS point: G1/G2/Miller results have no \
+             Data encoding" sp;
+          ty
+      | _ ->
+          if not (is_data_ty ta) then
+            error cx "CIR-E-TYPE" "DecodeData needs a Data value" sp;
+          ty)
   | SerialiseData ->
       if not (is_data_ty ta) then
         error cx "CIR-E-TYPE" "SerialiseData needs a Data value" sp;
       TBytes
+  | IData ->
+      if not (is_int_like ta) then
+        error cx "CIR-E-TYPE" "IData needs TInt/TPosixTime" sp;
+      TOpaqueData
+  | BData ->
+      if not (is_bytes_like ta) then
+        error cx "CIR-E-TYPE" "BData needs bytes" sp;
+      TOpaqueData
+  | ListData -> (
+      match ta with
+      | TList TOpaqueData -> TOpaqueData
+      | _ ->
+          error cx "CIR-E-TYPE" "ListData needs TList TOpaqueData" sp;
+          TOpaqueData)
+  | MapData -> (
+      match ta with
+      | TList (TTuple [ TOpaqueData; TOpaqueData ]) -> TOpaqueData
+      | _ ->
+          error cx "CIR-E-TYPE"
+            "MapData needs TList (TTuple [TOpaqueData; TOpaqueData])" sp;
+          TOpaqueData)
+  | UnConstrTag ->
+      if not (equal_ty ta TOpaqueData) then
+        error cx "CIR-E-TYPE" "UnConstrTag needs a Data value" sp;
+      TInt
+  | UnConstrFields ->
+      if not (equal_ty ta TOpaqueData) then
+        error cx "CIR-E-TYPE" "UnConstrFields needs a Data value" sp;
+      TList TOpaqueData
+  | UnIData ->
+      if not (equal_ty ta TOpaqueData) then
+        error cx "CIR-E-TYPE" "UnIData needs a Data value" sp;
+      TInt
+  | UnBData ->
+      if not (equal_ty ta TOpaqueData) then
+        error cx "CIR-E-TYPE" "UnBData needs a Data value" sp;
+      TBytes
+  | UnListData ->
+      if not (equal_ty ta TOpaqueData) then
+        error cx "CIR-E-TYPE" "UnListData needs a Data value" sp;
+      TList TOpaqueData
+  | UnMapData ->
+      if not (equal_ty ta TOpaqueData) then
+        error cx "CIR-E-TYPE" "UnMapData needs a Data value" sp;
+      TList (TTuple [ TOpaqueData; TOpaqueData ])
+  | BlsG1Neg ->
+      if not (equal_ty ta TBlsG1) then
+        error cx "CIR-E-TYPE" "BlsG1Neg needs TBlsG1" sp;
+      TBlsG1
+  | BlsG1Compress ->
+      if not (equal_ty ta TBlsG1) then
+        error cx "CIR-E-TYPE" "BlsG1Compress needs TBlsG1" sp;
+      TBytes
+  | BlsG1Uncompress ->
+      if not (is_bytes_like ta) then
+        error cx "CIR-E-TYPE" "BlsG1Uncompress needs bytes" sp;
+      TBlsG1
+  | BlsG2Neg ->
+      if not (equal_ty ta TBlsG2) then
+        error cx "CIR-E-TYPE" "BlsG2Neg needs TBlsG2" sp;
+      TBlsG2
+  | BlsG2Compress ->
+      if not (equal_ty ta TBlsG2) then
+        error cx "CIR-E-TYPE" "BlsG2Compress needs TBlsG2" sp;
+      TBytes
+  | BlsG2Uncompress ->
+      if not (is_bytes_like ta) then
+        error cx "CIR-E-TYPE" "BlsG2Uncompress needs bytes" sp;
+      TBlsG2
 
 and infer_binop cx op a b sp =
   let ta = infer cx a in
@@ -602,6 +790,10 @@ and infer_binop cx op a b sp =
         error cx "CIR-E-TYPE"
           "equality needs matching types (Data, bytes-like and int-like \
            refinements compare freely)" sp
+      else if equal_ty ta TBlsMlResult && equal_ty tb TBlsMlResult then
+        error cx "CIR-E-TYPE"
+          "equality over TBlsMlResult is not supported (compare pairings \
+           with BlsFinalVerify)" sp
   | Lt | Lte | Gt | Gte ->
       if not (is_int_like ta && is_int_like tb) then
         error cx "CIR-E-TYPE" "comparison needs TInt/TPosixTime" sp
@@ -619,11 +811,65 @@ and infer_binop cx op a b sp =
         error cx "CIR-E-TYPE" "IndexByte needs (bytes, TInt)" sp
   | BitAnd | BitOr | BitXor ->
       if not (is_bytes_like ta && is_bytes_like tb) then
-        error cx "CIR-E-TYPE" "bitwise ops need bytes" sp);
+        error cx "CIR-E-TYPE" "bitwise ops need bytes" sp
+  | ShiftBytes | RotateBytes ->
+      if not (is_bytes_like ta && is_int_like tb) then
+        error cx "CIR-E-TYPE" "shift/rotate needs (bytes, TInt)" sp
+  | ReadBit ->
+      if not (is_bytes_like ta && is_int_like tb) then
+        error cx "CIR-E-TYPE" "ReadBit needs (bytes, TInt)" sp
+  | ByteStringToInteger ->
+      if not (equal_ty ta TBool && is_bytes_like tb) then
+        error cx "CIR-E-TYPE" "ByteStringToInteger needs (TBool, bytes)" sp
+  | ConstrData ->
+      if not (is_int_like ta) then
+        error cx "CIR-E-TYPE" "ConstrData tag needs TInt" sp;
+      (match tb with
+      | TList TOpaqueData -> ()
+      | _ ->
+          error cx "CIR-E-TYPE" "ConstrData fields need TList TOpaqueData"
+            sp)
+  | BlsG1Add | BlsG1Equal ->
+      if not (equal_ty ta TBlsG1 && equal_ty tb TBlsG1) then
+        error cx "CIR-E-TYPE" "G1 ops need (TBlsG1, TBlsG1)" sp
+  | BlsG1ScalarMul ->
+      if not (is_int_like ta && equal_ty tb TBlsG1) then
+        error cx "CIR-E-TYPE" "BlsG1ScalarMul needs (TInt, TBlsG1)" sp
+  | BlsG1HashToGroup ->
+      if not (is_bytes_like ta && is_bytes_like tb) then
+        error cx "CIR-E-TYPE" "BlsG1HashToGroup needs (bytes, bytes)" sp
+  | BlsG2Add | BlsG2Equal ->
+      if not (equal_ty ta TBlsG2 && equal_ty tb TBlsG2) then
+        error cx "CIR-E-TYPE" "G2 ops need (TBlsG2, TBlsG2)" sp
+  | BlsG2ScalarMul ->
+      if not (is_int_like ta && equal_ty tb TBlsG2) then
+        error cx "CIR-E-TYPE" "BlsG2ScalarMul needs (TInt, TBlsG2)" sp
+  | BlsG2HashToGroup ->
+      if not (is_bytes_like ta && is_bytes_like tb) then
+        error cx "CIR-E-TYPE" "BlsG2HashToGroup needs (bytes, bytes)" sp
+  | BlsMillerLoop ->
+      if not (equal_ty ta TBlsG1 && equal_ty tb TBlsG2) then
+        error cx "CIR-E-TYPE" "BlsMillerLoop needs (TBlsG1, TBlsG2)" sp
+  | BlsMulMlResult ->
+      if not (equal_ty ta TBlsMlResult && equal_ty tb TBlsMlResult) then
+        error cx "CIR-E-TYPE" "BlsMulMlResult needs (TBlsMlResult, TBlsMlResult)"
+          sp
+  | BlsFinalVerify ->
+      if not (equal_ty ta TBlsMlResult && equal_ty tb TBlsMlResult) then
+        error cx "CIR-E-TYPE" "BlsFinalVerify needs (TBlsMlResult, TBlsMlResult)"
+          sp);
   match op with
   | Add | Sub | Mul | Div | Quot | Rem | Mod | IndexByte -> TInt
   | Eq | Neq | Lt | Lte | Gt | Gte | And | Or -> TBool
-  | AppendBytes | ConsByte | BitAnd | BitOr | BitXor -> TBytes
+  | AppendBytes | ConsByte | BitAnd | BitOr | BitXor | ShiftBytes
+  | RotateBytes ->
+      TBytes
+  | ReadBit | BlsG1Equal | BlsG2Equal | BlsFinalVerify -> TBool
+  | ByteStringToInteger -> TInt
+  | ConstrData -> TOpaqueData
+  | BlsG1Add | BlsG1ScalarMul | BlsG1HashToGroup -> TBlsG1
+  | BlsG2Add | BlsG2ScalarMul | BlsG2HashToGroup -> TBlsG2
+  | BlsMillerLoop | BlsMulMlResult -> TBlsMlResult
 
 and infer_ternop cx op a b c sp =
   let ta = infer cx a in
@@ -638,11 +884,31 @@ and infer_ternop cx op a b c sp =
         error cx "CIR-E-TYPE" "SliceBytes needs (TInt, TInt, bytes)" sp
   | VerifyEd25519 | VerifyEcdsaSecp256k1 | VerifySchnorrSecp256k1 ->
       if not (is_bytes_like ta && is_bytes_like tb && is_bytes_like tc) then
-        error cx "CIR-E-TYPE" "verify needs (bytes, bytes, bytes)" sp);
+        error cx "CIR-E-TYPE" "verify needs (bytes, bytes, bytes)" sp
+  | IntegerToByteString ->
+      if not (equal_ty ta TBool && is_int_like tb && is_int_like tc) then
+        error cx "CIR-E-TYPE"
+          "IntegerToByteString needs (TBool, TInt, TInt)" sp
+  | WriteBits ->
+      if not (is_bytes_like ta) then
+        error cx "CIR-E-TYPE" "WriteBits needs bytes as its first argument"
+          sp;
+      (match tb with
+      | TList t when equal_ty t TInt -> ()
+      | _ ->
+          error cx "CIR-E-TYPE" "WriteBits indices need TList TInt" sp);
+      if not (equal_ty tc TBool) then
+        error cx "CIR-E-TYPE" "WriteBits flag needs TBool" sp
+  | ExpModInteger ->
+      if not (is_int_like ta && is_int_like tb && is_int_like tc) then
+        error cx "CIR-E-TYPE" "ExpModInteger needs (TInt, TInt, TInt)" sp);
   match op with
   | MulDiv -> TInt
   | SliceBytes -> TBytes
   | VerifyEd25519 | VerifyEcdsaSecp256k1 | VerifySchnorrSecp256k1 -> TBool
+  | IntegerToByteString -> TBytes
+  | WriteBits -> TBytes
+  | ExpModInteger -> TInt
 
 and fold_elem_ty cx = function
   | UserList e -> (
@@ -805,6 +1071,8 @@ and typeof_txout_proj = function
   | OutPaysPkh _ | OutPaysScript _ -> TBool
   | OutInlineDatum -> TOpaqueData
   | OutHasInlineDatum -> TBool
+  | OutDatumHash -> THash32
+  | OutValueData -> value_ty
 
 (** Sub-expressions carried by a [txout_proj] (payload hashes). *)
 let txout_payloads p =
@@ -819,8 +1087,12 @@ let calls_in_expr e =
   let rec go = function
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
-    | EScriptInfoArg _ | ETxFee _ | ETxId _ | EValidTime _ ->
+    | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
+    | ETxProposals _ | ETxMintData _ | EValidTime _ ->
         ()
+    | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
+    | EMapEntries (e, _) ->
+        go e
     | ELet (_, _, b, body, _) -> go b; go body
     | ECall (f, args, _) ->
         acc := f :: !acc;
@@ -878,8 +1150,12 @@ let binders_in_expr e =
   let rec go = function
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
-    | EScriptInfoArg _ | ETxFee _ | ETxId _ | EValidTime _ | EReject _ ->
+    | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
+    | ETxProposals _ | ETxMintData _ | EValidTime _ | EReject _ ->
         ()
+    | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
+    | EMapEntries (e, _) ->
+        go e
     | ELet (x, _, b, body, sp) -> add x sp; go b; go body
     | ECall (_, args, _) -> List.iter go args
     | EUnop (_, a, _) -> go a
@@ -961,6 +1237,17 @@ let validate prog =
            sp)
   in
   List.iter (fun (n, _) -> check_reserved "script param" n start_sp)
+    prog.script_params;
+  List.iter
+    (fun (n, t) ->
+      match t with
+      | TBlsG1 | TBlsG2 | TBlsMlResult ->
+          push
+            (err "CIR-E-TYPE"
+               ("script param '" ^ n
+              ^ "' cannot be a BLS point (no Data encoding)")
+               start_sp)
+      | _ -> ())
     prog.script_params;
   (let pnames = List.map fst prog.script_params in
    match
@@ -1091,15 +1378,26 @@ let validate prog =
     in
     match e with
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | ETxFee _ | ETxId _
-    | EScriptSubject _ | EValidTime _ | EReject _ | ERedeemer _ ->
+    | EScriptSubject _ | EValidTime _ | EReject _ | ERedeemer _ | ETxCerts _
+    | ETxVotes _ | ETxProposals _ | ETxMintData _ ->
         ()
+    | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
+    | EMapEntries (e, _) ->
+        legal allowed e
     | EOwnTxOutRef sp -> gate [ SC.Spending ] "EOwnTxOutRef" sp
     | EOwnScriptHash sp -> gate [ SC.Spending ] "EOwnScriptHash" sp
     | EDatum (_, sp) -> gate [ SC.Spending ] "EDatum" sp
     | EScriptInfoArg (a, sp) -> (
         match a with
         | SICert -> gate [ SC.Certifying ] "EScriptInfoArg SICert" sp
-        | SIProposal -> gate [ SC.Proposing ] "EScriptInfoArg SIProposal" sp)
+        | SIProposal -> gate [ SC.Proposing ] "EScriptInfoArg SIProposal" sp
+        | SIVoter -> gate [ SC.Voting ] "EScriptInfoArg SIVoter" sp
+        | SIRewardCred ->
+            gate [ SC.Rewarding ] "EScriptInfoArg SIRewardCred" sp
+        | SICertIndex ->
+            gate [ SC.Certifying ] "EScriptInfoArg SICertIndex" sp
+        | SIProposalIndex ->
+            gate [ SC.Proposing ] "EScriptInfoArg SIProposalIndex" sp)
     | ELet (_, _, b, body, _) -> legal allowed b; legal allowed body
     | ECall (_, args, _) -> List.iter (legal allowed) args
     | EUnop (_, a, _) -> legal allowed a

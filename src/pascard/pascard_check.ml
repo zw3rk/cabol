@@ -99,6 +99,9 @@ let rec ty_name (t : IR.ty) =
   | TRecord r -> r.name
   | TVariant v -> v.name
   | TOpaqueData -> "Data"
+  | TBlsG1 -> "BlsG1"
+  | TBlsG2 -> "BlsG2"
+  | TBlsMlResult -> "BlsMlResult"
 
 let v_name = function
   | Ir (_, t) -> ty_name t

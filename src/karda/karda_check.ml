@@ -51,6 +51,9 @@ let rec show_ty = function
   | TRecord { name; _ } -> name
   | TVariant { name; _ } -> name
   | TOpaqueData -> "data"
+  | TBlsG1 -> "blsg1"
+  | TBlsG2 -> "blsg2"
+  | TBlsMlResult -> "blsml"
 
 (** A [constr[tag; fields]] codec: an unnamed product (a variant arm until
     the surrounding binding names it). *)

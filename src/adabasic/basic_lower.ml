@@ -76,6 +76,9 @@ let rec show_ty (t : IR.ty) =
   | IR.TTuple _ -> "Tuple"
   | IR.TRecord r -> r.name
   | IR.TVariant v -> v.name
+  | IR.TBlsG1 -> "BlsG1"
+  | IR.TBlsG2 -> "BlsG2"
+  | IR.TBlsMlResult -> "BlsMlResult"
 
 let mismatch loc what ~want ~have =
   fail ~code:"ABAS-E2308" loc

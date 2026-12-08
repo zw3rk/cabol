@@ -474,6 +474,10 @@ let builtin_tag = function
   | RotateByteString -> 83
   | IntegerToByteString -> 73
   | ByteStringToInteger -> 74
+  | CountSetBits -> 84
+  | FindFirstSetBit -> 85
+  | Ripemd_160 -> 86
+  | ExpModInteger -> 87
 
 (** Terms. [env] maps each enclosing named binder to its 1-based de
     Bruijn depth (innermost is 1). Returns [false] on free names and

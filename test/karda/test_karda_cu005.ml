@@ -425,13 +425,15 @@ let count_nodes pred (e : IR.expr) : int =
     match e with
     | IR.EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
-    | EScriptInfoArg _ | ETxFee _ | ETxId _ | EValidTime _ | EReject _ ->
+    | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
+    | ETxProposals _ | ETxMintData _ | EValidTime _ | EReject _ ->
         ()
     | ELet (_, _, a, b, _) -> go a; go b
     | ECall (_, xs, _) -> List.iter go xs
     | EUnop (_, a, _) | EProject (a, _, _) | EFence (_, a, _)
     | ETxOutProj (_, a, _) | ETxInProj (_, a, _) | ERequire (a, _)
-    | EListLen (a, _) | EWithdrawOf (a, _) ->
+    | EListLen (a, _) | EWithdrawOf (a, _) | ETxDatumLookup (a, _)
+    | ETxRedeemerLookup (a, _) | EMapKeys (a, _) | EMapEntries (a, _) ->
         go a
     | EBinop (_, a, b, _) | EMapLookup (a, b, _) | EListMem (a, b, _) ->
         go a;

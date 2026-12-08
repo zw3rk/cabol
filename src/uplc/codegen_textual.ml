@@ -247,6 +247,12 @@ let convert_primop = function
   (* Conversion *)
   | PIntegerToByteString -> IntegerToByteString
   | PByteStringToInteger -> ByteStringToInteger
+  (* Chang-era population-count, bit-search, RIPEMD-160, modular exponentiation *)
+  | PCountSetBits -> CountSetBits
+  | PFindFirstSetBit -> FindFirstSetBit
+  | PRipemd_160 -> Ripemd_160
+  | PExpModInteger -> ExpModInteger
+  | PMkNilIntegerList -> failwith "PMkNilIntegerList handled specially in generate_term"
   | PAppendByteString -> AppendByteString
   | PSliceByteString -> SliceByteString
   | PLengthOfByteString -> LengthOfByteString
@@ -500,6 +506,13 @@ let rec generate_term_with_origin origin env = function
             match List.map (generate_term_with_origin origin env) args with
             | [ list ] -> List_helpers.generate_list_length list
             | _ -> failwith "PListLength expects exactly 1 argument")
+        | PMkNilIntegerList -> (
+            (* Empty native [List Integer]: the writeBits indices base.
+               There is no empty-list builtin, so the constant is emitted
+               directly (mirrors the flat encoder's empty-list shape). *)
+            match List.map (generate_term_with_origin origin env) args with
+            | [ _unit ] -> Constant (List (TyInteger, []))
+            | _ -> failwith "PMkNilIntegerList expects exactly 1 argument")
         | PChooseData -> (
             (* In-tree 7-argument convention: the inspected Data plus
                six *branch lambdas* (constr/map/list/int/bytestring/

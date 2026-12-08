@@ -142,6 +142,8 @@ type needs = {
   mutable n_props : bool;
   mutable n_fee : bool;
   mutable n_txid : bool;
+  mutable n_datums : bool;
+  mutable n_redeemers : bool;
   mutable n_redeemer : bool;
   mutable n_scriptinfo : bool;
   mutable n_ownref : bool;
@@ -165,6 +167,8 @@ let blank_needs () =
     n_props = false;
     n_fee = false;
     n_txid = false;
+    n_datums = false;
+    n_redeemers = false;
     n_redeemer = false;
     n_scriptinfo = false;
     n_ownref = false;
@@ -224,6 +228,17 @@ let rec mark_expr nd e =
   | IR.EScriptSubject _ | IR.EScriptInfoArg _ -> nd.n_scriptinfo <- true
   | IR.ETxFee _ -> nd.n_fee <- true
   | IR.ETxId _ -> nd.n_txid <- true
+  | IR.ETxDatumLookup (h, _) ->
+      nd.n_datums <- true;
+      mark_expr nd h
+  | IR.ETxRedeemerLookup (p, _) ->
+      nd.n_redeemers <- true;
+      mark_expr nd p
+  | IR.ETxCerts _ -> nd.n_certs <- true
+  | IR.ETxVotes _ -> nd.n_votes <- true
+  | IR.ETxProposals _ -> nd.n_props <- true
+  | IR.ETxMintData _ -> nd.n_mint <- true
+  | IR.EMapKeys (m, _) | IR.EMapEntries (m, _) -> mark_expr nd m
   | IR.EWithdrawOf (c, _) ->
       nd.n_wdrl <- true;
       mark_expr nd c
@@ -298,6 +313,8 @@ let needed_txinfo_fields prog =
   add nd.n_wdrl 6;
   add nd.n_range 7;
   add nd.n_signatories 8;
+  add nd.n_redeemers 9;
+  add nd.n_datums 10;
   add nd.n_txid 11;
   add nd.n_votes 12;
   add nd.n_props 13;
@@ -576,6 +593,10 @@ let decode_as cx sp ty d k =
             tagv fields "cir: bad variant shape" (fun () ->
               B.cont_app sp k [ dv ]))
   | IR.TOpaqueData -> B.cont_app sp k [ dv ]
+  | IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult ->
+      fail_l sp "CIR-E-LOWER"
+        "BLS values have no Data decoding (validate rejects Data \
+         conversions over them)"
 
 (** Encode the value in variable [v] (of type [ty]) to canonical Plutus
     [Data], targeting [k]. Data-represented values pass through. *)
@@ -596,6 +617,10 @@ and encode_as cx sp ty v k =
   | IR.TOption _ | IR.TList _ | IR.TMap _ | IR.TTuple _ | IR.TRecord _
   | IR.TVariant _ | IR.TOpaqueData ->
       B.cont_app sp k [ B.var sp v ]
+  | IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult ->
+      fail_l sp "CIR-E-LOWER"
+        "BLS values have no Data encoding (validate rejects Data \
+         conversions over them)"
 
 (* ------------------------------------------------------------------ *)
 (* Expression lowering: calls, control, pure operators.               *)
@@ -635,9 +660,16 @@ let lower_if (lower : lower_fn) (ltv : ltv_fn) cx env sp c t f k =
           B.if_ sp (B.var sp cv) (lower cx env t jk) (lower cx env f jk)))
 
 (** Equality targeting [k]: type-directed (Data → equalsData,
-    bytes → equalsByteString, int → PEq, bool via case split). *)
+    bytes → equalsByteString, int → PEq, BLS points → their ledger
+    equality builtins, bool via case split). *)
 let lower_eq cx sp ta a_term tb b_term k =
-  if IR.is_data_ty ta && IR.is_data_ty tb then
+  if ta = IR.TBlsG1 && tb = IR.TBlsG1 then
+    bind_prim cx sp C.PBls12_381_G1_equal [ a_term; b_term ]
+      (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ])
+  else if ta = IR.TBlsG2 && tb = IR.TBlsG2 then
+    bind_prim cx sp C.PBls12_381_G2_equal [ a_term; b_term ]
+      (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ])
+  else if IR.is_data_ty ta && IR.is_data_ty tb then
     bind_prim cx sp C.PEqualsData [ a_term; b_term ] (fresh cx "eq")
       (fun eq -> B.cont_app sp k [ B.var sp eq ])
   else if IR.is_bytes_like ta && IR.is_bytes_like tb then
@@ -659,7 +691,141 @@ let lower_eq cx sp ta a_term tb b_term k =
     B.cont_app sp k [ B.bool sp true ]
   else fail_l sp "CIR-E-LOWER" "equality over mismatched representations"
 
-let lower_unop (_lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
+(** Z-combinator application: [fix (lambda self. lambda x1. ... body)]. *)
+let fix_app self params body =
+  let lam v b = C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar v; b ]) in
+  let rec wrap vs b =
+    match vs with
+    | [] -> b
+    | v :: rest -> lam v (wrap rest b)
+  in
+  C.TApp (C.TValue (C.VBuiltin "fix"), [ wrap (self :: params) body ])
+
+(** [MapData] over a [TList (TTuple [Data; Data])] value: split each
+    [k; v] entry list and cons a real pair onto a pair-list base, then
+    wrap with [MapData]. Reverse entry order (see [EMapKeys]). *)
+let lower_map_data _lower ltv cx env sp arg k =
+  ltv cx env arg (fun av ->
+      expect_kind cx sp (B.var sp av) 2 "cir: MapData needs a list"
+        (fun () ->
+          bind_prim cx sp C.PUnListData [ B.var sp av ] (fresh cx "xs")
+            (fun xs ->
+              let self = fresh cx "self" in
+              let xsv = fresh cx "lxs" in
+              let accv = fresh cx "acc" in
+              let walk =
+                bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                  (fresh cx "isnil") (fun isnil ->
+                    B.if_ sp (B.var sp isnil)
+                      (bind_prim cx sp C.PMapData [ B.var sp accv ]
+                         (fresh cx "m") (fun m ->
+                           B.cont_app sp k [ B.var sp m ]))
+                      (bind_prim cx sp C.PHeadList [ B.var sp xsv ]
+                         (fresh cx "hd") (fun hdv ->
+                           bind_prim cx sp C.PTailList [ B.var sp xsv ]
+                             (fresh cx "tl") (fun tlv ->
+                               expect_kind cx sp (B.var sp hdv) 2
+                                 "cir: bad MapData entry" (fun () ->
+                                   bind_prim cx sp C.PUnListData
+                                     [ B.var sp hdv ] (fresh cx "kv")
+                                     (fun kv ->
+                                       take_fields cx sp kv 2 true
+                                         (fun taken ->
+                                           match taken with
+                                           | [ kvk; kvv ] ->
+                                               bind_prim cx sp
+                                                 C.PMkPairData
+                                                 [
+                                                   B.var sp kvk;
+                                                   B.var sp kvv;
+                                                 ]
+                                                 (fresh cx "pr")
+                                                 (fun pr ->
+                                                   bind_prim cx sp
+                                                     C.PMkCons
+                                                     [
+                                                       B.var sp pr;
+                                                       B.var sp accv;
+                                                     ]
+                                                     (fresh cx "acc2")
+                                                     (fun acc2 ->
+                                                       C.TApp
+                                                         ( C.TVar self,
+                                                           [
+                                                             B.var sp tlv;
+                                                             B.var sp acc2;
+                                                           ] )))
+                                           | _ ->
+                                               fail_l sp "CIR-E-LOWER"
+                                                 "MapData entry drift")))))))
+              in
+              let loop_fn = fix_app self [ xsv; accv ] walk in
+              let loopv = fresh cx "loop" in
+              bind_prim cx sp C.PMkNilPairData [ B.unit sp ]
+                (fresh cx "nil") (fun nil ->
+                  B.let_ sp loopv loop_fn
+                    (C.TApp
+                       (C.TVar loopv, [ B.var sp xs; B.var sp nil ]))))))
+
+(** Walk an unmapped ([PUnMapData]) pair list, consing one [List Data]
+    element per pair onto a Data-list accumulator: [mk_elem pk pv next]
+    builds the element for the pair's key/value vars and continues with
+    its variable. The result targets [k]; the order is reverse map
+    order (see [EMapKeys]). *)
+let walk_pairs_cons cx sp pairs_var mk_elem k =
+  let self = fresh cx "self" in
+  let xsv = fresh cx "lxs" in
+  let accv = fresh cx "acc" in
+  let walk =
+    bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
+      (fun isnil ->
+        B.if_ sp (B.var sp isnil)
+          (bind_prim cx sp C.PListData [ B.var sp accv ] (fresh cx "d")
+             (fun d -> B.cont_app sp k [ B.var sp d ]))
+          (bind_prim cx sp C.PHeadList [ B.var sp xsv ] (fresh cx "hd")
+             (fun hdv ->
+               bind_prim cx sp C.PTailList [ B.var sp xsv ]
+                 (fresh cx "tl") (fun tlv ->
+                   bind_prim cx sp C.PFstPair [ B.var sp hdv ]
+                     (fresh cx "pk") (fun pk ->
+                       bind_prim cx sp C.PSndPair [ B.var sp hdv ]
+                         (fresh cx "pv") (fun pv ->
+                           mk_elem pk pv (fun elem ->
+                               bind_prim cx sp C.PMkCons
+                                 [ B.var sp elem; B.var sp accv ]
+                                 (fresh cx "acc2") (fun acc2 ->
+                                   C.TApp
+                                     ( C.TVar self,
+                                       [ B.var sp tlv; B.var sp acc2 ] )))))))))
+  in
+  let loop_fn = fix_app self [ xsv; accv ] walk in
+  let loopv = fresh cx "loop" in
+  bind_prim cx sp C.PMkNilData [ B.unit sp ] (fresh cx "nil") (fun nil ->
+      B.let_ sp loopv loop_fn
+        (C.TApp (C.TVar loopv, [ B.var sp pairs_var; B.var sp nil ])))
+
+(** [UnMapData]: the pair list as [TList (TTuple [Data; Data])] entry
+    lists ([[k; v]] per pair). *)
+let lower_unmap_data _lower ltv cx env sp arg k =
+  ltv cx env arg (fun av ->
+      expect_kind cx sp (B.var sp av) 1 "cir: expected map Data"
+        (fun () ->
+          bind_prim cx sp C.PUnMapData [ B.var sp av ] (fresh cx "pairs")
+            (fun pairs ->
+              walk_pairs_cons cx sp pairs
+                (fun pk pv next ->
+                  let ke = fresh cx "ke" in
+                  let cell = fresh cx "cell" in
+                  let te = fresh cx "te" in
+                  B.letcont sp ke [ cell ]
+                    (bind_prim cx sp C.PListData [ B.var sp cell ]
+                       te (fun _ -> next te))
+                    (list_of_terms cx sp
+                       [ B.var sp pk; B.var sp pv ]
+                       ke))
+                k)))
+
+let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
   match op with
   | IR.Neg ->
       ltv cx env a (fun av ->
@@ -699,6 +865,82 @@ let lower_unop (_lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
       ltv cx env a (fun av ->
           bind_prim cx sp C.PKeccak_256 [ B.var sp av ] (fresh cx "h")
             (fun h -> B.cont_app sp k [ B.var sp h ]))
+  | IR.Ripemd160 ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PRipemd_160 [ B.var sp av ] (fresh cx "h")
+            (fun h -> B.cont_app sp k [ B.var sp h ]))
+  | IR.CountSetBits ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PCountSetBits [ B.var sp av ] (fresh cx "n")
+            (fun n -> B.cont_app sp k [ B.var sp n ]))
+  | IR.FindFirstSetBit ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PFindFirstSetBit [ B.var sp av ] (fresh cx "n")
+            (fun n -> B.cont_app sp k [ B.var sp n ]))
+  | IR.IData ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PIData [ B.var sp av ] (fresh cx "d") (fun d ->
+              B.cont_app sp k [ B.var sp d ]))
+  | IR.BData ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBData [ B.var sp av ] (fresh cx "d") (fun d ->
+              B.cont_app sp k [ B.var sp d ]))
+  | IR.ListData ->
+      ltv cx env a (fun av ->
+          expect_kind cx sp (B.var sp av) 2 "cir: ListData needs a list"
+            (fun () ->
+              bind_prim cx sp C.PUnListData [ B.var sp av ]
+                (fresh cx "xs") (fun xs ->
+                  bind_prim cx sp C.PListData [ B.var sp xs ]
+                    (fresh cx "d") (fun d ->
+                      B.cont_app sp k [ B.var sp d ]))))
+  | IR.MapData -> lower_map_data lower ltv cx env sp a k
+  | IR.UnConstrTag ->
+      ltv cx env a (fun av ->
+          with_constr_parts cx sp (B.var sp av) (fun tagv _ ->
+              B.cont_app sp k [ B.var sp tagv ]))
+  | IR.UnConstrFields ->
+      ltv cx env a (fun av ->
+          with_constr_parts cx sp (B.var sp av) (fun _ fields ->
+              bind_prim cx sp C.PListData [ B.var sp fields ]
+                (fresh cx "d") (fun d -> B.cont_app sp k [ B.var sp d ])))
+  | IR.UnIData ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PUnIData [ B.var sp av ] (fresh cx "n")
+            (fun n -> B.cont_app sp k [ B.var sp n ]))
+  | IR.UnBData ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PUnBData [ B.var sp av ] (fresh cx "bs")
+            (fun bs -> B.cont_app sp k [ B.var sp bs ]))
+  | IR.UnListData ->
+      ltv cx env a (fun av ->
+          expect_kind cx sp (B.var sp av) 2 "cir: UnListData needs a list"
+            (fun () -> B.cont_app sp k [ B.var sp av ]))
+  | IR.UnMapData -> lower_unmap_data lower ltv cx env sp a k
+  | IR.BlsG1Neg ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBls12_381_G1_neg [ B.var sp av ]
+            (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ]))
+  | IR.BlsG1Compress ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBls12_381_G1_compress [ B.var sp av ]
+            (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ]))
+  | IR.BlsG1Uncompress ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBls12_381_G1_uncompress [ B.var sp av ]
+            (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ]))
+  | IR.BlsG2Neg ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBls12_381_G2_neg [ B.var sp av ]
+            (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ]))
+  | IR.BlsG2Compress ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBls12_381_G2_compress [ B.var sp av ]
+            (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ]))
+  | IR.BlsG2Uncompress ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PBls12_381_G2_uncompress [ B.var sp av ]
+            (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ]))
   | IR.EncodeData ty ->
       ltv cx env a (fun av -> encode_as cx sp ty av k)
   | IR.DecodeData ty ->
@@ -815,6 +1057,163 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
               bind_prim cx sp prim
                 [ B.bool sp true; B.var sp av; B.var sp bv ]
                 (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
+  | IR.ShiftBytes ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PShiftByteString
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
+  | IR.RotateBytes ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PRotateByteString
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
+  | IR.ReadBit ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PTestBitByteString
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "ok") (fun ok -> B.cont_app sp k [ B.var sp ok ])))
+  | IR.ByteStringToInteger ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PByteStringToInteger
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "n") (fun n -> B.cont_app sp k [ B.var sp n ])))
+  | IR.ConstrData ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              expect_kind cx sp (B.var sp bv) 2 "cir: ConstrData needs a list"
+                (fun () ->
+                  bind_prim cx sp C.PUnListData [ B.var sp bv ]
+                    (fresh cx "xs") (fun xs ->
+                      bind_prim cx sp C.PConstrData
+                        [ B.var sp av; B.var sp xs ]
+                        (fresh cx "d") (fun d ->
+                          B.cont_app sp k [ B.var sp d ])))))
+  | IR.BlsG1Add ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G1_add
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ])))
+  | IR.BlsG1Equal ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G1_equal
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "ok") (fun ok -> B.cont_app sp k [ B.var sp ok ])))
+  | IR.BlsG1ScalarMul ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G1_scalarMul
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ])))
+  | IR.BlsG1HashToGroup ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G1_hashToGroup
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ])))
+  | IR.BlsG2Add ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G2_add
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ])))
+  | IR.BlsG2Equal ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G2_equal
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "ok") (fun ok -> B.cont_app sp k [ B.var sp ok ])))
+  | IR.BlsG2ScalarMul ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G2_scalarMul
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ])))
+  | IR.BlsG2HashToGroup ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_G2_hashToGroup
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ])))
+  | IR.BlsMillerLoop ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_millerLoop
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "r") (fun r -> B.cont_app sp k [ B.var sp r ])))
+  | IR.BlsMulMlResult ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_mulMlResult
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "r") (fun r -> B.cont_app sp k [ B.var sp r ])))
+  | IR.BlsFinalVerify ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PBls12_381_finalVerify
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "ok") (fun ok -> B.cont_app sp k [ B.var sp ok ])))
+
+(** [WriteBits (bs, indices, flag)]: the ledger [writeBits] takes a native
+    [List Integer], not [Data], so the [TList TInt] index list is
+    converted elementwise ([unIData], consed onto an empty integer-list
+    base). Setting the same flag at several indices commutes, so the
+    cons-reversed order is unobservable. *)
+let lower_write_bits _lower ltv cx env sp bs indices flag k =
+  ltv cx env bs (fun bsv ->
+      ltv cx env indices (fun iv ->
+          ltv cx env flag (fun fv ->
+              expect_kind cx sp (B.var sp iv) 2 "cir: WriteBits needs a list"
+                (fun () ->
+                  bind_prim cx sp C.PUnListData [ B.var sp iv ]
+                    (fresh cx "xs") (fun xs ->
+                      let self = fresh cx "self" in
+                      let xsv = fresh cx "lxs" in
+                      let accv = fresh cx "acc" in
+                      let walk =
+                        bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                          (fresh cx "isnil") (fun isnil ->
+                            B.if_ sp (B.var sp isnil)
+                              (bind_prim cx sp C.PWriteBitByteString
+                                 [
+                                   B.var sp bsv;
+                                   B.var sp accv;
+                                   B.var sp fv;
+                                 ]
+                                 (fresh cx "bs2") (fun bs2 ->
+                                   B.cont_app sp k [ B.var sp bs2 ]))
+                              (bind_prim cx sp C.PHeadList
+                                 [ B.var sp xsv ] (fresh cx "hd")
+                                 (fun hdv ->
+                                   bind_prim cx sp C.PTailList
+                                     [ B.var sp xsv ] (fresh cx "tl")
+                                     (fun tlv ->
+                                       bind_prim cx sp C.PUnIData
+                                         [ B.var sp hdv ] (fresh cx "i")
+                                         (fun i ->
+                                           bind_prim cx sp C.PMkCons
+                                             [ B.var sp i; B.var sp accv ]
+                                             (fresh cx "acc2") (fun acc2 ->
+                                               C.TApp
+                                                 ( C.TVar self,
+                                                   [
+                                                     B.var sp tlv;
+                                                     B.var sp acc2;
+                                                   ] )))))))
+                      in
+                      let loop_fn = fix_app self [ xsv; accv ] walk in
+                      let loopv = fresh cx "loop" in
+                      bind_prim cx sp C.PMkNilIntegerList [ B.unit sp ]
+                        (fresh cx "nil") (fun nil ->
+                          B.let_ sp loopv loop_fn
+                            (C.TApp
+                               ( C.TVar loopv,
+                                 [ B.var sp xs; B.var sp nil ]))))))))
 
 let lower_ternop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b c k =
   ignore lower;
@@ -853,6 +1252,23 @@ let lower_ternop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b c k =
                     [ B.var sp av; B.var sp bv; B.var sp cv ]
                     (fresh cx "ok") (fun ok ->
                       B.cont_app sp k [ B.var sp ok ]))))
+  | IR.IntegerToByteString ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              ltv cx env c (fun cv ->
+                  bind_prim cx sp C.PIntegerToByteString
+                    [ B.var sp av; B.var sp bv; B.var sp cv ]
+                    (fresh cx "bs") (fun bs ->
+                      B.cont_app sp k [ B.var sp bs ]))))
+  | IR.WriteBits -> lower_write_bits lower ltv cx env sp a b c k
+  | IR.ExpModInteger ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              ltv cx env c (fun cv ->
+                  bind_prim cx sp C.PExpModInteger
+                    [ B.var sp av; B.var sp bv; B.var sp cv ]
+                    (fresh cx "n") (fun n ->
+                      B.cont_app sp k [ B.var sp n ]))))
 
 (* ------------------------------------------------------------------ *)
 (* Expression lowering: records and variants.                         *)
@@ -1045,16 +1461,6 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
 (* ------------------------------------------------------------------ *)
 (* Expression lowering: single-pass tail-recursive folds.              *)
 (* ------------------------------------------------------------------ *)
-
-(** Z-combinator application: [fix (lambda self. lambda x1. ... body)]. *)
-let fix_app self params body =
-  let lam v b = C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar v; b ]) in
-  let rec wrap vs b =
-    match vs with
-    | [] -> b
-    | v :: rest -> lam v (wrap rest b)
-  in
-  C.TApp (C.TValue (C.VBuiltin "fix"), [ wrap (self :: params) body ])
 
 (** How a collection's list cells become the element variable. *)
 type elem_shape =
@@ -1468,6 +1874,14 @@ let lower_txout_proj_var (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
                           match taken2 with
                           | [ d ] -> B.cont_app sp k [ B.var sp d ]
                           | _ -> fail_l sp "CIR-E-LOWER" "datum drift"))
+              | IR.OutDatumHash ->
+                  split_constr cx sp (B.var sp datum) 1
+                    "cir: no datum hash" (fun hfields ->
+                      take_fields cx sp hfields 1 true (fun taken2 ->
+                          match taken2 with
+                          | [ h ] -> decode_as cx sp IR.THash32 h k
+                          | _ -> fail_l sp "CIR-E-LOWER" "datum hash drift"))
+              | IR.OutValueData -> B.cont_app sp k [ B.var sp value ]
               | IR.OutHasInlineDatum ->
                   with_constr_parts cx sp (B.var sp datum)
                     (fun dtag _dfields ->
@@ -1523,20 +1937,37 @@ let lower_txin_proj (lower : lower_fn) (ltv : ltv_fn) cx env sp proj txin
                       lower_txout_proj_var lower ltv cx env sp q outv k)
               | _ -> fail_l sp "CIR-E-LOWER" "TxInInfo shape drift")))
 
-(** [EScriptInfoArg]: fail-closed field-1 projection for [Certifying]
-    ([TxCert]) and [Proposing] ([ProposalProcedure]) payloads. *)
+(** [EScriptInfoArg]: fail-closed purpose-payload projection. [SICert]
+    ([TxCert]) and [SIProposal] ([ProposalProcedure]) read field 1;
+    [SIVoter] ([Voter]) and [SIRewardCred] (staking [Credential]) read
+    field 0; [SICertIndex]/[SIProposalIndex] read the integer field 0. *)
 let lower_scriptinfo_arg cx sp arg k =
-  let tag, what =
+  let tag, arity, field, what, as_int =
     match arg with
-    | IR.SICert -> (SC.script_info_tag SC.Certifying, "cir: not certifying")
+    | IR.SICert ->
+        (SC.script_info_tag SC.Certifying, 2, 1, "cir: not certifying", false)
     | IR.SIProposal ->
-        (SC.script_info_tag SC.Proposing, "cir: not proposing")
+        (SC.script_info_tag SC.Proposing, 2, 1, "cir: not proposing", false)
+    | IR.SIVoter ->
+        (SC.script_info_tag SC.Voting, 1, 0, "cir: not voting", false)
+    | IR.SIRewardCred ->
+        (SC.script_info_tag SC.Rewarding, 1, 0, "cir: not rewarding", false)
+    | IR.SICertIndex ->
+        (SC.script_info_tag SC.Certifying, 2, 0, "cir: not certifying", true)
+    | IR.SIProposalIndex ->
+        (SC.script_info_tag SC.Proposing, 2, 0, "cir: not proposing", true)
   in
   split_constr cx sp (B.var sp "cir_scriptinfo") tag what (fun sifields ->
-      check_arity cx sp sifields 2 true "cir: bad purpose payload"
+      check_arity cx sp sifields arity true "cir: bad purpose payload"
         (fun () ->
-          nth_field cx sp sifields 1 (fun fv ->
-              B.cont_app sp k [ B.var sp fv ])))
+          nth_field cx sp sifields field (fun fv ->
+              if as_int then
+                expect_kind cx sp (B.var sp fv) 3 "cir: bad purpose index"
+                  (fun () ->
+                    bind_prim cx sp C.PUnIData [ B.var sp fv ]
+                      (fresh cx "n") (fun n ->
+                        B.cont_app sp k [ B.var sp n ]))
+              else B.cont_app sp k [ B.var sp fv ])))
 
 (** [ETxFee]: the [TxInfo] fee (integer [Data] at field 3). *)
 let lower_tx_fee cx sp k =
@@ -1563,6 +1994,55 @@ let lower_withdraw_of (lower : lower_fn) (ltv : ltv_fn) cx env sp cred k =
                         (fresh cx "q") (fun q ->
                           B.cont_app sp jk [ B.var sp q ]))
                     (fun () -> B.cont_app sp jk [ B.int sp 0 ])))))
+
+(** [ETxDatumLookup]: first-match lookup of a datum-hash key (wrapped
+    to [BData]) in [TxInfo] field 10 ([datums]). The result is the
+    [TOption {some_tag = 0; none_tag = 1}] [Data] value. *)
+let lower_tx_datum_lookup (lower : lower_fn) (ltv : ltv_fn) cx env sp h k =
+  ignore lower;
+  ltv cx env h (fun hv ->
+      bind_prim cx sp C.PBData [ B.var sp hv ] (fresh cx "kbd")
+        (fun kbd ->
+          expect_kind cx sp (B.var sp "cir_tx_10") 1 "cir: bad datums"
+            (fun () ->
+              bind_prim cx sp C.PUnMapData [ B.var sp "cir_tx_10" ]
+                (fresh cx "pairs") (fun pairs ->
+                  join cx sp k (fun jk ->
+                      lookup_map cx sp pairs (B.var sp kbd)
+                        (fun vl -> constr_data cx sp 0 [ B.var sp vl ] jk)
+                        (fun () -> constr_data cx sp 1 [] jk))))))
+
+(** [ETxRedeemerLookup]: first-match lookup of a script-purpose [Data]
+    value in [TxInfo] field 9 ([redeemers]), same option shape. *)
+let lower_tx_redeemer_lookup (lower : lower_fn) (ltv : ltv_fn) cx env sp p k
+    =
+  ignore lower;
+  ltv cx env p (fun pv ->
+      expect_kind cx sp (B.var sp "cir_tx_9") 1 "cir: bad redeemers"
+        (fun () ->
+          bind_prim cx sp C.PUnMapData [ B.var sp "cir_tx_9" ]
+            (fresh cx "pairs") (fun pairs ->
+              join cx sp k (fun jk ->
+                  lookup_map cx sp pairs (B.var sp pv)
+                    (fun vl -> constr_data cx sp 0 [ B.var sp vl ] jk)
+                    (fun () -> constr_data cx sp 1 [] jk)))))
+
+(** [EMapKeys]: the keys of a [TMap] as a [TList], reverse map order
+    (see the [EMapKeys] contract). *)
+let lower_map_keys (lower : lower_fn) (ltv : ltv_fn) cx env sp m k =
+  ignore lower;
+  ltv cx env m (fun mv ->
+      expect_kind cx sp (B.var sp mv) 1 "cir: EMapKeys needs a map"
+        (fun () ->
+          bind_prim cx sp C.PUnMapData [ B.var sp mv ] (fresh cx "pairs")
+            (fun pairs ->
+              walk_pairs_cons cx sp pairs (fun pk _pv next -> next pk) k)))
+
+(** [EMapEntries]: the entries of a [TMap] as [TList (TTuple [k; v])],
+    same reverse order — the same pair-list encoding [UnMapData]
+    produces (the typechecker, not the bytes, distinguishes them). *)
+let lower_map_entries (lower : lower_fn) (ltv : ltv_fn) cx env sp m k =
+  lower_unmap_data lower ltv cx env sp m k
 
 (** [EMintQty]: quantity minted for a [(policy, token)] pair (both
     bytes-like), or 0 when absent from [TxInfo] field 4. *)
@@ -1665,8 +2145,12 @@ let arm_needs prog body =
     | IR.EDatum _ -> datum := true
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
     | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.EValidTime _ | IR.ERedeemer _ | IR.EReject _ ->
         ()
+    | IR.ETxDatumLookup (e, _) | IR.ETxRedeemerLookup (e, _)
+    | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) ->
+        go e
     | IR.ELet (_, _, b, body, _) -> go b; go body
     | IR.ECall (f, args, _) ->
         List.iter go args;
@@ -1968,7 +2452,7 @@ let tx_field_var i = Printf.sprintf "cir_tx_%d" i
 let any_tx nd =
   nd.n_inputs || nd.n_refinputs || nd.n_outputs || nd.n_signatories
   || nd.n_range || nd.n_mint || nd.n_certs || nd.n_wdrl || nd.n_votes
-  || nd.n_props || nd.n_fee || nd.n_txid
+  || nd.n_props || nd.n_fee || nd.n_txid || nd.n_datums || nd.n_redeemers
 
 (** [nth_of fields_var idx x next]: bind [x] to field [idx]. *)
 let nth_of cx sp fields_var idx x next =
@@ -2178,6 +2662,8 @@ let with_preamble cx sp nd body =
   need_field nd.n_props 13;
   need_field nd.n_votes 12;
   need_field nd.n_txid 11;
+  need_field nd.n_datums 10;
+  need_field nd.n_redeemers 9;
   need_field nd.n_signatories 8;
   need_field nd.n_range 7;
   need_field nd.n_wdrl 6;
@@ -2277,6 +2763,18 @@ let rec lower_expr cx env e k =
   | IR.EScriptInfoArg (a, _) -> lower_scriptinfo_arg cx sp a k
   | IR.ETxFee _ -> lower_tx_fee cx sp k
   | IR.ETxId _ -> lower_tx_id cx sp k
+  | IR.ETxDatumLookup (h, _) ->
+      lower_tx_datum_lookup lower_expr lower_to_var cx env sp h k
+  | IR.ETxRedeemerLookup (p, _) ->
+      lower_tx_redeemer_lookup lower_expr lower_to_var cx env sp p k
+  | IR.ETxCerts _ -> B.cont_app sp k [ B.var sp "cir_tx_5" ]
+  | IR.ETxVotes _ -> B.cont_app sp k [ B.var sp "cir_tx_12" ]
+  | IR.ETxProposals _ -> B.cont_app sp k [ B.var sp "cir_tx_13" ]
+  | IR.ETxMintData _ -> B.cont_app sp k [ B.var sp "cir_tx_4" ]
+  | IR.EMapKeys (m, _) ->
+      lower_map_keys lower_expr lower_to_var cx env sp m k
+  | IR.EMapEntries (m, _) ->
+      lower_map_entries lower_expr lower_to_var cx env sp m k
   | IR.EWithdrawOf (c, _) ->
       lower_withdraw_of lower_expr lower_to_var cx env sp c k
   | IR.EMintQty (a, b, _) ->
@@ -2336,8 +2834,12 @@ let collect_binders prog =
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
     | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.EValidTime _ | IR.EReject _ ->
         ()
+    | IR.ETxDatumLookup (e, _) | IR.ETxRedeemerLookup (e, _)
+    | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) ->
+        go e
     | IR.ELet (x, _, b, body, sp) ->
         add x sp;
         go b;

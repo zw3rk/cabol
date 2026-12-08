@@ -88,6 +88,11 @@ type default_fun =
   (* Additional cryptographic *)
   | Blake2b_224 (* ByteString -> ByteString *)
   | Keccak_256 (* ByteString -> ByteString *)
+  (* Chang-era: population-count, bit-search, RIPEMD-160, modular exponentiation *)
+  | CountSetBits (* ByteString -> Integer *)
+  | FindFirstSetBit (* ByteString -> Integer *)
+  | Ripemd_160 (* ByteString -> ByteString *)
+  | ExpModInteger (* Integer -> Integer -> Integer -> Integer *)
   (* BLS12-381 G1 operations *)
   | Bls12_381_G1_add (* G1Element -> G1Element -> G1Element *)
   | Bls12_381_G1_neg (* G1Element -> G1Element *)
@@ -313,8 +318,8 @@ let string_of_builtin = function
   | ComplementByteString -> "complementByteString"
   | ShiftByteString -> "shiftByteString"
   | RotateByteString -> "rotateByteString"
-  | TestBitByteString -> "testBitByteString"
-  | WriteBitByteString -> "writeBitByteString"
+  | TestBitByteString -> "readBit"
+  | WriteBitByteString -> "writeBits"
   | ReplicateByte -> "replicateByte"
   (* Conversion operations *)
   | IntegerToByteString -> "integerToByteString"
@@ -322,6 +327,11 @@ let string_of_builtin = function
   (* Additional cryptographic *)
   | Blake2b_224 -> "blake2b_224"
   | Keccak_256 -> "keccak_256"
+  (* Chang-era population-count, bit-search, RIPEMD-160, modular exponentiation. *)
+  | CountSetBits -> "countSetBits"
+  | FindFirstSetBit -> "findFirstSetBit"
+  | Ripemd_160 -> "ripemd_160"
+  | ExpModInteger -> "expModInteger"
   (* BLS12-381 G1 operations *)
   | Bls12_381_G1_add -> "bls12_381_G1_add"
   | Bls12_381_G1_neg -> "bls12_381_G1_neg"

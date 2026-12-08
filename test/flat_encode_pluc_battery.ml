@@ -112,7 +112,8 @@ let builtins =
     Bls12_381_G2_scalarMul; Bls12_381_G2_equal; Bls12_381_G2_compress; Bls12_381_G2_uncompress;
     Bls12_381_G2_hashToGroup; Bls12_381_millerLoop; Bls12_381_mulMlResult; Bls12_381_finalVerify;
     AndByteString; OrByteString; XorByteString; ComplementByteString; TestBitByteString; WriteBitByteString;
-    ReplicateByte; ShiftByteString; RotateByteString; IntegerToByteString; ByteStringToInteger ]
+    ReplicateByte; ShiftByteString; RotateByteString; IntegerToByteString; ByteStringToInteger;
+    CountSetBits; FindFirstSetBit; Ripemd_160; ExpModInteger ]
 
 let enc_cases () =
   let ints = [ "0"; "1"; "-1"; "63"; "64"; "-64"; "-65"; "127"; "128"; "8191"; "8192"; "-8192"; "-8193";
