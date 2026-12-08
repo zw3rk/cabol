@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-010-cardano-foundation-template-constant-pro.log
 unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
-oracle: {"blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; converted form refuses instead of shipping the reject-all policy", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
-claim: PARTIAL
+oracle: {"blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:87-124) plus the LP minting endpoint (AmmValidator.scala:65-86): own input by ScriptInfo out-ref, unique continuation, datum transition and reserve binding on spending; pool-input/continuation datums and LP delta on minting; decision-exact on the battery", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
+claim: FAITHFUL
 compile default exit=0
-  diag: 428 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 480 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 762 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 849 backend warnings [BE-UPLC-STRUCT-W]
 row SRC/swap-t0-in  expect=accept artifact=accept
   why: t0-in swap: constant-product output after the fee, datum updated, reserves held by the pool output; accepts; AmmValidator.scala:191-208,116-123
   arg-sha: c3d04097c15fb2193b2964da330bc652c8e21dd7abe78ede1cbc706462c96c18
@@ -66,10 +66,10 @@ row SRC/swap-datum-less-pool-input  expect=reject artifact=reject
   arg-sha: af32a916f7fe40167f15dbe097fde7cd373b2153e3288634ee3c47265be2bf8f
   default=reject o1=reject OK
   encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
-row SRC/swap-two-pool-inputs  expect=accept artifact=reject
+row SRC/swap-two-pool-inputs  expect=accept artifact=accept
   why: a second input at the pool script does not matter: the source finds its own input by out ref (findOwnInputOrFail, AmmValidator.scala:97); accepts
   arg-sha: 5216a50ce5c01ea939699e35b35c2bbdefd4cb464df5333d474c3683e76954ec
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
 row SRC/swap-with-wallet-input  expect=accept artifact=accept
   why: an extra input at a wallet address is irrelevant: findOwnInputOrFail picks the pool input by out ref; accepts
@@ -141,20 +141,20 @@ row SRC/redeem-all  expect=accept artifact=accept
   arg-sha: cfdb792201565f720fcd9e4eb08566c85f5293751de900624597767dcc48368b
   default=accept o1=accept OK
   encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176
-row SRC/mint-lp-delta-match  expect=accept artifact=reject
+row SRC/mint-lp-delta-match  expect=accept artifact=accept
   why: LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85
   arg-sha: 0ed4a98559603ba537b7e0f00a6d641c658f95e84a1d5c5a3d5bfe2f55c979c1
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
 row SRC/mint-lp-delta-mismatch  expect=reject artifact=reject
   why: LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85
   arg-sha: e29e76ceb104ae974d6f064a25ae23bf49339db804711d3d5521e68db4c1a44a
   default=reject o1=reject OK
   encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
-row SRC/mint-lp-burn-delta-match  expect=accept artifact=reject
+row SRC/mint-lp-burn-delta-match  expect=accept artifact=accept
   why: LP burn: the negative minted delta equals the datum lpSupply decrease; AmmValidator.scala:80-85
   arg-sha: e8960cb5d27bf2eb34c98580500a786d28f3252001056894062a54be4fe8539d
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
 row SRC/mint-two-continuations  expect=reject artifact=reject
   why: two outputs at the pool address: findPoolOutput fails on the mint endpoint too; AmmValidator.scala:57-63,77

@@ -442,7 +442,8 @@ let tx_columns =
   [ "tx.sigs"; "tx.out.{pkh,script,lovelace,datum,hasdatum,addr,asset}";
     "tx.in.{...,ref,txid,ix,out}"; "tx.ref.{...}"; "tx.mint.{pol,tok,qty}";
     "tx.wdrl.{cred,lovelace}"; "tx.votes.{voter,ballots}"; "tx.certs";
-    "tx.proposals"; "tx.valid.{from,before}"; "tx.fee"; "tx.id" ]
+    "tx.proposals"; "tx.valid.{from,before}"; "tx.fee"; "tx.id";
+    "tx.spent" ]
 
 let tx_path sp (rest : string list) : kv =
   let v coll ve key = KV { vc = coll; ve; vpreds = []; vkey = key } in
@@ -467,6 +468,15 @@ let tx_path sp (rest : string list) : kv =
   | [ "sigs" ] -> v IR.TxSignatories (VCol C_elem) "sigs"
   | [ "fee" ] -> KS (IR.ETxFee sp, IR.TInt)
   | [ "id" ] -> KS (IR.ETxId sp, IR.THash32)
+  | [ "spent" ] ->
+      (* [tx.spent]: the spending [ScriptInfo]'s out-ref (opaque Data,
+         [EOwnTxOutRef]). Identifies the spent input exactly:
+         [sidx: & (tx.in.ref ~ tx.spent)] is always unique, so
+         [$[1 = #sidx; [si: *sidx; ...]; 0b]] finds the source's own
+         input by out-ref (no first-match approximation). The backend
+         purpose gate ([CIR-E-PURPOSE]) refuses non-spending uses, the
+         same posture as [ctx.cert]/[ctx.proposal]. *)
+      KS (IR.EOwnTxOutRef sp, IR.TOpaqueData)
   | [ "out"; p ] -> txo IR.TxOutputs p "out"
   | [ "in"; p ] -> txo IR.TxInputs p "in"
   | [ "ref"; p ] -> txo IR.TxRefInputs p "ref"

@@ -1,14 +1,72 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-058-adasouls-cardano-evm-bridge.log
 unit: CU-058-adasouls-cardano-evm-bridge  corpus-row: CC-0058
-oracle: {"blob_sha": "6678106b5f64949662673fc13d14bffd79d92d73", "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98", "note": "owner gate with the redeemer echo conjunct (bridge.ak:20); the echo has no locked-surface carrier, so the retained signer leg alone is fail-open; converted form refuses instead of shipping the gap", "path": "validators/bridge.ak", "repo": "AdaSouls/cardano-evm-bridge", "sha256": "866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 101, column 39: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 101, column 39: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "6678106b5f64949662673fc13d14bffd79d92d73", "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98", "note": "spend bridge (validators/bridge.ak:7-21): datum must decode Some(BridgeDatum) (bridge.ak:13), redeemer echo (bridge.ak:13-14, bridge.ak:19-20) plus owner signature over extra_signatories (bridge.ak:17, bridge.ak:28-30); else arm fails non-spending purposes (bridge.ak:23-25)", "path": "validators/bridge.ak", "repo": "AdaSouls/cardano-evm-bridge", "sha256": "866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 29 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 56 backend warnings [BE-UPLC-STRUCT-W]
+row owner-signed-echo  expect=accept artifact=accept
+  why: source accepts: echo matches (bridge.ak:20) and the owner signs (bridge.ak:13-17); artifact echo and signatory legs hold
+  arg-sha: 7df071cb134177e7b0147530382d91196ad90466ed09bcfa0db65314509e71bc
+  default=accept o1=accept OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row owner-plus-stranger-signed  expect=accept artifact=accept
+  why: source accepts: list.has over extra_signatories is existential (bridge.ak:28-30), the stranger signature is irrelevant; artifact membership holds
+  arg-sha: 6b5ba517b47c55fe25afaa66e7b87ce995ea51d8bb4a112b76735d9ea95679aa
+  default=accept o1=accept OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row wrong-echo  expect=reject artifact=reject
+  why: source rejects: provided_owner_hash != owner (bridge.ak:20); artifact echo leg fails
+  arg-sha: bd85e99f6f69bfadf6ffe2724f48a5ea2da81b85cec9d7155814f8291f3aeb34
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row stranger-signed  expect=reject artifact=reject
+  why: source rejects: the owner did not sign (bridge.ak:17, bridge.ak:28-30); artifact membership fails
+  arg-sha: 7a365443879efb8a3907b897a537114311bfc9c8699f85ffc9c40ac65dfb352a
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row unsigned  expect=reject artifact=reject
+  why: source rejects: no signatory (bridge.ak:17); artifact membership over the empty list fails
+  arg-sha: 7daf9c954cce836e1dd5372d7f8b481170d1f1c159473a049d846405559a6b4f
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row echo-stranger-both  expect=reject artifact=reject
+  why: source rejects: the echo names the stranger, not the datum owner (bridge.ak:20); artifact echo leg fails
+  arg-sha: 4b5574a3ed234925f995be944ca38c830c4e933171bb3593c22f5d37ff1ab8a9
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row datum-less-spend  expect=reject artifact=reject
+  why: source rejects: expect Some(BridgeDatum) fails on Nothing (bridge.ak:13); artifact spending prelude binds no datum
+  arg-sha: 063e025fd4ec9e5da2eefdb1b539695513c581906e655101137574dcc313f4fd
+  default=reject o1=reject OK
+  encode: datum-less spend fails expect Some (bridge.ak:13); else arm fails non-spending (bridge.ak:23-25); def: expect Some(BridgeDatum { owner }) datum ascription (bridge.ak:13)
+row wrong-tag-datum  expect=reject artifact=reject
+  why: source rejects: Constr 1 is not a BridgeDatum (lib/bridge/types.ak:3-5), datum decode fails (bridge.ak:13); artifact fails closed
+  arg-sha: d078980d3e22ca96ce4d4ad6d75bd3f7929a09a554609ef7eab51ae0d250a000
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row short-datum  expect=reject artifact=reject
+  why: source rejects: Constr 0 [] is not a BridgeDatum (lib/bridge/types.ak:3-5, field missing); artifact fails closed
+  arg-sha: 721d22e6e73ee6285bc10fb82fc0ddf72b46cf9d5150341951b7b6024ba3ff89
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row bare-int-datum  expect=reject artifact=reject
+  why: source rejects: bare I 7 is not a BridgeDatum (lib/bridge/types.ak:3-5); artifact strict decode fails
+  arg-sha: 4f2b4cbcbe24bf120a3e77941e16b729ec7af52d3489e9591dd1e888715c06d0
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row junk-redeemer  expect=reject artifact=reject
+  why: source rejects: Constr 1 is not a SpendRedeemer (lib/bridge/types.ak:8-10), redeemer decode fails (bridge.ak:14); artifact variant decode fails
+  arg-sha: 08264f742124ecb7608281fd6e83e967904a707b2b22b4be67594152924011c8
+  default=reject o1=reject OK
+  encode: spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)
+row minting-purpose  expect=reject artifact=reject
+  why: source rejects: a minting ScriptInfo takes the else arm and fails (bridge.ak:23-25); the spending-pinned artifact refuses the purpose mismatch
+  arg-sha: fd5d8e6298e52ef2286c1210b73b3e82d3d6ebd33c6d75808437e80c58d9842f
+  default=reject o1=reject OK
+  encode: minting ScriptInfo takes the else arm and fails (bridge.ak:23-25); row is a minting ScriptInfo; def: else(_) validator (bridge.ak:23-25)
+rows_tested=12 accepts_matched=2 rejects_matched=10
 
 RESULT: CLAIM-VERIFIED

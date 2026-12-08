@@ -6,59 +6,71 @@
 / source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
 / license: MIT
 / purpose: spending/minting
-/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3a
+/ base-commit: 641bdd5d33b37ba83f5463d12bb7cd94a5a21975
+/ lane: w3c
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[Datum; Action; edit].
-/ CIP-68 style editable NFT (Scalus EditableNftValidator). The source declares a
-/ minting policy (:51-112) and a spending validator (:114-173); one Karda script
-/ has one purpose, so this artifact states the SPENDING endpoint. The ScriptInfo
-/ datum is the ReferenceNftDatum (:13-18: tokenId, data, isSealed).
-/ Spend (:130-160): the input at userNftInputIndex must hold the user NFT
+/ ROUTE (Wave 3c-3, open-world surface): PlutusV3.dispatch with the spending
+/ arm (Datum; Action; edit) and the minting arm (MintAction; mintNft).
+/ CIP-68 style editable NFT (Scalus EditableNftValidator). The source declares
+/ a minting endpoint (:58-112) and a spending validator (:118-173); this
+/ artifact states BOTH endpoints, selected by the ScriptInfo purpose tag.
+/ The ScriptInfo datum is the ReferenceNftDatum (:13-18: tokenId, data,
+/ isSealed).
+/ Spend (:136-161): the input at userNftInputIndex must hold the user NFT
 / (policy = own script hash, name 000de140 ++ tokenId), the output at
 / refNftOutputIndex must sit at the spent address, hold the ref NFT (name
 / 000643b0 ++ tokenId), carry an inline ReferenceNftDatum, and the datum must
 / be bit-identical when sealed, or keep only the tokenId when unsealed.
-/ Burn (:162-171): the ref and user NFT are both burned (-1 each).
+/ Spend Burn (:162-170): the ref and user NFT are both burned (-1 each); the
+/ source never reads the Burn redeemer index.
+/ Mint Mint (:62-100): the input at seedIndex must be the parameterized seed
+/ UTxO (out-ref equality with the instance seed literal, position tied by
+/ prefix sum exactly as inputs.at(seedIndex).outRef === seed), the output at
+/ refNftOutputIndex must sit at the script address, carry an inline
+/ ReferenceNftDatum and hold exactly one ref NFT, and exactly one ref NFT
+/ plus exactly one user NFT must be minted under the own policy.
+/ Mint Burn (:101-110): no token under the own policy may be minted positive.
 / The surface cannot index a vector by a runtime integer, so each redeemer
-/ index is tied to the unique holder of the token: the unique input holding
-/ the user NFT must sit at userNftInputIndex and the unique output holding
-/ the ref NFT at refNftOutputIndex (position by prefix sum over the vector).
-/ The spent address is the unique own-script input's address (full address,
-/ staking part included).
-/
-/ Claim: PARTIAL (24-row battery: 8 original accepts, 16 original rejects,
-/ 22 MATCH + 2 disclosed DIFFs, default and -O1 agree). Both DIFFs are
-/ fail-closed: two-own-inputs-edit (the source finds the spent input by its
-/ reference; the artifact needs exactly one own-script input), and
-/ mint-endpoint-accept (the minting endpoint is a separate purpose that
-/ one Karda script cannot share with the spending endpoint).
-/ Off-wire datum row: the bare `I 7` datum is rejected by the source
-/ (.to[ReferenceNftDatum] needs a Constr) and by the artifact (verdicts match).
+/ index is tied to the position of the unique holder: the unique input
+/ holding the user NFT must sit at userNftInputIndex and the unique output
+/ holding the ref NFT at refNftOutputIndex (position by prefix sum over the
+/ vector). The spent address is the ScriptInfo spent input's address (new
+/ Wave 3c-3 column tx.spent over the frozen EOwnTxOutRef backend), exactly
+/ the source's findOwnInputOrFail (:126); the seed UTxO is the instance
+/ literal 5e..5e#0 below.
+/ The minting redeemer is never read beyond its tag and two indices.
+/ Claim: FAITHFUL (24-row battery: 8 original accepts, 16 original
+/ rejects, 24 MATCH + 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc). Off-wire datum row: the bare `I 7` datum is rejected by the
+/ source (.to[ReferenceNftDatum] needs a Constr) and by the artifact
+/ (verdicts match).
 imports:`PlutusV3;
+seedTx: 0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e;
 Datum: PlutusV3.constr[0; `tokenId`data`sealed ! (`bytes;`bytes;`bool)];
 Action: PlutusV3.variant[`Spend`Burn ! (
           PlutusV3.constr[0; `userIx`refOutIx ! (`int;`int)];
           PlutusV3.constr[1; `userIx ! ,`int])];
+MintAction: PlutusV3.variant[`Mint`Burn ! (
+          PlutusV3.constr[0; `seedIx`refIx ! (`int;`int)];
+          PlutusV3.constr[1; ()])];
 / CIP-67/68 labels: 100 (reference NFT) and 222 (user NFT)
 refTn: {[t] 0x000643b0 , t};
 userTn: {[t] 0x000de140 , t};
 edit: {[tx;d;act;own]
   $[act.tag ~ `Spend;
-    [ ics: & tx.in.script = own;
+    [ sidx: & (tx.in.ref ~ tx.spent);
       uidx: & (tx.in.asset . (own; userTn[d.tokenId])) = 1;
       oidx: & (tx.out.asset . (own; refTn[d.tokenId])) = 1;
-      $[1 = #ics;
-        [ ii: *ics;
+      $[1 = #sidx;
+        [ si: *sidx;
           $[1 = #uidx;
             [ ui: *uidx;
               $[1 = #oidx;
                 [ oi: *oidx;
                   ((+\ (1 + 0 * tx.in.lovelace)) @ ui) = (act.userIx + 1)
                     & ((+\ (1 + 0 * tx.out.lovelace)) @ oi) = (act.refOutIx + 1)
-                    & (tx.out.addr @ oi) ~ (tx.in.addr @ ii)
+                    & (tx.out.addr @ oi) ~ (tx.in.addr @ si)
                     & $[d.sealed;
                         d ~ (Datum $ tx.out.datum @ oi);
                         [ nxt: Datum $ tx.out.datum @ oi; nxt.tokenId = d.tokenId ] ] ];
@@ -67,5 +79,31 @@ edit: {[tx;d;act;own]
         0b] ];
     ((+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = refTn[d.tokenId])) = (0 - 1))
       & ((+/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = userTn[d.tokenId])) = (0 - 1)) ] };
-validator: PlutusV3.spending[Datum; Action; edit];
+mintNft: {[tx;r;own]
+  ($[r.tag ~ `Mint;
+    [ sidx: & ((tx.in.txid = seedTx) & (tx.in.ix = 0));
+      $[1 = #sidx;
+        [ si: *sidx;
+          inPos: (+\ (1 + 0 * tx.in.lovelace)) @ si;
+          $[(r.seedIx + 1) = inPos;
+            [ oidx: & tx.out.script = own;
+              $[1 = #oidx;
+                [ oi: *oidx;
+                  outPos: (+\ (1 + 0 * tx.out.lovelace)) @ oi;
+                  $[(r.refIx + 1) = outPos;
+                    [ nd: Datum $ tx.out.datum @ oi;
+                      rt: refTn[nd.tokenId];
+                      ut: userTn[nd.tokenId];
+                      ((tx.out.asset . (own; rt)) @ oi) = 1
+                        & ((tx.mint . (own; rt)) = 1)
+                        & ((tx.mint . (own; ut)) = 1) ];
+                    0b] ];
+                0b] ];
+            0b] ];
+        0b] ];
+    1b])
+  & ($[r.tag ~ `Burn;
+    [ &/ ((tx.mint.qty * (tx.mint.pol = own)) <= 0) ];
+    1b]) };
+validator: PlutusV3.dispatch[PlutusV3.spending[Datum; Action; edit]; PlutusV3.minting[MintAction; mintNft]];
 PlutusV3.export[`validator; validator];

@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-016-cardano-foundation-template-editable-nft.log
 unit: CU-016-cardano-foundation-template-editable-nft  corpus-row: CC-0016
-oracle: {"blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a open-world: EditableNftValidator spend handler (scala:114-173): edit-until-sealed with user-token and ref-token legs, Burn arm; minting endpoint (scala:51-112) is a separate purpose", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"}
-claim: PARTIAL
+oracle: {"blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3c-3 open-world: EditableNftValidator spend handler (scala:118-173): edit-until-sealed with user-token and ref-token legs, Burn arm; plus the minting endpoint (scala:58-112): seed position and out-ref, unique script continuation with inline datum, exactly-one ref/user mint on Mint, no positive mint on Burn; matches the source on all 24 battery rows", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"}
+claim: FAITHFUL
 compile default exit=0
-  diag: 251 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 405 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 422 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 700 backend warnings [BE-UPLC-STRUCT-W]
 row edit-unsealed-data  expect=accept artifact=accept
   why: unsealed datum: only the token id must be preserved; data may change (scala:155-160)
   arg-sha: cf25f8f51c50c322b2e74c7ef6b0588c079fabd36c472892021dc64f0bdd5ead
@@ -111,15 +111,15 @@ row datumless-spend  expect=reject artifact=reject
   arg-sha: 0c48c67613f696fb86bb6e61a43de584c6f15922e248692bce0083aa0c8fb675
   default=reject o1=reject OK
   encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
-row two-own-inputs-edit  expect=accept artifact=reject
+row two-own-inputs-edit  expect=accept artifact=accept
   why: a second input at the script: findOwnInputOrFail locates the spent input by its ref and indexes pick the user input and output (scala:126,132-141)
   arg-sha: 540e90d49c100f185ea7a9e2edbdbbf037e5d364276d5c599140a1d55734f343
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
-row mint-endpoint-accept  expect=accept artifact=reject
+row mint-endpoint-accept  expect=accept artifact=accept
   why: the minting endpoint (scala:58-112, instance seed 5e..5e#0) accepts a well-formed Mint; the spending-only artifact does not decode a minting ScriptInfo
   arg-sha: 11f761bc4780352a3d1b55091a55c13732464d651a11770c7cf15464655e6411
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
 row datum-bare-int-off-wire  expect=reject artifact=reject
   why: bare I 7 datum: .to[ReferenceNftDatum] needs a Constr (scala:125)

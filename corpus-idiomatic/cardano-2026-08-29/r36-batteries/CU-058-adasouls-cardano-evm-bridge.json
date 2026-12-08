@@ -1,18 +1,187 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0058",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "6678106b5f64949662673fc13d14bffd79d92d73",
     "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98",
-    "note": "owner gate with the redeemer echo conjunct (bridge.ak:20); the echo has no locked-surface carrier, so the retained signer leg alone is fail-open; converted form refuses instead of shipping the gap",
+    "note": "spend bridge (validators/bridge.ak:7-21): datum must decode Some(BridgeDatum) (bridge.ak:13), redeemer echo (bridge.ak:13-14, bridge.ak:19-20) plus owner signature over extra_signatories (bridge.ak:17, bridge.ak:28-30); else arm fails non-spending purposes (bridge.ak:23-25)",
     "path": "validators/bridge.ak",
     "repo": "AdaSouls/cardano-evm-bridge",
     "sha256": "866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80"
   },
-  "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-058-adasouls-cardano-evm-bridge"
+  "reason": "Wave 3c-3 open-world route: PlutusV3.spending states the bridge owner gate (redeemer echo plus owner signatory, bridge.ak:7-21); 12/12 rows MATCH, 0 disclosed DIFFs, default and -O1 agree",
+  "unit": "CU-058-adasouls-cardano-evm-bridge",
+  "purpose": "spending",
+  "wire": {
+    "cite": "lib/bridge/types.ak:3-5",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "owner-signed-echo",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: echo matches (bridge.ak:20) and the owner signs (bridge.ak:13-17); artifact echo and signatory legs hold",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "owner-plus-stranger-signed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source accepts: list.has over extra_signatories is existential (bridge.ak:28-30), the stranger signature is irrelevant; artifact membership holds",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f), (B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "wrong-echo",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: provided_owner_hash != owner (bridge.ak:20); artifact echo leg fails",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "stranger-signed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the owner did not sign (bridge.ak:17, bridge.ak:28-30); artifact membership fails",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: no signatory (bridge.ak:17); artifact membership over the empty list fails",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "echo-stranger-both",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: the echo names the stranger, not the datum owner (bridge.ak:20); artifact echo leg fails",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "datum-less-spend",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: expect Some(BridgeDatum) fails on Nothing (bridge.ak:13); artifact spending prelude binds no datum",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 1 [])])]))",
+      "encoder": "datum-less spend fails expect Some (bridge.ak:13); else arm fails non-spending (bridge.ak:23-25); def: expect Some(BridgeDatum { owner }) datum ascription (bridge.ak:13)",
+      "datum_shape": null
+    },
+    {
+      "name": "wrong-tag-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Constr 1 is not a BridgeDatum (lib/bridge/types.ak:3-5), datum decode fails (bridge.ak:13); artifact fails closed",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 1 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "tag-variant; lib/bridge/types.ak:3-5"
+    },
+    {
+      "name": "short-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Constr 0 [] is not a BridgeDatum (lib/bridge/types.ak:3-5, field missing); artifact fails closed",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      },
+      "non_wire": "fewer-field; lib/bridge/types.ak:3-5"
+    },
+    {
+      "name": "bare-int-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: bare I 7 is not a BridgeDatum (lib/bridge/types.ak:3-5); artifact strict decode fails",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(I 7)])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr"
+    },
+    {
+      "name": "junk-redeemer",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: Constr 1 is not a SpendRedeemer (lib/bridge/types.ak:8-10), redeemer decode fails (bridge.ak:14); artifact variant decode fails",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)])])])]))",
+      "encoder": "spend datum ascription datum: Option<BridgeDatum> (bridge.ak:7-9); BridgeDatum owner echo (bridge.ak:13-14) + lib/bridge/types.ak:3-5 BridgeDatum (Constr 0 [owner VerificationKeyHash]); SpendRedeemer echo (bridge.ak:19-20) + lib/bridge/types.ak:8-10 SpendRedeemer (Constr 0 [provided_owner_hash]); must_be_signed_by over extra_signatories (bridge.ak:28-30); def: pub type BridgeDatum (lib/bridge/types.ak:3-5); def: pub type SpendRedeemer (lib/bridge/types.ak:8-10); def: fn must_be_signed_by datum (bridge.ak:28-30)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "source rejects: a minting ScriptInfo takes the else arm and fails (bridge.ak:23-25); the spending-pinned artifact refuses the purpose mismatch",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #7474747474747474747474747474747474747474747474747474747474747474), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #77777777777777777777777777777777777777777777777777777777)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List []), (I 1), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1500)]), (Constr 1 [])])]), (List [(B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f)]), (Map []), (Map []), (B #7474747474747474747474747474747474747474747474747474747474747474), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 0 [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d)])]))",
+      "encoder": "minting ScriptInfo takes the else arm and fails (bridge.ak:23-25); row is a minting ScriptInfo; def: else(_) validator (bridge.ak:23-25)",
+      "datum_shape": null
+    }
+  ]
 }

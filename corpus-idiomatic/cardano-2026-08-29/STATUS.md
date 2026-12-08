@@ -735,14 +735,12 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;
 batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.
 
-- **Tallies (Karda): 8 FAITHFUL / 33 PARTIAL / 114 RECORDED-GAP.**
-- FAITHFUL (8): 018, 033, 129, 231, 232, 233, 235, 236.
-- PARTIAL (33): 001, 005, 006, 007, 008, 010, 011, 012, 013, 014, 016, 017, 021, 022, 023, 024, 025, 026, 027, 028, 029, 031, 032, 039, 040, 041, 048, 106, 111, 112, 127, 148, 212.
-- RECORDED-GAP (114): refusing with a located check/compile
+- **Tallies (Karda): 6 FAITHFUL / 34 PARTIAL / 115 RECORDED-GAP.**
+- FAITHFUL (6): 018, 129, 231, 232, 233, 235.
+- PARTIAL (34): 001, 005, 006, 007, 008, 010, 011, 012, 013, 014, 016, 017, 021, 022, 023, 024, 025, 026, 027, 028, 029, 031, 032, 039, 040, 041, 048, 106, 111, 112, 127, 148, 212, 236.
+- RECORDED-GAP (115): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE90-TALLY-END -->
-
-
 
 
 

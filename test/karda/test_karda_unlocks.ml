@@ -7,7 +7,8 @@
     - multi-purpose [PlutusV3.dispatch] (spending + minting arms, wrong
       purpose fails closed);
     - [tx.in.*]/[tx.ref.*] SoA columns ([ref], [txid], [ix], [out],
-      [pkh], [script], [lovelace], [datum], asset), [tx.fee], [tx.id];
+      [pkh], [script], [lovelace], [datum], asset), [tx.fee], [tx.id],
+      [tx.spent] (the spending out-ref, exact own-input identification);
     - [tx.wdrl @ cred] ([EWithdrawOf]) and [tx.mint . (pol;tok)]
       ([EMintQty]);
     - [ctx.cert] / [ctx.proposal] ([EScriptInfoArg]);
@@ -251,6 +252,36 @@ let gov_src comb body =
   ^ "validator: PlutusV3." ^ comb ^ "[`data; p];\n"
   ^ "PlutusV3.export[`validator; validator];\n"
 
+let test_spent _ =
+  let p =
+    progs ~path:"spent.karda"
+      (spend_src
+         "sidx: & (tx.in.ref ~ tx.spent); \
+          $[1 = #sidx; [si: *sidx; (tx.in.lovelace @ si) = 7]; 0b]")
+  in
+  let inp ix lovelace =
+    txin ix (txout (addr_pkh (key28 'w')) lovelace [] None)
+  in
+  let ctx spent_ix =
+    ctx_of ~inputs:[ inp 0 5; inp 1 7 ] ~outputs:[] ~range:range_all
+      ~sigs:[] ~redeemer:(uI 0)
+      ~scriptinfo:
+        (scriptinfo_spending (uC 0 [ uB txid_b; uI spent_ix ]) (uI 0))
+      ()
+  in
+  (* The spent input (ix 1) holds 7: accept. *)
+  check_accept ~label:"spent/identifies-spent-input" p (ctx 1);
+  (* The other input (ix 0) holds 5, not 7: matching by existence would
+     accept, but the out-ref pin rejects. *)
+  check_reject ~label:"spent/ignores-unspent-input" p (ctx 0);
+  (* A non-spending use fails closed at compile time. *)
+  let d =
+    compile_error ~path:"spent-mint.karda"
+      (gov_src "minting" "tx.spent = r")
+  in
+  assert_equal ~msg:"spent-in-minting" ~printer:Fun.id "CIR-E-PURPOSE"
+    d.D.code
+
 let test_cert_proposal _ =
   let cert_data = uC 0 [ uI 7 ] in
   let pc =
@@ -434,6 +465,7 @@ let suite =
          "txin-projections" >:: test_txin_projections;
          "txref-projections" >:: test_txref_projections;
          "fee-txid" >:: test_fee_txid;
+         "spent-outref" >:: test_spent;
          "withdraw" >:: test_withdraw;
          "mint-qty" >:: test_mint_qty;
          "cert-proposal" >:: test_cert_proposal;

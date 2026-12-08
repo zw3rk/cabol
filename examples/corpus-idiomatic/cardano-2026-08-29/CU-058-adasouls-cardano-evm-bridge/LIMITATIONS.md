@@ -43,15 +43,12 @@ Lane uncertainties for the reviewer: License recorded exactly as pinned ('unknow
 
 ## karda
 
-- Redemeer echo conjunct provided_owner_hash == owner (bridge.ak:20) has no locked carrier — the locked policy receives only [tx;datum] (KRD-15(4)/(6)); dropped, so an owner-signed spend is admitted regardless of the redeemer
-- Net acceptance relation is strictly WEAKER than the source: every source acceptance is accepted, plus owner-signed spends the source rejects via the redeemer leg — stated in the artifact header (KRD-17 disclosure)
-- SpendRedeemer type (types.ak:8-10) is unrepresentable: no redeemer module form is sanctioned on the locked surface
-- Relocation of the redeemer field into the datum rejected as policy-changing (vacuous self-equality); the redeemer is spend-time input, not a parameter under KRD-19(3)
-- VerificationKeyHash mapped to the locked PubKeyHash spelling (CU-021/CU-011 precedent; capitalization alone never creates a type)
-- Option<BridgeDatum> wrapper carried by the combinator's required-Just decode: None/non-decodable rejects at the boundary in both, but datum presence/type is fixed at registration (KRD-15(3)) rather than Option-polymorphic
-- Datum module BridgeDatumV1 is the lane's stand-in resolved from the installed module set (fixture VestingDatumV1 convention); no module file written (one-artifact interlock I-6)
-- Syntax-route check not run (forbidden by the work order); locked-form artifact accepted-pending-route per A6, controller verifies at the integration gate
-- Source declares no validator parameters (validator bridge, bridge.ak:6); nothing relocated (KRD-19(3)) — stated for completeness, not a deviation
+- Wave 3c-3 (open-world re-expression): the unit is `PlutusV3.spending[Datum; Redeemer; bridge]` with BridgeDatum (Constr 0 [owner], lib/bridge/types.ak:3-5) and SpendRedeemer (Constr 0 [provided_owner_hash], lib/bridge/types.ak:8-10) codecs, both VerificationKeyHash fields as `pkh`. The v0.1.0 locked-surface route (redeemer echo without carrier, RECORDED-GAP) no longer exists; this artifact replaces it.
+- Decided: the echo conjunct provided_owner_hash == owner (bridge.ak:20) is the redeemer/datum field equality; the signature conjunct must_be_signed_by (bridge.ak:17,28-30) is the signatory membership `(tx.sigs ? d.owner) < #tx.sigs` over the full extra-signatories list. The spending purpose pin fails every non-spending ScriptInfo exactly as the else arm does (bridge.ak:23-25). The datum `expect Some` (bridge.ak:13) is the spending prelude's required datum: a datum-less spend rejects on both sides.
+- Net acceptance relation: 12-row original-shaped battery, 2 original accepts, 10 original rejects, 12 MATCH + 0 disclosed DIFFs, 0 wrong-accepts, default and -O1 agree. Claim: FAITHFUL.
+- Off-wire probe datums reject on both sides: Constr 1 [B] (tag-variant, a tag outside the BridgeDatum wire) and Constr 0 [] (fewer-field, a kind-compatible prefix missing its field) fail the BridgeDatum decode in the source and fail closed in the artifact; bare I 7 (bare-instead-of-constr) fails on both sides.
+- Source declares no validator parameters (validator bridge, bridge.ak:6); nothing relocated — stated for completeness, not a deviation.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 Lane uncertainties for the reviewer: License recorded exactly as given ('unknown'); CU-058 is a W7 makeup row whose corpus license record is empty or copyleft per the ask's caveat — disclosed as a user-ruling promotion, never upgraded or invented. The syntax-route check (dune exec karda -- check) was NOT run: the work order forbids running the compiler/parser; the artifact declares accepted-pending-route per A6 for controller verification at the integration gate (style-guide verification note 2026-09-22: the campaign-base route rejects even the locked fixture). Reviewer field left 'queued' per KRD-19(1) — senior review pending, no self-acceptance. lib/bridge/types.ak was read for facts only (off-surface) and is cited as such in the header. Source hash re-verified this ask: shasum -a 256 returned 866dd615…ea0d80, matching the pinned value.
 
