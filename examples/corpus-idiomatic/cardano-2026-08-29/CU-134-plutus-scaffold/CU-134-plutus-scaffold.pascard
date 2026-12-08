@@ -1,4 +1,6 @@
-(**
+(** Family CU-134 plutus scaffold: mlabs-haskell/the-plutus-scaffold's
+    ExampleContracts.hs under the Wave 3c-2 compositional surface.
+
     unit-id: CU-134-plutus-scaffold
     corpus-row: CC-0134
     source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
@@ -8,96 +10,88 @@
     license: unknown
     purpose: minting (rendered subject nftMp; the source file mixes two spending validators and two minting policies — selection disclosed above)
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0134-pascard
+    date: 2026-12-08
+    lane: w3c-cu-0134-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
 
-Family CU-134 plutus scaffold: mlabs-haskell/the-plutus-scaffold's
-    ExampleContracts.hs under the locked PasCard surface. The source file
-    is a four-export scaffold module mixing purposes: alwaysSucceeds
-    (:17-18, a spending validator that is exactly
-    plam \_ _ _ -> popaque (pconstant ())), nftMp (:20-32, the
-    UTxO-anchored one-shot NFT mint policy), mkSimpleMP (:41-59, a mint
-    policy whose PMintRedeemer = MintTokens | BurnTokens redeemer (:34-39)
-    guards the sign of the minted quantity), and mkPasswordValidator
-    (:61-85, a spending validator comparing sha3_256 of a redeemer-carried
-    plaintext password against a parameter hash — the source's own :61-65
-    note warns never to use it in a real contract).
-    Subject selection: this single-purpose artifact renders nftMp — the
-    strongest on-chain policy in the file (PAS-20 discipline) — under its
-    own minting purpose, never swapped, and drops the other three exports
-    as the disclosed alternatives; the one-artifact-per-lane constraint
-    rules out the FC01/FC05 role-named sibling split a four-export source
-    would otherwise take (PAS-01).
+    Wave 3c FAITHFUL re-expression (lane w3c, 2026-12-08): the Wave 3A
+    locked-surface refusal (retired form) is retired. The Wave 3c-2
+    compositional surface renders the nftMp one-shot UTxO-anchored mint
+    policy (:20-32) exactly, over the original wire shape (minting
+    ScriptInfo constr 0 [own policy] taken through the
+    `as TMintingScript` cast, so any other purpose fails closed at the
+    cast exactly like the source `pmatch` on `PMinting` (:24); row
+    rej-spending-purpose of r37-batteries CU-134-plutus-scaffold.json
+    verifies the fail-closed purpose leg).
 
-    nftMp takes three parameters (:21): a script hash it ignores, a
-    TxOutRef ref, and a TokenName tn. Guard "UTxO not consumed" (:27-29)
-    requires ref among txInfo.inputs; guard "Wrong NFT mint amount"
-    (:30-31) requires pvalueOf(mint, ownSym, tn) == 1 with ownSym the
-    minting purpose's own policy id (:23-25). Expressible subset:
-    Context.Tx.MintsExactlyOne() (FC04 idiom, PAS-11) renders the mint
-    leg — under this script's own CurrencySymbol exactly one TokenName at
-    quantity exactly one, a second own-policy entry rejected rather than
-    merged, unrelated policies skipped
-    (src/backend/residual_sc_fragment.ml:1700-1713) — matching the
-    quantity==1 leg exactly, and is enrolled on the Minting purpose only
-    (src/pascard/v2_teaching_core.ml:701-703).
-
-    Below the expressive subset: the ref-consumption leg — the surface's
-    AuthoritySpent accepts only a frozen compile-time (txid, index)
-    literal (src/backend/residual_sc_fragment.ml:1936-1944) and reusing it
-    would pin a concrete anchor the source never pins (the CU-104/CU-108
-    objection); the parameter-named tn — MintsExactlyOne constrains the
-    single own-policy name without naming it; and the parameters
-    themselves — a minting endpoint has no datum to relocate them to
-    (PAS-21(3)); nothing is fabricated. Net acceptance relation vs the
-    source nftMp entry: neither weaker nor stronger — artifact-accepted
-    mints satisfy quantity==1 for their single own-policy name but may
-    skip the ref leg the source demands (superset on that axis), while
-    source-accepted mints that co-mint a second own-policy name are
-    rejected here (subset on that axis). The source's two pguardC
-    messages are dropped: no reject channel exists (PAS-15(4)).
-
-    Dropped exports, disclosed: alwaysSucceeds is a no-policy validator —
-    its exact behavior is the bare accept, and rendering it under spending
-    would tell a second story for a scaffold smoke-test export;
-    mkSimpleMP is undeclarable — its MintTokens/BurnTokens enum could be
-    declared in wire order (PAS-18) but both branch guards are
-    mint-quantity sign checks (> 0 at :50-51, < 0 at :53-54) with no
-    mint-value accessor (PAS-11), no evidenced comparison beyond >=
-    (PAS-15(11)) and no Value form (PAS-15(12)), so each branch could only
-    be a documented fail-open bare accept (PAS-19(c)); mkPasswordValidator
-    is undeclarable — sha3_256 is a non-evidenced hash family (PAS-13) and
-    both the parameter hash and the redeemer-carried plaintext password
-    have no surface form. The source has no signers, deadlines, outputs,
-    or datum; none is added.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
-    source-shaped scenarios (r27 battery CU-134.prefail, runner reports
-    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
-    The honest guard(s) below spell(s) the source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery refs:
-    r27 battery CU-134.prefail (gap proof vs the current compiling form) and
-    CU-134.json (refusal, CLAIM-VERIFIED).
+    - Anchor-consumed leg (ExampleContracts.hs:27-29): the source
+      `pguardC` "UTxO not consumed" leg requires the `pany` hit — some
+      `txInfo` `inputs` element whose `pfield @"outRef"` equals `pdata
+      ref`. The artifact requires `AuthoritySpent` over the RefTxId/RefIdx
+      deployment params (SUB-PARAM-1 sidecar), the exact spent-output
+      reading over `txInfo` inputs: rows acc-anchor-spent and
+      acc-anchor-extra-input accept (the second spends an extra unrelated
+      input, which the source `pany` also accepts); rows
+      rej-anchor-unspent and rej-wrong-ref-index reject exactly as the
+      source rejects when no input carries the anchor out-ref.
+    - Exact-quantity leg (ExampleContracts.hs:30-31): the source
+      `pguardC` "Wrong NFT mint amount" leg requires `PValue.pvalueOf`
+      of `mint` under `ownSym` for `tn` `== 1`. The artifact requires
+      `MintQty` of the `Mnt.Policy` own symbol for `TokName` `= 1` — the
+      same point query, with the same missing-pair-is-zero reading, and
+      co-minted extras accepted exactly as the source accepts them: rows
+      acc-anchor-spent and acc-anchor-extra-input accept; rows
+      rej-wrong-quantity-two, rej-empty-mint, rej-wrong-token,
+      rej-foreign-policy and rej-burn-negative reject exactly as the
+      source rejects under `:30-31`.
+    - Deployment instance: nftMp's `ref` (`PTxOutRef`, :21) and `tn`
+      (`PTokenName`, :21) are per-instance parameters with no fixed
+      on-chain value in the source. They ride as typed script params
+      valued by the deployment sidecar (SUB-PARAM-1):
+      RefTxId/RefIdx name the anchor output, TokName the minted token;
+      the own policy is read from the MintingScript ScriptInfo. The
+      source's leading `PScriptHash` parameter is bound `_` (:21) and
+      ignored; the artifact likewise never checks it. No disclosed
+      difference remains: every battery row matches the source verdict
+      at both levels with zero fail-open rows (rows acc-anchor-spent
+      and acc-anchor-extra-input accept; rows rej-anchor-unspent,
+      rej-wrong-ref-index, rej-wrong-quantity-two, rej-empty-mint,
+      rej-wrong-token, rej-foreign-policy, rej-burn-negative and
+      rej-spending-purpose reject), so the claim is FAITHFUL
+      (r37-batteries CU-134-plutus-scaffold.json with sidecar
+      CU-134-plutus-scaffold.params.json, pinned pluc, both -O3/default
+      and -O1).
+    - Dropped exports, disclosed: alwaysSucceeds (:17-18) is a no-policy
+      smoke-test validator — rendering it under spending would tell a
+      second policy story for a scaffold export; mkSimpleMP (:41-59)
+      dispatches `MintTokens`/`BurnTokens` (:34-39, :57-59) over
+      mint-quantity sign checks that this single-subject artifact does
+      not render; mkPasswordValidator (:61-85) compares `psha3_256` of a
+      redeemer-carried plaintext password against a parameter hash
+      (the source's own :61-65 note warns never to use it in a real
+      contract). The source's `pguardC` messages are dropped: no reject
+      channel exists (PAS-15(4)). The source has no signers, deadlines,
+      outputs, or datum; none is added.
 *)
 program PlutusScaffold;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+
+params Ctx: TScriptContext; RefTxId: TxId; RefIdx: Integer; TokName: AssetName;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt : TMintingScript;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintConsumesAnchorUtxo(ctx.TxInfo));
-  require(MintsExactlyOne(ctx.TxInfo));
-  accept;
+  { Minting-only entry through the cast (:24): any other purpose fails
+    closed here, like the source `pmatch` on `PMinting`. }
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  { Anchor-consumed leg (ExampleContracts.hs:27-29): the `pany`
+    `outRef` hit — the anchor out-ref named by the deployment params
+    must be spent by the transaction. }
+  require(AuthoritySpent(Ctx.TxInfo, RefTxId, RefIdx));
+  { Exact-quantity leg (ExampleContracts.hs:30-31): `PValue.pvalueOf`
+    of `mint` under `ownSym` for `tn` must be `== 1`. }
+  require(MintQty(Ctx.TxInfo, Mnt.Policy, TokName) = 1);
+  accept
 end.

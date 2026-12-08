@@ -7,9 +7,9 @@
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "auction/onchain/aiken/validators/auction.ak",
   "fetched_blob_sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da",
-  "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: datum AuctionDatum constr 0 (auction.ak:21-30), redeemer BID/WITHDRAW/END constr 0/1/2 in source arm order (auction.ak:32-36); verdicts read from the pinned auction.ak (SOURCE.md sha256 verified)"
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: datum AuctionDatum constr 0 (auction.ak:21-30), redeemer BID/WITHDRAW/END constr 0/1/2 in source arm order (auction.ak:32-36), dual-purpose mint=START + spend dispatch (auction.ak:43-247); verdicts read from the pinned auction.ak (SOURCE.md sha256 verified)"
  },
- "claim": "PARTIAL",
+ "claim": "FAITHFUL",
  "rows": [
   {
    "name": "acc-bid-first-valid",
@@ -310,20 +310,76 @@
   {
    "name": "FAILCLOSED-bid-two-script-inputs",
    "original_verdict": "accept",
-   "artifact_verdict": "reject",
-   "expect": "reject",
-   "why": "source accepts: BID reads only the spent input (auction.ak:94-96,131-136); a second UTxO of the same script in the transaction is irrelevant. The artifact cannot name the spent TxOutRef, so it requires exactly one own-script input and rejects (fail-closed, disclosed)",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: BID reads only the spent input (auction.ak:94-96,131-136); a second UTxO of the same script in the transaction is irrelevant. Wave 3c: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)",
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 150))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #41414141414141414141414141414141414141414141414141414141) (I 150) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #41414141414141414141414141414141414141414141414141414141)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])])])]))"
   },
   {
    "name": "FAILCLOSED-mint-start-unrendered",
    "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the START mint handler accepts one script output with an inline unsold datum, seller signed, bid >= 0, valid_before and the auction policy present (auction.ak:43-83). Wave 3c: the Minting dispatch arm accepts (historical row name retained for cite stability; datum policy differs from mint policy, both accept)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #51515151515151515151515151515151515151515151515151515151) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "acc-start-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: one output at from_script(policy_id) (auction.ak:49-55) with an inline unsold AuctionDatum (auction.ak:57), no bidder (auction.ak:75), bid 100 >= 0 (auction.ak:76), validity ending at 999 before expiration 1000 (auction.ak:77-80), the policy present in the output value (auction.ak:67-72), seller signed (auction.ak:74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-start-unsigned",
+   "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source accepts: the START mint handler accepts one script output with an inline unsold datum, seller signed, bid >= 0, valid_before and the auction policy present (auction.ak:43-83); the spending-only artifact rejects every mint invocation at the SpendingScript cast",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #51515151515151515151515151515151515151515151515151515151) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+   "why": "source rejects: the seller did not sign (auction.ak:74); artifact rejects at require(SignedBy(Ctx.TxInfo, NewDatum.Seller))",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-start-nonempty-bidder",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: highest_bidder is set, expected empty (auction.ak:75); artifact rejects at require(NewDatum.HighestBidder = '')",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #41414141414141414141414141414141414141414141414141414141) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-start-negative-bid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: highest_bid -1 < 0 (auction.ak:76); artifact rejects at require(NewDatum.HighestBid >= 0)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I -1) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-start-late",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: validity upper bound 1000 is not before expiration 1000, valid_before fails (auction.ak:77-80); artifact rejects at require(EndsBefore(Ctx.TxInfo.Validity, NewDatum.Expiration))",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-start-no-asset",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the auction policy is absent from the output value (auction.ak:67-72); artifact rejects at require(HasPolicy(ContData, NewDatum.AssetPolicy))",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-start-two-script-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: two outputs at the script address, expected exactly one (auction.ak:53); artifact rejects at require(ContCount = 1)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])]) (Constr 0 [(Constr 0 [(Constr 1 [(B #50505050505050505050505050505050505050505050505050505050)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 1))]))]) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353) (B #) (I 100) (I 1000) (B #50505050505050505050505050505050505050505050505050505050) (B #544b4e)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
   }
  ],
- "disclosure": "PARTIAL: BID and END exact on every source leg (the spent input's value and address are read, no fail-open row); disclosed fail-closed differences F1 (an invocation with a second same-script input rejects, the spent TxOutRef is not nameable) and F2 (the START mint handler is unrendered); see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-005.json",
- "reason": "Wave 3A re-expression over the compositional surface: every row where the source rejects is rejected by the artifact (no fail-open row); 2 disclosed fail-closed rows where the source accepts and the artifact rejects"
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the dual-purpose validator renders BID/WITHDRAW/END over the spent input selected by out-ref (auction.ak:94-96) and the START mint handler (auction.ak:43-83); any other purpose fails closed like the source else arm (auction.ak:245-247); see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-005.json",
+ "reason": "Wave 3c FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
 }

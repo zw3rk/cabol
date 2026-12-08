@@ -7,57 +7,77 @@
    source-path: auction/onchain/aiken/validators/auction.ak
    source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
    license: MIT
-   purpose: spending
+   purpose: spending+minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-22
    lane: pilot-cu-005-pascard
    reviewer: queued
 
 
-   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
-   refused with [PASC-EP-E008] (RECORDED-GAP, r27). The Wave 2
-   compositional surface expresses the Aiken spending state machine over
-   the original wire ABI, reading the spent input's address and value:
+   Wave 3c FAITHFUL re-expression (lane w3c, 2026-12-08): the Wave 3A
+  PARTIAL form is retired. The Wave 3c compositional surface renders the
+  dual-purpose validator over the original wire ABI with a multi-purpose
+  `case Ctx.ScriptInfo of Spending: ...; Minting: ... end` dispatch;
+  any other purpose fails closed at the dispatch tag, exactly like the
+  source `else(_) { fail }` (auction.ak:245-247).
 
-   - Datum AuctionDatum constr 0 [seller, highest_bidder, highest_bid,
-     expiration, asset_policy, asset_name] (auction.ak:21-30), keys and
-     policy as Bytes (the Aiken ByteArray; "" is the no-bids sentinel);
-     redeemer constr 0 BID | constr 1 WITHDRAW | constr 2 END in source
-     arm order (auction.ak:32-36). `End` cannot spell as a constructor
-     label (`end` is a structural keyword), so the arm is named Settle;
-     enum order carries the wire position.
-   - The spent input is the one UTxO at the own script hash; its full
-     address and value stand for script_address and input_value
-     (auction.ak:94-96).
-   - BID (auction.ak:108-177): upper fence valid_before (auction.ak:160),
-     exactly one output at the full input address (auction.ak:115-121)
-     with an inline datum (auction.ak:126) that keeps seller, policy,
-     name and expiration (auction.ak:163-165,169) under a strictly higher
-     bid (auction.ak:161), new bidder signed (auction.ak:162), the policy
-     present in the input and output values (auction.ak:131-142),
-     the previous bidder refunded highest_bid at its bare key address
-     unless the sentinel (auction.ak:145-156) and the continuing lovelace
-     not below the input (auction.ak:172).
-   - WITHDRAW (auction.ak:179) always fails.
-   - END (auction.ak:183-240): lower fence valid_after (auction.ak:231),
-     exactly one asset-bearing output and no output at
-     the script address (auction.ak:185-201); unsold, the lot returns to the
-     seller who signs (auction.ak:203-215); sold, the lot goes to the
-     winner and the first output at the seller address pays at least the
-     highest bid (auction.ak:217-228). Addresses compare as full Data, so
-     staked variants differ exactly as in the source.
-   - Accepting rows acc-bid-first-valid, acc-bid-outbid-refund,
-     acc-settle-winner, acc-settle-no-bids; the leg rejects are rows
-     rej-bid-late, rej-bid-input-no-asset, rej-bid-out-drains-value,
-     rej-bid-staked-continuing, rej-settle-early and the rest of the
-     rej- rows of r37-batteries CU-005.json.
-   - Disclosed PARTIAL differences (value-proven, r37-batteries
-     CU-005.json, both fail-closed, no fail-open row): (F1) the surface
-     cannot name the spent TxOutRef, so a transaction that spends a second
-     UTxO of the same script rejects where the source accepts (row
-     FAILCLOSED-bid-two-script-inputs); (F2) the START mint handler
-     (auction.ak:43-83) is unrendered, mint invocations reject at the
-     SpendingScript cast (row FAILCLOSED-mint-start-unrendered).
+  - Datum AuctionDatum constr 0 [seller, highest_bidder, highest_bid,
+    expiration, asset_policy, asset_name] (auction.ak:21-30), keys and
+    policy as Bytes (the Aiken ByteArray; "" is the no-bids sentinel);
+    redeemer constr 0 BID | constr 1 WITHDRAW | constr 2 END in source
+    arm order (auction.ak:32-36). `End` cannot spell as a constructor
+    label (`end` is a structural keyword), so the arm is named Settle;
+    enum order carries the wire position.
+  - The spent input is the UTxO named by the ScriptInfo out-ref, i.e.
+    `find_input(inputs, spent_output_ref)` (auction.ak:94-96): the
+    artifact selects it by `In.OutRef = Spend.TxOutRef`, so a second
+    UTxO of the same script no longer rejects (row
+    FAILCLOSED-bid-two-script-inputs now accepts, name retained for
+    cite stability). Its full address and value stand for
+    script_address and input_value.
+  - BID (auction.ak:114-177): upper fence valid_before (auction.ak:160),
+    exactly one output at the full input address (auction.ak:115-121)
+    with an inline datum (auction.ak:126) that keeps seller, policy,
+    name and expiration (auction.ak:163-165,169) under a strictly higher
+    bid (auction.ak:161), new bidder signed (auction.ak:162), the policy
+    present in the input and output values (auction.ak:131-142),
+    the previous bidder refunded highest_bid at its bare key address
+    unless the sentinel (auction.ak:145-156) and the continuing lovelace
+    not below the input (auction.ak:172). Accepting rows
+    acc-bid-first-valid, acc-bid-outbid-refund,
+    acc-bid-policy-only-asset-check, acc-bid-extra-lovelace; the leg
+    rejects are rows rej-bid-late, rej-bid-input-no-asset,
+    rej-bid-out-drains-value, rej-bid-staked-continuing and the rest of
+    the rej-bid- rows of r37-batteries CU-005.json.
+  - WITHDRAW (auction.ak:179) always fails (row rej-withdraw-always).
+  - END (auction.ak:184-240): lower fence valid_after (auction.ak:231),
+    exactly one asset-bearing output and no output at
+    the script address (auction.ak:185-201); unsold, the lot returns to the
+    seller who signs (auction.ak:203-215); sold, the lot goes to the
+    winner and the first output at the seller address pays at least the
+    highest bid (auction.ak:217-228). Addresses compare as full Data, so
+    staked variants differ exactly as in the source. Accepting rows
+    acc-settle-winner, acc-settle-no-bids,
+    acc-settle-seller-two-outputs-first-ok; the leg rejects are rows
+    rej-settle-early, rej-settle-seller-underpaid and the rest of the
+    rej-settle- rows.
+  - START (auction.ak:43-83, retired gap F2 now rendered): the mint arm
+    requires exactly one output at `from_script(policy_id)`
+    (auction.ak:49-55) carrying an inline AuctionDatum (auction.ak:57)
+    with no bidder yet (auction.ak:75), a non-negative bid
+    (auction.ak:76), a validity range ending before expiration
+    (auction.ak:77-80), the auction policy present in the output value
+    (auction.ak:67-72), and the seller's signature (auction.ak:74).
+    Accepting row acc-start-valid; the leg rejects are rows
+    rej-start-unsigned, rej-start-nonempty-bidder, rej-start-negative-bid,
+    rej-start-late, rej-start-no-asset and rej-start-two-script-outputs.
+  - Retired PARTIAL differences (both were fail-closed, no fail-open
+    row): (F1) the retired form could not name the spent TxOutRef, so a
+    transaction spending a second UTxO of the same script rejected
+    where the source accepts; (F2) the retired form left the START mint
+    handler unrendered. Both now verify: rows
+    FAILCLOSED-bid-two-script-inputs and FAILCLOSED-mint-start-unrendered
+    (historical names retained) accept exactly when the source accepts.
 *)
 program CardanoFoundationTemplateAuction;
 uses PlutusV3;
@@ -92,6 +112,9 @@ type
   TKeyCred = record [constr 0]
     Hash : Bytes;
   end;
+  TScriptCred = record [constr 1]
+    Hash : Bytes;
+  end;
   TNoStake = record [constr 1]
   end;
   TAddress = record [constr 0]
@@ -103,6 +126,12 @@ type
 function KeyAddress(const Key: Bytes): Data;
 begin
   KeyAddress := TAddress(TKeyCred(Key), TNoStake())
+end;
+
+{ aiken/address.from_script: the enterprise script address. }
+function ScriptAddress(const Hash: Bytes): Data;
+begin
+  ScriptAddress := TAddress(TScriptCred(Hash), TNoStake())
 end;
 
 { list.has(policies(value), policy): the policy occurs in the value. }
@@ -124,7 +153,9 @@ params Ctx: TScriptContext;
 
 var
   Spend      : TSpendingScript;
+  Mnt        : TMintingScript;
   OwnHash    : TScriptHash;
+  ScriptAddr : Data;
   Datum      : TAuctionDatum;
   NewDatum   : TAuctionDatum;
   Action     : TAuctionAction;
@@ -147,18 +178,21 @@ var
   ContRec    : TOutRec;
 
 begin
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
   Spend   := Ctx.ScriptInfo as TSpendingScript;
   OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
   Datum   := Spend.Datum as TAuctionDatum;
   Action  := Ctx.Redeemer as TAuctionAction;
 
-  { The spent input is the one UTxO at the own script hash (the surface cannot
-    name the spent TxOutRef); a transaction with a second UTxO of the same
-    script rejects (fail-closed). }
+  { The spent input is the UTxO named by the ScriptInfo out-ref
+    (find_input(inputs, spent_output_ref)): the out-ref selects it, so a
+    second UTxO of the same script is simply not the spent one. }
   OwnCount := 0;
   OwnIn    := TNoStake();
   for In in Ctx.TxInfo.Inputs do
-    if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+    if In.OutRef = Spend.TxOutRef then
     begin
       OwnCount := OwnCount + 1;
       OwnIn    := (In as TTxIn).Resolved
@@ -241,6 +275,33 @@ begin
           require(ContRec.Address = BidderAddr);
           require(SellerLov >= Datum.HighestBid)
         end;
+        accept
+      end
+      end
+      end;
+    Minting:
+      begin
+        { START (auction.ak:43-83): mint one auction UTxO at the minting
+          policy's own script address with an unsold inline datum, on the
+          seller's signature, before expiration, holding the auctioned
+          asset. The redeemer is ignored, exactly like the source. }
+        Mnt := Ctx.ScriptInfo as TMintingScript;
+        ScriptAddr := ScriptAddress(Mnt.Policy);
+        ContCount := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.Address = ScriptAddr then
+          begin
+            ContCount := ContCount + 1;
+            ContOut   := Out
+          end;
+        require(ContCount = 1);
+        NewDatum := ContOut.InlineDatum as TAuctionDatum;
+        require(NewDatum.HighestBidder = '');
+        require(NewDatum.HighestBid >= 0);
+        require(EndsBefore(Ctx.TxInfo.Validity, NewDatum.Expiration));
+        ContData := ContOut;
+        require(HasPolicy(ContData, NewDatum.AssetPolicy));
+        require(SignedBy(Ctx.TxInfo, NewDatum.Seller));
         accept
       end
   end

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedNameMatchesSpentRef'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "singleton guard fail-open (drops name-derivation and spent-ref pins); honest gate inexpressible; located refusal, no artifact ships"
+ "reason": "singleton guard fail-open (drops name-derivation and spent-ref pins); honest gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-108.json"
 }

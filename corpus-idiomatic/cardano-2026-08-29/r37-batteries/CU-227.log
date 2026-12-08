@@ -1,0 +1,57 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-227-scalus-starter-hello-cardano.json
+unit: CU-227-scalus-starter-hello-cardano  corpus-row: CC-0227
+oracle: {"repo": "scalus3/scalus-starter", "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420", "path": "src/main/scala/starter/MintingPolicy.scala", "fetched_blob_sha256": "73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a", "note": "w3c PARTIAL: singleton mint shape via MintQty(Tx,Pol,Tok) point queries over the original wire ABI; two disclosed fail-closed narrowings (closed-upper-at-deadline, present-zero-qty)"}
+claim: PARTIAL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ScalusStarterHelloCardano
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x56 (post-opt x5, pre-opt x51); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 21 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts: mintedTokens singleton Cons((tokName, amount), Nil) with the tokenName match (MintingPolicy.scala:85-87); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:96-97)
+row acc-mint-qty-two                           expect=accept default=accept o1=accept OK
+  why: source accepts a multi-quantity singleton mint: mintedTokens entry Cons((tokName, amount), Nil) with amount 2 carries no quantity-one rule (MintingPolicy.scala:85-86); finite upper bound through finiteOrFail before mintDeadline (MintingPolicy.scala:88-92)
+row acc-mint-open-upper-at-deadline            expect=accept default=accept o1=accept OK
+  why: source accepts: an open upper bound at mintDeadline passes require(to <= mintDeadline) (MintingPolicy.scala:90-92)
+row acc-burn-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts: a burn skips the finiteOrFail deadline gate, which sits inside the amount branch (MintingPolicy.scala:88-92); admin isSignedBy (MintingPolicy.scala:96-97); the redeemer is never read (MintingPolicy.scala:114-121)
+row acc-burn-late                              expect=accept default=accept o1=accept OK
+  why: source accepts: a burn stays allowed past mintDeadline because the finiteOrFail gate only runs for a positive amount (MintingPolicy.scala:88-92)
+row acc-mint-foreign-policy-ignored            expect=accept default=accept o1=accept OK
+  why: source accepts: mintedTokens reads only the ownPolicyId slice (MintingPolicy.scala:79-86); the extra foreign-policy entry is invisible to the Cons match (MintingPolicy.scala:85-86)
+row rej-mint-wrong-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: tokName mismatch against tokenName (MintingPolicy.scala:85-87)
+row rej-mint-missing                           expect=reject default=reject o1=reject OK
+  why: source rejects: no entry under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94)
+row rej-mint-two-entries                       expect=reject default=reject o1=reject OK
+  why: source rejects: two entries under the own policyId in mintedTokens (MintingPolicy.scala:79-86), falling through to fail (MintingPolicy.scala:93-94)
+row rej-mint-unsigned                          expect=reject default=reject o1=reject OK
+  why: source rejects: no admin isSignedBy signature (MintingPolicy.scala:96-97)
+row rej-mint-late                              expect=reject default=reject o1=reject OK
+  why: source rejects: finite upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92)
+row rej-mint-infinite-upper                    expect=reject default=reject o1=reject OK
+  why: source rejects: unbounded validity interval, finiteOrFail fails (MintingPolicy.scala:90-92)
+row rej-mint-open-upper-past-deadline          expect=reject default=reject o1=reject OK
+  why: source rejects: open upper bound past mintDeadline, require(to <= mintDeadline) fails (MintingPolicy.scala:90-92)
+row rej-burn-unsigned                          expect=reject default=reject o1=reject OK
+  why: source rejects: burn with no admin isSignedBy signature (MintingPolicy.scala:96-97)
+row rej-burn-wrong-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: burn tokName mismatch against tokenName (MintingPolicy.scala:85-87)
+row FAILCLOSED-mint-closed-upper-at-deadline   expect=reject default=reject o1=reject OK
+  why: source accepts: finiteOrFail gives mintDeadline and require(to <= mintDeadline) holds at equality (MintingPolicy.scala:90-92); the artifact strict EndsBefore fence rejects the closed boundary (disclosed D1)
+row FAILCLOSED-mint-zero-qty                   expect=reject default=reject o1=reject OK
+  why: source accepts: the Cons((tokName, amount), Nil) match (MintingPolicy.scala:85-86) with amount 0 skips the finiteOrFail gate (MintingPolicy.scala:90-92); the artifact MintQty point query reads 0 and rejects (disclosed D2)
+rows_tested=17 accepts_matched=6 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED PARTIAL

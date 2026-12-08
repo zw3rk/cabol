@@ -1,0 +1,105 @@
+{
+ "unit": "CU-108-opshin-example-nft-minting-policy",
+ "corpus_row": "CC-0108",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_minting_policy.py",
+  "fetched_blob_sha256": "32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3",
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: redeemer TxOutRef constr 0 [txid, idx] (nft_minting_policy.py:17), minting ScriptInfo constr 0 [own policy] (nft_minting_policy.py:12-13); verdicts read from the pinned nft_minting_policy.py (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the minting validator renders the own-policy single-name qty-1 census (nft_minting_policy.py:18-23), the id+idx-byte name-derivation pin (nft_minting_policy.py:5-7,24-26) and the spent-ref pin (nft_minting_policy.py:28-30); any other purpose fails closed like the source assert False (nft_minting_policy.py:15); see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-108.json",
+ "reason": "Wave 3c-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-mint-idx-three-spent",
+   "expect": "accept",
+   "why": "source accepts: one 50505050505050505050505050505050505050505050505050505050 token named id+idx byte minted at qty 1 with the redeemer out-ref spent (nft_minting_policy.py:17-30)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "acc-mint-idx-zero-spent",
+   "expect": "accept",
+   "why": "source accepts: idx 0 edge (bytes([0]) is one zero byte, nft_minting_policy.py:7); an extra unrelated input is fine, the redeemer out-ref need only be among the inputs (nft_minting_policy.py:28-30)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc) (I 9)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) (I 0)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "rej-mint-two-names",
+   "expect": "reject",
+   "why": "source rejects: two token names under the own policy, len(items) == 2 (nft_minting_policy.py:19)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 1))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #57524f4e474e414d45), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-wrong-amount",
+   "expect": "reject",
+   "why": "source rejects: derived name minted at qty 2, amount == 1 fails (nft_minting_policy.py:23)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-empty",
+   "expect": "reject",
+   "why": "source rejects: nothing minted under the own policy, len(items) == 0 (nft_minting_policy.py:18-19)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-other-policy",
+   "expect": "reject",
+   "why": "source rejects: mint sits under a foreign policy, mint[own].items() is empty (nft_minting_policy.py:18-19)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #60606060606060606060606060606060606060606060606060606060), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-wrong-name",
+   "expect": "reject",
+   "why": "source rejects: minted name is not id+idx-bytes, derivation equality fails (nft_minting_policy.py:24-26)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #57524f4e474e414d45), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-unspent-ref",
+   "expect": "reject",
+   "why": "source rejects: redeemer out-ref is not among the inputs (nft_minting_policy.py:28-30)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-idx-too-large",
+   "expect": "reject",
+   "why": "source rejects: ref.idx 256 trips assert ref.idx < 256 (nft_minting_policy.py:6)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 256)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 256)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-mint-negative-idx",
+   "expect": "reject",
+   "why": "source rejects: negative idx trips bytes([ref.idx]) (nft_minting_policy.py:7)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I -1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I -1)]) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-spending-purpose",
+   "expect": "reject",
+   "why": "source rejects: non-Minting purpose trips assert False (nft_minting_policy.py:15)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 1 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (I 3)]) (Constr 1 [])])]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ]
+}

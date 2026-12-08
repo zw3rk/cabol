@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedNameIsBlake2bOfConsumedSeed'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (any single qty-1 mint accepted: wrong name, no seed/sig); located refusal, no artifact ships"
+ "reason": "fail-open (any single qty-1 mint accepted: wrong name, no seed/sig); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-020.json"
 }

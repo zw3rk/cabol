@@ -12,39 +12,54 @@
    lane: pilot-cu-017-pascard
    reviewer: queued
 
-   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
-   refused with [PASC-EP-E008] (RECORDED-GAP, r27: flat record, dropped
-   transitions). The Wave 2 compositional surface renders the Aiken spend
-   handler's CancelTrade arm over an Initiation datum exactly, in the
-   original wire shape, and fails every other arm closed:
+   Wave 3c narrowed-PARTIAL re-expression (lane w3c, 2026-12-08): the
+   Wave 3A PARTIAL form is retired. The Wave 3c compositional surface
+   renders the Aiken spend handler's CancelTrade arm over an Initiation
+   datum exactly, in the original wire shape, and fails every other arm
+   closed (rows FAILCLOSED-cancel-active-unrendered and
+   FAILCLOSED-complete-trade-unrendered name the unrendered arms):
 
    - EscrowDatum constr 0 Initiation [initiator, initiator_assets] |
      constr 1 ActiveEscrow [initiator, initiator_assets, recipient,
      recipient_assets] (escrow.ak:19-27) with the Address and the asset
      bundles carried as Data; redeemer constr 0 RecipientDeposit |
      constr 1 CancelTrade | constr 2 CompleteTrade (escrow.ak:29-33).
-   - CancelTrade (escrow.ak:95-104): exactly one input and no output at
-     the own address (escrow.ak:96), the own input datum inline
+   - CancelTrade (escrow.ak:95-104): the spent input is the UTxO named
+     by the ScriptInfo out-ref, selected by `In.OutRef =
+     Spend.TxOutRef`; exactly one input and no output at the full own
+     address (escrow.ak:96), the own input datum inline
      (escrow.ak:98-99), the initiator's payment credential a key
      (escrow.ak:102) and signed (escrow.ak:103). Accepting rows
      acc-cancel-initiation-signed, acc-cancel-initiation-other-signers-too,
-     acc-cancel-output-other-staking-part; the leg rejects are rows
+     acc-cancel-output-other-staking-part and
+     FAILCLOSED-cancel-second-script-input; the leg rejects are rows
      rej-cancel-initiation-unsigned, rej-cancel-initiation-wrong-signer,
      rej-cancel-continuing-output, rej-cancel-two-inputs-same-address,
-     rej-cancel-initiator-script-address and rej-cancel-datum-hash.
+     rej-cancel-initiator-script-address, rej-cancel-datum-hash and
+     rej-non-spending-purpose.
+   - A non-Spending purpose rejects at the SpendingScript cast, like the
+     source closing arm (row rej-non-spending-purpose).
    - The cocktail/vodka helpers (inputs_at, outputs_at, address_pub_key,
      key_signed) are not in the pinned file; their semantics are taken
      from their names (filter by full address, key of a
      verification-key credential, membership in the signatories).
-   - Disclosed PARTIAL differences (value-proven, r37-batteries
-     CU-017.json, all fail-closed, no fail-open row): (F1) RecipientDeposit,
+   - Disclosed PARTIAL difference F1 (fail-closed): RecipientDeposit,
      CompleteTrade and the ActiveEscrow cancel need multi-asset value
-     algebra (value_geq, merge, get_all_value_to) and are unrendered, they
-     reject (rows FAILCLOSED-cancel-active-unrendered,
-     FAILCLOSED-complete-trade-unrendered); (F2) the surface cannot name
-     the spent TxOutRef, so a transaction with a second UTxO of the same
-     script rejects (row FAILCLOSED-cancel-second-script-input). The
-     datum of the ScriptInfo is not read, as in the source.
+     algebra (value_geq, merge, get_all_value_to) with no surface
+     enumerator over datum asset bundles, so they reject where the
+     source accepts (rows FAILCLOSED-cancel-active-unrendered,
+     FAILCLOSED-complete-trade-unrendered).
+   - (retired form, superseded w3c) the retired difference F2: the
+     retired form could not name the spent TxOutRef and required exactly
+     one own-script input by hash. The Wave 3c form selects the spent
+     input by out-ref and counts inputs/outputs at its full address, so
+     row FAILCLOSED-cancel-second-script-input (name retained for cite
+     stability) now accepts exactly when the source accepts.
+   - Datum encoding: the pinned Initiation constructor is a two-field
+     record Constr 0 [initiator, initiator_assets]; the consumed-subset
+     rule (decided subset, review r31 B2(a)) licenses the rows' two-field
+     shape against the datum-shape check's five-field reading of the
+     source declaration.
 *)
 program CardanoFoundationTemplateEscrow;
 uses PlutusV3;
@@ -96,6 +111,7 @@ var
   OwnRec   : TOutRec;
   OwnOut   : TTxOut;
   OwnCount : Integer;
+  InCount  : Integer;
   Out      : TTxOut;
   AtOwn    : Integer;
   Datum    : TEscrowDatum;
@@ -110,12 +126,15 @@ begin
   case Action of
     CancelTrade:
       begin
-        { The own input is the one UTxO at the own script hash (the surface
-          cannot name the spent TxOutRef); a second one rejects (fail-closed). }
+        { The spent input is the UTxO named by the ScriptInfo out-ref
+          (find_input over the transaction inputs, escrow.ak:95-104):
+          the out-ref selects it, so a second UTxO of the same script
+          at another address is simply not the spent one (row
+          FAILCLOSED-cancel-second-script-input). }
         OwnCount := 0;
         OwnIn    := TNoStake();
         for In in Ctx.TxInfo.Inputs do
-          if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+          if In.OutRef = Spend.TxOutRef then
           begin
             OwnCount := OwnCount + 1;
             OwnIn    := (In as TTxIn).Resolved
@@ -123,6 +142,17 @@ begin
         require(OwnCount = 1);
         OwnRec := OwnIn as TOutRec;
         OwnOut := OwnIn as TTxOut;
+        { Exactly one input and no output at the full own address
+          (inputs_at/outputs_at, escrow.ak:96): two inputs at the same
+          full address reject (row rej-cancel-two-inputs-same-address);
+          a continuing output rejects (row rej-cancel-continuing-output);
+          an output at the same script with another staking part is not
+          at the full address (row acc-cancel-output-other-staking-part). }
+        InCount := 0;
+        for In in Ctx.TxInfo.Inputs do
+          if ((In as TTxIn).Resolved as TTxOut).Address = OwnRec.Address then
+            InCount := InCount + 1;
+        require(InCount = 1);
         AtOwn := 0;
         for Out in Ctx.TxInfo.Outputs do
           if Out.Address = OwnRec.Address then

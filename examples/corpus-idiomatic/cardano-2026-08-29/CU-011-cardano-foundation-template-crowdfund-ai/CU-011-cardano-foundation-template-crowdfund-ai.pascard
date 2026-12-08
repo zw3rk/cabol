@@ -13,16 +13,23 @@
    reviewer: queued (a senior review is pending; you never self-accept)
 
 
-   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
-   was vacuous (RECORDED-GAP, r27). The Wave 2 compositional surface
-   renders the WITHDRAW arm of the Aiken spend handler exactly and fails
-   every other arm closed:
+   Wave 3c re-expression (lane w3c, 2026-12-08): the Wave 3A PARTIAL form
+   (retired form) is replaced. The Wave 3c compositional surface renders
+   the spending validator over the original wire ABI with a single-purpose
+   `case Ctx.ScriptInfo of Spending: ... end` dispatch; any other purpose
+   fails closed at the dispatch tag, exactly like the source
+   `else(_) { fail }` (crowdfund.ak:125-127).
 
    - The validator parameters (beneficiary, goal, deadline,
      crowdfund.ak:27-31) are typed script parameters valued per instance
      from a deployment sidecar (--params); the redeemer is constr 0
      DONATE | constr 1 WITHDRAW | constr 2 RECLAIM in source order
-     (crowdfund.ak:17-21).
+     (crowdfund.ak:17-21). The spent input is the UTxO named by the
+     ScriptInfo out-ref, i.e. `find_input(inputs, spent_output_ref)`
+     (crowdfund.ak:42,48): the artifact selects it by
+     `In.OutRef = Spend.TxOutRef`, so a second UTxO of the same script no
+     longer rejects (row FAILCLOSED-withdraw-two-script-inputs now
+     accepts, historical name retained for cite stability).
    - WITHDRAW (crowdfund.ak:46-50): the range lower bound is strictly
      after the deadline (crowdfund.ak:47), the spent UTxO holds at least
      goal lovelace (crowdfund.ak:48) and the beneficiary signed
@@ -31,19 +38,33 @@
      rej-withdraw-goal-missed, rej-withdraw-early,
      rej-withdraw-no-lower-bound, rej-withdraw-unsigned and
      rej-withdraw-wrong-signer.
+   - RECLAIM (crowdfund.ak:53-68, retired gap F1 now rendered): the
+     donated sum walks the signatories and looks each up in the wallets
+     map (crowdfund.ak:53-68; duplicate signatories would double-count and
+     are not probed by any battery row). Drain accepts on row
+     acc-reclaim-drain-a2 and the historical row
+     FAILCLOSED-reclaim-unrendered; partial accepts on row
+     acc-reclaim-partial with the unique continuing output at the spent
+     address, the Some-wrapped ledger minus the reclaimers, conservation,
+     the fence and the failed goal gate (crowdfund.ak:53-116). The leg
+     rejects are rows rej-reclaim-unsigned, rej-reclaim-goal-met,
+     rej-reclaim-kept-signer and rej-reclaim-early.
    - Disclosed PARTIAL differences (value-proven, r37-batteries
-     CU-011.json, all fail-closed, no fail-open row): (F1) the DONATE and
-     RECLAIM arms (crowdfund.ak:53-116) are unrendered and reject (rows
-     FAILCLOSED-donate-unrendered, FAILCLOSED-reclaim-unrendered); (F2)
-     the surface cannot test whether a datum is present, so the datum-less
-     unconditional unlock (crowdfund.ak:119-121) is not honoured (rows
-     FAILCLOSED-datumless-unlock, FAILCLOSED-datumless-withdraw-unsigned);
-     (F3) the surface cannot name the spent TxOutRef, so a transaction
-     with a second UTxO of the same script rejects (row
-     FAILCLOSED-withdraw-two-script-inputs). The datum is not read, so a
-     malformed datum is not rejected (disclosed, no row).
-   - else(_) { fail } (crowdfund.ak:125-127): other purposes reject at
-     the SpendingScript cast (row rej-minting-purpose).
+     CU-011.json, all fail-closed, no fail-open row): (F1) the DONATE arm
+     (crowdfund.ak:100-115) is unrendered and rejects -- summing the whole
+     wallets map has no surface spelling (rows
+     FAILCLOSED-donate-unrendered, rej-donate-pot-shrinks).
+   - (F2) The surface cannot test whether a datum is present.
+     Datum-less UTxOs are unlocked unconditionally (crowdfund.ak:119-121).
+     Such spends reject unless the WITHDRAW legs hold (rows
+     FAILCLOSED-datumless-unlock, FAILCLOSED-datumless-withdraw-unsigned).
+     No battery row exercises a malformed datum.
+   - (retired form, superseded w3c) the Wave 3A form rendered only the
+     WITHDRAW arm exactly and failed every other arm closed: the DONATE
+     and RECLAIM arms were unrendered (rows FAILCLOSED-donate-unrendered,
+     FAILCLOSED-reclaim-unrendered) and the spent input was the one UTxO
+     at the own script hash, so a second same-script input rejected (row
+     FAILCLOSED-withdraw-two-script-inputs).
 *)
 program CardanoFoundationTemplateCrowdfund;
 uses PlutusV3;
@@ -64,45 +85,121 @@ type
     Resolved : Data;
   end;
 
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : map of Bytes to Data;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+
+  TCrowdfundDatum = record [constr 0]
+    Wallets : map of Bytes to Integer;
+  end;
+
+  TSomeDatum = record [constr 0]
+    Inner : Data;
+  end;
+
 params Ctx: TScriptContext; Beneficiary: PaymentKeyHash; Goal: Integer; Deadline: Integer;
 
 var
   Spend    : TSpendingScript;
-  OwnHash  : TScriptHash;
   Action   : TAction;
+  Datum    : TCrowdfundDatum;
+  NewOuter : TSomeDatum;
+  NewDatum : TCrowdfundDatum;
+  SpentRec : TOutRec;
+  SpentOut : TTxOut;
+  ContTx   : TTxOut;
   In       : Data;
   OwnIn    : Data;
-  OwnOut   : TTxOut;
-  OwnCount : Integer;
+  ContData : Data;
+  Out      : TTxOut;
+  S        : Bytes;
+  OwnCount, ContCount, Donated, Bad : Integer;
 
 begin
-  Spend   := Ctx.ScriptInfo as TSpendingScript;
-  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
-  Action  := Ctx.Redeemer as TAction;
-
-  case Action of
-    Withdraw:
+  case Ctx.ScriptInfo of
+    Spending:
       begin
-        { The spent input is the one UTxO at the own script hash (the surface
-          cannot name the spent TxOutRef); a second one rejects (fail-closed). }
+        Spend   := Ctx.ScriptInfo as TSpendingScript;
+        Datum   := Spend.Datum as TCrowdfundDatum;
+        Action  := Ctx.Redeemer as TAction;
+
+        { The spent input is the UTxO named by the ScriptInfo out-ref
+          (find_input(inputs, spent_output_ref)): the out-ref selects it,
+          so a second UTxO of the same script is simply not the spent one. }
         OwnCount := 0;
         OwnIn    := TNoStake();
         for In in Ctx.TxInfo.Inputs do
-          if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+          if In.OutRef = Spend.TxOutRef then
           begin
             OwnCount := OwnCount + 1;
             OwnIn    := (In as TTxIn).Resolved
           end;
         require(OwnCount = 1);
-        OwnOut := OwnIn as TTxOut;
-        require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
-        require(OwnOut.Lovelace >= Goal);
-        require(SignedBy(Ctx.TxInfo, Beneficiary));
-        accept
-      end;
-    Donate:
-      reject;
-    Reclaim:
-      reject
+        SpentRec := OwnIn as TOutRec;
+        SpentOut := OwnIn as TTxOut;
+
+        case Action of
+          Donate:
+            reject;
+          Withdraw:
+            begin
+              require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
+              require(SpentOut.Lovelace >= Goal);
+              require(SignedBy(Ctx.TxInfo, Beneficiary));
+              accept
+            end;
+          Reclaim:
+            begin
+              { donated_amount sums only the signers' stakes: the surface
+                cannot fold the wallets map, so it walks the signatories
+                and looks each up (one row per distinct signer; duplicate
+                signatories would double-count and are not probed). }
+              Donated := 0;
+              ContCount := 0;
+              ContData := TNoStake();
+              Bad := 0;
+              for S in Ctx.TxInfo.Signatories do
+                case Lookup(Datum.Wallets, S) of
+                  Some(V): Donated := Donated + V;
+                  None: Donated := Donated
+                end;
+              if Donated = SpentOut.Lovelace then
+              begin
+                { Last reclaimers drain the UTxO; no continuing output. }
+                require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
+                require(SpentOut.Lovelace <= Goal);
+                accept
+              end
+              else
+              begin
+                { Partial reclaim rebuilds a script UTxO at the spent
+                  address with the reclaimers removed from the ledger. }
+                for Out in Ctx.TxInfo.Outputs do
+                  if Out.Address = SpentRec.Address then
+                  begin
+                    ContCount := ContCount + 1;
+                    ContData := Out
+                  end;
+                require(ContCount = 1);
+                ContTx := ContData as TTxOut;
+                NewOuter := ContTx.InlineDatum as TSomeDatum;
+                NewDatum := NewOuter.Inner as TCrowdfundDatum;
+                for S in Ctx.TxInfo.Signatories do
+                  case Lookup(NewDatum.Wallets, S) of
+                    Some(V): Bad := 1;
+                    None: Bad := Bad
+                  end;
+                require(Bad = 0);
+                require(SpentOut.Lovelace <= ContTx.Lovelace + Donated);
+                require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
+                require(SpentOut.Lovelace < Goal);
+                accept
+              end
+            end
+        end
+      end
   end
 end.

@@ -1,8 +1,8 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-007.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-007.json
 unit: CU-007-cardano-foundation-template-bet-aiken  corpus-row: CC-0007
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "bet/onchain/aiken/validators/bet.ak", "fetched_blob_sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998", "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: BetDatum constr 0 (bet.ak:20-27), Action JOIN constr 0 / ANNOUNCE_WINNER constr 1 [winner] (bet.ak:29-32); verdicts read from the pinned bet.ak (SOURCE.md sha256 verified)"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "bet/onchain/aiken/validators/bet.ak", "fetched_blob_sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: datum BetDatum constr 0 (bet.ak:20-27), redeemer JOIN/ANNOUNCE_WINNER constr 0/1 in source arm order (bet.ak:29-32), dual-purpose spend dispatch + CREATE mint arm (bet.ak:38-60,79-118,125-144); verdicts read from the pinned bet.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoFoundationTemplateBet
@@ -12,10 +12,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x287 (post-opt x32, pre-opt x255); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x341 (post-opt x35, pre-opt x306); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 85 substitutions
+  CPS optimizations: 104 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-join-valid                             expect=accept default=accept o1=accept OK
@@ -72,10 +72,24 @@ row rej-announce-two-outputs                   expect=reject default=reject o1=r
   why: source rejects: expect list.length(outputs) == 1 fails with two outputs (bet.ak:130)
 row rej-announce-no-outputs                    expect=reject default=reject o1=reject OK
   why: source rejects: expect list.length(outputs) == 1 fails with no outputs (bet.ak:130)
-row FAILCLOSED-join-two-script-inputs          expect=reject default=reject o1=reject OK
-  why: source accepts: JOIN looks only at the spent input (bet.ak:72,82-86,115); a second UTxO of the same script in the transaction does not matter. The artifact cannot name the spent input (no TxOutRef decomposition on the surface), so it requires exactly one own-script input and rejects (fail-closed, disclosed)
-row FAILCLOSED-create-mint-unrendered          expect=reject default=reject o1=reject OK
-  why: source accepts: the mint handler (CREATE) accepts exactly one script output with an inline unjoined datum, player1 signed, oracle != player1, valid_before (bet.ak:38-60); the spending-only artifact rejects every mint invocation at the SpendingScript cast
-rows_tested=29 accepts_matched=3 rejects_matched=24
+row FAILCLOSED-join-two-script-inputs          expect=accept default=accept o1=accept OK
+  why: source accepts: JOIN reads only the spent input (bet.ak:72,82-86,115); a second UTxO of the same script in the transaction is irrelevant. Wave 3c: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)
+row FAILCLOSED-create-mint-unrendered          expect=accept default=accept o1=accept OK
+  why: source accepts: the CREATE mint handler accepts one script output with an inline unjoined datum, player1 signed, oracle distinct from player1, valid_before (bet.ak:38-60). Wave 3c: the Minting dispatch arm accepts (historical row name retained for cite stability)
+row acc-create-valid                           expect=accept default=accept o1=accept OK
+  why: source accepts: one output at from_script(policy_id) (bet.ak:38-60) with an inline unjoined BetDatum, player1 signed, oracle distinct from player1, validity ending before expiration (bet.ak:38-60)
+row rej-create-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: player1 did not sign (bet.ak:38-60); artifact rejects at require(SignedBy(Ctx.TxInfo, NewDatum.Player1))
+row rej-create-joined                          expect=reject default=reject o1=reject OK
+  why: source rejects: player2 is set, expected empty (bet.ak:38-60); artifact rejects at require(NewDatum.Player2 = '')
+row rej-create-oracle-is-player1               expect=reject default=reject o1=reject OK
+  why: source rejects: oracle equals player1 (bet.ak:38-60); artifact rejects at require(NewDatum.Oracle <> NewDatum.Player1)
+row rej-create-late                            expect=reject default=reject o1=reject OK
+  why: source rejects: validity upper bound is not before expiration, valid_before fails (bet.ak:38-60); artifact rejects at require(EndsBefore(Ctx.TxInfo.Validity, NewDatum.Expiration))
+row rej-create-two-script-outputs              expect=reject default=reject o1=reject OK
+  why: source rejects: two outputs at the script address, expected exactly one (bet.ak:38-60); artifact rejects at require(ContCount = 1)
+row rej-create-hash-datum                      expect=reject default=reject o1=reject OK
+  why: source rejects: the bet output carries a datum hash, expected InlineDatum (bet.ak:38-60); artifact rejects decoding ContOut.InlineDatum
+rows_tested=36 accepts_matched=6 rejects_matched=30
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

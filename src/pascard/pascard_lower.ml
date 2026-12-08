@@ -455,6 +455,82 @@ and lower_case ctx (m : mode) env scrut arms def at cont : IR.expr =
     specs
   in
   match sv with
+  | C.Pseudo C.ScriptInfo -> (
+      (* Multi-purpose dispatch over the six ScriptInfo tags. Each arm
+         names a purpose ([Spending], [Minting], ...); the arm body is
+         lowered with that purpose in scope, so purpose-scoped
+         expressions ([Spend.Datum], [OwnScriptHash], [Mnt.Policy],
+         [Cert.Certificate], ...) check per arm. The program purpose
+         stays [None]; unmatched tags fail closed. *)
+      (match ctx.C.purpose with
+      | Some _ ->
+          C.fail at
+            "multi-purpose 'case Ctx.ScriptInfo' needs no prior purpose cast: \
+             remove the 'as TSpendingScript' (or other) cast before the dispatch"
+      | None -> ());
+      (match def with
+      | Some _ ->
+          C.fail at
+            "multi-purpose dispatch has no else branch: unmatched purposes \
+             fail closed"
+      | None -> ());
+      if arms = [] then C.fail at "multi-purpose dispatch needs at least one purpose arm";
+      let purpose_of (id : ident) =
+        match key id.text with
+        | "spending" -> SC.Spending
+        | "minting" -> SC.Minting
+        | "rewarding" -> SC.Rewarding
+        | "certifying" -> SC.Certifying
+        | "voting" -> SC.Voting
+        | "proposing" -> SC.Proposing
+        | _ ->
+            C.fail id.at
+              (Printf.sprintf
+                 "unknown purpose '%s': use Spending, Minting, Rewarding, \
+                  Certifying, Voting or Proposing"
+                 id.text)
+      in
+      let parsed =
+        List.map
+          (fun (a : case_arm) ->
+            match a.pat with
+            | P_ctor (id, []) -> (purpose_of id, a.body, a.arm_at, id.text)
+            | P_ctor (id, _ :: _) ->
+                C.fail a.arm_at
+                  (Printf.sprintf
+                     "purpose arm '%s' binds no fields: write '%s:' with a body"
+                     id.text id.text)
+            | P_constr _ ->
+                C.fail a.arm_at
+                  "multi-purpose dispatch uses purpose names (Spending, \
+                   Minting, ...), not 'constr N'"
+            | P_int _ ->
+                C.fail a.arm_at
+                  "multi-purpose dispatch uses purpose names (Spending, \
+                   Minting, ...), not integers")
+          arms
+      in
+      let seen = ref [] in
+      List.iter
+        (fun (p, _, at, name) ->
+          if List.mem p !seen then
+            C.fail at
+              (Printf.sprintf "purpose '%s' appears twice in the dispatch" name);
+          seen := p :: !seen)
+        parsed;
+      run (fun leaf jm ->
+          let saved = ctx.C.purpose in
+          let arms_ir =
+            List.map
+              (fun (p, body, _, _) ->
+                ctx.C.purpose <- Some p;
+                let b = (finish body) leaf jm in
+                ctx.C.purpose <- saved;
+                { IR.dispatch_purpose = p; dispatch_body = b })
+              parsed
+          in
+          ctx.C.purpose <- saved;
+          IR.EDispatch (arms_ir, C.sp at)))
   | C.Ir (e, (IR.TVariant { arms = varms; _ })) ->
       let by_tag =
         List.exists (fun (a : case_arm) -> match a.pat with P_constr _ -> true | _ -> false) arms

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintEntryMatchesConfiguredName'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open mint entry (token-name match unread); located refusal, no artifact ships"
+ "reason": "fail-open mint entry (token-name match unread); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-227.json"
 }

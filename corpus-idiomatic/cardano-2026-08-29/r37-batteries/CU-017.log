@@ -1,8 +1,8 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-017.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-017.json
 unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "fetched_blob_sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36", "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: EscrowDatum Initiation constr 0 / ActiveEscrow constr 1 (escrow.ak:19-27), EscrowRedeemer RecipientDeposit/CancelTrade/CompleteTrade constr 0/1/2 (escrow.ak:29-33); verdicts read from the pinned escrow.ak (SOURCE.md sha256 verified)"}
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "fetched_blob_sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36", "note": "w3c narrowed-PARTIAL rewrite in the ORIGINAL wire shape: EscrowDatum Initiation constr 0 / ActiveEscrow constr 1 (escrow.ak:19-27), EscrowRedeemer RecipientDeposit/CancelTrade/CompleteTrade constr 0/1/2 (escrow.ak:29-33), CancelTrade over Initiation selected by ScriptInfo out-ref with full-address input/output isolation (escrow.ak:95-104, escrow.ak:96); verdicts read from the pinned escrow.ak (SOURCE.md sha256 verified)"}
 claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoFoundationTemplateEscrow
@@ -15,7 +15,7 @@ compile default exit=0
   warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x4 (post-opt x2, pre-opt x2); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 46 substitutions
+  CPS optimizations: 51 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-cancel-initiation-signed               expect=accept default=accept o1=accept OK
@@ -40,8 +40,10 @@ row FAILCLOSED-cancel-active-unrendered        expect=reject default=reject o1=r
   why: source accepts: CancelTrade of an ActiveEscrow with empty asset bundles and one party signed (escrow.ak:106-131), assuming the vodka value_geq helper holds against an empty bundle; the ActiveEscrow arm is unrendered and rejects
 row FAILCLOSED-complete-trade-unrendered       expect=reject default=reject o1=reject OK
   why: source accepts: CompleteTrade of an ActiveEscrow with empty asset bundles and both parties signed (escrow.ak:138-161), assuming the vodka value_geq helper holds against an empty bundle; the CompleteTrade arm is unrendered and rejects
-row FAILCLOSED-cancel-second-script-input      expect=reject default=reject o1=reject OK
-  why: source accepts: CancelTrade counts only the inputs at the full own address (escrow.ak:96), so a second UTxO of the same script at another staking address is irrelevant. The artifact cannot name the spent TxOutRef, requires exactly one own-script input by hash and rejects (fail-closed, disclosed)
-rows_tested=12 accepts_matched=3 rejects_matched=6
+row FAILCLOSED-cancel-second-script-input      expect=accept default=accept o1=accept OK
+  why: source accepts: CancelTrade counts only the inputs at the full own address (escrow.ak:96), so a second UTxO of the same script at another staking address is irrelevant. Wave 3c: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: source rejects: a non-Spending purpose fails the validator closing arm; the artifact rejects at the SpendingScript cast
+rows_tested=13 accepts_matched=4 rejects_matched=7
 
 RESULT: CLAIM-VERIFIED PARTIAL

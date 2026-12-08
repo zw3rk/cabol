@@ -1,34 +1,46 @@
-(** Family CU-137 plutus-apps use case Currency: a custom currency whose
-    one-shot minting policy (Plutus.Contracts.Currency.curPolicy/checkPolicy,
-    Currency.hs:86-113) holds exactly when (C0) the pending transaction
-    mints precisely the parameterized expected value and (C1) it spends the
-    designated transaction output (refHash, refIdx). Purpose minting
-    preserved. The OneShotCurrency parameter (lifted at Currency.hs:60-71 and
-    Currency.hs:109-113) has no parameterization form on this locked surface
-    (PAS-21.3), so leg C1 is spelled with the FC04 idiom (PAS-11),
-    require Context.Tx.AuthoritySpent, over an all-zero 64-hex placeholder
-    TxId and index 0: an instantiation template, not a source value. A
-    deployment must substitute its actual output reference; until then every
-    mint rejects because no transaction spends the placeholder output
-    (fail-closed on the placeholder instance). Leg C0, the exact-value check
-    expected == txInfoMint (Currency.hs:92-99, built from
-    V2.ownCurrencySymbol and the curAmounts association map), is wholly
-    below the expressive subset: Value construction and comparison are
-    PAS-15(12) and a mint-field accessor is a PAS-11 DON'T, so the leg is
-    recorded as a capability gap, never silenced; its loss makes the
-    artifact fail-open on minted amounts and token names.
-    The source mints
-    k token names with per-name amounts and k may be 0 (Currency.hs:148-152); Context.Tx.MintsExactlyOne() is deliberately NOT added,
-    so a one-token count is a non-source leg that would overconstrain every
-    k != 1 instance while underconstraining amounts. Net acceptance relation
-    (PAS-19): neither weaker nor stronger than the source policy family —
-    the missing C0 weakens, C1 pinned to the placeholder reference
-    strengthens. The off-chain half (mintContract, mintCurrency and the
-    "Create native token" endpoint, Currency.hs:153-193) is wallet code with
-    no on-chain form on this surface and is not translated. The source
-    traceIfFalse "C0" (Currency.hs:99) and traceIfFalse "C1"
-    (Currency.hs:104-105) have no trace form
-    here; rejection diagnostics are route-fixed.
+(** Family CU-137 plutus-apps use case Currency: the one-shot minting
+    policy (Plutus.Contracts.Currency.checkPolicy, Currency.hs:86-107)
+    holds exactly when (C0) the pending transaction mints precisely the
+    parameterized expected value (Currency.hs:92-99, expected == minted
+    where expected is currencyValue of the own symbol over curAmounts,
+    Currency.hs:73-84) and (C1) it spends the designated transaction
+    output (Currency.hs:101-105, V2.spendsOutput over
+    curRefTransactionOutput). Purpose minting preserved.
+
+    Deployment instance: the single-token SimpleMPS-shaped deployment
+    (SimpleMPS Currency.hs:173-181, mintCurrency Currency.hs:187-193).
+    The instance pieces ride as typed script params valued by the
+    deployment sidecar (SUB-PARAM-1): RefTxId/RefIdx name the designated
+    output, TokName/TokAmt the single minted token and its exact amount;
+    the own policy is read from the MintingScript ScriptInfo
+    (V2.ownCurrencySymbol, the currency-symbol note ahead of checkPolicy). The accepting rows
+    acc-mint-exact-spend and acc-mint-exact-other-fee prove the instance
+    accepts exactly when the source accepts.
+
+    Leg C0, the exact-value check, is rendered exactly on this instance:
+    the flattened Tx.Mint entry count is exactly one and MintQty of the
+    own policy and TokName equals TokAmt, so no empty mint, no wrong
+    quantity, no extra token and no foreign policy can pass (rows
+    rej-empty-mint, rej-mint-wrong-qty, rej-mint-extra-token,
+    rej-mint-foreign-policy, rej-mint-wrong-token and rej-mint-burn
+    reject exactly as the source rejects under Currency.hs:97-99).
+
+    Leg C1 is AuthoritySpent over the RefTxId/RefIdx params, the exact
+    V2.spendsOutput reading (rows acc-mint-exact-spend and
+    acc-mint-exact-other-fee accept; rows rej-no-designated-spend,
+    rej-wrong-ref-index and rej-wrong-ref-hash reject exactly as the
+    source rejects under Currency.hs:103-105).
+
+    A non-minting invocation fails the MintingScript cast, so no
+    spending-shaped call is ever accepted (row
+    rej-spending-purpose-twin). Multi-token (k != 1, Currency.hs:148-152)
+    and k == 0 deployments are not rendered: they fail closed (row
+    FAILCLOSED-multi-token-instance, disclosed PARTIAL difference F1;
+    the source accepts an exact two-token mint the artifact rejects).
+    The off-chain half (mintContract, CurrencySchema, mintCurrency,
+    Currency.hs:153-193) is wallet code with no on-chain form and is not
+    translated; the traceIfFalse 'C0'/'C1' labels have no trace form here
+    and rejection diagnostics are route-fixed.
 
     unit-id: CU-137-plutus-apps-use-case-currency
     corpus-row: CC-0137
@@ -39,36 +51,44 @@
     license: Apache-2.0
     purpose: minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-27
-    lane: w3-cu-0137-pascard
+    date: 2026-12-08
+    lane: w3c-cu-0137-pascard
     reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
-    source-shaped scenarios (r27 battery CU-137.prefail, runner reports
-    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
-    The honest guard(s) below spell(s) the source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery refs:
-    r27 battery CU-137.prefail (gap proof vs the current compiling form) and
-    CU-137.json (refusal, CLAIM-VERIFIED).
+
+    Wave 3c PARTIAL-narrowed re-expression (lane w3c, 2026-12-08): the
+    retired r27 form value-proved fail-open on arbitrary/empty mints and
+    refused to ship. The compositional surface renders both legs exactly
+    on the single-token deployment instance above. Battery
+    r37-batteries/CU-137.json with sidecar
+    r37-batteries/CU-137-plutus-apps-use-case-currency.params.json
+    (pinned pluc, default and -O1).
+    Disclosure: PARTIAL F1 (multi-token and k == 0 OneShotCurrency
+    deployments, Currency.hs:60-71 and Currency.hs:148-152, are not
+    rendered and reject; the rendered single-token instance is exact on
+    every source leg); see also LIMITATIONS.md ## pascard (lane w3c).
 *)
 program PlutusAppsUseCaseCurrency;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; RefTxId: TxId; RefIdx: Integer; TokName: AssetName; TokAmt: Integer;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt : TMintingScript;
+  M   : Data;
+  N   : Integer;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintedValueEqualsExpected(ctx.TxInfo));
-  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
-  accept;
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  { C1 (Currency.hs:101-105): the transaction spends the designated
+    output named by the deployment parameters. }
+  require(AuthoritySpent(Ctx.TxInfo, RefTxId, RefIdx));
+  { C0 (Currency.hs:92-99): the transaction mints precisely the expected
+    value: exactly one flattened mint entry, carrying TokAmt of TokName
+    under the own policy. Empty mints, wrong quantities, extra tokens
+    and foreign policies all fail here. }
+  N := 0;
+  for M in Ctx.TxInfo.Mint do N := N + 1;
+  require(N = 1);
+  require(MintQty(Ctx.TxInfo, Mnt.Policy, TokName) = TokAmt);
+  accept
 end.

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedValueEqualsExpected'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (arbitrary/empty mints accept on placeholder spend alone); exact-value leg inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (arbitrary/empty mints accept on placeholder spend alone); exact-value leg inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-137.json"
 }
