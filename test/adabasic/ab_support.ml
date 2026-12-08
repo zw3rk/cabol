@@ -59,13 +59,14 @@ let finite t = uC 1 [ uI t ]
 let interval lb ub = uC 0 [ lb; ub ]
 
 let txinfo ?(wdrl = []) ?(votes = []) ?(mint = uM []) ?(certs = [])
-    ?(props = []) ~inputs ~outputs ~range ~sigs () =
+    ?(props = []) ?(refinputs = []) ?(fee = 1) ?(txid = txid_b) ~inputs ~outputs
+    ~range ~sigs () =
   uC 0
     [
       uL inputs;
-      uL [];
+      uL refinputs;
       uL outputs;
-      uI 1;
+      uI fee;
       mint;
       uL certs;
       uM wdrl;
@@ -73,7 +74,7 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = uM []) ?(certs = [])
       uL (List.map (fun s -> uB s) sigs);
       uM [];
       uM [];
-      uB txid_b;
+      uB txid;
       uM votes;
       uL props;
       nothing;
@@ -83,11 +84,12 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = uM []) ?(certs = [])
 let scriptinfo_spending spent_ref datum =
   uC 1 [ spent_ref; just datum ]
 
-let ctx_of ?wdrl ?votes ?mint ?certs ?props ~inputs ~outputs ~range ~sigs ~redeemer ~scriptinfo
-    () =
+let ctx_of ?wdrl ?votes ?mint ?certs ?props ?refinputs ?fee ?txid ~inputs
+    ~outputs ~range ~sigs ~redeemer ~scriptinfo () =
   uC 0
     [
-      txinfo ?wdrl ?votes ?mint ?certs ?props ~inputs ~outputs ~range ~sigs ();
+      txinfo ?wdrl ?votes ?mint ?certs ?props ?refinputs ?fee ?txid ~inputs
+        ~outputs ~range ~sigs ();
       redeemer;
       scriptinfo;
     ]

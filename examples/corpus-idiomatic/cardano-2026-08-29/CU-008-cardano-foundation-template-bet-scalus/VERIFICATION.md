@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-008, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 81-row wire battery PASS with the approved pluc (18 accept/accept, 61 reject/reject, 2 disclosed: the source's mint-arm CREATE and burn rows, BettingValidator.scala:261-305)
+- mechanical state: compiled clean at default and -O1; 84-row wire battery PASS with the approved pluc (20 accept/accept, 64 reject/reject, 0 disclosed: the CREATE/burn mint handler, BettingValidator.scala:261-305, is a CASE MINTING arm)
 
 ## cabol
 

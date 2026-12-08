@@ -11,17 +11,17 @@
 ' lane: w1-cu-001-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
 ' The source validator anonymous_data has a mint handler (commit,
 ' anonymous-data.ak:17-37) and a spend handler (reveal, :43-60); this
-' unit is the SPENDING reveal handler (one validator per unit). The
-' redeemer is the bare nonce ByteArray (:45, :58); the datum is not read
-' (:44 _datum_opt). The spent input is located by output reference
-' (:51), its value besides Ada must hold exactly one entry of
-' quantity one (value_tokens, :53), and the asset name of that entry
-' is the committed id. Some signer must satisfy
-' blake2b_256(pkh ++ nonce) = committed id (:56-59). Other purposes
-' reject (:62-64); the mint handler is not part of this artifact.
+' unit is the MULTI validator with CASE SPENDING (reveal) and CASE
+' MINTING (commit). The spend redeemer is the bare nonce ByteArray
+' (:45, :58); the datum is not read (:44 _datum_opt). The spent input
+' is located by output reference (:51), its value besides Ada must
+' hold exactly one entry of quantity one (value_tokens, :53), and the
+' asset name of that entry is the committed id. Some signer must
+' satisfy blake2b_256(pkh ++ nonce) = committed id (:56-59). Other
+' purposes reject (:62-64).
 '
 ' ValueOut/SpentIn are the TxOut/TxInInfo wire shapes: an input that is
 ' not of that shape rejects here (the source reads it lazily). A value
@@ -74,25 +74,59 @@ FUNCTION SingleToken(Assets AS MAP OF Data TO MAP OF Data TO Integer, Seed AS Da
   RETURN Id
 END FUNCTION
 
-VALIDATOR AnonymousData SPENDING CONTEXT Ctx
-  DIM Nonce AS ByteString = Ctx.Redeemer
-  DIM Located AS Boolean = FALSE
-  DIM Committed AS ByteString = ByteString("")
-  FOR EACH I IN Ctx.Inputs
-    DIM E AS SpentIn = I
-    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
-      Located = TRUE
-      Committed = SingleToken(E.Output.Assets, Ctx.OwnRef)
-    END IF
-  NEXT I
-  REQUIRE Located
-  DIM Revealed AS Boolean = FALSE
-  FOR EACH S IN Ctx.Signers
-    IF BLAKE2B_256(S & Nonce) = Committed THEN
-      Revealed = TRUE
-    END IF
-  NEXT S
-  REQUIRE Revealed
-  ACCEPT
+VALIDATOR AnonymousData MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      DIM Nonce AS ByteString = Ctx.Redeemer
+      DIM Located AS Boolean = FALSE
+      DIM Committed AS ByteString = ByteString("")
+      FOR EACH I IN Ctx.Inputs
+        DIM E AS SpentIn = I
+        IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+          Located = TRUE
+          Committed = SingleToken(E.Output.Assets, Ctx.OwnRef)
+        END IF
+      NEXT I
+      REQUIRE Located
+      DIM Revealed AS Boolean = FALSE
+      FOR EACH S IN Ctx.Signers
+        IF BLAKE2B_256(S & Nonce) = Committed THEN
+          Revealed = TRUE
+        END IF
+      NEXT S
+      REQUIRE Revealed
+      ACCEPT
+    CASE MINTING
+      ' Commit (anonymous-data.ak:17-37): the id token is minted exactly
+      ' once under the own policy (token_minted, :20); some output
+      ' carries it with an inline datum, so the payload travels with the
+      ' marker (:24-35). The first output holding the token decides, as
+      ' list.find does in the source.
+      DIM Id AS ByteString = Ctx.Redeemer
+      DIM Policy AS PolicyId = Ctx.Subject
+      DIM Names AS Integer = 0
+      DIM Total AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          Names = Names + 1
+          Total = Total + Entry.Quantity
+        END IF
+      NEXT M
+      REQUIRE Names = 1 AND Total = 1
+      REQUIRE MINT_QTY(Policy, Id) = 1
+      DIM Found AS Boolean = FALSE
+      DIM Ok AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        IF (NOT Found) AND (OUTPUT_ASSET(O, Policy, Id) = 1) THEN
+          Found = TRUE
+          IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+            Ok = TRUE
+          END IF
+        END IF
+      NEXT O
+      REQUIRE Found AND Ok
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

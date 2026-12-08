@@ -11,18 +11,19 @@
 ' lane: w2-cu-006-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
-' Spending half of the Scalus first-price auction (Auction.scala:107-365):
-' the validator reads the auction state from the INLINE datum of the
-' spent input found by the redeemer's input index (Auction.scala:119-130),
-' never from the spending datum (Auction.scala:109). Datum is the
-' original Datum (Constr 0, five fields, Auction.scala:34-41; the
-' Option[PubKeyHash] bidder is Some = Constr 0 / None = Constr 1) and the
-' redeemer is the original Action (Start = Constr 0 with four fields,
-' Bid = Constr 1 with five, End = Constr 2 with three, Auction.scala:57-93;
-' END is spelled Settle because END is a structural keyword). The mint
-' handler (Auction.scala:367-466: START and burn) is another purpose and
-' is not part of this single SPENDING validator.
+' Open-world Structured BASIC (Wave 3c-2 MULTI re-expression, ADDENDUM 13(3)).
+' Both halves of the Scalus first-price auction (Auction.scala:107-466):
+' the CASE SPENDING arm reads the auction state from the INLINE datum of
+' the spent input found by the redeemer's input index (Auction.scala:119-130),
+' never from the spending datum (Auction.scala:109); the CASE MINTING arm
+' hosts the mint handler (START mints the auction NFT, any other action
+' may only burn, Auction.scala:367-466). Datum is the original Datum
+' (Constr 0, five fields, Auction.scala:34-41; the Option[PubKeyHash]
+' bidder is Some = Constr 0 / None = Constr 1) and the redeemer is the
+' original Action (Start = Constr 0 with four fields, Bid = Constr 1 with
+' five, End = Constr 2 with three, Auction.scala:57-93; END is spelled
+' Settle because END is a structural keyword). The one-shot parameter is
+' the TxOutRef applied at runtime through the --params sidecar.
 CONTRACT EnglishAuctionScalus
 TARGET Cardano.PlutusV3
 
@@ -125,7 +126,11 @@ FUNCTION PolicyTotal(O AS TxOut, Pol AS ByteString) AS Integer
   RETURN Tot
 END FUNCTION
 
-VALIDATOR SpendAuction SPENDING CONTEXT Ctx
+VALIDATOR Auction MULTI CONTEXT Ctx
+  PARAMETER OneShotTxId AS ByteString
+  PARAMETER OneShotIdx AS Integer
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
   DIM Act AS Action = Ctx.Redeemer
 
   ' Redeemer dispatch: Start is mint-only (Auction.scala:159-160).
@@ -268,6 +273,71 @@ VALIDATOR SpendAuction SPENDING CONTEXT Ctx
 
     CASE ELSE
       REJECT "Start action is only valid for minting"
+  END SELECT
+
+    CASE MINTING
+      ' Mint handler (Auction.scala:367-466): START mints the auction NFT
+      ' under the own policy; any other action may only burn.
+      DIM MAct AS Action = Ctx.Redeemer
+      DIM Policy AS PolicyId = Ctx.Subject
+      DIM PolicyB AS ByteString = Ctx.Subject
+      SELECT CASE MAct
+        CASE Start(MItem, MSeller, MBid, MEnd)
+          ' The one-shot UTxO parameter must be spent (Auction.scala:394).
+          DIM OneShot AS Boolean = FALSE
+          FOR EACH I IN Ctx.Inputs
+            IF IN_TXID(I) = OneShotTxId AND IN_INDEX(I) = OneShotIdx THEN
+              OneShot = TRUE
+            END IF
+          NEXT I
+          REQUIRE OneShot
+          ' The seller signs (Auction.scala:400).
+          REQUIRE MSeller IN Ctx.Signers
+          ' Exactly one token name is minted under the own policy, and it
+          ' is the item id in quantity one (Auction.scala:405-413).
+          DIM Names AS Integer = 0
+          FOR EACH M IN Ctx.Mint
+            DIM Entry AS MintEntry = M
+            IF Entry.Policy = Policy THEN
+              Names = Names + 1
+            END IF
+          NEXT M
+          REQUIRE Names = 1
+          REQUIRE MINT_QTY(Policy, MItem) = 1
+          ' The end time is in the future and the starting bid is positive
+          ' (Auction.scala:418,424).
+          REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, MEnd)
+          REQUIRE MBid > 0
+          ' Exactly one output goes to the auction script enterprise address,
+          ' holds the minted NFT, and carries the initial datum
+          ' (Auction.scala:429-455).
+          DIM ScriptOuts AS Integer = 0
+          DIM AuctOk AS Boolean = FALSE
+          FOR EACH O IN Ctx.Outputs
+            IF O.Address = Address(ScriptCred(PolicyB), NoStake) THEN
+              ScriptOuts = ScriptOuts + 1
+              AuctOk = (OUTPUT_ASSET(O, Policy, MItem) = 1) _
+                   AND (OUTPUT_INLINE_DATUM(O, Datum) = Datum(MSeller, NoBidder, MBid, MEnd, MItem))
+            END IF
+          NEXT O
+          REQUIRE ScriptOuts = 1
+          REQUIRE AuctOk
+          ACCEPT
+        CASE ELSE
+          ' Burning: every amount minted under the own policy is negative
+          ' (Auction.scala:457-466).
+          DIM Burned AS Boolean = TRUE
+          FOR EACH M IN Ctx.Mint
+            DIM Entry AS MintEntry = M
+            IF Entry.Policy = Policy THEN
+              IF Entry.Quantity >= 0 THEN
+                Burned = FALSE
+              END IF
+            END IF
+          NEXT M
+          REQUIRE Burned
+          ACCEPT
+      END SELECT
   END SELECT
 END VALIDATOR
 END CONTRACT

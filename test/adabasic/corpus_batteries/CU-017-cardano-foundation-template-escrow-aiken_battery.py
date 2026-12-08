@@ -63,6 +63,8 @@
 #   row 51: escrow.ak:166-168
 #   row 52: escrow.ak:166-168
 #   row 53: escrow.ak:166-168
+#   row 54: escrow.ak:68-74
+#   row 55: escrow.ak:68-74
 #!/usr/bin/env python3
 """Battery CU-017 escrow (Aiken), PARTIAL (Wave 3a open-world re-expression).
 
@@ -79,12 +81,24 @@ handler (:166-168) rejects every other purpose.
 
 Library semantics the verdicts rely on (cocktail vodka_* and
 aiken/cardano helpers are imported at :1-8 and are not part of the pinned
-source bytes): inputs_at and outputs_at filter by full Address equality,
-get_all_value_to merges the values of the outputs at one full Address,
-value_geq compares quantity per asset of the right value, from_asset_list
-normalises a bundle (order-insensitive equality), address_pub_key is Some
-only for a VerificationKey payment credential, key_signed is list
-membership. These are stated assumptions, not run evidence.
+source bytes) are verified against the pinned dependencies
+(sidan-lab/vodka 0.1.23, aiken-lang/stdlib v3.1.0, per aiken.toml):
+inputs_at/outputs_at filter by full Address equality
+(vodka_inputs.ak:33-44, vodka_outputs.ak:19-30), get_all_value_to
+fold-merges the values of the outputs at one full Address
+(vodka_value.ak:22-34), value_geq compares every asset of the smaller
+value quantity-wise (vodka_value.ak:144-149), from_asset_list builds
+the dict bundle (assets.ak:87-106; policy order unchecked, inner token
+lists strictly ascending and non-zero; merge sums at assets.ak:606-621),
+address_pub_key is Some only for a VerificationKey payment credential
+(vodka_address.ak:40-45), and key_signed/one_of_keys_signed/all_key_signed
+are membership/any/all (vodka_extra_signatories.ak:13-15, :27-32, :44-46).
+Two bundle-shape corners are probed: a non-bytes-keyed entry is rejected
+on both sides (row 54: Aiken's typed cast rejects, the artifact's
+Data-to-ByteString conversion fails closed), while a zero-quantity entry
+is rejected by from_asset_list's non-zero predicate but vacuous in the
+artifact's quantity-wise comparison (row 55, disclosed fail-open,
+escrow.ak:68-74).
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived by
 hand from the cited source lines) and the ARTIFACT's documented verdict;
@@ -166,6 +180,10 @@ def ctx(ins, outs, signers, datum, redeemer, own=0, purpose=None):
     return C.script_context(info, redeemer, si)
 
 DEP = C.Constr(0, (AR, RB))                  # RecipientDeposit
+RB_INT = C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(3_000_000)),))), (C.i(9), C.Map(((C.i(8), C.i(1)),))), (C.b(PR), C.Map(((C.b(b"tokB"), C.i(5)),)))))  # recipient bundle with a non-bytes-keyed entry
+DEP_INT = C.Constr(0, (AR, RB_INT))
+RB_ZERO = C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(3_000_000)),))), (C.b(PR), C.Map(((C.b(b"tokB"), C.i(5)), (C.b(b"tokZ"), C.i(0)))))))  # recipient bundle with a zero-quantity entry
+DEP_ZERO = C.Constr(0, (AR, RB_ZERO))
 CANCEL = C.Constr(1, ())
 COMPLETE = C.Constr(2, ())
 MINT = C.minting_script_info(bytes([5]) * 28)
@@ -249,6 +267,8 @@ cases = [
     ("deposit under certifying purpose", ctx(DIN, DOUT, [], D0, DEP, purpose=C.certifying_script_info()), None, DEP, "reject", "reject"),  # escrow.ak:166-168 else fail
     ("deposit under voting purpose", ctx(DIN, DOUT, [], D0, DEP, purpose=C.voting_script_info()), None, DEP, "reject", "reject"),  # escrow.ak:166-168 else fail
     ("deposit under proposing purpose", ctx(DIN, DOUT, [], D0, DEP, purpose=C.proposing_script_info()), None, DEP, "reject", "reject"),  # escrow.ak:166-168 else fail
+    ("deposit: int-keyed bundle entry in datum and redeemer", ctx(DIN, [(AS, V_OUT, INLINE(active(rb=RB_INT))), CHG], [], D0, DEP_INT), D0, DEP_INT, "reject", "reject"),  # escrow.ak:68-74 Aiken's typed cast rejects non-bytes keys; the artifact's Data-to-ByteString conversion fails closed
+    ("deposit: zero-quantity entry in datum and redeemer bundles", ctx(DIN, [(AS, V_OUT, INLINE(active(rb=RB_ZERO))), CHG], [], D0, DEP_ZERO), D0, DEP_ZERO, "reject", "accept"),  # escrow.ak:68-74 from_asset_list rejects zero quantities; the artifact's quantity-wise comparison is vacuous on them
 ]
 
 if __name__ == "__main__":

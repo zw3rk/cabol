@@ -601,6 +601,13 @@ let parse_decl st : decl =
       | "validator" ->
           advance st;
           let name, _ = ident st in
+          let multi =
+            match (peek st).tok with
+            | L.Ident p when norm p = "multi" ->
+                advance st;
+                true
+            | _ -> false
+          in
           let purpose =
             match (peek st).tok with
             | L.Ident p when List.mem (norm p) purposes ->
@@ -608,6 +615,10 @@ let parse_decl st : decl =
                 Some (String.uppercase_ascii p)
             | _ -> None
           in
+          if multi && purpose <> None then
+            fail_at (peek st).loc "ABAS-E2106"
+              "a MULTI validator carries no single purpose: write VALIDATOR \
+               Name MULTI, not VALIDATOR Name MULTI <PURPOSE>";
           let ctx =
             if accept_kw st "context" then Some (fst (ident st)) else None
           in
@@ -628,7 +639,7 @@ let parse_decl st : decl =
           expect_kw st "end";
           expect_kw st "validator";
           end_of_line st;
-          Validator { name; purpose; ctx; script_params; body; loc = t.loc }
+          Validator { name; purpose; multi; ctx; script_params; body; loc = t.loc }
       | _ ->
           fail_at t.loc "ABAS-E2109"
             (Printf.sprintf

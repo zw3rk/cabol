@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-208-helios-time-lock.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-208-helios-time-lock.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-03-zero-field-datum.abas (ABA-03).
+- Wave 3c-2 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR TimeLock SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the v0.1.0 recorded gap (Helios datum shape) is retired. Result: FAITHFUL, 20 battery rows (9 accept/accept, 11 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- After the lock the beneficiary must sign (validator.hl:19-20), otherwise the owner must sign (validator.hl:22-24), kept through the closed-bound `VALIDITY_STARTS_AFTER` fence; the datum carries the lock and both parties (validator.hl:3-7) and any redeemer keeps the verdict (the Helios main takes no redeemer, validator.hl:17).
+- Closed validity bounds only: `time_range.is_after` is Helios stdlib outside the pinned bytes, so no row uses an open-ended interval; every row is cited to validator.hl lines and carries the original's verdict.
 
 ## cabol
 

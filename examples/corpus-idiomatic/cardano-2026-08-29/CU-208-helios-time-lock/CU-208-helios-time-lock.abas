@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r29 B3): the source datum is a Helios List.
 ' unit-id: CU-208-helios-time-lock
 ' corpus-row: CC-0208
 ' source-repo: wowica/helios-time-lock
@@ -11,29 +10,31 @@
 ' date: 2026-09-22
 ' lane: w1-cu-208-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyHeliosTimeLock
-TARGET PlutusV3
-USES TimeLockDatumV1
 
-TYPE TimeLockDatumList AS RECORD
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
+' Helios time-lock (validator.hl:17-29): after the lock the beneficiary
+' must sign, otherwise the owner must sign. The lock test is
+' tx.time_range.is_after(lockUntil) (validator.hl:19), kept through the
+' closed-bound fence; open-ended intervals are outside the battery because
+' is_after is Helios stdlib outside the pinned bytes. The datum carries
+' the lock and both parties (validator.hl:3-7); the Helios main takes no
+' redeemer, so the artifact never reads Ctx.Redeemer.
+CONTRACT HeliosTimeLock
+TARGET Cardano.PlutusV3
+
+TYPE LockDatum CONSTR 0
   LockUntil AS PosixTime
-  Owner AS PaymentKeyHash
-  Beneficiary AS PaymentKeyHash
+  Owner AS ByteString
+  Beneficiary AS ByteString
 END TYPE
 
-VALIDATOR TimeLock
-    SPENDING CONTEXT Ctx
-    DIM ClaimDatum AS TimeLockDatumList = Ctx.Datum
-
-    IF Ctx.ValidityStart > ClaimDatum.LockUntil THEN
-        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
-    ELSE
-        REQUIRE ClaimDatum.Owner IN Ctx.Signers
-    END IF
-
-    ACCEPT
+VALIDATOR TimeLock SPENDING CONTEXT Ctx
+  DIM D AS LockDatum = Ctx.Datum
+  IF VALIDITY_STARTS_AFTER(Ctx.Validity, D.LockUntil) THEN
+    REQUIRE D.Beneficiary IN Ctx.Signers
+  ELSE
+    REQUIRE D.Owner IN Ctx.Signers
+  END IF
+  ACCEPT
 END VALIDATOR
 END CONTRACT

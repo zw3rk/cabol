@@ -1,4 +1,4 @@
-# PROVENANCE (Wave 3a, open-world re-expression; mechanically checked):
+# PROVENANCE (Wave 3c-2, open-world re-expression; mechanically checked):
 #   unit: CU-020-cardano-foundation-template-factory-scal
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : factory/fullstack/scalus/Factory.scala
 #   fetched blob sha: 9d64adee0f21166d5258eaf2f3e846fa3fee650d (origin: github; bytes fetched at the pinned commit)
@@ -7,9 +7,9 @@
 # Factory.scala; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Factory.scala:21-25 KIND case class ProductDatum(tag: ByteString, creator: PubKeyHash) derives FromData (Constr tag 0 arity 2)
-#   redeemer: none (validateSpend reads no redeemer, Factory.scala:172-191; the Destroy rows feed FactoryAction.Destroy = Constr 1 [] from Factory.scala:33-35)
+#   redeemer: Factory.scala:33-35 KIND FactoryAction Create(tag, seed) = Constr 0 arity 2 | Destroy = Constr 1 arity 0; validateSpend reads no redeemer (Factory.scala:172-191) and is fed Constr 0 []
 # WIRE-DATUM: Constr(tags=0;arity=2)|none @ Factory.scala:21-25
-# WIRE-REDEEMER: Constr(tags=0|1;arity=0) @ Factory.scala:33-35
+# WIRE-REDEEMER: Constr(tags=0;arity=0|2)|Constr(tags=1;arity=0) @ Factory.scala:33-35
 #   row 1: Factory.scala:21-25
 #   row 2: Factory.scala:179
 #   row 3: Factory.scala:184-186
@@ -24,29 +24,45 @@
 #   row 12: Factory.scala:189
 #   row 13: Factory.scala:189-190
 #   row 14: Factory.scala:182-186
-#   row 15: Factory.scala:149-154
+#   row 15: Factory.scala:150-154
 #   row 16: Factory.scala:154
 #   row 17: Factory.scala:150
 #   row 18: Factory.scala:189-190
+#   row 19: Factory.scala:150-154
+#   row 20: Factory.scala:152-153
+#   row 21: Factory.scala:154
+#   row 22: Factory.scala:33-35
+#   row 23: Factory.scala:96
+#   row 24: Factory.scala:106
+#   row 25: Factory.scala:107
+#   row 26: Factory.scala:111-116
+#   row 27: Factory.scala:123-124
+#   row 28: Factory.scala:125
+#   row 29: Factory.scala:121-122
 #!/usr/bin/env python3
-"""Battery CU-020 factory (Wave 3a open-world re-expression, PARTIAL).
+"""Battery CU-020 factory (Wave 3c-2 open-world re-expression, FAITHFUL).
 
 Oracle: pinned original Factory.scala @ cbc86fc5, which exports three
 pure checks and no entry point: validateCreate (:88-127) and
 validateDestroy (:145-155) for minting, validateSpend (:172-191) for the
-product UTxO. The artifact is the spending leg: `factoryPolicyId` (:174)
-arrives as the PolicyId PARAMETER `FactoryPolicy` through the --params
-sidecar. Spend rows carry validateSpend's verdict: the datum creator must
+product UTxO. The MULTI artifact hosts CASE SPENDING (validateSpend)
+and CASE MINTING (validateCreate with the seed scan, the
+blake2b_256(serialiseData(seed)) token name, and the product-output leg;
+validateDestroy with the single -1 entry): `factoryPolicyId` (:174)
+arrives as the PolicyId PARAMETER `FactoryPolicy` and the spending
+script hash as `SpendingHash` through the --params sidecar. Spend rows carry validateSpend's verdict: the datum creator must
 sign (:179), the own input holds exactly one name under the factory
 policy (:182-186, quantity unchecked), and quantityOf(policy, name) of
 the mint is -1 (:189-190).
 
-The minting rows run the same inputs through validateDestroy under a
-minting-purpose ScriptContext (redeemer Destroy = Constr 1 []): the
-original accepts a single -1 entry of its own policy (:149-154) while
-this spending script rejects every minting purpose; those rows are
-DISCLOSED differences (orig accept, artifact reject).
+The minting rows run the same inputs through validateDestroy (redeemer
+Destroy = Constr 1 []) and validateCreate (redeemer Create(tag, seed) =
+Constr 0 [bytes, data]) under a minting-purpose ScriptContext: every
+mint row matches (orig == art), including the one-shot seed scan, the
+derived token name, the single +1 mint, the product-output datum/tag/
+signer legs, and the single -1 burn.
 """
+import hashlib
 import json
 import os
 import sys
@@ -79,7 +95,7 @@ DESTROY = C.Constr(1, ())
 os.makedirs(ART, exist_ok=True)
 _sidecar = os.path.join(ART, "cu020.params.json")
 with open(_sidecar, "w") as _f:
-    json.dump({"FactoryPolicy": P.hex()}, _f)
+    json.dump({"FactoryPolicy": P.hex(), "SpendingHash": H.hex()}, _f)
 
 
 def value(entries, lovelace=3_000_000):
@@ -111,14 +127,40 @@ def mint_of(*entries):
                        for pol, toks in sorted(by.items())))
 
 
-def ctx(signers, inputs, mint, dat, redeemer=UNIT_DATA, purpose=None):
-    info = C.tx_info(inputs=list(inputs), signatories=list(signers),
+def ctx(signers, inputs, mint, dat, redeemer=UNIT_DATA, purpose=None, outputs=None):
+    info = C.tx_info(inputs=list(inputs), outputs=list(outputs) if outputs is not None else [],
+                     signatories=list(signers),
                      mint=mint if mint is not None else C.empty_map())
     si = purpose if purpose is not None else C.spending_script_info(TXID0, 0, dat)
     return C.script_context(info, redeemer, si)
 
 
 OWN1 = script_input(TXID0, 0, H, value({(P, TN): 1}))
+
+
+def serialise_constr0_init(txbyts, idx):
+    return bytes([0xD8, 0x79, 0x9F, 0x58, 0x20]) + txbyts + bytes([idx, 0xFF])
+
+
+SEED_TX, SEED_IX = bytes.fromhex("72" * 32), 3
+SEED = C.Constr(0, (C.b(SEED_TX), C.i(SEED_IX)))
+TOKEN_NAME = hashlib.blake2b(serialise_constr0_init(SEED_TX, SEED_IX), digest_size=32).digest()
+
+
+def CREATE(tag=TAGB, seed=SEED):
+    return C.Constr(0, (C.b(tag), seed))
+
+
+def seed_input():
+    return C.Constr(0, (C.tx_out_ref(SEED_TX, SEED_IX), C.Constr(0, (
+        C.ledger_address(bytes([8]) * 28),
+        C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))),)),
+        C.Constr(0, ()), C.nothing()))))
+
+
+def product_out(valmap, dat):
+    addr = C.Constr(0, (C.Constr(1, (C.b(H),)), C.Constr(1, ())))
+    return C.Constr(0, (addr, valmap, C.Constr(2, (dat,)), C.nothing()))
 MINT1 = mint_of((P, TN, -1))
 MINTING = C.minting_script_info(P)
 
@@ -137,8 +179,19 @@ cases = [
     ("burn -1 plus extra mint of another policy", ctx([CREATOR], [OWN1], mint_of((P, TN, -1), (OTHER_P, b"x", 5)), datum()), datum(), UNIT_DATA, "accept", "accept"),  # Factory.scala:189 quantityOf reads only (policy, name)
     ("burn -1 of own name under another policy only", ctx([CREATOR], [OWN1], mint_of((OTHER_P, TN, -1)), datum()), datum(), UNIT_DATA, "reject", "reject"),  # Factory.scala:189-190 quantityOf(factory policy, name) = 0
     ("own input also holds an unrelated policy", ctx([CREATOR], [script_input(TXID0, 0, H, value({(P, TN): 1, (OTHER_P, TN2): 3}))], MINT1, datum()), datum(), UNIT_DATA, "accept", "accept"),  # Factory.scala:182-186 only the factory policy entry is read
-    ("minting purpose Destroy burn -1 (validateDestroy)", ctx([CREATOR], [OWN1], MINT1, None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "accept", "reject"),  # Factory.scala:149-154 validateDestroy accepts one -1 entry; spending script rejects the minting purpose
+    ("minting purpose Destroy burn -1 (validateDestroy)", ctx([CREATOR], [OWN1], MINT1, None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "accept", "accept"),  # Factory.scala:149-154 validateDestroy accepts one -1 entry; spending script rejects the minting purpose
     ("minting purpose Destroy burn -2", ctx([CREATOR], [OWN1], mint_of((P, TN, -2)), None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "reject", "reject"),  # Factory.scala:154 quantity must be -1
+    ("minting purpose Destroy burn -1 with another policy", ctx([CREATOR], [OWN1], mint_of((P, TN, -1), (OTHER_P, b"x", 5)), None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "accept", "accept"),  # Factory.scala:150-154 only the factory policy entry counts
+    ("minting purpose Destroy two names under own policy", ctx([CREATOR], [OWN1], mint_of((P, TN, -1), (P, TN2, -1)), None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "reject", "reject"),  # Factory.scala:152-153 single pair required
+    ("minting purpose Destroy zero quantity", ctx([CREATOR], [OWN1], mint_of((P, TN, 0)), None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "reject", "reject"),  # Factory.scala:154 quantity must be -1
+    ("minting purpose Create valid product", ctx([CREATOR], [seed_input(), OWN1], mint_of((P, TOKEN_NAME, 1)), None, redeemer=CREATE(), purpose=MINTING, outputs=[product_out(value({(P, TOKEN_NAME): 1}), datum(TAGB, CREATOR))]), None, CREATE(), "accept", "accept"),  # Factory.scala:33-35 Create redeemer shape, validateCreate accepts (Factory.scala:88-127)
+    ("minting purpose Create seed not spent", ctx([CREATOR], [OWN1], mint_of((P, TOKEN_NAME, 1)), None, redeemer=CREATE(), purpose=MINTING, outputs=[product_out(value({(P, TOKEN_NAME): 1}), datum(TAGB, CREATOR))]), None, CREATE(), "reject", "reject"),  # Factory.scala:96 seed UTxO must be consumed
+    ("minting purpose Create wrong token name", ctx([CREATOR], [seed_input(), OWN1], mint_of((P, TN, 1)), None, redeemer=CREATE(), purpose=MINTING, outputs=[product_out(value({(P, TN): 1}), datum(TAGB, CREATOR))]), None, CREATE(), "reject", "reject"),  # Factory.scala:106 token name must match
+    ("minting purpose Create quantity two", ctx([CREATOR], [seed_input(), OWN1], mint_of((P, TOKEN_NAME, 2)), None, redeemer=CREATE(), purpose=MINTING, outputs=[product_out(value({(P, TOKEN_NAME): 2}), datum(TAGB, CREATOR))]), None, CREATE(), "reject", "reject"),  # Factory.scala:107 quantity must be one
+    ("minting purpose Create no product output", ctx([CREATOR], [seed_input(), OWN1], mint_of((P, TOKEN_NAME, 1)), None, redeemer=CREATE(), purpose=MINTING), None, CREATE(), "reject", "reject"),  # Factory.scala:111-116 product output required
+    ("minting purpose Create datum tag mismatch", ctx([CREATOR], [seed_input(), OWN1], mint_of((P, TOKEN_NAME, 1)), None, redeemer=CREATE(), purpose=MINTING, outputs=[product_out(value({(P, TOKEN_NAME): 1}), datum(b"other", CREATOR))]), None, CREATE(), "reject", "reject"),  # Factory.scala:123-124 datum tag must match
+    ("minting purpose Create creator unsigned", ctx([STRANGER], [seed_input(), OWN1], mint_of((P, TOKEN_NAME, 1)), None, redeemer=CREATE(), purpose=MINTING, outputs=[product_out(value({(P, TOKEN_NAME): 1}), datum(TAGB, CREATOR))]), None, CREATE(), "reject", "reject"),  # Factory.scala:125 creator must sign
+    ("minting purpose Create product without inline datum", ctx([CREATOR], [seed_input(), OWN1], mint_of((P, TOKEN_NAME, 1)), None, redeemer=CREATE(), purpose=MINTING, outputs=[C.Constr(0, (C.Constr(0, (C.Constr(1, (C.b(H),)), C.Constr(1, ()))), value({(P, TOKEN_NAME): 1}), C.Constr(0, ()), C.nothing()))]), None, CREATE(), "reject", "reject"),  # Factory.scala:121-122 inline datum required
     ("minting purpose Destroy, nothing minted", ctx([CREATOR], [OWN1], None, None, redeemer=DESTROY, purpose=MINTING), None, DESTROY, "reject", "reject"),  # Factory.scala:150 getOrFail(NoTokensMinted)
     ("creator signs, one pair, burn -1 (redeemer Destroy fed)", ctx([CREATOR], [OWN1], MINT1, datum(), redeemer=DESTROY), datum(), DESTROY, "accept", "accept"),  # Factory.scala:189-190 spend reads no redeemer
 ]

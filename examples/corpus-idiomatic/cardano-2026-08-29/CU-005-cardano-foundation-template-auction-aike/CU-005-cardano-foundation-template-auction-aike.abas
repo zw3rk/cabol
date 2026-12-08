@@ -5,20 +5,20 @@
 ' source-path: auction/onchain/aiken/validators/auction.ak
 ' source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
 ' license: MIT
-' purpose: spending
+' purpose: spending+minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
 ' lane: pilot-cu-005-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
-' Spending half of the Aiken English auction (auction.ak:85-241): the
-' datum is the original AuctionDatum (Constr 0, six fields in source
-' order, auction.ak:21-30) and the redeemer is the original Action
-' (BID = Constr 0, WITHDRAW = Constr 1, END = Constr 2, auction.ak:32-36;
-' END is spelled Settle because END is a structural keyword). The
-' minting handler START (auction.ak:43-83) is a different purpose and
-' is not part of this single SPENDING validator.
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
+' The Aiken English auction (auction.ak): the datum is the original
+' AuctionDatum (Constr 0, six fields in source order, auction.ak:21-30)
+' and the redeemer is the original Action (BID = Constr 0,
+' WITHDRAW = Constr 1, END = Constr 2, auction.ak:32-36; END is spelled
+' Settle because END is a structural keyword). The MULTI validator hosts
+' both purposes: CASE SPENDING is BID/WITHDRAW/END (auction.ak:85-241)
+' and CASE MINTING is the START handler (auction.ak:43-83).
 CONTRACT EnglishAuctionAiken
 TARGET Cardano.PlutusV3
 
@@ -82,105 +82,131 @@ FUNCTION PolicyHeld(O AS TxOut, Pol AS ByteString) AS Boolean
   END SELECT
 END FUNCTION
 
-VALIDATOR SpendAuction SPENDING CONTEXT Ctx
-  DIM D AS AuctionDatum = Ctx.Datum
-  DIM Act AS Action = Ctx.Redeemer
+VALIDATOR SpendAuction MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      DIM D AS AuctionDatum = Ctx.Datum
+      DIM Act AS Action = Ctx.Redeemer
 
-  ' find_input(inputs, spent_output_ref): address, lovelace and asset of
-  ' the UTxO being spent (auction.ak:94-96).
-  DIM Found AS Boolean = FALSE
-  DIM OwnAddr AS Data = Ctx.OwnRef
-  DIM OwnLovelace AS Integer = 0
-  DIM OwnHasAsset AS Boolean = FALSE
-  FOR EACH I IN Ctx.Inputs
-    DIM R AS InRec = I
-    IF R.OutRef = Ctx.OwnRef THEN
-      DIM Own AS TxOut = R.Out
-      Found = TRUE
-      OwnAddr = Own.Address
-      OwnLovelace = Own.Lovelace
-      OwnHasAsset = PolicyHeld(Own, D.AssetPolicy)
-    END IF
-  NEXT I
-  REQUIRE Found
-
-  SELECT CASE Act
-    CASE Bid
-      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, D.Expiration)
-
-      ' Exactly one output at the script address, carrying an inline
-      ' AuctionDatum (auction.ak:115-129).
-      DIM ContCount AS Integer = 0
-      DIM ContOk AS Boolean = FALSE
-      FOR EACH Out IN Ctx.Outputs
-        IF Out.Address = OwnAddr THEN
-          ContCount = ContCount + 1
-          DIM Nd AS AuctionDatum = OUTPUT_INLINE_DATUM(Out, AuctionDatum)
-          ContOk = (Nd.HighestBid > D.HighestBid) _
-               AND (Nd.HighestBidder IN Ctx.Signers) _
-               AND (Nd.Seller = D.Seller) _
-               AND (Nd.AssetPolicy = D.AssetPolicy) _
-               AND (Nd.AssetName = D.AssetName) _
-               AND (Nd.Expiration = D.Expiration) _
-               AND OwnHasAsset _
-               AND PolicyHeld(Out, D.AssetPolicy) _
-               AND (Out.Lovelace >= OwnLovelace)
+      ' find_input(inputs, spent_output_ref): address, lovelace and asset of
+      ' the UTxO being spent (auction.ak:94-96).
+      DIM Found AS Boolean = FALSE
+      DIM OwnAddr AS Data = Ctx.OwnRef
+      DIM OwnLovelace AS Integer = 0
+      DIM OwnHasAsset AS Boolean = FALSE
+      FOR EACH I IN Ctx.Inputs
+        DIM R AS InRec = I
+        IF R.OutRef = Ctx.OwnRef THEN
+          DIM Own AS TxOut = R.Out
+          Found = TRUE
+          OwnAddr = Own.Address
+          OwnLovelace = Own.Lovelace
+          OwnHasAsset = PolicyHeld(Own, D.AssetPolicy)
         END IF
-      NEXT Out
-      REQUIRE ContCount = 1 AND ContOk
+      NEXT I
+      REQUIRE Found
 
-      ' Refund of the previous bidder, skipped for the "" sentinel
-      ' (auction.ak:143-157).
-      IF D.HighestBidder <> ByteString("") THEN
-        DIM Refunded AS Boolean = FALSE
-        FOR EACH Out IN Ctx.Outputs
-          IF (Out.Address = KeyAddress(D.HighestBidder)) AND (Out.Lovelace = D.HighestBid) THEN
-            Refunded = TRUE
+      SELECT CASE Act
+        CASE Bid
+          REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, D.Expiration)
+
+          ' Exactly one output at the script address, carrying an inline
+          ' AuctionDatum (auction.ak:115-129).
+          DIM ContCount AS Integer = 0
+          DIM ContOk AS Boolean = FALSE
+          FOR EACH Out IN Ctx.Outputs
+            IF Out.Address = OwnAddr THEN
+              ContCount = ContCount + 1
+              DIM Nd AS AuctionDatum = OUTPUT_INLINE_DATUM(Out, AuctionDatum)
+              ContOk = (Nd.HighestBid > D.HighestBid) _
+                   AND (Nd.HighestBidder IN Ctx.Signers) _
+                   AND (Nd.Seller = D.Seller) _
+                   AND (Nd.AssetPolicy = D.AssetPolicy) _
+                   AND (Nd.AssetName = D.AssetName) _
+                   AND (Nd.Expiration = D.Expiration) _
+                   AND OwnHasAsset _
+                   AND PolicyHeld(Out, D.AssetPolicy) _
+                   AND (Out.Lovelace >= OwnLovelace)
+            END IF
+          NEXT Out
+          REQUIRE ContCount = 1 AND ContOk
+
+          ' Refund of the previous bidder, skipped for the "" sentinel
+          ' (auction.ak:143-157).
+          IF D.HighestBidder <> ByteString("") THEN
+            DIM Refunded AS Boolean = FALSE
+            FOR EACH Out IN Ctx.Outputs
+              IF (Out.Address = KeyAddress(D.HighestBidder)) AND (Out.Lovelace = D.HighestBid) THEN
+                Refunded = TRUE
+              END IF
+            NEXT Out
+            REQUIRE Refunded
           END IF
-        NEXT Out
-        REQUIRE Refunded
-      END IF
-      ACCEPT
+          ACCEPT
 
-    CASE Withdraw
-      REJECT "WITHDRAW is always-fail in the source (auction.ak:179)"
+        CASE Withdraw
+          REJECT "WITHDRAW is always-fail in the source (auction.ak:179)"
 
-    CASE Settle
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Expiration)
+        CASE Settle
+          REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Expiration)
 
-      DIM AssetCount AS Integer = 0
-      DIM ItemAddr AS Data = Ctx.OwnRef
-      DIM Continuing AS Boolean = FALSE
-      DIM SellerCount AS Integer = 0
-      DIM SellerPaid AS Integer = 0
-      FOR EACH Out IN Ctx.Outputs
-        IF PolicyHeld(Out, D.AssetPolicy) THEN
-          IF AssetCount = 0 THEN
-            ItemAddr = Out.Address
+          DIM AssetCount AS Integer = 0
+          DIM ItemAddr AS Data = Ctx.OwnRef
+          DIM Continuing AS Boolean = FALSE
+          DIM SellerCount AS Integer = 0
+          DIM SellerPaid AS Integer = 0
+          FOR EACH Out IN Ctx.Outputs
+            IF PolicyHeld(Out, D.AssetPolicy) THEN
+              IF AssetCount = 0 THEN
+                ItemAddr = Out.Address
+              END IF
+              AssetCount = AssetCount + 1
+            END IF
+            IF Out.Address = OwnAddr THEN
+              Continuing = TRUE
+            END IF
+            IF Out.Address = KeyAddress(D.Seller) THEN
+              IF SellerCount = 0 THEN
+                SellerPaid = Out.Lovelace
+              END IF
+              SellerCount = SellerCount + 1
+            END IF
+          NEXT Out
+          REQUIRE AssetCount = 1
+          REQUIRE NOT Continuing
+
+          IF D.HighestBidder = ByteString("") THEN
+            REQUIRE ItemAddr = KeyAddress(D.Seller)
+            REQUIRE D.Seller IN Ctx.Signers
+          ELSE
+            REQUIRE SellerCount >= 1
+            REQUIRE ItemAddr = KeyAddress(D.HighestBidder)
+            REQUIRE SellerPaid >= D.HighestBid
           END IF
-          AssetCount = AssetCount + 1
-        END IF
-        IF Out.Address = OwnAddr THEN
-          Continuing = TRUE
-        END IF
-        IF Out.Address = KeyAddress(D.Seller) THEN
-          IF SellerCount = 0 THEN
-            SellerPaid = Out.Lovelace
-          END IF
-          SellerCount = SellerCount + 1
-        END IF
-      NEXT Out
-      REQUIRE AssetCount = 1
-      REQUIRE NOT Continuing
+          ACCEPT
+      END SELECT
 
-      IF D.HighestBidder = ByteString("") THEN
-        REQUIRE ItemAddr = KeyAddress(D.Seller)
-        REQUIRE D.Seller IN Ctx.Signers
-      ELSE
-        REQUIRE SellerCount >= 1
-        REQUIRE ItemAddr = KeyAddress(D.HighestBidder)
-        REQUIRE SellerPaid >= D.HighestBid
-      END IF
+    CASE MINTING
+      ' START (auction.ak:43-83): the minting policy invocation creates the
+      ' initial auction UTxO. Exactly one output at from_script(policy_id)
+      ' carrying an inline AuctionDatum with the seller signed, no bidder
+      ' yet, a non-negative bid, a future expiration, and the auction asset
+      ' present in the value. The minted token is the auction's identity.
+      DIM Policy AS ByteString = Ctx.Subject
+      DIM ScriptCount AS Integer = 0
+      DIM ScriptOk AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(O, Policy) THEN
+          ScriptCount = ScriptCount + 1
+          DIM St AS AuctionDatum = OUTPUT_INLINE_DATUM(O, AuctionDatum)
+          ScriptOk = (St.Seller IN Ctx.Signers) _
+               AND (St.HighestBidder = ByteString("")) _
+               AND (St.HighestBid >= 0) _
+               AND VALIDITY_ENDS_BEFORE(Ctx.Validity, St.Expiration) _
+               AND PolicyHeld(O, St.AssetPolicy)
+        END IF
+      NEXT O
+      REQUIRE ScriptCount = 1 AND ScriptOk
       ACCEPT
   END SELECT
 END VALIDATOR

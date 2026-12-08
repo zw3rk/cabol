@@ -66,20 +66,21 @@
 #   row 54: bet.ak:56
 #   row 55: bet.ak:58
 #   row 56: bet.ak:59
-#   row 57: bet.ak:149-151
-#   row 58: bet.ak:149-151
-#   row 59: bet.ak:149-151
+#   row 57: bet.ak:47
+#   row 58: bet.ak:51
+#   row 59: bet.ak:52
+#   row 60: bet.ak:149-151
+#   row 61: bet.ak:149-151
+#   row 62: bet.ak:149-151
 #!/usr/bin/env python3
-"""Battery CU-007 bet-aiken (Wave 3a open-world Structured BASIC).
+"""Battery CU-007 bet-aiken (Wave 3c-2 open-world Structured BASIC, FAITHFUL).
 
 Oracle: pinned original bet.ak @ cbc86fc5. The source validator has a
 mint handler (CREATE, :38-61), a spend handler (JOIN :79-119,
-ANNOUNCE_WINNER :125-145) and else(_) fail (:149-151). The artifact is
-the SPENDING arm only (one AdaBasic validator carries one purpose):
-mint contexts reject here while the source accepts a valid CREATE, and
-those rows are disclosed (orig != art). Every spend row, every
-non-spending purpose row and the malformed-input rows keep the source's
-verdict.
+ANNOUNCE_WINNER :125-145) and else(_) fail (:149-151). The MULTI
+artifact hosts CASE SPENDING and CASE MINTING: every row matches
+(orig == art). Every spend row, every non-spending purpose row and the
+malformed-input rows keep the source's verdict.
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived
 from reading bet.ak, cite per row) and the ARTIFACT's documented
@@ -213,12 +214,15 @@ cases = [
     ("redeemer Constr 2 []", join_ctx(N_JOIN, redeemer=C.Constr(2, ())), D_OPEN, C.Constr(2, ()), "reject", "reject"),  # bet.ak:29-32 no such Action constructor
     ("redeemer integer", join_ctx(N_JOIN, redeemer=C.i(0)), D_OPEN, C.i(0), "reject", "reject"),  # bet.ak:75 when redeemer is Action
     ("announce redeemer without the winner field", ann_ctx(P2, redeemer=C.Constr(1, ())), D_FULL, C.Constr(1, ()), "reject", "reject"),  # bet.ak:125 ANNOUNCE_WINNER { winner }
-    ("create (mint): valid CREATE", mint_ctx(D_OPEN), None, JOIN, "accept", "reject"),  # bet.ak:38-60 mint arm; artifact is spending-only
-    ("create (mint): extra signer and a change output", mint_ctx(bet(), signers=(P4, P1), outs=[out(script_addr(POL), value(3_000_000, POL), inline(bet())), out(key_addr(P1), value(2_000_000))]), None, JOIN, "accept", "reject"),  # bet.ak:55 key_signed(player1); artifact is spending-only
+    ("create (mint): valid CREATE", mint_ctx(D_OPEN), None, JOIN, "accept", "accept"),  # bet.ak:38-61 CREATE mint arm accepts
+    ("create (mint): extra signer and a change output", mint_ctx(bet(), signers=(P4, P1), outs=[out(script_addr(POL), value(3_000_000, POL), inline(bet())), out(key_addr(P1), value(2_000_000))]), None, JOIN, "accept", "accept"),  # bet.ak:55 key_signed(player1); change output ignored
     ("create (mint): player1 did not sign", mint_ctx(D_OPEN, signers=(P4,)), None, JOIN, "reject", "reject"),  # bet.ak:55 key_signed(player1)
     ("create (mint): opponent already set", mint_ctx(D_FULL), None, JOIN, "reject", "reject"),  # bet.ak:56 player2 == ""
     ("create (mint): oracle == player1", mint_ctx(bet(ora=P1)), None, JOIN, "reject", "reject"),  # bet.ak:58 oracle != player1
     ("create (mint): upper bound after expiry", mint_ctx(D_OPEN, validity=iv(1753162820, True, EXP, True)), None, JOIN, "reject", "reject"),  # bet.ak:59 valid_before(expiration)
+    ("create (mint): two script outputs", mint_ctx(D_OPEN, outs=[out(script_addr(POL), value(3_000_000, POL), inline(D_OPEN)), out(script_addr(POL), value(1_000_000, POL), inline(D_OPEN))]), None, JOIN, "reject", "reject"),  # bet.ak:47 exactly one script output
+    ("create (mint): script output without inline datum", mint_ctx(D_OPEN, outs=[out(script_addr(POL), value(3_000_000, POL), NO_DATUM)]), None, JOIN, "reject", "reject"),  # bet.ak:51 InlineDatum expected
+    ("create (mint): script output datum is not a BetDatum", mint_ctx(D_OPEN, outs=[out(script_addr(POL), value(3_000_000, POL), inline(C.Constr(0, (C.b(P1), C.b(P4), C.b(ORA)))))]), None, JOIN, "reject", "reject"),  # bet.ak:52 strict BetDatum decode
     ("rewarding purpose", ctx([SPENT()], [], [P2], JOIN_RANGE, JOIN, None, purpose=C.rewarding_script_info()), None, JOIN, "reject", "reject"),  # bet.ak:149-151 else(_) fail
     ("certifying purpose", ctx([SPENT()], [], [P2], JOIN_RANGE, JOIN, None, purpose=C.certifying_script_info()), None, JOIN, "reject", "reject"),  # bet.ak:149-151 else(_) fail
     ("proposing purpose", ctx([SPENT()], [], [P2], JOIN_RANGE, JOIN, None, purpose=C.proposing_script_info()), None, JOIN, "reject", "reject"),  # bet.ak:149-151 else(_) fail

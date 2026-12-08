@@ -27,7 +27,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-016, default and -O1)
 - exit: 0
-- mechanical state: compiled at default and -O1; 22-row wire battery PASS with the approved pluc (6 accept/accept, 14 reject/reject, 2 disclosed)
+- mechanical state: compiled at default and -O1 (PARAMETER SeedTxId/SeedIdx via the --params sidecar); 33-row wire battery PASS with the approved pluc (12 accept/accept, 21 reject/reject, 0 disclosed: the CASE MINTING arm hosts the Mint and Burn legs, EditableNftValidator.scala:58-112)
 
 ## karda
 
