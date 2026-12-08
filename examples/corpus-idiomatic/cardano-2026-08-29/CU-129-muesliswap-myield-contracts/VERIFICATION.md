@@ -30,10 +30,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-129-muesliswap-myield-contracts.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-129, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 16-row original-shaped wire battery PASS with the approved pluc (5 accept/accept, 11 reject/reject, 0 disclosed); every row is cited to Minting.hs lines and carries the original's verdict.
 
 ## karda
 

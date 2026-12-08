@@ -24,10 +24,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-167-plinth-plutarch-comparison-voting-hot-co.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-167, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 22-row original-shaped wire battery PASS with the approved pluc (8 accept/accept, 14 reject/reject, 0 disclosed); every row is cited to Voting.hs lines and carries the original's verdict.
 
 ## karda
 

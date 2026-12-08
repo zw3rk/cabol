@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r30 B3): the source passes the key hash positionally (bytes, not a Constr record).
 ' unit-id: CU-235-imperator-proof-of-concept-contracts
 ' corpus-row: CC-0235
 ' source-repo: OpShin/imperator
@@ -11,19 +10,22 @@
 ' date: 2026-09-30
 ' lane: w7-cu-0235-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyImperatorSigCheck
-TARGET PlutusV3
-USES BeneficiaryDatumV1
 
-VALIDATOR SigCheck
-    SPENDING CONTEXT Ctx
-    DIM Pkh AS ByteString = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c re-expression, ADDENDUM 13(3)).
+' Imperator proof of concept (validator.imp:1-17, compiled in
+' validator.pluto): main(pkh, _, ctx) takes the key hash as the bare
+' datum, ignores the redeemer, counts the signatories that are
+' Data-equal to the key (validator.imp:6-12) and fails unless at least
+' one matches (validator.imp:13-16). The count loop is a membership
+' test, so the unit is one beneficiary-signature gate. The datum is
+' bare ByteString Data, never a Constr record, so a Constr or integer
+' datum fails the first signatory comparison and rejects.
+CONTRACT ImperatorSigCheck
+TARGET Cardano.PlutusV3
 
-    REQUIRE Pkh IN Ctx.Signers
-
-    ACCEPT
+VALIDATOR SigCheck SPENDING CONTEXT Ctx
+  DIM Pkh AS ByteString = Ctx.Datum
+  REQUIRE Pkh IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

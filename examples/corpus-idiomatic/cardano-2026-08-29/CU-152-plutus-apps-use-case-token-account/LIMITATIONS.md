@@ -6,9 +6,10 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-152-plutus-apps-use-case-token-account.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-152-plutus-apps-use-case-token-account.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-value-predicate.abas (ABA-20).
+- Wave 3c-3 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Account SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the recorded gap (valueSpent over the transaction inputs) is retired. Result: FAITHFUL, 18 battery rows (6 accept/accept, 12 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- The whole validator `validate account _ _ ptx = valueSpent ... geq accountToken account` (TokenAccount.hs:128-129, accountToken at :123-125) is a `FOR EACH I IN Ctx.Inputs` fold summing `IN_ASSET(I, Cur, Tok)` over the resolved output of every input, then `REQUIRE Total >= 1`; a sum of non-negative quantities is at least 1 exactly when Value.geq holds. Reference inputs, mint, and outputs are not part of valueSpent and are not read.
+- The account asset class (TokenAccount.hs:69) is the typed `PARAMETER Cur`/`Tok` pair delivered through the `--params` sidecar (deployment instance, as the source parameterizes `typedValidator`); datum and redeemer are the unit type () (TokenAccount.hs:77-78), read as the zero-field `CONSTR 0` record, so a field-bearing or non-constructor value rejects (rows cited to :77-78).
+- Not fed by any row: zero-field data of a constructor tag other than 0 (the artifact rejects it; the source decoder's tag behaviour is outside the pinned bytes), and a datum-less spend (not ledger-reachable for the V2 source, whose script input carries a datum or datum hash). Off-chain wallet endpoints (TokenAccount.hs:106-121,145-228) are not on-chain code and are not translated.
 
 ## cabol
 

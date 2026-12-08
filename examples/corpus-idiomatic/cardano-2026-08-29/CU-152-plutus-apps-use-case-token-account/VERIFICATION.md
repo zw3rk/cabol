@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-152-plutus-apps-use-case-token-account.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-152, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 18-row original-shaped wire battery PASS with the approved pluc (6 accept/accept, 12 reject/reject, 0 disclosed); every row is cited to TokenAccount.hs lines and carries the original's verdict.
 
 ## cabol
 
