@@ -5,7 +5,9 @@
     Edinburgh/ISO Prolog: multi-purpose dispatch is expressed by several
     entry clauses (checked in [Cardalog_check]), while every other new
     primitive is a builtin signature here plus a lowering in
-    [Cardalog_lower]. *)
+    [Cardalog_lower]. [tx_validity/2] binds the raw validity interval
+    ([EValidTime]) so a contract can decode the finite endpoint and its
+    closure instead of the effective-bound fences. *)
 
 module IR = Cabol_backend.Cardano_ir
 
@@ -30,6 +32,7 @@ let builtin name arity =
       | "validity_starts_at_or_after" | "validity_starts_after" ),
       2 ) ->
       bi ~semidet:true [ B_tx; B_in ]
+  | "tx_validity", 2 -> bi [ B_tx; B_either IR.TOpaqueData ]
   | "out_lovelace", 2 -> bi [ B_in; B_either IR.TInt ]
   | "out_asset", 4 -> bi [ B_in; B_in; B_in; B_either IR.TInt ]
   | "out_pkh", 2 -> bi [ B_in; B_either IR.THash28 ]

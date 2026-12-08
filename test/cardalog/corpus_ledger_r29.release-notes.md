@@ -6,10 +6,10 @@
 
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
-| FAITHFUL | 21 | 301 | 97/97 | 204/204 |
-| PARTIAL | 15 | 262 | 49/75 | 184/187 |
+| FAITHFUL | 24 | 361 | 113/113 | 248/248 |
+| PARTIAL | 12 | 204 | 42/60 | 144/144 |
 | RECORDED-GAP | 119 | 0 | 0/0 | 0/0 |
-| total | 155 | 563 | 146/172 | 388/391 |
+| total | 155 | 565 | 155/173 | 392/392 |
 
 ## RELEASE-NOTES table
 
@@ -31,12 +31,12 @@
 | CU-019-cardano-foundation-template-factory-aike | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-020-cardano-foundation-template-factory-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-021-cardano-foundation-template-htlc-aiken | FAITHFUL | 23 | 8/8 | 15/15 |  |
-| CU-022-cardano-foundation-template-htlc-scalus | PARTIAL | 19 | 3/5 | 14/14 |  |
+| CU-022-cardano-foundation-template-htlc-scalus | FAITHFUL | 21 | 6/6 | 15/15 |  |
 | CU-023-cardano-foundation-template-lottery-aike | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-024-cardano-foundation-template-lottery-scal | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-025-cardano-foundation-template-payment-spli | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-026-cardano-foundation-template-payment-spli | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-027-cardano-foundation-template-price-bet-ai | PARTIAL | 28 | 5/7 | 21/21 |  |
+| CU-027-cardano-foundation-template-price-bet-ai | FAITHFUL | 28 | 7/7 | 21/21 |  |
 | CU-028-cardano-foundation-template-price-bet-sc | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT,CAP-REFINPUTS |
 | CU-029-cardano-foundation-template-simple-trans | FAITHFUL | 8 | 5/5 | 3/3 |  |
 | CU-030-cardano-foundation-template-simple-trans | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -62,7 +62,7 @@
 | CU-053-cip-113-programmable-tokens-platform | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-055-cardano-options | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REDEEMER-MAP |
 | CU-056-cardano-swaps | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-057-fluidswaps | PARTIAL | 14 | 4/5 | 9/9 |  |
+| CU-057-fluidswaps | PARTIAL | 14 | 5/5 | 9/9 |  |
 | CU-058-adasouls-cardano-evm-bridge | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-059-charli3-pull-oracle-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-060-pyth-crosschain-cardano-components | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUTS |
@@ -91,7 +91,7 @@
 | CU-108-opshin-example-nft-minting-policy | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-110-opshin-example-pool-validator | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-111-opshin-example-simple-script | PARTIAL | 41 | 7/16 | 25/25 |  |
-| CU-112-opshin-example-vesting | PARTIAL | 11 | 3/3 | 7/8 |  |
+| CU-112-opshin-example-vesting | FAITHFUL | 11 | 3/3 | 8/8 |  |
 | CU-113-opshin-example-wrapped-token | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-BYTES-CONCAT |
 | CU-114-steak-protocol | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
 | CU-115-teddyswap-uada | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -110,7 +110,7 @@
 | CU-133-plutus-cardano-samples | FAITHFUL | 10 | 4/4 | 6/6 |  |
 | CU-134-plutus-scaffold | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-135-plutus-apps-use-case-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
-| CU-136-plutus-apps-use-case-crowdfunding | PARTIAL | 19 | 4/5 | 12/14 |  |
+| CU-136-plutus-apps-use-case-crowdfunding | PARTIAL | 19 | 4/5 | 14/14 |  |
 | CU-137-plutus-apps-use-case-currency | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-138-plutus-apps-use-case-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-139-plutus-apps-use-case-simple-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -155,9 +155,9 @@
 | CU-208-helios-time-lock | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102,CAP-DATUM-PRODUCT,CAP-DATUM-LIST-FIELD |
 | CU-210-helios-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-211-pebble-linear-vesting | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-212-pebble-two-party-escrow | PARTIAL | 28 | 4/8 | 20/20 |  |
+| CU-212-pebble-two-party-escrow | PARTIAL | 28 | 6/8 | 20/20 |  |
 | CU-213-cardano-masterpiece | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-214-reward-governance-votes | PARTIAL | 20 | 4/6 | 14/14 | CAP-TX-VOTES |
+| CU-214-reward-governance-votes | PARTIAL | 20 | 5/6 | 14/14 | CAP-TX-VOTES |
 | CU-225-hydrozoa | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
 | CU-226-bifrost-bridge | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUT,CAP-MERKLE-PROOF,CAP-ED25519 |
 | CU-227-scalus-starter-hello-cardano | RECORDED-GAP | 0 | 0/0 | 0/0 |  |

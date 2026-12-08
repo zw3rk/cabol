@@ -21,13 +21,8 @@
 % Cancel (swap.ak:45-48, validate_swap_expired :57-63): the lower bound is
 % finite and strictly after the deadline (begin > deadline, the open/closed
 % flag is not read) and the owner is among the extra signatories.
-% validity_starts_at_or_after/2 compares the effective closed lower bound
-% (an open bound L counts as L+1) and cannot see the flag, so the clause
-% asks for deadline+2: every open bound the source rejects stays rejected
-% (open L > deadline iff L+1 >= deadline+2); a closed bound equal to
-% deadline+1 (which the source accepts) is narrower here (fail-closed). An
-% infinite lower bound has no solution and rejects, as the source's
-% `_ -> False` arm (:62).
+% tx_validity/2 binds the raw interval; a non-finite lower bound fails the
+% finite decode, as the source's `_ -> False` arm (:62).
 %
 % Claim (swap.ak:26-43) is expressed through the BTC path: sha2_256(preimage)
 % == hashed_password (:30) and a secp256k1 ECDSA verification
@@ -43,6 +38,10 @@
 :- module(cu057_fluidswaps, [swap/1]).
 :- use_module(cardano_plutus_v3).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 :- data swap_action/0 = [claim(bytes, bytes) -> constr(0), cancel -> constr(1)].
 
 :- param(owner_ada_pubkey_hash, pkh).
@@ -57,8 +56,9 @@ swap(script_context(Tx, Redeemer, spending_script(_, _))) :-
 allowed(Tx, cancel) :-
     deadline(Deadline),
     owner_ada_pubkey_hash(Owner),
-    Bound is Deadline + 2,
-    validity_starts_at_or_after(Tx, Bound),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From > Deadline,
     tx_signed_by(Tx, Owner).
 
 allowed(Tx, claim(Preimage, Signature)) :-

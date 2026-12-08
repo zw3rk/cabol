@@ -36,54 +36,26 @@
 #   row 18: bet.ak:15-16 (Timeout, lower bound exactly the deadline: both REJECT)
 #   row 19: bet.ak:15-16 (Timeout, owner does not sign: both REJECT)
 #   row 20: bet.ak:15-16 (Win, price clears target with fresh oracle: both ACCEPT)
-#   row 21: bet.ak:15-16 (Join, bet address carries a stake credential on input and output: source ACCEPT; artifact REJECT: disclosed)
-#   row 22: bet.ak:15-16 (Join, closed upper bound exactly the deadline: source ACCEPT; artifact REJECT: disclosed)
+#   row 21: bet.ak:15-16 (Join, bet address carries a stake credential on input and output: both ACCEPT)
+#   row 22: bet.ak:15-16 (Join, closed upper bound exactly the deadline: both ACCEPT)
 #   row 23: price_bet.ak:130 (Win, price 40 below the 50 target: both REJECT)
 #   row 24: price_bet.ak:108 (Win, no oracle reference input: both REJECT)
 #   row 25: price_bet.ak:94 (Win, stranger signs instead of the player: both REJECT)
 #   row 26: price_bet.ak:119-122 (Win, payout 199 below the 200 pot: both REJECT)
 #   row 27: price_bet.ak:92 (Win, spent datum player None: both REJECT)
 #   row 28: price_bet.ak:155-158 (Timeout, payout 199 below the 200 pot: both REJECT)
-"""Battery CU-027-cardano-foundation-template-price-bet-ai (PARTIAL: rows 21-22 disclosed).
+"""Battery CU-027-cardano-foundation-template-price-bet-ai (FAITHFUL).
 
 Oracle: the pinned price-bet source @ cbc86fc5: validators/bet.ak (entry,
 `expect Some(datum)`) over lib/price_bet.ak (validate_bet; the lib file and
 lib/oracle_datum.ak were read at the same pinned commit and are cited by
-line in the row notes below). The Join leg (price_bet.ak:53-84) is expressed
-exactly on its wire shape: player None in the spent datum, unique continuing
-output with an inline PriceBetDatum identical except player = Some(P), P
-signs, pot >= 2 * bet_amount, finite upper bound <= deadline. Rows 1-16 and
-18-19 match.
-
-Timeout (price_bet.ak:143-165) is expressed: lower bound strictly past the
-deadline, owner signs, payout to the owner's stake-less key address covering
-the pot summed over the inputs at the own script hash. Win (price_bet.ak:91-138)
-is expressed: player signs, oracle reference input with the datum script hash
-as payment credential and a GenericData price map, price >= target, oracle
-expiry and bet deadline fences, payout to the player's key address covering
-the pot sum. Rows 17 and 20 now match; rows 23-28 are new Win/Timeout reject
-rows, all matching.
-
-Disclosed rows (artifact REJECTS what the source ACCEPTS; fail-closed):
-  row 21: a bet address carrying a stake credential. The artifact accepts only
-    the stake-less script address because the spent input's own address is
-    not readable; the source compares whole addresses (:58-60).
-  row 22: Join with a CLOSED upper bound exactly equal to the deadline. The
-    source compares the raw bound (:80, <= deadline); the strictest library
-    fence (validity_ends_before) rejects a closed bound at the deadline.
-    Chosen because the looser fence also accepts an open bound at deadline+1,
-    which the source rejects (an over-accept).
-Open-boundary approximation (unwitnessed by the battery): the fences compare
-the effective bound while the source compares the raw bound, so an OPEN bound
-exactly at the boundary value decides differently on Win (:124-127, :133-136),
-Timeout (:145-148, open lower at the deadline) and Join. Closed bounds are
-exact everywhere. No witnessed over-accept (source REJECT / artifact ACCEPT)
-row exists; rows 23-28 pin the Win/Timeout reject legs.
-Row notes (lib/price_bet.ak lines): 1 :53-84, 2 :80, 3 :76, 4 :76, 5 :80,
-6 :81, 7 :70, 8 :67, 9 :71, 10 :74, 11 :54, 12 :61, 13 :61, 14 :63,
-15 bet.ak:15, 16 bet.ak:11, 17 :143-165, 18 :146, 19 :150, 20 :91-138,
-23 :130, 24 :108, 25 :94, 26 :119-122, 27 :92, 28 :155-158.
-28 rows, dflt/-O1 agree.
+line in the row notes below). Join (price_bet.ak:53-84) compares the
+continuing output's whole address with the spent input's address, keeps the
+datum fields, requires the new player's signature and pot >= 2 * bet_amount,
+and compares the raw finite upper bound with <= deadline. Win (price_bet.ak:
+91-138) and Timeout (price_bet.ak:143-165) use the same raw finite bounds,
+the oracle price map, and the own-script pot sum. 28 rows, dflt/-O1 agree,
+no disclosed difference.
 """
 import os
 import sys
@@ -262,10 +234,10 @@ cases = [
      ctx(DATUM, TIMEOUT, [txout(C.Constr(0, (C.Constr(0, (C.b(OWNER),)), NOTHING)), ada(199))],
          [OWNER], interval(DEADLINE + 1, True)),
      DATUM, TIMEOUT, "reject", "reject", "price_bet.ak:155-158"),
-    join_case("Join, bet address with a stake credential on input and output", "accept", "reject",
+    join_case("Join, bet address with a stake credential on input and output", "accept", "accept",
               "price_bet.ak:58-60", stake=True,
               outs=[txout(addr(stake=True), ada(200), JOINED)]),
-    join_case("Join closed upper bound exactly the deadline", "accept", "reject", "price_bet.ak:80",
+    join_case("Join closed upper bound exactly the deadline", "accept", "accept", "price_bet.ak:80",
               validity=interval(0, True, DEADLINE, True)),
 ]
 

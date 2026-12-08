@@ -28,7 +28,7 @@
 #   (row 12 feeds int datum; row 21 feeds absent datum)
 # WIRE-REDEEMER: Constr(tags=0..2;arity=0) @ index.pebble:37-40 | Constr(tags=3;arity=0) @ index.pebble:37-95
 #   (row 22 negative control: redeemer tag 3, no 4th method: both REJECT)
-#   row 1: index.pebble:41-70 (accept, seller, closed upper D: source ACCEPT; artifact REJECT disclosed, accept leg not expressed)
+#   row 1: index.pebble:41-70 (accept, seller, closed upper D: both ACCEPT)
 #   row 2: index.pebble:49-50 (accept, closed upper D+1: both REJECT)
 #   row 3: index.pebble:49-50 (accept, open upper D+1: both REJECT, raw fence)
 #   row 4: index.pebble:49-50 (accept, open upper D: both ACCEPT)
@@ -40,7 +40,7 @@
 #   row 10: index.pebble:54-56 (accept, sibling own-credential input: both REJECT)
 #   row 11: index.pebble:61-64 (accept, first short 2nd full: both REJECT)
 #   row 12: index.pebble:92-95 (accept tag + malformed datum I 5, recover: source ACCEPT; artifact REJECT disclosed)
-#   row 13: index.pebble:73-82 (refund, buyer, closed lower D+1: source ACCEPT; artifact REJECT disclosed, one tick narrower)
+#   row 13: index.pebble:73-82 (refund, buyer, closed lower D+1: both ACCEPT)
 #   row 14: index.pebble:81 (refund, closed lower D: both REJECT)
 #   row 15: index.pebble:80-81 (refund, open lower D: both REJECT, raw fence)
 #   row 16: index.pebble:80 (refund, -inf lower, Finite destructure: both REJECT)
@@ -56,21 +56,16 @@
 #   row 26: index.pebble:66 (accept, hashed datum on payout: both REJECT)
 #   row 27: index.pebble:80-81 (refund, buyer, closed lower D+2: both ACCEPT)
 #   row 28: index.pebble:80-81 (refund, buyer, open lower D+1: both ACCEPT)
-"""Battery CU-212-pebble-two-party-escrow (PARTIAL; disclosed rows are all fail-closed).
+"""Battery CU-212-pebble-two-party-escrow (PARTIAL; recover datum cases fail-closed).
 
-Oracle: pinned original index.pebble @ 9f1ee2ed. Expressed: refund (buyer
-signs, raw lower bound strictly past the deadline, :73-82) and settle (both
-sign, :85-89). The artifact reads the effective validity start, so refund
-demands start > deadline+1: row 13 (closed lower D+1) is DISCLOSED as one tick
-narrower (source ACCEPT, artifact REJECT); closed D+2 and open D+1 accept
-(rows 27-28) and open lower D rejects (row 15), as the source does.
-NOT EXPRESSED, fail-closed: the accept leg's closed-upper-bound case (row 1:
-raw bound at the deadline) needs a raw comparison the closest fence cannot
-spell; and the recover method (:92-95) cannot branch on an absent or
-malformed datum (the entry cast fails first): row 12 (malformed datum) and
-row 21 (absent datum) are DISCLOSED. Rows 4 (open upper D) and the accept
-reject legs all match. No row shows the artifact accepting what the source
-rejects.
+Oracle: pinned original index.pebble @ 9f1ee2ed. Accept compares the raw finite
+upper bound with <= deadline (:49-50). Refund compares the raw finite lower
+bound with > deadline (:73-82). Settle requires both signatures (:85-89).
+Closed upper D and closed lower D+1 match the source.
+NOT EXPRESSED, fail-closed: recover (:92-95) cannot branch on an absent or
+malformed datum (the entry cast fails first). Row 12 (malformed datum) and
+row 21 (absent datum) are disclosed. No row shows the artifact accepting what
+the source rejects.
 """
 import os
 import sys
@@ -111,7 +106,7 @@ def c(red, sigs, validity, outputs=None, inputs=None, datum=GOOD, purpose=None):
 win = rngv(fin(DL - 500), True, fin(DL), True)
 
 rows = [
-  ("A1 accept: seller, closed upper D, tagged pay = price", "Accept", "Reject", c(ACC, [SE], win), ORIG + ":41-70"),
+  ("A1 accept: seller, closed upper D, tagged pay = price", "Accept", "Accept", c(ACC, [SE], win), ORIG + ":41-70"),
   ("A2 accept: closed upper D+1", "Reject", "Reject", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL + 1), True)), ORIG + ":49-50"),
   ("A3 accept: open upper D+1", "Reject", "Reject", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL + 1), False)), ORIG + ":49-50 raw boundary"),
   ("A4 accept: open upper D", "Accept", "Accept", c(ACC, [SE], rngv(fin(DL - 500), True, fin(DL), False)), ORIG + ":49-50 raw boundary"),
@@ -123,7 +118,7 @@ rows = [
   ("A10 accept: sibling own-credential input", "Reject", "Reject", c(ACC, [SE], win, inputs=[OWNIN, SIBIN, FEEIN]), ORIG + ":54-56"),
   ("A11 accept: first seller output short, 2nd full", "Reject", "Reject", c(ACC, [SE], win, outputs=[pay(1000000), pay(PRICE)]), ORIG + ":61-64 find=first"),
   ("A12 accept tag + malformed datum I 5 [recover, disclosed]", "Accept", "Reject", c(ACC, [SE], win, datum="I 5"), ORIG + ":92-95 recover"),
-  ("R1 refund: buyer, closed lower D+1 (one tick narrower, disclosed)", "Accept", "Reject", c(REF, [BU], rngv(fin(DL + 1), True)), ORIG + ":73-82"),
+  ("R1 refund: buyer, closed lower D+1", "Accept", "Accept", c(REF, [BU], rngv(fin(DL + 1), True)), ORIG + ":73-82"),
   ("R2 refund: closed lower D", "Reject", "Reject", c(REF, [BU], rngv(fin(DL), True)), ORIG + ":81"),
   ("R3 refund: open lower D", "Reject", "Reject", c(REF, [BU], rngv(fin(DL), False)), ORIG + ":80-81 raw boundary"),
   ("R4 refund: -inf lower", "Reject", "Reject", c(REF, [BU], ALWAYS), ORIG + ":80 Finite destructure"),

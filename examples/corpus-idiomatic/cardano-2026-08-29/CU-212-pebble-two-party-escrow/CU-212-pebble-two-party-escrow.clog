@@ -17,18 +17,15 @@
 %
 % EXPRESSED
 % - refund (:73-82): the buyer signed and the finite lower bound is strictly
-%   past the deadline, read on the RAW boundary (closure ignored). The live
-%   validity relations work on the effective bound (an open lower bound t
-%   counts as t+1), so the artifact demands effective start > deadline + 1:
-%   it accepts every range the source accepts except a closed lower bound of
-%   exactly deadline+1 (one tick narrower, fail-closed), and never accepts
-%   the open-at-deadline range the source rejects.
+%   past the deadline, read on the RAW boundary (closure ignored).
+%   tx_validity/2 binds the interval; a non-finite lower bound fails the
+%   finite decode. A closed lower bound of exactly deadline+1 accepts; an
+%   open lower bound at the deadline rejects.
 % - settle (:85-89): both parties signed, any time, datum still parsed.
 % - accept (:41-70): the seller signed (:45); the finite upper bound is at
-%   or below the deadline on the raw bound (:49-50). The fence
-%   validity_ends_before accepts effective bound < deadline, so a closed
-%   bound at the deadline is rejected here (row 1, disclosed) while open
-%   bounds at the deadline match (row 4). Exactly one input carries the own
+%   or below the deadline on the raw bound (:49-50), closure ignored.
+%   A closed or open upper bound at the deadline accepts; a non-finite upper
+%   bound fails the finite decode. Exactly one input carries the own
 %   payment credential (:54-56), counted with tx_input/3 + in_output/2 +
 %   out_script_hash/2, exactly as the source counts it (payment credential,
 %   stake ignored). The FIRST output paying the seller's key credential
@@ -43,15 +40,10 @@
 %   malformed datums reject.
 %
 % NOT EXPRESSED (fail-closed, disclosed)
-% - row 1: accept with a CLOSED upper bound exactly at the deadline. The
-%   source compares the raw bound (:49-50, <= deadline); the fence needs
-%   effective bound < deadline.
-% - row 12: recover with a malformed datum. The datum cast happens in the
+% - recover with a malformed datum. The datum cast happens in the
 %   entry; a failed cast fails the whole predicate, so the empty recover
 %   body is unreachable.
-% - row 13: refund with a closed lower bound of exactly deadline+1 (one tick
-%   narrower, as above).
-% - row 21: recover with an absent datum (entry head, as above).
+% - recover with an absent datum (entry head, as above).
 :- module(cu212_two_party_escrow, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -59,6 +51,10 @@
 :- param(escrow_seller, pkh).
 :- param(escrow_price, integer).
 
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 :- data escrow/1 = [escrow(integer) -> constr(0)].
 :- data escrow_action/0 = [accept -> constr(0), refund -> constr(1), settle -> constr(2)].
 :- data tag_ref/2 = [tag_ref(bytes, integer) -> constr(0)].
@@ -74,7 +70,9 @@ spend(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
 allowed(Tx, Own, escrow(Deadline), accept) :-
     escrow_seller(Seller),
     tx_signed_by(Tx, Seller),
-    validity_ends_before(Tx, Deadline),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(To), _))),
+    To =< Deadline,
     count_all(I, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, Own)), 1),
     tx_input(Tx, _, SpentIn),
     in_output(SpentIn, SpentOut),
@@ -91,12 +89,13 @@ allowed(Tx, Own, escrow(Deadline), accept) :-
     TagTxId = SpentTxId,
     TagIdx =:= SpentIdx.
 
-% refund, index.pebble:73-82 (raw boundary > deadline; see header).
+% refund, index.pebble:73-82 (raw finite lower bound > deadline).
 allowed(Tx, _Own, escrow(Deadline), refund) :-
     escrow_buyer(Buyer),
     tx_signed_by(Tx, Buyer),
-    Limit is Deadline + 1,
-    validity_starts_after(Tx, Limit).
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From > Deadline.
 % settle, index.pebble:85-89.
 allowed(Tx, _Own, escrow(_Deadline), settle) :-
     escrow_buyer(Buyer),

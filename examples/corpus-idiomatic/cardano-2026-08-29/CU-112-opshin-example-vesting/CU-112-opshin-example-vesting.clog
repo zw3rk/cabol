@@ -20,15 +20,23 @@
 % decode_data is a strict cast of the spent datum: wrong tag, wrong arity or
 % a non-bytes / non-integer field rejects (the source's datum cast).
 % make_from(deadline) is the closed interval [deadline, +inf); contains()
-% holds iff the range's lower bound is at or after the deadline, so a
-% closed bound at the deadline and an open bound at the deadline both pass
-% (interval.py compare_lower_bound). The redeemer is ignored by the source.
+% holds iff the range's raw finite lower bound is at or after the deadline
+% (interval.py compare_lower_bound). A closed bound at the deadline and an
+% open bound at the deadline both pass; an open bound at deadline-1 does not.
+% A non-finite lower bound fails the finite decode. The closure flag is not
+% read. The redeemer is ignored by the source.
 :- module(cu112_opshin_example_vesting, [vesting_claim/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data vesting_params/2 = [vesting_params(pkh, posix_time) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+:- data vesting_params/2 = [vesting_params(pkh, integer) -> constr(0)].
 
 vesting_claim(script_context(Tx, _Redeemer, spending_script(_, just(RawDatum)))) :-
     decode_data(RawDatum, vesting_params(Beneficiary, Deadline)),
     tx_signed_by(Tx, Beneficiary),
-    validity_starts_at_or_after(Tx, Deadline).
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From >= Deadline.

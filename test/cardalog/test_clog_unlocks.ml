@@ -109,6 +109,46 @@ let test_serialise _ =
   in
   check_accept ~label:"serialise golden" p ok
 
+let range_types =
+  ":- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].\n"
+  ^ ":- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].\n"
+  ^ ":- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].\n"
+  ^ ":- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].\n"
+
+let test_validity _ =
+  let src =
+    prelude "rawrange"
+    ^ range_types
+    ^ spend_head ^ " :-\n    tx_validity(Tx, Raw),\n"
+    ^ "    decode_data(Raw, time_interval(time_bound(finite(T), _), _)),\n"
+    ^ "    T >= 1000,\n"
+    ^ "    decode_data(Raw, time_interval(_, time_bound(pos_inf, _))).\n"
+  in
+  let p = progs ~filename:"rawrange.clog" src in
+  let spend si_range =
+    ctx_of ~inputs:[] ~outputs:[] ~range:si_range ~sigs:[]
+      ~redeemer:(uC 0 [])
+      ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  let closed_1000 = interval (bound (finite 1000) true) (bound posinf true) in
+  let closed_999 = interval (bound (finite 999) true) (bound posinf true) in
+  let open_999 = interval (bound (finite 999) false) (bound posinf true) in
+  check_accept ~label:"raw closed lower 1000" p (spend closed_1000);
+  (* The fence would treat an open 999 as effective 1000 and accept.
+     The raw finite endpoint is 999, so the source-shaped test rejects. *)
+  check_reject ~label:"raw open lower 999" p (spend open_999);
+  check_reject ~label:"raw closed lower 999" p (spend closed_999);
+  let neg =
+    prelude "neginf"
+    ^ range_types
+    ^ spend_head ^ " :-\n    tx_validity(Tx, Raw),\n"
+    ^ "    decode_data(Raw, time_interval(time_bound(neg_inf, _), _)).\n"
+  in
+  let pn = progs ~filename:"neginf.clog" neg in
+  check_accept ~label:"raw neg_inf lower" pn
+    (spend (interval (bound neginf false) (bound posinf true)));
+  check_reject ~label:"finite is not neg_inf" pn (spend closed_1000)
+
 let test_maplist _ =
   let src =
     prelude "maplist"
@@ -145,6 +185,7 @@ let suite =
          "bytestring" >:: test_bytes;
          "serialise" >:: test_serialise;
          "map" >:: test_maplist;
+         "raw-validity" >:: test_validity;
        ]
 
 let _ = run_test_tt_main suite

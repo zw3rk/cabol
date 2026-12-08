@@ -20,7 +20,7 @@
 # WIRE-DATUM: none | int @ swap.ak:20
 #   (the source ignores Option<Data>; the battery feeds none and int 0)
 # WIRE-REDEEMER: Constr(tags=1;arity=0) | Constr(tags=0;arity=2) @ lib/redeemer.ak:14-17
-#   row 1: swap.ak:45-48 (Cancel, owner signs, closed lower 101 = deadline+1: source ACCEPT, artifact rejects)
+#   row 1: swap.ak:45-48 (Cancel, owner signs, closed lower 101 = deadline+1: both ACCEPT)
 #   row 2: swap.ak:45-48 (Cancel, stranger signs: both REJECT)
 #   row 3: swap.ak:45-48 + validate_swap_expired (Cancel, From=100==deadline, strict: both REJECT)
 #   row 4: swap.ak:20 (datum-less Cancel, closed lower 150: both ACCEPT)
@@ -35,7 +35,7 @@
 #   row 12: swap.ak:62 (Cancel, lower bound -inf: both REJECT)
 #   row 13: swap.ak:20 (Cancel, int datum, closed lower 150: both ACCEPT)
 #!/usr/bin/env python3
-"""Battery CU-057-fluidswaps (PARTIAL: Claim BTC path exact; ETH path and closed lower bound deadline+1 fail-closed).
+"""Battery CU-057-fluidswaps (PARTIAL: every battery row matches; ETH claim path unwitnessed).
 
 Oracle: pinned original validators/swap.ak @ cf50edf (fetched 3cb668dd...
 bytes) with lib/redeemer.ak from the same commit. Claim demands the
@@ -44,19 +44,15 @@ sha2_256 preimage plus a valid BTC-or-ETH external secp256k1 signature
 flag is not read, :60) plus the owner's signature (:45-48). The source
 ignores Option<Data> (:20).
 
-The artifact carries the Cancel leg and the BTC Claim leg, and ignores the
-datum as the source does. The Claim signatures in rows 8 and 14 are real
-signatures computed in this file (pure Python secp256k1, deterministic nonce)
-and checked by the same Python verifier that serves as the source oracle for
-the BTC branch. Disclosed differences, all fail-closed:
-- row 1 (Cancel, closed lower bound 101 = deadline+1, owner signs): the source
-  accepts; the validity relation cannot see the open flag and normalises an
-  open lower bound L to L+1, so the clause asks for deadline+2 to keep every
-  open bound the source rejects out (row 9). Closed lower bounds >= 102 accept
-  on both sides (rows 4 and 13), open 101 accepts on both sides (row 10).
-- the ETH Claim path (:83-97, decimal-string length): unexpressed, so a claim
-  whose signature verifies only over the ETH message hash would reject here
-  while the source accepts it (no battery row exercises it).
+The artifact carries the Cancel leg on the raw finite lower bound and the
+BTC Claim leg, and ignores the datum as the source does. The Claim signatures
+in rows 8 and 14 are real signatures computed in this file (pure Python
+secp256k1, deterministic nonce) and checked by the same Python verifier that
+serves as the source oracle for the BTC branch. Every row in this battery
+matches the source at both optimisation levels. The ETH Claim path (:83-97,
+decimal-string length) is not expressed: a claim whose signature verifies
+only over the ETH message hash would reject here while the source accepts it.
+No row in this battery exercises that path.
 Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import hashlib
@@ -171,7 +167,7 @@ def ctx(signers, validity, redeemer, datum_obj=None, purpose=None):
 
 
 cases = [
-    ("cancel owner closed lower 101 (source ACCEPT; artifact REJECT: disclosed)", ctx([OWNER], interval(101, True, 200), CANCEL), None, CANCEL, "accept", "reject"),  # swap.ak:45-48
+    ("cancel owner closed lower 101 (source ACCEPT)", ctx([OWNER], interval(101, True, 200), CANCEL), None, CANCEL, "accept", "accept"),  # swap.ak:45-48
     ("cancel stranger signs (source REJECT)", ctx([STRANGER], interval(150, True, 200), CANCEL), None, CANCEL, "reject", "reject"),  # swap.ak:45-48
     ("cancel at deadline (source REJECT strict)", ctx([OWNER], interval(100, True, 200), CANCEL), None, CANCEL, "reject", "reject"),  # swap.ak:45-48
     ("datum-less cancel closed lower 150 (source ACCEPT no datum)", ctx([OWNER], interval(150, True, 200), CANCEL), None, CANCEL, "accept", "accept"),  # swap.ak:20

@@ -740,6 +740,7 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
   | "validity_ends_at_or_before" -> test (IR.EFence (IR.EndsAtOrBefore, out_arg 1, loc))
   | "validity_starts_at_or_after" -> test (IR.EFence (IR.StartsAtOrAfter, out_arg 1, loc))
   | "validity_starts_after" -> test (IR.EFence (IR.StartsAfter, out_arg 1, loc))
+  | "tx_validity" -> bind 1 (IR.EValidTime loc) IR.TOpaqueData
   | "out_has_inline_datum" -> test (IR.ETxOutProj (IR.OutHasInlineDatum, out_arg 0, loc))
   | "out_lovelace" -> bind 1 (IR.ETxOutProj (IR.OutLovelace, out_arg 0, loc)) IR.TInt
   | "out_asset" ->

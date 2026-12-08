@@ -25,10 +25,9 @@
 % player = Some(P); P signs; the continuing output holds >= 2 * bet_amount
 % lovelace; and the transaction's upper validity bound is finite and
 % <= deadline. The source compares the RAW bound value (tx_upper <= deadline,
-% :80); the fence validity_ends_before(Tx, Deadline) is the strictest
-% library fence, accepting raw upper bounds below the deadline and an OPEN
-% bound at the deadline but not a CLOSED bound at the deadline, so it is
-% fail-closed against the source on that one raw value (battery row 22).
+% :80), closure unread. tx_validity/2 binds the interval; a non-finite upper
+% bound fails the finite decode. The continuing output's whole address equals
+% the spent input's address (price_bet.ak:58-60), stake credential included.
 %
 % WIN (price_bet.ak:91-138) is expressed: the spent datum carries
 % player = Some(P) and P signs; some reference input resolves (tx_ref_input/3
@@ -37,32 +36,17 @@
 % inline datum decodes as OracleDatum GenericData with a price map
 % (lib/oracle_datum.ak); the price at key 0 clears the target rate and the
 % transaction upper bound is effectively at or before both the oracle expiry
-% (is_oracle_valid, :125, :78-80) and the bet deadline (:134). The winner is
-% paid at from_verification_key(player) (a stake-less key address, as the
-% source builds it) with lovelace covering the pot: the lovelace summed over
-% the inputs at the own script hash. The upper-bound fences implement
-% effective-bound semantics while the source compares the raw bound, so an
-% OPEN upper bound exactly one tick past the expiry or deadline is accepted
-% here while the source rejects it (fail-open by one tick, open bounds only;
-% closed bounds are exact).
+% (is_oracle_valid, :125, :78-80) and the bet deadline (:134), both raw
+% finite upper bounds (closure unread). The winner is paid at
+% from_verification_key(player) (a stake-less key address, as the source
+% builds it) with lovelace covering the pot: the lovelace summed over the
+% inputs at the own script hash.
 %
-% TIMEOUT (price_bet.ak:143-165) is expressed: the lower bound is strictly
-% after the deadline (validity_starts_after), the owner signs, and some
-% output pays from_verification_key(owner) with lovelace covering the
-% same-own-script-hash pot sum. Closed lower bounds are exact; an OPEN lower
-% bound exactly at the deadline is accepted here (effective deadline + 1)
-% while the source rejects it (same one-tick open-bound class as WIN).
-%
-% NOT expressed (both fail-closed: the artifact rejects where the source
-% accepts):
-%  - row 22: JOIN with a CLOSED upper bound exactly equal to the deadline.
-%    The source compares the raw bound (:80, <= deadline); the strictest
-%    library fence rejects a closed bound at the deadline. Chosen because
-%    the looser fence also accepts an open bound at deadline+1, which the
-%    source rejects (an over-accept).
-%  - row 21: a bet address carrying a stake credential. The artifact accepts
-%    only the stake-less script address because the spent input's own address
-%    is not readable (the source compares whole addresses, :58-60).
+% TIMEOUT (price_bet.ak:143-165) is expressed: the raw finite lower bound is
+% strictly after the deadline, the owner signs, and some output pays
+% from_verification_key(owner) with lovelace covering the same-own-script-hash
+% pot sum. A non-finite lower bound fails the finite decode. An open lower
+% bound exactly at the deadline rejects.
 :- module(price_bet, [spend/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -74,6 +58,10 @@
      bet(pkh, opt_pkh, script_hash, integer, integer, integer) -> constr(0)
    ].
 :- data bet_action/0 = [join -> constr(0), win -> constr(1), timeout -> constr(2)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 :- data price_data/1 = [generic_data(map(integer, integer)) -> constr(2)].
 :- data oracle_datum/1 = [oracle(price_data) -> constr(0)].
 
@@ -84,16 +72,24 @@ spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
     allowed(Tx, Own, Datum, Action).
 
 allowed(Tx, Own, bet(Owner, no_pkh, Oracle, Rate, Deadline, Amount), join) :-
-    count_all(I, (tx_output(Tx, I, Cand), bet_address(Cand, Own)), 1),
+    tx_input(Tx, _, In),
+    in_output(In, Spent),
+    out_script_hash(Spent, Own),
+    out_address(Spent, OwnRaw),
+    decode_data(OwnRaw, address(Cred, Stake)),
+    count_all(I, (tx_output(Tx, I, Cand), out_address(Cand, A), decode_data(A, address(Cred, Stake))), 1),
     tx_output(Tx, _ContIdx, Cont),
-    bet_address(Cont, Own),
+    out_address(Cont, ContRaw),
+    decode_data(ContRaw, address(Cred, Stake)),
     out_inline_datum(Cont, NextRaw),
     decode_data(NextRaw, Next),
     Next = bet(Owner, some_pkh(Player), Oracle, Rate, Deadline, Amount),
     tx_signed_by(Tx, Player),
     Need is 2 * Amount,
     out_lovelace(Cont, Held), Held >= Need,
-    validity_ends_before(Tx, Deadline).
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(To), _))),
+    To =< Deadline.
 
 allowed(Tx, Own, Datum, win) :-
     Datum = bet(_Owner, some_pkh(Player), Oracle, Rate, Deadline, _Amount),
@@ -106,17 +102,21 @@ allowed(Tx, Own, Datum, win) :-
     decode_data(OracleRaw, oracle(generic_data(PriceMap))),
     map_lookup(PriceMap, 0, Price), Price >= Rate,
     map_lookup(PriceMap, 2, Expiry),
-    validity_ends_at_or_before(Tx, Expiry),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(finite(To), _))),
+    To =< Expiry,
     pot_lovelace(Tx, Own, Total),
     tx_output(Tx, _, Out),
     out_address(Out, PayRaw),
     decode_data(PayRaw, address(pk_cred(Player), no_stake)),
     out_lovelace(Out, Paid), Paid >= Total,
-    validity_ends_at_or_before(Tx, Deadline).
+    To =< Deadline.
 
 allowed(Tx, Own, Datum, timeout) :-
     Datum = bet(Owner, _, _, _, Deadline, _),
-    validity_starts_after(Tx, Deadline),
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(finite(From), _), _)),
+    From > Deadline,
     tx_signed_by(Tx, Owner),
     pot_lovelace(Tx, Own, Total),
     tx_output(Tx, _, Out),
@@ -129,8 +129,3 @@ allowed(Tx, Own, Datum, timeout) :-
 % spent input's own value the source reads (price_bet.ak:115, :153).
 pot_lovelace(Tx, Own, Total) :-
     sum_all(V, (tx_input(Tx, I, In), in_output(In, O), out_script_hash(O, Own), out_lovelace(O, V)), Total).
-
-% The bet address: the script credential, no stake credential.
-bet_address(Out, Hash) :-
-    out_address(Out, Raw),
-    decode_data(Raw, address(script_cred(Hash), no_stake)).
