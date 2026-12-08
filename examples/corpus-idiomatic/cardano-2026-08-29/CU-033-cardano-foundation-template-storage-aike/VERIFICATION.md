@@ -28,10 +28,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2830 line 58, column 19-line 58, column 32: type RegistryDatum is not declared by the imported module RegistryDatumV1 (RegistryDatumV1): the module's constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)
+- command: `karda check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 0
+- Wave 3c battery: 8-row, 0 original accepts, 8 original rejects, 8 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-033-cardano-foundation-template-storage-aike.log). Claim: FAITHFUL.
 
 ## pascard
 

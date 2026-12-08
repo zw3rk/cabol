@@ -425,20 +425,26 @@ let count_nodes pred (e : IR.expr) : int =
     match e with
     | IR.EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
-    | EValidTime _ | EReject _ ->
+    | EScriptInfoArg _ | ETxFee _ | ETxId _ | EValidTime _ | EReject _ ->
         ()
     | ELet (_, _, a, b, _) -> go a; go b
     | ECall (_, xs, _) -> List.iter go xs
     | EUnop (_, a, _) | EProject (a, _, _) | EFence (_, a, _)
-    | ETxOutProj (_, a, _) | ERequire (a, _) ->
+    | ETxOutProj (_, a, _) | ETxInProj (_, a, _) | ERequire (a, _)
+    | EListLen (a, _) | EWithdrawOf (a, _) ->
         go a
-    | EBinop (_, a, b, _) | EMapLookup (a, b, _) -> go a; go b
+    | EBinop (_, a, b, _) | EMapLookup (a, b, _) | EListMem (a, b, _) ->
+        go a;
+        go b
+    | EMintQty (a, b, _) -> go a; go b
     | ETernop (_, a, b, c, _) -> go a; go b; go c
     | EIf (a, b, c, _) -> go a; go b; go c
     | EMakeRecord (_, xs, _) | EMakeVariant (_, _, xs, _) -> List.iter go xs
     | EMatchVariant (s, arms, _) ->
         go s;
         List.iter (fun (a : IR.match_arm) -> go a.arm_body) arms
+    | EDispatch (arms, _) ->
+        List.iter (fun (a : IR.dispatch_arm) -> go a.IR.dispatch_body) arms
     | EFold (s, _) ->
         go s.fold_acc_init;
         Option.iter go s.fold_pred;

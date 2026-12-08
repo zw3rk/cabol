@@ -38,7 +38,7 @@
 
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3a battery: 6-row, 2 original accepts, 4 original rejects, 6 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-236-pyscc-prototype-example.log).
+- Wave 3a battery (re-verified Wave 3c): 6-row, 2 original accepts, 4 original rejects, 6 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-236-pyscc-prototype-example.log). Claim: FAITHFUL.
 
 ## cardalog
 

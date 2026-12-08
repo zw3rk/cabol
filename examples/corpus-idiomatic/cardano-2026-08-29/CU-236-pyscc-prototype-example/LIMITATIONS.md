@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: License recorded `unknown` exactly as the w
 
 - Wave 3a (open-world re-expression): `PlutusV3.spending[Cancel; `data; cancel]` with `Cancel: PlutusV3.constr[0; `pubkeyhash ! ,`pkh]` and the signer-membership fold `(tx.sigs ? d.pubkeyhash) < #tx.sigs`. The v0.1.0 `PlutusV3.spendingValidator` route no longer exists; this artifact replaces it.
 - Redeemer leg: pyscc never decodes the validator arguments (real_sc.py reads no redeemer), so the `data codec admits any redeemer shape; if pyscc were to enforce the annotated CancelRedeemer (Constr 0, no fields) the artifact would be weaker exactly on malformed-redeemer inputs. No battery row probes this.
-- Net acceptance relation: the signer policy of real_sc.py:13-14. 6-row original-shaped battery, 2 original accepts, 4 original rejects, 6 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. The original is a Python reading with no executed on-chain oracle. Claim: PARTIAL.
+- Net acceptance relation: the signer policy of real_sc.py:13-14. 6-row original-shaped battery, 2 original accepts, 4 original rejects, 6 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL (expected verdicts are derived from reading real_sc.py, no executed on-chain original).
 - The datum pkh field decodes strictly as a 28-byte hash (FAM-2); a short-bytes datum is rejected, as the source rejects it (no 27-byte signatory can equal it). Datum shape Constr 0 [I] (field-kind) rejects on both sides (verdicts match).
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 

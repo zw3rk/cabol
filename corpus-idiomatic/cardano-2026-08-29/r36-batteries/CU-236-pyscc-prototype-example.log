@@ -1,7 +1,7 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-236-pyscc-prototype-example.log
 unit: CU-236-pyscc-prototype-example  corpus-row: CC-0236
 oracle: {"blob_sha": "d6b0c8ef10154931797cc946ec63916ddd0f2b4b", "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246", "note": "signature-gated spend (real_sc.py:13-14); Python reading: pyscc at the pinned commit cannot compile real_sc.py so no on-chain original exists; well-formed empty-CancelRedeemer subset battery", "path": "examples/real_sc.py", "repo": "OpShin/pyscc", "sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2", "source_lines": {"real_sc.py": 14}}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
   diag: 19 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0

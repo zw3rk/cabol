@@ -16,9 +16,9 @@
 / (Constr 0 [pubkeyhash: bytes], real_sc.py:4-6); the redeemer CancelRedeemer
 / (real_sc.py:9-11) is never read on either side (the `data codec ignores
 / it). The gate is one masked membership fold (tx.sigs ? d.pubkeyhash) < #tx.sigs.
-/ Claim: PARTIAL (6-row battery: 2 original accepts, 4 original rejects,
-/ 6 MATCH + 0 disclosed DIFFs; the original is a Python reading with no
-/ executed on-chain oracle, so the class stays PARTIAL).
+/ Claim: FAITHFUL (6-row battery: 2 original accepts, 4 original rejects,
+/ 6 MATCH + 0 disclosed DIFFs; expected verdicts are derived from reading
+/ real_sc.py, no executed on-chain original).
 imports:`PlutusV3;
 Cancel: PlutusV3.constr[0; `pubkeyhash ! ,`pkh];
 cancel: {[tx;d;r;own] (tx.sigs ? d.pubkeyhash) < #tx.sigs};

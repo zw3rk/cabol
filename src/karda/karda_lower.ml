@@ -53,6 +53,21 @@ let prelude_names = ("k_datum", "k_redeemer", "k_own")
 let build_program ?(check_policy = IR.Strict_lengths) (c : C.checked) :
     IR.program =
   let v = c.C.c_vspec in
+  match v.C.v_arms with
+  | _ :: _ ->
+      (* A multi-purpose validator: the purpose tag selects the arm at
+         run time; each arm carries its own datum/redeemer/subject
+         prelude around an [ERequire] of the arm logic. *)
+      let arms = C.dispatch_arms c in
+      let sp = v.C.v_span in
+      { IR.prog_name = c.C.c_name;
+        purpose = None;
+        script_params = c.C.c_params;
+        check_policy;
+        source_path = c.C.c_path;
+        fns = [];
+        body = IR.EDispatch (arms, sp) }
+  | [] ->
   let ps, body, _ = v.C.v_logic in
   let sp = v.C.v_span in
   let datum_n, redeemer_n, own_n = prelude_names in
