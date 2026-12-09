@@ -1,14 +1,521 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-052-cip-113-programmable-tokens-core.log
 unit: CU-052-cip-113-programmable-tokens-core  corpus-row: CC-0052
-oracle: {"blob_sha": "7d3297e80bc0375355d5dc7a1de0354501316bc2", "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173", "note": "standing refusal: locked module form applies no purpose combinator (KRD-03): file carries no locked entry, no overlay change", "path": "validators/issuance_mint.ak", "repo": "cardano-foundation/cip113-programmable-tokens", "sha256": "eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 92, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 92, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "7d3297e80bc0375355d5dc7a1de0354501316bc2", "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173", "note": "validator issuance_mint(programmable_logic_base: Credential, registry_node_cs: PolicyId, minting_logic_cred: Credential, params_policy: PolicyId) mint(redeemer: MintingRegistryProof, own_policy, self) (issuance_mint.ak:20-39), MintingRegistryProof RefInput{index} Constr 0 / OutputIndex{index} Constr 1 (types.ak:115-118), TransferRedeemer Constr 0 [params_idx, proofs] with RegistryProof TokenExists Constr 0 / TokenDoesNotExist Constr 1 (types.ak:10-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60), coordination datum fields 2 and 3 as Credentials (params.ak:131-143); the library files registry_node.ak, assets.ak and utils.ak and the stdlib v3.1.0 has_nft_strict / tokens are outside the pinned source blob and were read at the same commit and tag; the 100 verdicts are the ones the sibling PasCard and CardaLog lanes derived (the CardaLog lane also confirmed them by running the original compiled with aiken 1.1.24 under the pinned pluc)", "path": "validators/issuance_mint.ak", "repo": "cardano-foundation/cip113-programmable-tokens", "sha256": "eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-052-cip-113-programmable-tokens-core.params.json
+compile default exit=0
+  diag: 926 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1650 backend warnings [BE-UPLC-STRUCT-W]
+row acc-o01-outputindex-node-0-plb-output-holds  expect=accept artifact=accept
+  why: source accepts: OutputIndex: node at 0, PLB output holds the mint, withdrawal present; issuance_mint.ak:87-105, issuance_mint.ak:128-135 // artifact accepts
+  arg-sha: 9777c687c512e6b159a224f8c884db647add6a03e15590e034e73849931a35d4
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o02-outputindex-no-withdrawal-all  expect=reject artifact=reject
+  why: source rejects: OutputIndex: no withdrawal at all; issuance_mint.ak:45-51, issuance_mint.ak:133 // artifact rejects
+  arg-sha: 3576643809f88a4ba353d8832b6dfdc2438051620c0668cde80adbae20cdf072
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o03-outputindex-withdrawal-keyed-by-another-credential  expect=reject artifact=reject
+  why: source rejects: OutputIndex: withdrawal keyed by another credential; issuance_mint.ak:48-50 // artifact rejects
+  arg-sha: 655f6645a3b26bf878c0dbf7b34c329d61a01f74b09e1a2cd2f83a28080bc299
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o04-outputindex-minting-logic-key-credential-constr  expect=reject artifact=reject
+  why: source rejects: OutputIndex: minting-logic key credential (Constr 0) not the Script parameter; issuance_mint.ak:49 // artifact rejects
+  arg-sha: b19b3d23ec88669085c7e07a6674df38e4e7a5afaa04f0294c014f5a9d977a7f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-o05-outputindex-several-withdrawals-logic-credential-second  expect=accept artifact=accept
+  why: source accepts: OutputIndex: several withdrawals, the logic credential second; issuance_mint.ak:45-51 // artifact accepts
+  arg-sha: dd3afb3e30bdf07c2aedc9584e61767d6001370394766ed50ed4d12b20296b97
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o06-outputindex-index-beyond-outputs  expect=reject artifact=reject
+  why: source rejects: OutputIndex: index beyond the outputs; issuance_mint.ak:101-102 // artifact rejects
+  arg-sha: b732c4625977948618163c78278b6cb96b40d123d409dda9245da8de7a53917f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o07-outputindex-negative-index  expect=reject artifact=reject
+  why: source rejects: OutputIndex: negative index; issuance_mint.ak:101-102 // artifact rejects
+  arg-sha: 5e40b81969bf70d5d0558fa16dacb3056da3f92a8ebe1628e01f860406c86100
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o08-outputindex-index-names-plb-output-not  expect=reject artifact=reject
+  why: source rejects: OutputIndex: index names the PLB output, not the node; issuance_mint.ak:103, issuance_mint.ak:194 // artifact rejects
+  arg-sha: 8116e2ac7937fece5ef5fa511b1c2f5872c60abfdd86c260196503df2ea731df
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o09-outputindex-node-nft-asset-name-another  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node NFT asset name is another policy id; issuance_mint.ak:194 // artifact rejects
+  arg-sha: f90593a40cc3c8808436c69fc1764e69a3c9e210b2ef687ea2f63b5afabb107c
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o10-outputindex-node-nft-under-another-registry  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node NFT under another registry policy; issuance_mint.ak:194 // artifact rejects
+  arg-sha: 41a59c2f258777d70d4d124d90d6b40f9d89ee9ef9eb95f3e0351d6409803494
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o11-outputindex-node-nft-quantity-2  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node NFT quantity 2; issuance_mint.ak:194 // artifact rejects
+  arg-sha: 7a84d861cc5766de12945f2dca3b0c29d7cc1f44f449d209c681730d0e027906
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o12-outputindex-node-holds-second-token-under  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node holds a second token under the registry policy; issuance_mint.ak:194 // artifact rejects
+  arg-sha: 05112144c8734c7726768d670260f0459be5f9a37bcad8f5a6ed3ab1786bee0d
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o13-outputindex-node-holds-token-another-policy  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node holds a token of another policy as well; issuance_mint.ak:194 // artifact rejects
+  arg-sha: 281e321882c53f1c87ddeea1ab3890e5aa65a9c6a7a7bd8ccb21f16c8019d335
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o14-outputindex-node-datum-key-another-policy  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum key is another policy id; issuance_mint.ak:196-197 // artifact rejects
+  arg-sha: 006244055075be3fe366284fbfcb0001d61914c424317ec80d3d0fd12ac01896
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o15-outputindex-node-has-no-datum  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node has no datum; issuance_mint.ak:195 // artifact rejects
+  arg-sha: cca042a36155887711f25f43f1642b0c8135daaf9fe5af29937f27a6c8697f81
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o16-outputindex-node-datum-by-hash  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum by hash; issuance_mint.ak:195 // artifact rejects
+  arg-sha: d408cad9de9d74b3171c19e30ac50286fd0500b5fcacf2022cf7c70f92fee683
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd))_failed:_expected_Constr,_got_non-tagged_data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o17-outputindex-node-datum-not-registrynode-bad  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum is not a RegistryNode (bad credential tag); issuance_mint.ak:196 // artifact rejects
+  arg-sha: 3297d160a6293170a015c4516ec2e6e6dc2e506aab8cee6c537281ab57755d4e
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o18-outputindex-node-datum-with-only-six  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum with only six fields; issuance_mint.ak:196 // artifact rejects
+  arg-sha: 26b671b56dd8f1e6876bb4819e394897d86bc932857e5b37d80ce3d02236bc6f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o19-outputindex-node-datum-key-an-integer  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum key is an integer; issuance_mint.ak:196-197 // artifact rejects
+  arg-sha: 092ffb9994df455ab2c82af6ab2494d1b47a74a1bd27faba82effb35c177276f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-o20-outputindex-burn-only-no-output-holds  expect=accept artifact=accept
+  why: source accepts: OutputIndex: burn only, no output holds the policy; issuance_mint.ak:162-175 // artifact accepts
+  arg-sha: 0c7ba75d1867e806f5e98487c1dba420573e17629d471d56d21e6fc82c9e6397
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o21-outputindex-minted-tokens-key-address  expect=reject artifact=reject
+  why: source rejects: OutputIndex: minted tokens at a key address; issuance_mint.ak:172 // artifact rejects
+  arg-sha: 414f45e40f7d1d60e8d725ae11039128313ecee66d825430bca4e7196cae6140
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o22-outputindex-escape-on-later-output-after  expect=reject artifact=reject
+  why: source rejects: OutputIndex: escape on a later output after a clean PLB output; issuance_mint.ak:162-174 // artifact rejects
+  arg-sha: 752be3709f13eb43050c6f130f97855ff9199aaca67cb8cfb44cc421216d7575
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o23-outputindex-identical-escaping-outputs-are-both  expect=reject artifact=reject
+  why: source rejects: OutputIndex: identical escaping outputs are both counted; issuance_mint.ak:162-164 // artifact rejects
+  arg-sha: c1489cfc3597b80c757769c25aec4a9afdc3d7c189afe33b6027a3d543d40fd7
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o24-outputindex-plb-output-without-stake-credential  expect=reject artifact=reject
+  why: source rejects: OutputIndex: PLB output without a stake credential; issuance_mint.ak:166 // artifact rejects
+  arg-sha: a8b255f4feed9582b5c02b3a4252da7a5299d20f3500b201f2630feace5b1189
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o25-outputindex-plb-output-with-pointer-stake  expect=reject artifact=reject
+  why: source rejects: OutputIndex: PLB output with a pointer stake credential; issuance_mint.ak:166 // artifact rejects
+  arg-sha: f691bc1b4966c9a20dd906017b13f76b965747d62dfe6bbdc5e946cec276263a
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o26-outputindex-plb-output-with-datum-hash  expect=reject artifact=reject
+  why: source rejects: OutputIndex: PLB output with a datum hash; issuance_mint.ak:170 // artifact rejects
+  arg-sha: e972d544c9de2a415aba746c1bb0625900b791b059d56c34ec78b98c97025a69
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-o27-outputindex-plb-output-with-an-inline  expect=accept artifact=accept
+  why: source accepts: OutputIndex: PLB output with an inline datum; issuance_mint.ak:170 // artifact accepts
+  arg-sha: a8357ffbf0e5a35514a4b272c518065526dfe190d9cd0068d0ab40fa92ce5889
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o28-outputindex-plb-output-with-reference-script  expect=reject artifact=reject
+  why: source rejects: OutputIndex: PLB output with a reference script; issuance_mint.ak:170 // artifact rejects
+  arg-sha: 3ec2d244f961f71e4a6b055708eb2d32ef830e8427d2a92accbef4149f0b0086
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o29-outputindex-key-credential-address-with-plb  expect=reject artifact=reject
+  why: source rejects: OutputIndex: key-credential address with the PLB hash is not the PLB; issuance_mint.ak:165, issuance_mint.ak:172 // artifact rejects
+  arg-sha: ca922ba995e339075863ce335f1a6b47038ae855d1548dd054cb6da22e673ff4
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-o30-outputindex-key-address-output-with-pointer  expect=accept artifact=accept
+  why: source accepts: OutputIndex: key-address output with a pointer stake and no policy tokens; issuance_mint.ak:171-173 // artifact accepts
+  arg-sha: 807f5a6c2fea3ed0139ec007ff4dd8a1e9ba928cdc634f9784ba6cf925814cec
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-o31-outputindex-key-address-output-with-datum  expect=accept artifact=accept
+  why: source accepts: OutputIndex: key-address output with a datum hash and reference script, no policy tokens; issuance_mint.ak:171-173 // artifact accepts
+  arg-sha: 4a84249be67a63cb276032aa54ab3ec4a3f2dc6533c53bac60e77a082785669f
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-o32-outputindex-plb-output-with-script-stake  expect=accept artifact=accept
+  why: source accepts: OutputIndex: PLB output with a Script stake credential; issuance_mint.ak:166 // artifact accepts
+  arg-sha: fa510415dad380f904e0b1ee82450c1984632d46ed499f4ef7337a25d2cedc14
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o33-outputindex-two-plb-outputs-second-without  expect=reject artifact=reject
+  why: source rejects: OutputIndex: two PLB outputs, the second without a stake credential; issuance_mint.ak:165-170 // artifact rejects
+  arg-sha: b79379fdfbcd074fb4997bf19515170f9b1e8fc5531a7d51ff1d418a1d28ce3b
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o34-outputindex-delegate-redeemers-do-not-relax  expect=reject artifact=reject
+  why: source rejects: OutputIndex: delegate redeemers do not relax the output path; issuance_mint.ak:88-105 // artifact rejects
+  arg-sha: a0df8900be8343995dc5f11fdce0921e5de258c6b626aaf5eb2b9c51ec185a65
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o35-outputindex-node-datum-next-field-an  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum next field is an integer; issuance_mint.ak:196 // artifact rejects
+  arg-sha: f8c87afd080faa6cc939b69f7231dc11642e4e3c73faf8ca2b77b99160f5af49
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o36-outputindex-node-datum-unfracking-credential-has  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum unfracking credential has a bytes tag; issuance_mint.ak:196 // artifact rejects
+  arg-sha: 1812a11be9914b6151d9b65b970e6c3e0af0e3e768f59a4cd7abccdcafbed3fb
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-o37-outputindex-node-datum-global-state-cs  expect=reject artifact=reject
+  why: source rejects: OutputIndex: node datum global_state_cs is an integer; issuance_mint.ak:196 // artifact rejects
+  arg-sha: d2cd262ae7e1249c5ae1634694faf03b153255076780e4338701f8ef018e6ab0
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-f01-refinput-node-ref-0-no-coordination  expect=accept artifact=accept
+  why: source accepts: RefInput: node at ref 0, no coordination UTxO, clean custody; issuance_mint.ak:107-124, issuance_mint.ak:229-240 // artifact accepts
+  arg-sha: 860a5315ccaf603fb2a5fe684d28593e793ca0bab01e9fee5f72a8bd0419f598
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f02-refinput-no-coordination-utxo-minted-tokens  expect=reject artifact=reject
+  why: source rejects: RefInput: no coordination UTxO, minted tokens at a key address; issuance_mint.ak:123, issuance_mint.ak:172 // artifact rejects
+  arg-sha: d3c3c7a127a74d07b930ab302b5bc356076515e6fc3e19acc9331979029ee5f1
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f03-refinput-no-withdrawal  expect=reject artifact=reject
+  why: source rejects: RefInput: no withdrawal; issuance_mint.ak:45-51, issuance_mint.ak:133 // artifact rejects
+  arg-sha: 79c19a2fc29b123622f91363118cf684403a381fdf25fda8c7fee05a4b682d53
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f04-refinput-index-beyond-reference-inputs  expect=reject artifact=reject
+  why: source rejects: RefInput: index beyond the reference inputs; issuance_mint.ak:109-110 // artifact rejects
+  arg-sha: 44c24d0bc581b5ebcfd0e8c6c22351b2eb6657b9338d1e5427e42c270ca1ccb4
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-f05-refinput-node-reference-input-index-1  expect=accept artifact=accept
+  why: source accepts: RefInput: node reference input at index 1; issuance_mint.ak:109-112 // artifact accepts
+  arg-sha: a8f89f6318b76937e95cc02bb4323475c82ba188948891e030f3354ff77a434d
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f06-refinput-index-0-names-plain-reference  expect=reject artifact=reject
+  why: source rejects: RefInput: index 0 names a plain reference input, node at 1; issuance_mint.ak:110-112, issuance_mint.ak:194 // artifact rejects
+  arg-sha: e2eb0804dc28893bc63100d3d4099be97fd5cca38e7d6619230cfb47201352cb
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f07-refinput-node-nft-name-another-policy  expect=reject artifact=reject
+  why: source rejects: RefInput: node NFT name is another policy id; issuance_mint.ak:194 // artifact rejects
+  arg-sha: c1330cffecc47d86c329bcc2aca0d24adf24bc5836b71db62d5d9410ffe0df39
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f08-refinput-node-datum-key-another-policy  expect=reject artifact=reject
+  why: source rejects: RefInput: node datum key is another policy id; issuance_mint.ak:196-197 // artifact rejects
+  arg-sha: c2e44b6e026530d113b318dece78d7b4d54f6b6959affd32d3543f6f534442fc
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f09-refinput-node-reference-input-has-datum  expect=reject artifact=reject
+  why: source rejects: RefInput: node reference input has a datum hash; issuance_mint.ak:195 // artifact rejects
+  arg-sha: a60d7552f518a80859a1eecd53625a691cba92c5b4a539d23f583893bab231cd
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd))_failed:_expected_Constr,_got_non-tagged_data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-f10-refinput-negative-index  expect=reject artifact=reject
+  why: source rejects: RefInput: negative index; issuance_mint.ak:109-110 // artifact rejects
+  arg-sha: 8ab91a9a97c0f40fd63196f4701a4025d191673a30c807960edf12ddbbed8073
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-d01-delegate-withdraw-transfer-with-tokenexists-0  expect=accept artifact=accept
+  why: source accepts: delegate (a): Withdraw(transfer) with TokenExists(0) covers an escaping mint; issuance_mint.ak:247-253, issuance_mint.ak:343-350 // artifact accepts
+  arg-sha: 34e941a8287fb34a5bc6f575ddf7eebcc0ec667edb1d0c22e68f7c646e448653
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d02-delegate-proofs-name-another-node-index  expect=reject artifact=reject
+  why: source rejects: delegate (a): proofs name another node index, escaping mint; issuance_mint.ak:343-350, issuance_mint.ak:123 // artifact rejects
+  arg-sha: 5305fdbf29664a558f818826e58666dca8ba827c006658cba2a30e04aebb6c94
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-d03-delegate-proofs-name-another-node-index  expect=accept artifact=accept
+  why: source accepts: delegate (a): proofs name another node index, clean custody; issuance_mint.ak:343-350, issuance_mint.ak:123 // artifact accepts
+  arg-sha: 2d05e65dbf6a426a56e3853d169a3164a0de137c273e0862a1ba7fbc6a9cdcb8
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d04-delegate-tokendoesnotexist-0-not-tokenexists-0  expect=reject artifact=reject
+  why: source rejects: delegate (a): TokenDoesNotExist(0) is not TokenExists(0), escaping mint; issuance_mint.ak:348-349 // artifact rejects
+  arg-sha: 2b62a2d7373233528e59e229fd23fd769570e2a9dbaf6bfb815961ec94394623
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-d05-delegate-tokenexists-0-among-several-proofs  expect=accept artifact=accept
+  why: source accepts: delegate (a): TokenExists(0) among several proofs, escaping mint; issuance_mint.ak:349 // artifact accepts
+  arg-sha: 55b6532d8975480f8694ccccac0e2e9a33f57789eecd4c2bf0e6a0947eaaebc5
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d06-delegate-empty-proofs-escaping-mint  expect=reject artifact=reject
+  why: source rejects: delegate (a): empty proofs, escaping mint; issuance_mint.ak:349 // artifact rejects
+  arg-sha: 893c2005b64d78c75202f5438b20d846f514477f6ed4a6c30d98a0cfe2555efb
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-d07-delegate-empty-proofs-clean-custody  expect=accept artifact=accept
+  why: source accepts: delegate (a): empty proofs, clean custody; issuance_mint.ak:349, issuance_mint.ak:123 // artifact accepts
+  arg-sha: 9d01ae7629895f14e2ceb09739d384dcf14417cb44caf2699de76da3e67bf7be
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d08-delegate-transfer-validator-not-invoked-escaping  expect=reject artifact=reject
+  why: source rejects: delegate (a): the transfer validator is not invoked, escaping mint; issuance_mint.ak:228-264 // artifact rejects
+  arg-sha: 62ebdd1e22a88aa01c2fcf0f10627bf47ca5b0716712be5f050539c3e227e045
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d09-delegate-redeemer-sits-under-key-credential  expect=reject artifact=reject
+  why: source rejects: delegate (a): the redeemer sits under a key-credential Withdraw purpose; issuance_mint.ak:319-322 // artifact rejects
+  arg-sha: 7dea97eeb47531ba4c9877d40cd8c2ddee2b6081d7c1b1b1d66ef8ea462ad308
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d10-delegate-redeemer-sits-under-another-credential  expect=reject artifact=reject
+  why: source rejects: delegate (a): the redeemer sits under another credential; issuance_mint.ak:319-326 // artifact rejects
+  arg-sha: 22a4a53cbdffaec6d403a407a30075498b2d8f6a4a23fcd5037c2ddeee4b50a3
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d11-delegate-redeemer-sits-under-spend-purpose  expect=reject artifact=reject
+  why: source rejects: delegate (a): the redeemer sits under a Spend purpose, not Withdraw; issuance_mint.ak:326 // artifact rejects
+  arg-sha: eb5ea0afe350e4f96f1f121faf9d8d28fc947e44cb2b346d50abb656e33d482a
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-d12-delegate-another-entry-first-then-covering  expect=accept artifact=accept
+  why: source accepts: delegate (a): another entry first, then the covering Withdraw entry; issuance_mint.ak:317-326 // artifact accepts
+  arg-sha: 77a856c43271d0f9aa8f42cdf4c31241d224fac68a338338854146f76cac9c1f
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d13-delegate-malformed-proof-constr-2-in  expect=reject artifact=reject
+  why: source rejects: delegate (a): malformed proof (Constr 2) in the transfer redeemer, clean custody; issuance_mint.ak:321 // artifact rejects
+  arg-sha: e76c6eb76cf8f47cbb6f18a550561b726d15e38ed8fd14c98f060bf98d277e80
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d14-delegate-malformed-proof-after-matching-one  expect=reject artifact=reject
+  why: source rejects: delegate (a): malformed proof after a matching one, escaping mint; issuance_mint.ak:321 // artifact rejects
+  arg-sha: b98342a3ed730b322d1de76221dd9aabbe10b73ace0733ffc53bab4e41718a3c
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d15-delegate-transfer-redeemer-without-proofs-field  expect=reject artifact=reject
+  why: source rejects: delegate (a): transfer redeemer without the proofs field, clean custody; issuance_mint.ak:321 // artifact rejects
+  arg-sha: 86b9d24d1e2e6123f5af20d28655441d651b987d44a857e9618eab36734f8dfa
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d16-delegate-proofs-field-not-list-clean  expect=reject artifact=reject
+  why: source rejects: delegate (a): proofs field not a list, clean custody; issuance_mint.ak:321 // artifact rejects
+  arg-sha: 575a3da71f3f661caaa1eed02192ee953df1b05bff7997dbc52c985b8b754b3f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d17-delegate-proof-index-not-an-integer  expect=reject artifact=reject
+  why: source rejects: delegate (a): proof index not an integer, clean custody; issuance_mint.ak:321 // artifact rejects
+  arg-sha: bc8b7880ae042b79725019588ee3e7ddd14c77a1b1e9f53ec2eae7a4d879b49c
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d18-delegate-transfer-redeemer-not-constr-clean  expect=reject artifact=reject
+  why: source rejects: delegate (a): transfer redeemer is not a Constr, clean custody; issuance_mint.ak:321 // artifact rejects
+  arg-sha: 862fb75d2aa34691cb03c535da99d9fb22c843dee280ea6a552d8cb4db666b5b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-d19-delegate-params-idx-transfer-redeemer-not  expect=reject artifact=reject
+  why: source rejects: delegate (a): params_idx of the transfer redeemer is not an integer, clean custody; issuance_mint.ak:321 // artifact rejects
+  arg-sha: ac94d1357289fa3a7fb1acd5edceea08acccc10fcaf1748d13c4a7238e021709
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-p01-delegate-b-third-party-registry-node  expect=accept artifact=accept
+  why: source accepts: delegate (b): third_party registry_node_idx == index, escaping mint; issuance_mint.ak:273-282 // artifact accepts
+  arg-sha: 880b4625baff8a658b8eb4ae1b79ec16a7b1a1a47390337062143e3f50e789f8
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-p02-delegate-b-registry-node-idx-names  expect=reject artifact=reject
+  why: source rejects: delegate (b): registry_node_idx names another node, escaping mint; issuance_mint.ak:280-281 // artifact rejects
+  arg-sha: 66a09c32c2884b2d461fa51c8a062284417c666ef6cfb198c4d034bdd1261edf
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-p03-delegate-b-registry-node-idx-names  expect=accept artifact=accept
+  why: source accepts: delegate (b): registry_node_idx names another node, clean custody; issuance_mint.ak:281, issuance_mint.ak:123 // artifact accepts
+  arg-sha: bc95450e2e5b9f2790b1d349e2ab3ae98da7c508414a59b86b76132a0f6caea3
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-p04-delegate-b-third-party-validator-not  expect=reject artifact=reject
+  why: source rejects: delegate (b): the third_party validator is not invoked, escaping mint; issuance_mint.ak:292-306 // artifact rejects
+  arg-sha: 806cc15f01d25ea5a530d99403950a9f2d27499d198382a329125e6cb4c54b3b
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-p05-delegate-b-after-misses-transfer-proofs  expect=accept artifact=accept
+  why: source accepts: delegate (b) after (a) misses: transfer proofs elsewhere, third_party covers; issuance_mint.ak:247-262 // artifact accepts
+  arg-sha: ecdc1993f028e9058774680f5e6f935be9f2cf78143b2664bcb2ecb9054105e8
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-p06-delegate-b-third-party-redeemer-with  expect=reject artifact=reject
+  why: source rejects: delegate (b): third_party redeemer with two fields, clean custody; issuance_mint.ak:298 // artifact rejects
+  arg-sha: def077ff955c1b129c05f994a8755027a18a5dd81038e0e38df9cd2e729c89cb
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-p07-delegate-b-third-party-redeemer-with  expect=reject artifact=reject
+  why: source rejects: delegate (b): third_party redeemer with a bytes field, clean custody; issuance_mint.ak:298 // artifact rejects
+  arg-sha: 75407b827e506ae5226f392aa2c2b9def4b4831d9e66af3e5e2c9a2af7d5fd03
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-p08-delegate-covers-malformed-third-party-redeemer  expect=accept artifact=accept
+  why: source accepts: delegate (a) covers: a malformed third_party redeemer is never read; issuance_mint.ak:247-262 // artifact accepts
+  arg-sha: fc1305d666acefc5357f7347f1127d8e6d0a8a14d4d2b1eeaf748d350e8e5f29
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-p09-delegate-misses-malformed-third-party-redeemer  expect=reject artifact=reject
+  why: source rejects: delegate (a) misses, malformed third_party redeemer, clean custody; issuance_mint.ak:298 // artifact rejects
+  arg-sha: 0943d1193de9c39254ab65aee77e6eb3cafa3c5678490844434abe4128c1ef68
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-p10-delegate-b-third-party-redeemer-not  expect=reject artifact=reject
+  why: source rejects: delegate (b): third_party redeemer is not a Constr, no transfer redeemer, clean custody; issuance_mint.ak:298 // artifact rejects
+  arg-sha: 4f1a09a8fc7175020ad2058148a08b91710ab31b3d3df66249e758dfb54dfee3
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#aa))_failed:_expected_Constr,_got_non-tagged_data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c01-coordination-nft-has-an-extra-token  expect=reject artifact=reject
+  why: source rejects: coordination NFT has an extra token (not strict), delegate redeemer present, escaping mint; issuance_mint.ak:229-238 // artifact rejects
+  arg-sha: 00c02296606656bf7a3354ae45c73cbf149b369aa75a14db51a37da441c52438
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c02-coordination-nft-quantity-2-not-strict  expect=reject artifact=reject
+  why: source rejects: coordination NFT quantity 2 (not strict), escaping mint; issuance_mint.ak:229-238 // artifact rejects
+  arg-sha: d31c9b3afd7af12369d21431eff2eb1affc9bd7beeaa700349893be370ee9ceb
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c03-coordination-nft-under-another-name-not  expect=reject artifact=reject
+  why: source rejects: coordination NFT under another name (not located), escaping mint; issuance_mint.ak:229-238 // artifact rejects
+  arg-sha: d2fcf354c6f697eb78bdba7c369c009262a8f4f69137f77e2a04f012b360496a
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-c04-coordination-nft-another-policy-not-located  expect=accept artifact=accept
+  why: source accepts: coordination NFT of another policy (not located), clean custody; issuance_mint.ak:229-240, issuance_mint.ak:123 // artifact accepts
+  arg-sha: be116718c38ef5fa5a7dc8404705100f6dce6f0f87b7bd756c2737c982304ebc
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-c05-coordination-utxo-ref-0-and-node  expect=accept artifact=accept
+  why: source accepts: coordination UTxO at ref 0 and node at ref 1 (index 1), delegate covers; issuance_mint.ak:229-238, issuance_mint.ak:343-350 // artifact accepts
+  arg-sha: 6057a1c51f81d960986833a04adfb7ca027b739e7b91e14e6983045f0caab04d
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c06-only-first-coordination-utxo-counts-its  expect=reject artifact=reject
+  why: source rejects: only the FIRST coordination UTxO counts: its delegate has no redeemer, escaping mint; issuance_mint.ak:229-241 // artifact rejects
+  arg-sha: ad5fe5c4d7d7b42f059d26d79a20b826f1107c9d5e7a2b0f2ecd7af58e24f0a4
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-c07-first-coordination-utxo-s-delegate-covers  expect=accept artifact=accept
+  why: source accepts: first coordination UTxO's delegate covers (second ignored); issuance_mint.ak:229-253 // artifact accepts
+  arg-sha: c757c521c1c1c3e2866ea0ae2816e7d5849418fd13d53f4b834e2751dc3b2959
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c08-coordination-datum-datum-hash-clean-custody  expect=reject artifact=reject
+  why: source rejects: coordination datum is a datum hash, clean custody; issuance_mint.ak:242 // artifact rejects
+  arg-sha: 40165ad882c453a1a28b39eb31159a5147e1f34f5ec796af67cdc92d4ee2a714
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd))_failed:_expected_Constr,_got_non-tagged_data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c09-coordination-has-no-datum-clean-custody  expect=reject artifact=reject
+  why: source rejects: coordination has no datum, clean custody; issuance_mint.ak:242 // artifact rejects
+  arg-sha: 135adf4d4e88f1a03b59c75960d9e982dc1a82d0860edf53efdcb33ef7df6175
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c10-coordination-datum-an-integer-unconstr-fields  expect=reject artifact=reject
+  why: source rejects: coordination datum is an integer (unconstr_fields), clean custody; issuance_mint.ak:242 // artifact rejects
+  arg-sha: 7568b3277486b4d8283985a099ff08fe6a248e75e67cca663b40d93ea33b8e35
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c11-coordination-datum-with-two-fields-transfer  expect=reject artifact=reject
+  why: source rejects: coordination datum with two fields (transfer_cred missing), clean custody; issuance_mint.ak:248 // artifact rejects
+  arg-sha: 6a6f56dad3734ed9eddf356215d9730e3bfdf86763ba75c51b5f63a04c31fad1
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-c12-coordination-datum-with-three-fields-covers  expect=accept artifact=accept
+  why: source accepts: coordination datum with three fields, (a) covers (field 3 never read); issuance_mint.ak:247-253 // artifact accepts
+  arg-sha: 588b681eafcffc012a0784edc960b2f58ea9fb8a48d0c6b6a8255b404106fbea
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c13-coordination-datum-with-three-fields-misses  expect=reject artifact=reject
+  why: source rejects: coordination datum with three fields, (a) misses (field 3 missing), clean custody; issuance_mint.ak:257-261 // artifact rejects
+  arg-sha: 494dcc26257ed32faf7f9b9dc54539f1b2d0c748829147c2f1c89b74368f2642
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c14-transfer-cred-field-an-integer-clean  expect=reject artifact=reject
+  why: source rejects: transfer_cred field is an integer, clean custody; issuance_mint.ak:248 // artifact rejects
+  arg-sha: 751369c085a18b4c7cc3765f75a1a0c643235a71a416950ae748f17016e55d32
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c15-transfer-cred-field-has-an-invalid  expect=reject artifact=reject
+  why: source rejects: transfer_cred field has an invalid credential tag, clean custody; issuance_mint.ak:248 // artifact rejects
+  arg-sha: 8bdfa77273e88f8bedd2fa02851c038849cfc01815285663965a82bb823fe78b
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-c16-third-party-cred-field-invalid-but  expect=accept artifact=accept
+  why: source accepts: third_party_cred field is invalid but (a) covers (field 3 never read); issuance_mint.ak:247-253 // artifact accepts
+  arg-sha: 9c3a9fa8fd0191dc6d030b9f929dd447318a3f3c9136988a3ec997ce8ceb9b4b
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-c17-third-party-cred-field-invalid-and  expect=reject artifact=reject
+  why: source rejects: third_party_cred field is invalid and (a) misses, clean custody; issuance_mint.ak:257-261 // artifact rejects
+  arg-sha: d04750247b119ec19441bcb77f32c95ee2dd60be74ce1e83dc07d01cb717e776
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row acc-c18-delegate-inspection-needs-no-params-ref  expect=accept artifact=accept
+  why: source accepts: delegate inspection needs no params ref input at the node's own path (OutputIndex ignores it); issuance_mint.ak:88-105 // artifact accepts
+  arg-sha: 0e8efb371f4d5829013ce1552e9a728ee2ad7a3c5c17a8e300fcd64544247455
+  default=accept o1=accept OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-n01-delegate-covers-but-node-key-wrong  expect=reject artifact=reject
+  why: source rejects: delegate covers but the node key is wrong; issuance_mint.ak:111-112 // artifact rejects
+  arg-sha: 8879d6aacdd7e6be10450fc615dd3a8c9360a21b11979cbb5b2a59000d15e611
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-n02-delegate-covers-but-no-minting-logic  expect=reject artifact=reject
+  why: source rejects: delegate covers but no minting-logic withdrawal; issuance_mint.ak:133 // artifact rejects
+  arg-sha: 91bc78fc532258fa86f5477c8e2f4428e2e449e44d9124d12b1986927c1bee51
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-x01-redeemer-tag-2-neither-proof-constructor  expect=reject artifact=reject
+  why: source rejects: redeemer tag 2 (neither proof constructor); issuance_mint.ak:87-126 // artifact rejects
+  arg-sha: 5996299768beac4433bd30a595f527ee63c8b590e76e5a958c8b189c3999df9f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-x02-redeemer-bare-integer  expect=reject artifact=reject
+  why: source rejects: redeemer is a bare integer; issuance_mint.ak:39, issuance_mint.ak:87 // artifact rejects
+  arg-sha: 144c41cab5d8b588cfa8389feca52e6de8a7afa242a319bf09d5852c82aedd4e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-x03-redeemer-outputindex-without-index-field  expect=reject artifact=reject
+  why: source rejects: redeemer OutputIndex without the index field; issuance_mint.ak:88, issuance_mint.ak:101 // artifact rejects
+  arg-sha: e1d88254cdab0344f5320032b3eef3a05604fb48e6e88c21cf8c67d283a75b0f
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+row rej-x04-spending-purpose-else-fail  expect=reject artifact=reject
+  why: source rejects: spending purpose (else fail); issuance_mint.ak:138-140 // artifact rejects
+  arg-sha: b2ceac03b6729fc54628b3e2b41165fce3d88538f12f36455c672662c7054a63
+  default=reject o1=reject OK
+  encode: Redeemer MintingRegistryProof, RefInput Constr 0 [I index] or OutputIndex Constr 1 [I index] (types.ak:115-118); def: pub type MintingRegistryProof { RefInput { index: Int } OutputIndex { index: Int } } (types.ak:115-118); def: mint(redeemer: MintingRegistryProof, own_policy: PolicyId, self: Transaction) (issuance_mint.ak:39); RegistryNode Constr 0 [key, next, four Credentials, global_state_cs] (registry_node.ak:60-90), TransferRedeemer Constr 0 [params_idx, proofs] (types.ak:27-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60)
+rows_tested=100 accepts_matched=24 rejects_matched=76
 
 RESULT: CLAIM-VERIFIED

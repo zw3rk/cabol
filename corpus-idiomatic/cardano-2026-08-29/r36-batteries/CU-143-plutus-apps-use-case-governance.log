@@ -1,14 +1,555 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-143-plutus-apps-use-case-governance.log
 unit: CU-143-plutus-apps-use-case-governance  corpus-row: CC-0143
-oracle: {"blob_sha": "31cb6f3dbbf7ba653132691c8d5331fdf85af4af", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend MintTokens/ProposeChange/AddVote/FinishVoting (Governance.hs:185-208); FinishVoting from a vote-open state carries no constraints (Governance.hs:204-206 mempty); GovInput order MintTokens|ProposeChange|AddVote|FinishVoting|Check (Governance.hs:104-111) so FinishVoting is Constr 3; Check has no arm (:109); converted form refuses instead of shipping the reject-all governance", "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 250, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 250, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "31cb6f3dbbf7ba653132691c8d5331fdf85af4af", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "state-machine transition Governance.hs:183-208 compiled into mkValidator through SM.mkStateMachine Nothing (Governance.hs:152, isFinal constantly False :154); the pinned machinery StateMachine/OnChain.hs:101-140 (findOwnInput S0, transition, S5 checkScriptContext of the constraints plus the new state as an inline datum) and the constraint checker Ledger/Tx/Constraints/OnChain/V2.hs:43-125 (MustPayToAddress = vl leq valuePaidTo addr plus some output with the inline datum, MustMintValue = valueOf mint == v, MustValidateInTimeRange = toPlutusInterval contains the validity range); verdicts derived by reading the transition and the pinned machinery, not by running the artifact; rows reuse the Wave 3d-3 original-shaped PasCard battery (spot-checked against the source) plus Karda map-insert position rows", "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-143-plutus-apps-use-case-governance.params.json
+compile default exit=0
+  diag: 1661 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2959 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-two-holders  expect=accept artifact=accept
+  why: MintTokens from Nothing: zip initialHolders [vote1, vote2] pays H1 vote1 and H2 vote2 (mustPayToAddress Governance.hs:189), mints (mph,vote1) 1 and (mph,vote2) 1 (mustMintValue Governance.hs:191), and re-locks the same state with the same value (Governance.hs:188) // vl `leq` valuePaidTo (V2.hs lines 123-124), Value.valueOf mint == v (V2.hs lines 105-107), mustPayToTheScriptWithInlineDatum newData valueWithToken (StateMachine/OnChain.hs lines 137-139)
+  arg-sha: 2f2f96403548d6383cf83183f73f1c159be9753d32e90e988903d9e7e8e53720
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-from-voting-state  expect=accept artifact=accept
+  why: MintTokens matches GovState{mph} of ANY state (Governance.hs:187): the Just-voting state re-locked unchanged
+  arg-sha: eb23d2ef66ee9b13333ea2ef5dd0df55914a05b6db89a3796640d5b2114ce21a
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-fewer-names-than-holders  expect=accept artifact=accept
+  why: zip truncates to one pair (Governance.hs:189): only H1 paid vote1 and (mph,vote1) minted once; H2 is unconstrained
+  arg-sha: 6ec79815f8691ea188be2c7d28da22f159d09f06c9a1a6bb532e38aad72bd683
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-more-names-than-holders  expect=accept artifact=accept
+  why: zip truncates to two pairs: the third name vote3 is neither paid nor mint-constrained (Governance.hs:189-191); minting 5 of it is not examined
+  arg-sha: da48091b36063faefcafeaea2c6917921c95ba34c0c94d4fcf755c5962d09a2d
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-no-names  expect=accept artifact=accept
+  why: zip [] = []: total is empty, no pay and no mint constraint (Governance.hs:188-191); only the re-lock (Governance.hs:188) applies; an unrelated mint is not examined
+  arg-sha: 8e3084ba06bf04943e5c4e32d3146f938b1f63c3933fd8280cb5dc2cfebbea4e
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-duplicate-name-two-minted  expect=accept artifact=accept
+  why: names [vote1, vote1]: both holders paid vote1 (Governance.hs:189) and the merged total is (mph,vote1) 2 (foldMap, Governance.hs:188-191), minted exactly 2
+  arg-sha: 756daa1ea3f6342b3cca1ef33fe96858ba84429246cb40a04c8d7d66944563e5
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-holder-overpaid  expect=accept artifact=accept
+  why: H1 paid 3 of vote1 (the mint of 1 is checked separately) // mustPayToAddress is vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 62ca11a678cc6b9e21ff8cd25d0658de6004a7f280d320345167c73d83360e57
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-holder-paid-split-across-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums EVERY output at the whole address (outputsAt, mconcat, Contexts.hs): vote1 paid to H1 in an output alongside ada-only outputs at H1
+  arg-sha: ad3be933c68cf2c29d2dd1bace3ee5c24dc2c2270f0c314a9053e5f04886b812
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-value-grows  expect=accept artifact=accept
+  why: 6000000 lovelace + 2 POL2/st >= 5000000 + 2: the own value must be COVERED by the outputs at the script address // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 0614830ee46746ac3438704d0945ebd3384170ded5c63d89253485b1263267a6
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-continuation-value-split-datum-elsewhere  expect=accept artifact=accept
+  why: value at the script address in a datum-less output, the datum in an output at another address (the value half sums every output at the script address, the datum half needs SOME output with the inline datum anywhere, Governance.hs:72-74) // any (checkOutput dv) outs (V2.hs lines 119-125), vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 0dd6fcff64acaedf120ef8e27fe02a64906cadab2fab349f829445a510c0d3e8
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-unrelated-garbage-inline-datums  expect=accept artifact=accept
+  why: the new datum is only compared as Data, never decoded: other outputs may carry inline datums of any shape // checkOutput (TxOutDatumInline dv) compares dv == d (V2.hs lines 119-120)
+  arg-sha: a622db7864a4cd893204447dfae92d9a14326b9ca2212d106a8a5d35c46d863a
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-mint-ignores-signatures-and-time  expect=accept artifact=accept
+  why: MintTokens has no signer or time constraint (Governance.hs:187-191): unsigned, unbounded validity
+  arg-sha: 7bc891a0b387b20c3ba9c32e0ee7bb11b4522bff9e3b279bf46499cffc139f27
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-holder-unpaid  expect=reject artifact=reject
+  why: H2 gets nothing: mustPayToAddress (Governance.hs:189) fails // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 36604fec1f39a731538bc2019b581d7cb7a5843f5d96053191a314a425f5fbaf
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-holder-paid-wrong-token  expect=reject artifact=reject
+  why: H2 is paid vote3 instead of vote2: (mph,vote2) paid to H2 is 0 < 1 // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: f686f2a58058d1fe775bf5b0efd53204a0d2accba9af9dcae89338f230493da4
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-holder-paid-to-address-without-staking-part  expect=reject artifact=reject
+  why: txOutAddress == addr compares the WHOLE Address (outputsAt, Contexts.hs): H2 key paid without its staking part is another address
+  arg-sha: d761de208cc0091fb455411690c548a448c601c2d0ea699dac7e6832e1848f50
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-holder-paid-wrong-policy  expect=reject artifact=reject
+  why: H1 is paid a token of another policy: (mph,vote1) not paid // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 0a7c7a4464d2fa007cf83d4ce81ec01691ed04ba4306b874d0a924b3cfba65af
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-nothing-minted  expect=reject artifact=reject
+  why: mustMintValue (mph,vote1) 1: valueOf mint = 0 /= 1 (V2.hs lines 105-107)
+  arg-sha: e8da1bd33892a7cfc5df5c9689e5591bd85f619e303044b2b767ef79b5dae3a3
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-quantity-two-for-one-pair  expect=reject artifact=reject
+  why: valueOf mint (mph,vote1) = 2 /= 1 (V2.hs lines 107 is equality)
+  arg-sha: fa026b6a8aec6dc32fafeec786f3b810c214a52f26d027b6bf94e791c3ada935
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-duplicate-name-minted-once  expect=reject artifact=reject
+  why: names [vote1, vote1]: merged total (mph,vote1) 2 but only 1 minted (Governance.hs:188-191, V2.hs lines 107)
+  arg-sha: e0ee24ed9bf353ae99926e90e4a20c864b02b873f8db342a94d030adac7bb645
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-wrong-name-minted  expect=reject artifact=reject
+  why: vote3 minted in place of vote2: valueOf mint (mph,vote2) = 0 /= 1
+  arg-sha: 135ec38f77a4c2146f16033cdc7133dee17a7ee1c3eb7054d17ac100c79a51c0
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-continuation-value-short-lovelace  expect=reject artifact=reject
+  why: the own value (5000000 lovelace) must be covered at the script address (S5): 4999999 paid // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 2a9e44c4f375b8303df21cda4c4f0daafa0c1d630f88fe2bfdf79680fed0931f
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-continuation-value-short-token  expect=reject artifact=reject
+  why: the held POL2/st token (2) must be re-locked (S5): 1 paid at the script address
+  arg-sha: b38abf73bb8d0df11e984bcd9fb03f663882abda3bcfa039e8ddd0226e209425
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-continuation-at-other-script  expect=reject artifact=reject
+  why: no output at the own address carries the value (valuePaidTo own address = 0) // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: b702d65b673ddeec9d186daa8bd128947781db47de37dd392fadca53fba3f4f4
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-continuation-datum-changed  expect=reject artifact=reject
+  why: MintTokens re-locks the SAME state (State s stateValue, Governance.hs:188): an output datum with the law changed is not equal // checkOutput (TxOutDatumInline dv) compares dv == d (V2.hs lines 119-120)
+  arg-sha: 75eb21f0e9aa2e65806088756600aeaff44ba06655d75cddd7835777e3bf0d5f
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-continuation-datum-hash-only  expect=reject artifact=reject
+  why: checkOutput (TxOutDatumInline dv) needs OutputDatum d: an OutputDatumHash output does not carry it (V2.hs lines 119-121)
+  arg-sha: b7db438499ded01d95790f0efd7260fdc78d093d4bc1a3adf71fc0b4bf2763b8
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-continuation-no-datum  expect=reject artifact=reject
+  why: no output carries the new state as an inline datum // any (checkOutput dv) outs (V2.hs lines 119-125)
+  arg-sha: 8f73593bb6272f16972fa515841baffe3b7e3b0313d02992a120524b149b802a
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-own-input-missing  expect=reject artifact=reject
+  why: findOwnInput finds no input of the spent reference: traceError S0 // findOwnInput ptx (StateMachine/OnChain.hs lines 117-118)
+  arg-sha: 75fd5df9a94f61d98164a3e165b262ffff2e93bbc90a87d6331e1ee2a3698269
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-datum-absent  expect=reject artifact=reject
+  why: DatumType (StateMachine s i) = s (StateMachine/OnChain.hs lines 99-100) // the validator is applied to a datum: a spend without one has no state to decode
+  arg-sha: 54ef36e7a5e0be71c6dbb0ec99fa11964688a39685f74f17798fc6596218083e
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-datum-malformed-vote-tag  expect=reject artifact=reject
+  why: DatumType (StateMachine s i) = s (StateMachine/OnChain.hs lines 99-100) // the machine decodes the spent GovState strictly (Bool fromBuiltinData): a vote encoded Constr 2 [] fails, even in a state MintTokens ignores
+  arg-sha: c87e7f873b02fe2de03af514fd01e822c1d92c6880f61f9a21a601b9e160d0ed
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-datum-not-constr  expect=reject artifact=reject
+  why: DatumType (StateMachine s i) = s (StateMachine/OnChain.hs lines 99-100) // an integer datum is no GovState
+  arg-sha: 027c7f1d4fc7a51556cb374388fd00bf5881075432b20da7528aac351e5c40ad
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-datum-vote-key-not-bytes  expect=reject artifact=reject
+  why: TokenName is a bytestring (Governance.hs:91 Map TokenName Bool): an integer key in the spent votes map fails the strict GovState decode // DatumType (StateMachine s i) = s (StateMachine/OnChain.hs lines 99-100)
+  arg-sha: 517f53d6a9ce5e2985955503c9cb786cafca3d01b1378de437a40c4598c844f7
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-datum-deadline-not-integer  expect=reject artifact=reject
+  why: votingDeadline :: POSIXTime is an integer (Governance.hs:78-85): a bytestring deadline in the spent proposal fails the strict decode
+  arg-sha: 959cb3548534efd9d48c1dec733c816771843642a9ad9eb25ebb7492d009d338
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-datum-law-not-bytes  expect=reject artifact=reject
+  why: Law wraps a bytestring (Governance.hs:73): an integer law fails the strict decode
+  arg-sha: f950eb624435627088d64bdc9887da5616705211fc09c30af5693b0b267db1ae
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-mint-names-not-bytes  expect=reject artifact=reject
+  why: MintTokens [TokenName]: a list element that is not a bytestring fails the redeemer decode (Governance.hs:104-111) // RedeemerType (StateMachine s i) = i (StateMachine/OnChain.hs lines 99-100)
+  arg-sha: d18eeb3389bf7f3aee3ee0e5bc4b7efc0e8be5f1792fa26627e329dd095da3a9
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-redeemer-unknown-constr-5  expect=reject artifact=reject
+  why: GovInput has constructors 0-4 (Governance.hs:104-111, Governance.hs:255): Constr 5 [] does not decode
+  arg-sha: 3cc1db6289cb6a4e1b655b10fe73d80956e371271210098e7f786ec234dc9628
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: an integer is no GovInput (Governance.hs:255)
+  arg-sha: c9c2eea80c323f879e84e442f6be6420d4df5440fc664553887971b8d0bae5c2
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: the machine is a spending validator: run as a minting purpose it validates nothing // mkValidator (StateMachine step isFinal check threadToken) currentState input ptx (StateMachine/OnChain.hs lines 116-117)
+  arg-sha: c57f1f769c366a788cc64470d22b9b7b72b5e8cfd783a384bf5c074a8b9c77f4
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-check-in-nothing-state  expect=reject artifact=reject
+  why: Check has no arm in transition (Governance.hs:183-208), the catch-all `_ -> Nothing` (Governance.hs:208) hits S6: rejected in either state // Nothing -> trace S6 False (StateMachine/OnChain.hs lines 140)
+  arg-sha: 8804ac5aff52bbe18e6405748883b5215c85c676beacb8556d8ddf64795378c3
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-check-in-voting-state  expect=reject artifact=reject
+  why: Check has no arm in transition (Governance.hs:183-208), the catch-all `_ -> Nothing` (Governance.hs:208) hits S6: rejected in either state // Nothing -> trace S6 False (StateMachine/OnChain.hs lines 140)
+  arg-sha: 29db1925e166e6326bfeeb79bf1e058e29964a7df62909093bcf0377e0286173
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-propose-from-nothing  expect=accept artifact=accept
+  why: ProposeChange from voting Nothing (Governance.hs:193): owner paid the voting token (mph, vote1) (ownsVotingToken Governance.hs:194, Governance.hs:180-181) and the state becomes GovState law mph (Just (Voting proposal AssocMap.empty)) (Governance.hs:195), carried by an inline-datum output at the machine value
+  arg-sha: f47e2e024a75c20a6a1a8d8b4bd8a604d735179a067938b7af61179a0993600a
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-propose-owner-overpaid  expect=accept artifact=accept
+  why: owner paid 4 of the token // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: c26770cca74e60a1533a6db3984ada37cf043a744a8ff4ac30cdc1b8af78046c
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-propose-owner-paid-across-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums every output at the owner address (Contexts valuePaidTo)
+  arg-sha: a124b5dc37743fecf8232b7a9d95818decd5b1aca1475ee36b2f0cff532df3b3
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-propose-ignores-time-and-mint  expect=accept artifact=accept
+  why: no time or mint constraint on ProposeChange (Governance.hs:193-195)
+  arg-sha: 6b46ce493cf43ac4dba85a895820851a8be7645946b726c4241342a0aaac05bb
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-propose-owner-staked-address  expect=accept artifact=accept
+  why: the owner Address is compared whole: a staked owner address paid at that same staked address
+  arg-sha: 0726d78d08ae8af02b1eb5a43da0d867599e402f6b7a3f59468cfb2d719d1ead
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-owner-unpaid  expect=reject artifact=reject
+  why: ownsVotingToken: the owner is paid nothing (Governance.hs:194) // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 340506484c22e96d8a405d0b72f39867933e4eb8f560b9f862b38632340e850b
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-paid-other-token  expect=reject artifact=reject
+  why: paid (mph, vote2) but the proposal's tokenName is vote1 (Governance.hs:194)
+  arg-sha: e9108dac89e238603118739f03f76a555218cb4a52cbfc2df2ed713a6ff638f9
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-paid-other-address  expect=reject artifact=reject
+  why: the token is paid to another key than the owner (Governance.hs:194)
+  arg-sha: 571f0c23f9b757e6ca0d124bd1832a7bc4b791808d04138a918c870f8d9ac5b9
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-from-voting-state  expect=reject artifact=reject
+  why: (GovState law mph (Just voting), ProposeChange) has no arm (Governance.hs:193 needs Nothing): catch-all Governance.hs:208, S6
+  arg-sha: 745a45671f2b6209da534c8c027f10795b3ee8f2b376e270bcc6c4efb0665e60
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-new-state-law-changed  expect=reject artifact=reject
+  why: the new state keeps law (Governance.hs:195): an output datum with law3 is not equal to GovState law1 mph (Just ...) // checkOutput (TxOutDatumInline dv) compares dv == d (V2.hs lines 119-120)
+  arg-sha: 04f269c50652f424a8b98fdc6c7eb1a9d912b33c0d7e4350f3a94c0d279705de
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-new-state-mph-changed  expect=reject artifact=reject
+  why: the new state keeps mph (Governance.hs:195)
+  arg-sha: 894c4c06ee156dd124222e6d31c3a56c6e3277a38bc52bf1b6b98a38ec5362d4
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-new-state-voting-not-opened  expect=reject artifact=reject
+  why: the new state must be Just (Voting proposal empty) (Governance.hs:195): voting left Nothing
+  arg-sha: 16636bc53e13b06b8bbeaeb9de94ea1b92c15782b3469c3f2580d488dc7d0174
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-new-state-other-proposal  expect=reject artifact=reject
+  why: the new voting carries the proposed Proposal (Governance.hs:193, Governance.hs:195): a different deadline is another datum
+  arg-sha: 1e6ca00d850324a27c1db039d2cee6e0b74192e44a2c806d7542dca355afd8a8
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-new-state-votes-not-empty  expect=reject artifact=reject
+  why: AssocMap.empty (Governance.hs:195): a one-vote map is not equal to the empty map
+  arg-sha: 2bd4648acc739a437a5097bf1f21371ae4eeb5af201d7f00623b3311710c6f6f
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-continuation-value-short  expect=reject artifact=reject
+  why: the own value must be re-locked (S5): 1 lovelace short
+  arg-sha: 3cbdeae63f0ecc2e69e0d607e01a47dc33350b100bd24e11880ba4da488a7874
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-malformed-proposal  expect=reject artifact=reject
+  why: Proposal decode (Governance.hs:78-85, Governance.hs:249): a deadline that is a bytestring fails the redeemer decode // RedeemerType (StateMachine s i) = i (StateMachine/OnChain.hs lines 99-100)
+  arg-sha: 2a3a4b6b41e5418fdbda1daef544ba0bf91862fc0606baf80b0fc278b84f175d
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-malformed-proposal-echoed  expect=reject artifact=reject
+  why: Proposal decode (Governance.hs:78-85): the redeemer's deadline is a bytestring, so the redeemer fails to decode even though an output echoes the same malformed proposal in its datum (the new state is never decoded, so only the redeemer decode can reject)
+  arg-sha: d132ebfc43a9310a80070c4acb67fc5ccd0922412048fdbe6b0cb39854754994
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-law-not-bytes-echoed  expect=reject artifact=reject
+  why: Law wraps a bytestring (Governance.hs:73): the redeemer's newLaw is an integer, an output echoing it does not make it decode
+  arg-sha: de0ceb94579a2a6ff17293e6ea79d1dc5a48f7db8d0c766ad0fa58327e0f3442
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-propose-malformed-owner-address  expect=reject artifact=reject
+  why: Address decode: an integer is no Address (Governance.hs:105)
+  arg-sha: 8bf50cfe9503314076fb4a31fa8e3203b7a70ed83cf8260eef54c2f67b7121dc
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-new-name-appended  expect=accept artifact=accept
+  why: AddVote while voting (Governance.hs:197): owner paid the vote token, validity ends before deadline-1 = 4999 (Governance.hs:199-201), and AssocMap.insert appends the absent name at the end (Governance.hs:198, Governance.hs:202)
+  arg-sha: d9ebea5ed5205565f44d37a97c783747839fa4ce24e8bb1cb67abf48f4c57b44
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-existing-name-replaced-in-place  expect=accept artifact=accept
+  why: AssocMap.insert of an existing name replaces that entry in place (Governance.hs:198): vote1 True -> False, order kept
+  arg-sha: 08aaf507b02a78d828408f511a23604311f4ec98b6ea6fe30d80d53c29cad31b
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-replaces-middle-entry  expect=accept artifact=accept
+  why: replacement in the middle of a three-entry map keeps the position (Governance.hs:198)
+  arg-sha: 799244953433262ecd9efd3c5af2ba522a55c86473eaa1108b207773dcd03325
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-into-empty-map  expect=accept artifact=accept
+  why: insert into AssocMap.empty gives a one-entry map (Governance.hs:198)
+  arg-sha: 8e41c1c2825b0df15f249c57936a8fa17b7663ed9572d78febbb17f399c48dae
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-same-vote-recast  expect=accept artifact=accept
+  why: re-casting the identical vote re-inserts the same entry: the new state equals the old (Governance.hs:198)
+  arg-sha: 2889ad2f9baaf42b199a49288164f74a01edcab611f96241bd83507f6b58b13b
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-upper-closed-4998  expect=accept artifact=accept
+  why: upper Finite 4998 closed: contained in [-inf, 4999) (V2.hs lines 84, ValidityInterval.hs lines 81-82, Governance.hs:104-105)
+  arg-sha: f53f8bfc2a8e831911aaf697a39a8515d9c32087fcc803f9553ad3864f4f2b2f
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-upper-open-4999  expect=accept artifact=accept
+  why: upper Finite 4999 open: [.., 4999) is contained in [-inf, 4999) (Governance.hs:199)
+  arg-sha: 116b72d8bf33ca49bba1544fa19f4d860d92141784d43df0e736ca041a9387d7
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-upper-neginf  expect=accept artifact=accept
+  why: upper NegInf is below every finite upper bound: contained (V2.hs lines 84)
+  arg-sha: c2ca06de0d9c8aafe80f6d30df558732da422ff53a37830c4e3e2ef15c1b0c1e
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-lower-bound-unconstrained  expect=accept artifact=accept
+  why: the constraint's lower bound is the closed NegInf: any range lower bound passes // toLowerBound _ = LowerBound NegInf True (ValidityInterval.hs lines 100-101)
+  arg-sha: 6257ff85ee9fb3a8acd9102228b6e139e3a4c2445795eef44c595563f433af1f
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-continuation-value-split  expect=accept artifact=accept
+  why: value halves are summed over all script-address outputs // vl `leq` valuePaidTo (V2.hs lines 123-124)
+  arg-sha: 3593035e839c76453f1a974d6390667501a29e01ebcc7256fb58762e6dd8efb2
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-upper-closed-4999  expect=reject artifact=reject
+  why: upper 4999 closed -> inclusive 4999, not <= 4998 = pred of the exclusive bound 4999: not contained (Governance.hs:199, V2.hs lines 84)
+  arg-sha: f255a81920ad06fe558ffbc600540b8c04e5d0f8018d7cb0e6c8f9ac8c7772f0
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-upper-open-5000  expect=reject artifact=reject
+  why: upper 5000 open -> inclusive 4999 > 4998: not contained
+  arg-sha: 4cad3c303e43eb2ef9fbde68d5eeebd9b3f1c1aa235f3765c78dca870af58c0f
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-upper-posinf  expect=reject artifact=reject
+  why: an unbounded range is not contained in [-inf, deadline-1) (V2.hs lines 84)
+  arg-sha: f01db5cc265cb189e08fe426d05aafc19e79087e1237d166d16a9c0a27858fd1
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-upper-past-deadline  expect=reject artifact=reject
+  why: upper 9000 is after the voting deadline (Governance.hs:199)
+  arg-sha: c12684598fc413a619eb1e2b91efe7de643249b2082945b7d74b4bf6a5e61b23
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-owner-unpaid  expect=reject artifact=reject
+  why: ownsVotingToken (Governance.hs:200): the owner receives no vote token
+  arg-sha: 358ee262cfad3864fc0327d336534e130bbcabec468d51bbb2911d1d750396b9
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-paid-other-token  expect=reject artifact=reject
+  why: the owner is paid vote1 but votes with vote2 (Governance.hs:200)
+  arg-sha: ee88ed6e4bc10af6220099d0b10bea49e4be4c7ac2ad19580532e8b5d6e0fc8c
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-from-nothing-state  expect=reject artifact=reject
+  why: (GovState law mph Nothing, AddVote) has no arm (Governance.hs:197 needs Just voting): S6
+  arg-sha: befecb030d58d10c621004fe8931d298f85d0a64bb19ba8b4724872d6b2c3771
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-new-entry-not-recorded  expect=reject artifact=reject
+  why: the new state must carry the inserted vote (Governance.hs:198, Governance.hs:202): the old votes map kept
+  arg-sha: de13ae2aaf37f37e3f3ff5e6c82c132253d4152c3760d93919806fec3f3f4182
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-vote-flipped  expect=reject artifact=reject
+  why: the recorded vote must be the cast one (True): the output records False
+  arg-sha: e8d4102be2590ad986d469b3602512cfc0aa65c364d3b31b30eeea78949360ed
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-new-entry-prepended  expect=reject artifact=reject
+  why: AssocMap.insert appends an absent key LAST (Governance.hs:198): the entry placed first is another datum
+  arg-sha: 234c8f1b428bf9decfe618733b0cb73474e408d8f3ea7016d455d50b65cdd2bd
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-existing-entry-appended-not-replaced  expect=reject artifact=reject
+  why: an existing name is replaced in place, not removed and appended (Governance.hs:198): [vote3, vote1] differs from [vote1, vote3]
+  arg-sha: d7a6c69d79588dcea0cbc570bdfcebe791a4fc1baee10245eeea2b553fb1afbb
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-existing-entry-duplicated  expect=reject artifact=reject
+  why: replacing keeps ONE entry: a map with the old and the new vote1 is not the insert result
+  arg-sha: 3ae3737db2f563bb40119cdbfb53dc765aece0829dd82f634966471db2dce9be
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-other-entries-changed  expect=reject artifact=reject
+  why: the other entries stay as they were (Governance.hs:198): vote3 False flipped to True in the output
+  arg-sha: 4a445ae31c23bcc4f54e76e9a337653cc345752d18b3390a29683dc1713e6387
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-proposal-changed  expect=reject artifact=reject
+  why: the proposal p is carried unchanged (Governance.hs:202): another deadline in the new state
+  arg-sha: 833bdc0065a9cf51479ee1bb34c4198cfbaf96102325d70d536032f306082353
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-voting-closed  expect=reject artifact=reject
+  why: AddVote keeps the voting open (Governance.hs:202): an output with voting Nothing is not the new state
+  arg-sha: 0c19fa0b2e7ae465d33e3881aed6ac5d53f1cdbb2d4abc69b4985c5ef488e8cf
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-continuation-value-short  expect=reject artifact=reject
+  why: the own value must be re-locked (S5)
+  arg-sha: a20289d1454d84b52a5ca2f8be4743cc0c8993f3ba9d39fe9e30150b758d110f
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-vote-tag-malformed  expect=reject artifact=reject
+  why: AddVote ... Bool: Constr 2 [] is no Bool (Governance.hs:108, derived from the Bool instance): the redeemer decode fails
+  arg-sha: e63176570fc01a7eb3ba9f108c37e6fd66bf6046e16e65d63d41dd91d3af150e
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-datum-vote-malformed  expect=reject artifact=reject
+  why: the spent Voting map is decoded strictly (Governance.hs:91): a vote value of Constr 2 [] in the datum fails the decode even though AddVote only inserts
+  arg-sha: e732f56d55d5e63ba9401299e53d79629be9bd27b2013091ede275096080198e
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-finish-threshold-met-law-replaced  expect=accept artifact=accept
+  why: FinishVoting from Just voting (Governance.hs:204): 2 ayes >= requiredVotes 2 (Governance.hs:205), the new state is GovState newLaw mph Nothing (Governance.hs:206); no tx constraint (mempty), any validity
+  arg-sha: 7aca98f9e21f9173d786ed3eaa9002c88d9dfd89cd74be00f8f4df0fb2b555ee
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-finish-threshold-exceeded  expect=accept artifact=accept
+  why: 3 ayes >= 2: law replaced; nays are not counted
+  arg-sha: 994131b45164e434fbf16f08ab2a84b3373a05197048674a93eb713d124d3a06
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-finish-threshold-missed-law-kept  expect=accept artifact=accept
+  why: 1 aye < 2: the old law is kept, voting closed (Governance.hs:206 else branch)
+  arg-sha: dcee08c500a910a76c7bacde4af17829d448fef967603f9e2bb79a5188193c7f
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-finish-no-votes-law-kept  expect=accept artifact=accept
+  why: empty votes: 0 ayes < 2, old law, voting closed
+  arg-sha: 1a8f87cadeab07ede5eaed0c48e532cf8e45abcaeac08fa8aa18238d3ac1fbb9
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-finish-nays-only-law-kept  expect=accept artifact=accept
+  why: three False votes: ayes = 0
+  arg-sha: 8e9c5b9cdbc45a16e772e4120b70119c4be2cc4f8882de2c44225078db26b831
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-finish-ignores-signatures-and-deadline  expect=accept artifact=accept
+  why: no constraint at all (mempty, Governance.hs:206): an unsigned, unbounded, even pre-deadline range is accepted
+  arg-sha: 6cb7de68c1fa910c61ca4b8e27a4d44eec09b9b71318af9784a6687e9c044cad
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-threshold-met-law-kept  expect=reject artifact=reject
+  why: 2 ayes meet requiredVotes: the new law must win (Governance.hs:206): the old law output is not equal
+  arg-sha: a45cc29c65939414ee4e61c742679eb7115651fe29a0637443af703c0d4745af
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-threshold-missed-law-replaced  expect=reject artifact=reject
+  why: 1 aye misses requiredVotes 2: the old law must stay (Governance.hs:206): the new law output is not equal
+  arg-sha: c0217714d719a83b522281fc9629ba50d95721431e2b180d1b47502047a2b215
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-voting-left-open  expect=reject artifact=reject
+  why: the new state closes the voting (Nothing, Governance.hs:206): the unchanged Just state is not it
+  arg-sha: 04dcdc077b925361ac09fb113e9639634160d7b46a263edcb2c33f48eeb4ee26
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-mph-changed  expect=reject artifact=reject
+  why: mph is carried (Governance.hs:206): another mph in the new state
+  arg-sha: 6d7e22dea11780dc0e18c46a0c05644959b43571c3a94f5a9551784ee98685d2
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-from-nothing-state  expect=reject artifact=reject
+  why: (GovState oldLaw mph Nothing, FinishVoting) has no arm (Governance.hs:204 needs Just voting): S6
+  arg-sha: ba2c531cfe97c7712d7f5e1953ff6b7f3fcd6ea91922133b933bd64a8da997ca
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-continuation-value-short  expect=reject artifact=reject
+  why: the own value must be re-locked (S5)
+  arg-sha: b99af9c8412ebf9617016993198139a757e2896c502a4a30e6892687b6913e86
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-no-continuation-datum  expect=reject artifact=reject
+  why: no output carries the new state inline // any (checkOutput dv) outs (V2.hs lines 119-125)
+  arg-sha: f572523aa79527039f2a2fc670d615225f0d6da26729e501d6de5be81810f6a0
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-finish-new-law-of-other-proposal  expect=reject artifact=reject
+  why: newLaw p is the law of the datum's proposal (Governance.hs:206): law9 is not it
+  arg-sha: 8ad15115f4c5d91b5b7334a71a145c388a37999cd7d31feebb7b5179212fabc3
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-replaces-first-of-three  expect=accept artifact=accept
+  why: AssocMap.insert of the first of three names replaces it in place (Governance.hs:198): [vote1 True, vote2 False, vote3 True] becomes [vote1 False, vote2 False, vote3 True]
+  arg-sha: e13701c6de982391ab543e82bccc096b697816f107a0a85c154c52baa4eadc13
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-replaces-last-of-three  expect=accept artifact=accept
+  why: AssocMap.insert of the last of three names replaces it in place (Governance.hs:198): the entry stays last
+  arg-sha: a33e1e0527e4050fb9e5695bf86990658ee7f1654d64155e2f0fe51941e87e24
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row acc-addvote-appends-fourth-name  expect=accept artifact=accept
+  why: AssocMap.insert of an absent fourth name appends it last (Governance.hs:198) onto the three-entry map
+  arg-sha: 528ecf376f59f6ed0ba75143a41a0705994a7215d1730234ceb7cabae64dcce6
+  default=accept o1=accept OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-first-of-three-not-updated  expect=reject artifact=reject
+  why: the cast vote1 False must be recorded (Governance.hs:198): the output keeps the old map with vote1 True
+  arg-sha: fba19ee256045316ded21da894c3c1ca8c49afac76db89eff581ab7a0c2ddae3
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-last-of-three-moved-first  expect=reject artifact=reject
+  why: an existing name is replaced in place, not removed and prepended (Governance.hs:198)
+  arg-sha: cf21bdbc8c50eb5550bd3081fe032bd64ffc244d6621c4ea5bacd08c8ea5027f
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-last-of-three-appended-again  expect=reject artifact=reject
+  why: replacing keeps ONE entry for the name (Governance.hs:198): the old vote3 and the new vote3 both present is not the insert result
+  arg-sha: 5aee3023bffdfcd8586f6ce03b051c9c3624c398d6f3e80441281a13fceb804b
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-fourth-name-prepended  expect=reject artifact=reject
+  why: AssocMap.insert appends an absent name LAST (Governance.hs:198): the entry placed first is another datum
+  arg-sha: 1c7fab0d6b9e977947f2ba176acd6b58093257e4701fd4589db8f50fc7211dd6
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+row rej-addvote-fourth-name-inserted-middle  expect=reject artifact=reject
+  why: AssocMap.insert appends an absent name LAST (Governance.hs:198): the entry placed in the middle is another datum
+  arg-sha: 60b58538fc3b04aaea1e585091a676942e3e590a46a420787dfa525744f87dc0
+  default=reject o1=reject OK
+  encode: Datum GovState Constr 0 [Law Constr 0 [B text], B mph, Maybe Voting] (Voting Constr 0 [Proposal Constr 0 [Law, B tokenName, I deadline], Map TokenName Bool]) and Redeemer GovInput MintTokens Constr 0 [List B] | ProposeChange Constr 1 [Address, Proposal] | AddVote Constr 2 [Address, B, Bool] | FinishVoting Constr 3 [] | Check Constr 4 [], Governance.hs:73-111 (derived by unstableMakeIsData Governance.hs:247-255); def: data GovState = GovState { law :: Law, mph :: MintingPolicyHash, voting :: Maybe Voting } (Governance.hs:96-102); def: data GovInput = MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (Governance.hs:104-111)
+rows_tested=108 accepts_matched=36 rejects_matched=72
 
 RESULT: CLAIM-VERIFIED

@@ -1,14 +1,471 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-118-smart-contracts-for-ai-inference-payments.log
 unit: CU-118-smart-contracts-for-ai-inference-payments  corpus-row: CC-0118
-oracle: {"blob_sha": "4f9b77aea9e09d2dfcf7b9a5b9fbac7105ad82f1", "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-118-smart-contracts-for-ai-inference-payments.prefail.karda", "path": "onchain/contract.py", "repo": "unboundedmarket/Smart-Contracts-for-AI", "sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 181, column 16: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 181, column 16: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "4f9b77aea9e09d2dfcf7b9a5b9fbac7105ad82f1", "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; contract.py:55-179 (validator), :43-52 (SubscriptionDatum), onchain/utils.py:3-22 (after_ext); resolve_datum_unsafe and the opshin prelude are outside the pinned files and modelled (inline datum, or the datum behind the datum hash in the transaction datums, failing otherwise)", "path": "onchain/contract.py", "repo": "unboundedmarket/Smart-Contracts-for-AI", "sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 540 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 962 backend warnings [BE-UPLC-STRUCT-W]
+row acc-update-owner-signed  expect=accept artifact=accept
+  why: UpdateSubscription: datum.owner_pubkeyhash in signatories (:71-73)
+  arg-sha: bcb44b149626e74efb544bb074eb9d7540bfec6ce5c518854f3c06680eb97615
+  default=accept o1=accept OK
+  encode: UpdateSubscription: datum.owner_pubkeyhash in signatories (:71-73); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-update-owner-signed-paused  expect=accept artifact=accept
+  why: owner signed on a paused datum: the update arm reads only the owner (:68-73)
+  arg-sha: 6d7e3b3efb06ba0ae0e555f752a676726153f6ee91507e9fa787e98c4ec65ceb
+  default=accept o1=accept OK
+  encode: owner signed on a paused datum: the update arm reads only the owner (:68-73); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-update-both-signed  expect=accept artifact=accept
+  why: owner among the signers (:71-73)
+  arg-sha: b31d5a2a7fae32a307834d41500f117ca0b268e6e62be72edf934bf18b462072
+  default=accept o1=accept OK
+  encode: owner among the signers (:71-73); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-update-model-owner-signed  expect=reject artifact=reject
+  why: only the model owner signed: owner_is_updating false (:71-73)
+  arg-sha: f4e79ec0be0ff24a8c2d9f978b662f0e647ab1c34096721be658a2ab99872848
+  default=reject o1=reject OK
+  encode: only the model owner signed: owner_is_updating false (:71-73); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-update-unsigned  expect=reject artifact=reject
+  why: no signatories (:71-73)
+  arg-sha: 77175fa5e20ef7fd9816fe8e281daab0e6496a678dadf39840bb255fb730c875
+  default=reject o1=reject OK
+  encode: no signatories (:71-73); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-update-foreign-signer  expect=reject artifact=reject
+  why: a stranger signed (:71-73)
+  arg-sha: fcb862ddd74e27e8b0de7763ffec4a1d3a323cb09f769c978d1199081199b3bb
+  default=reject o1=reject OK
+  encode: a stranger signed (:71-73); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-update-redeemer-extra-field  expect=accept artifact=accept
+  why: source accepts: isinstance(redeemer, UpdateSubscription) tests the constructor id only and contract.py has no check_integrity (:68), the arm reads only the owner (:71-73); artifact dispatches on the redeemer tag and ignores the argument list
+  arg-sha: 91f3508c0ac1bac50c291da4bec9324772258cb9437971ae4aa33d63befa3be7
+  default=accept o1=accept OK
+  encode: source accepts: isinstance(redeemer, UpdateSubscription) tests the constructor id only and contract.py has no check_integrity (:68), the arm reads only the owner (:71-73); artifact dispatches on the redeemer tag and ignores the argument list; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-update-datum-six-fields  expect=accept artifact=accept
+  why: source accepts: owner_pubkeyhash is the first field, read positionally with no arity check (:71); artifact reads field 0 of the UpdateSubscription datum and no other
+  arg-sha: 4ee30712155ec42885e8598b56c2eafee28e8daf3a7d279f32172abc865d68f7
+  default=accept o1=accept OK
+  encode: source accepts: owner_pubkeyhash is the first field, read positionally with no arity check (:71); artifact reads field 0 of the UpdateSubscription datum and no other; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-update-datum-other-tag  expect=accept artifact=accept
+  why: source accepts: field access ignores the datum constructor id (:71); artifact never consults the datum tag
+  arg-sha: 8b23da8ac1c3096edc93392685dcdcf3e89334e9ad7e4bb456cb22dfc15fe0d4
+  default=accept o1=accept OK
+  encode: source accepts: field access ignores the datum constructor id (:71); artifact never consults the datum tag; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-redeemer-constr3  expect=reject artifact=reject
+  why: constructor 3 matches none of the three isinstance tests: assert False (:178-179)
+  arg-sha: f76fc73ebf0e42a66a2926d893ff8ba3621fc0cc84886643345a01fe96d619d2
+  default=reject o1=reject OK
+  encode: constructor 3 matches none of the three isinstance tests: assert False (:178-179); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: an integer redeemer is not a constructor: the isinstance tests fail (:68,:75,:118,:178-179)
+  arg-sha: 2e4f7c44ad91297bedbb374df41b567cc912cddad1823ce76cbcfff9be34fb9b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: an integer redeemer is not a constructor: the isinstance tests fail (:68,:75,:118,:178-179); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-mint-purpose-twin  expect=reject artifact=reject
+  why: assert isinstance(purpose, Spending) (:66)
+  arg-sha: 236fbe87e9c583f90ad5ac33598ab7abed94c7f59ce13dcf33f125df923ffeef
+  default=reject o1=reject OK
+  encode: assert isinstance(purpose, Spending) (:66); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-honest  expect=accept artifact=accept
+  why: model owner signed (:82-85), not paused (:88), lower 1001 closed after 1000 (:92, utils.py:3-22), output 950 > 1000-100 (:99-100), inline output datum (:116)
+  arg-sha: 8f435201d9e9b80502740f2fc932970902ee8b339e1c27e0c922a390b42efa33
+  default=accept o1=accept OK
+  encode: model owner signed (:82-85), not paused (:88), lower 1001 closed after 1000 (:92, utils.py:3-22), output 950 > 1000-100 (:99-100), inline output datum (:116); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-floor-boundary-901  expect=accept artifact=accept
+  why: output 901 > 1000-100=900 (:100)
+  arg-sha: 917a785f330be7a914599eb4d259fa8d2779c8d16b4de6c5656490169599016e
+  default=accept o1=accept OK
+  encode: output 901 > 1000-100=900 (:100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-floor-boundary-900  expect=reject artifact=reject
+  why: output 900 > 900 is false: strict (:100)
+  arg-sha: 18e9c7a7753013c984b11cd4bd4593dfeac78edcb0434b395a54cda1d69e0c93
+  default=reject o1=reject OK
+  encode: output 900 > 900 is false: strict (:100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-floor-below  expect=reject artifact=reject
+  why: output 899 < 900 (:100)
+  arg-sha: 31d34884893f9a0d7796167382357c76584ce012cd96fa1d5b80d48e439cb306
+  default=reject o1=reject OK
+  encode: output 899 < 900 (:100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-output-grows  expect=accept artifact=accept
+  why: output above the input amount is fine (:100)
+  arg-sha: 8cb5c276a2d7972a789f72658c58934971ee34a903822bc48baf971b49d5cf7a
+  default=accept o1=accept OK
+  encode: output above the input amount is fine (:100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-token-absent-from-output  expect=reject artifact=reject
+  why: amount_of_token_in_output defaults to 0 (:56): 0 > 900 false
+  arg-sha: c69535c69d19229806a38c7788070b1289a2cdc3f5d2e40dfb61aea08c096d59
+  default=reject o1=reject OK
+  encode: amount_of_token_in_output defaults to 0 (:56): 0 > 900 false; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-token-absent-both  expect=accept artifact=accept
+  why: token absent from input and output: 0 > 0-100 (:56,:99-100)
+  arg-sha: fb2bf1e821f8a7762c097b8f3564aaf25b0c7c8b750ea33ebd8acc286dc9c89c
+  default=accept o1=accept OK
+  encode: token absent from input and output: 0 > 0-100 (:56,:99-100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-payment-amount-zero-equal  expect=reject artifact=reject
+  why: payment_amount 0: output 1000 > 1000-0 is false (:99-100)
+  arg-sha: 2efcd1210febda153fb7ebdaf7ac7c61d2c23d20c2750aa8bfe1edec0e842832
+  default=reject o1=reject OK
+  encode: payment_amount 0: output 1000 > 1000-0 is false (:99-100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-payment-amount-zero-above  expect=accept artifact=accept
+  why: payment_amount 0: output 1001 > 1000 (:99-100)
+  arg-sha: 0888f37ce0e78e761e6696d3a77b7144cb211d575c7d8461756c1630e23143e7
+  default=accept o1=accept OK
+  encode: payment_amount 0: output 1001 > 1000 (:99-100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-model-owner-unsigned  expect=reject artifact=reject
+  why: model owner did not sign (:82-85)
+  arg-sha: 75fa8ab1dc47b70a27597c0ed4660627614a344bf895f400a5725d455f09925d
+  default=reject o1=reject OK
+  encode: model owner did not sign (:82-85); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-only-owner-signed  expect=reject artifact=reject
+  why: the subscription owner is not the model owner (:82-85)
+  arg-sha: b4c0c26a381fd862e5697940b565cd9b56c84449229d3e53c2d8f8e4c6cd8025
+  default=reject o1=reject OK
+  encode: the subscription owner is not the model owner (:82-85); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-both-signed  expect=accept artifact=accept
+  why: model owner among the signers (:82-85)
+  arg-sha: 556bd3ba23f79edccbeace8c1f89b950a967c8e835d5c02fe606d9a366ec47e5
+  default=accept o1=accept OK
+  encode: model owner among the signers (:82-85); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-paused  expect=reject artifact=reject
+  why: assert not datum.is_paused (:88)
+  arg-sha: da2dc6f2b92c193a15c3137fc3a2395267f0c7e71b971c0d653a1355f03e2467
+  default=reject o1=reject OK
+  encode: assert not datum.is_paused (:88); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-lower-closed-equal  expect=reject artifact=reject
+  why: after_ext: payment_time == lower limit with a CLOSED lower bound gives result 0, not 1 (:92, utils.py:8-15,:17-22)
+  arg-sha: 20b04746ebf537269f0ae318619ce58e88b27975f53a988d86204e55e5445841
+  default=reject o1=reject OK
+  encode: after_ext: payment_time == lower limit with a CLOSED lower bound gives result 0, not 1 (:92, utils.py:8-15,:17-22); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-lower-open-equal  expect=accept artifact=accept
+  why: after_ext: payment_time == lower limit with an OPEN lower bound gives result 1 (utils.py:11-14)
+  arg-sha: 501812cb4f74745fe46c4a7ea73771dafe4a849fa7b214113155ced784ec2133
+  default=accept o1=accept OK
+  encode: after_ext: payment_time == lower limit with an OPEN lower bound gives result 1 (utils.py:11-14); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-lower-before  expect=reject artifact=reject
+  why: compare_extended on the limit (utils.py:7,:20), lower 999 < payment_time 1000 gives -1
+  arg-sha: 183829fb2a3370d667eafe1d85f2486ca1258875e0536e4baa90c25a01f12444
+  default=reject o1=reject OK
+  encode: compare_extended on the limit (utils.py:7,:20), lower 999 < payment_time 1000 gives -1; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-lower-after-closed  expect=accept artifact=accept
+  why: compare_extended on the limit (utils.py:7,:20), lower 1001 closed > payment_time gives 1
+  arg-sha: 8f435201d9e9b80502740f2fc932970902ee8b339e1c27e0c922a390b42efa33
+  default=accept o1=accept OK
+  encode: compare_extended on the limit (utils.py:7,:20), lower 1001 closed > payment_time gives 1; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-lower-open-before  expect=reject artifact=reject
+  why: compare_extended on the limit (utils.py:7), lower 999 open is still before payment_time 1000
+  arg-sha: 273ac9808889bfc2403e7fbcdf8465214cc9f850675f16ab80dd7356e667e461
+  default=reject o1=reject OK
+  encode: compare_extended on the limit (utils.py:7), lower 999 open is still before payment_time 1000; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-lower-neginf  expect=reject artifact=reject
+  why: compare_extended on the limit (utils.py:7), NegInf lower gives compare_extended(Finite, NegInf) = -1; interval.py compare_extended
+  arg-sha: d75bb073d414280eec5f1e8a880e6bdac3a8221963234879b0b6afb62ab2ec09
+  default=reject o1=reject OK
+  encode: compare_extended on the limit (utils.py:7), NegInf lower gives compare_extended(Finite, NegInf) = -1; interval.py compare_extended; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-lower-posinf  expect=accept artifact=accept
+  why: compare_extended on the limit (utils.py:7), PosInf lower gives compare_extended(Finite, PosInf) = 1; interval.py compare_extended
+  arg-sha: abd9d76ebb4b7bd27ed6ef7cff4d1f43296e213d8487329de65888d6db818574
+  default=accept o1=accept OK
+  encode: compare_extended on the limit (utils.py:7), PosInf lower gives compare_extended(Finite, PosInf) = 1; interval.py compare_extended; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-upper-bound-irrelevant  expect=accept artifact=accept
+  why: after_ext reads only the lower bound (utils.py:20)
+  arg-sha: 59e13bfdbb51e98bd9427b19473284c8a829a693ed0c14a06ce8eb57bd02b1af
+  default=accept o1=accept OK
+  encode: after_ext reads only the lower bound (utils.py:20); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-index-input1-output0  expect=accept artifact=accept
+  why: own_input = inputs[1] holds 1000, own_output = outputs[0] holds 950: 950 > 900 (:78-79,:95-100)
+  arg-sha: 358f6d6e2074e14757d2fb4d2f99f3f58bae900baa030ceabeea494f4f1e7951
+  default=accept o1=accept OK
+  encode: own_input = inputs[1] holds 1000, own_output = outputs[0] holds 950: 950 > 900 (:78-79,:95-100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-index-input1-output1  expect=reject artifact=reject
+  why: own_output = outputs[1] holds 5: 5 > 900 false (:79,:98-100)
+  arg-sha: f49339df192d386895ce78b57aa6807201071a7424f2b2469fa5ac07c9dec899
+  default=reject o1=reject OK
+  encode: own_output = outputs[1] holds 5: 5 > 900 false (:79,:98-100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-index-input0-no-token  expect=accept artifact=accept
+  why: own_input = inputs[0] has no token (0): 950 > 0-100 (:78,:95-100)
+  arg-sha: 0477d53e6ad3716f5bf63dc7d0c3221d9d30912c86cc67cdab52ddb419965b01
+  default=accept o1=accept OK
+  encode: own_input = inputs[0] has no token (0): 950 > 0-100 (:78,:95-100); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-input-index-out-of-range  expect=reject artifact=reject
+  why: inputs[5] on a 2-input list raises (:78)
+  arg-sha: 9ae2fe3917063dd6295b7e40c1f8134692c27c25beea6d75cedfc2cd9ee699a4
+  default=reject o1=reject OK
+  encode: inputs[5] on a 2-input list raises (:78); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-output-index-out-of-range  expect=reject artifact=reject
+  why: outputs[5] on a 2-output list raises (:79)
+  arg-sha: 23ba37d47239a3b90a03eaf2fd8c76e5c2f10da23eaa304c1d7ed68c69cd7def
+  default=reject o1=reject OK
+  encode: outputs[5] on a 2-output list raises (:79); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-redeemer-extra-field  expect=accept artifact=accept
+  why: source accepts: redeemer.input_index/output_index are positional reads with no integrity check (:78-79), the third field is never read; artifact reads fields 0 and 1 of the redeemer only
+  arg-sha: 59fda449dfeba84c97c4065a63a2e0e4b0a0b1732fe7d178b309d582e23f5566
+  default=accept o1=accept OK
+  encode: source accepts: redeemer.input_index/output_index are positional reads with no integrity check (:78-79), the third field is never read; artifact reads fields 0 and 1 of the redeemer only; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-redeemer-missing-field  expect=reject artifact=reject
+  why: redeemer.output_index (field 1) is absent: the positional read fails (:79)
+  arg-sha: 46a5bec079ffa57b5968b9ebf7e1de08a4b47d3512e4ad5a2ee58756386ccf7a
+  default=reject o1=reject OK
+  encode: redeemer.output_index (field 1) is absent: the positional read fails (:79); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-redeemer-index-bytes  expect=reject artifact=reject
+  why: input_index must be an integer: tx_info.inputs[b'..'] cannot index (:78)
+  arg-sha: 516a53c8fb5d0219b31e35079e75badeefa77f401212af6793180be3d6ca916a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#00))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: input_index must be an integer: tx_info.inputs[b'..'] cannot index (:78); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-update-datum-one-field  expect=accept artifact=accept
+  why: source accepts: UpdateSubscription reads only the first field, owner_pubkeyhash (:71-73), with no arity check; owner signed
+  arg-sha: c94751e183c1d231839b7d73cb45cbaf1a8a1a648953fa5c692728bc3057f42d
+  default=accept o1=accept OK
+  encode: source accepts: UpdateSubscription reads only the first field, owner_pubkeyhash (:71-73), with no arity check; owner signed; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-update-datum-empty  expect=reject artifact=reject
+  why: source rejects: owner_pubkeyhash is a positional read of field 0 of an empty field list (:71)
+  arg-sha: e1f5b5fcca7debdd9e484e8344f038b9a353f88746e52692cdb50a8a4899c119
+  default=reject o1=reject OK
+  encode: source rejects: owner_pubkeyhash is a positional read of field 0 of an empty field list (:71); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-update-datum-owner-integer  expect=reject artifact=reject
+  why: source rejects: owner_pubkeyhash is read as bytes (:45, :71) and an Integer field fails the bytes read
+  arg-sha: c2c0af6ec463551a1b7767b421016791baf98251a6903a7b8f02c578aecf516a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_5))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
+  encode: source rejects: owner_pubkeyhash is read as bytes (:45, :71) and an Integer field fails the bytes read; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-update-datum-not-constr  expect=reject artifact=reject
+  why: source rejects: field access on an Integer datum has no constructor fields (:71)
+  arg-sha: fe399518e1df3e97f4851676e48f6b7f6f52174568bd7e3fc7c45bfc456667bb
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: source rejects: field access on an Integer datum has no constructor fields (:71); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-datum-trailing-field  expect=accept artifact=accept
+  why: source accepts: the datum is read positionally with no arity check, a ninth field is never read (:82-100, :106-115); every unlock check passes as in acc-unlock-honest
+  arg-sha: 2ebee07a480944853597052f43afc647e3c99bba861ef50c83d9696e05533049
+  default=accept o1=accept OK
+  encode: source accepts: the datum is read positionally with no arity check, a ninth field is never read (:82-100, :106-115); every unlock check passes as in acc-unlock-honest; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-datum-other-tag  expect=accept artifact=accept
+  why: source accepts: field access ignores the datum constructor id (:83); every unlock check passes as in acc-unlock-honest
+  arg-sha: 4384b3d4d96195558753b0d0358a959da8f0f4ddf37436735a37a1ef347ec13f
+  default=accept o1=accept OK
+  encode: source accepts: field access ignores the datum constructor id (:83); every unlock check passes as in acc-unlock-honest; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-datum-short-model-owner  expect=reject artifact=reject
+  why: source rejects: model_owner_pubkeyhash (field 1) is absent from a one-field datum (:83)
+  arg-sha: 21c078f33623f42343848aaef48893afb361e594d04ffa222eb1f40855dfde3e
+  default=reject o1=reject OK
+  encode: source rejects: model_owner_pubkeyhash (field 1) is absent from a one-field datum (:83); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-datum-short-token  expect=reject artifact=reject
+  why: source rejects: is_paused (field 6) and payment_token (field 5) are absent from a five-field datum (:88, :95)
+  arg-sha: b5d578c8a4b4b0ead7eb2c4c2201006d59a2628fec6bb0d93cd1a82b3ff6fa05
+  default=reject o1=reject OK
+  encode: source rejects: is_paused (field 6) and payment_token (field 5) are absent from a five-field datum (:88, :95); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-datum-amount-bytes  expect=reject artifact=reject
+  why: source rejects: payment_amount is an int (:49) and a bytes field fails the integer read in input_amount - datum.payment_amount (:99)
+  arg-sha: 0d8690fd2ec3ac437534b671860ec910d418d0e410d1d2edcc91d25f28e4f2f6
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#78))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: source rejects: payment_amount is an int (:49) and a bytes field fails the integer read in input_amount - datum.payment_amount (:99); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-datum-next-payment-integer  expect=reject artifact=reject
+  why: reject: utils.py:7 compare_extended a.limit b.limit; next_payment_date must be a FinitePOSIXTime constructor, an Integer has none
+  arg-sha: 1da9360f417f9aa9c9ea93d36890a2dce404824a067a83e391bae5f4482b2f90
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_1000))_failed:_expected_Constr,_got_non-tagged_data
+  encode: reject: utils.py:7 compare_extended a.limit b.limit; next_payment_date must be a FinitePOSIXTime constructor, an Integer has none; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-datum-token-name-integer  expect=reject artifact=reject
+  why: source rejects: payment_token.token_name is read as bytes (:56) and an Integer field fails the bytes read
+  arg-sha: a3bda3976f9ebe5cf2635231f6cac3706b8213c2663a05ff19ea0d25d6191413
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_1))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
+  encode: source rejects: payment_token.token_name is read as bytes (:56) and an Integer field fails the bytes read; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-pause-honest  expect=accept artifact=accept
+  why: accept: contract.py:121-124 model owner signed, :135 not paused, :137-146 new datum is_paused True with pause_start_time FinitePOSIXTime(current_time) (:131 finite lower bound 1500), :169-170 output datum equals it, :173-175 funds 1000 == 1000
+  arg-sha: 3a3129068f82e821e215d561ba8c52aa2efa9b8c63966a4f12e8279e54141e6b
+  default=accept o1=accept OK
+  encode: accept: contract.py:121-124 model owner signed, :135 not paused, :137-146 new datum is_paused True with pause_start_time FinitePOSIXTime(current_time) (:131 finite lower bound 1500), :169-170 output datum equals it, :173-175 funds 1000 == 1000; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-pause-lower-bound-closure-unread  expect=accept artifact=accept
+  why: accept: contract.py:131 current_time lower_bound time; the closure is unread (open lower bound at 1500)
+  arg-sha: 65ce1fa055f3db4d9f06740b09428ce37551c5c272f791eff916d6057b715f24
+  default=accept o1=accept OK
+  encode: accept: contract.py:131 current_time lower_bound time; the closure is unread (open lower bound at 1500); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-pause-upper-bound-irrelevant  expect=accept artifact=accept
+  why: accept: contract.py:131 current_time lower_bound time; the finite upper bound 9000 is unread
+  arg-sha: 21da258e0f5352eb8da2cf438a415092c79d45674e22641a47fea6eaad13d91c
+  default=accept o1=accept OK
+  encode: accept: contract.py:131 current_time lower_bound time; the finite upper bound 9000 is unread; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-pause-token-absent-both  expect=accept artifact=accept
+  why: accept: contract.py:55-56,173-175 token absent from input and output: 0 == 0
+  arg-sha: bb8142fc19e9814785a433a1e057b18331b42dd7ad442840306d2e5a42eeae6e
+  default=accept o1=accept OK
+  encode: accept: contract.py:55-56,173-175 token absent from input and output: 0 == 0; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-pause-output-datum-hash-resolved  expect=accept artifact=accept
+  why: accept: contract.py:169-170 resolve_datum_unsafe resolves a datum hash through the transaction datums, equal to the expected paused datum
+  arg-sha: 0a3a1460137fda39e3d4f21ccfd4ced6b51dc08334d766b20ad4886b786b23c4
+  default=accept o1=accept OK
+  encode: accept: contract.py:169-170 resolve_datum_unsafe resolves a datum hash through the transaction datums, equal to the expected paused datum; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-pause-uses-first-input-and-output  expect=accept artifact=accept
+  why: accept: contract.py:127 own_input = tx_info.inputs[0] and contract.py:128 own_output = tx_info.outputs[0], not the spent input: the first input holds 900, the first output 900 (the spent input at index 1 holds 1000)
+  arg-sha: a6c18f2e572cfc7b9768a9b186a81af30347ee21a24aa0b2b27a2e10370a66e1
+  default=accept o1=accept OK
+  encode: accept: contract.py:127 own_input = tx_info.inputs[0] and contract.py:128 own_output = tx_info.outputs[0], not the spent input: the first input holds 900, the first output 900 (the spent input at index 1 holds 1000); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-model-owner-unsigned  expect=reject artifact=reject
+  why: reject: contract.py:121-124 Required Model Owner Signature missing for pause/resume
+  arg-sha: 972e95b0e1673d0d7b9525d8bd2df1db5e2226bca0d5074d48eda62dc051b19a
+  default=reject o1=reject OK
+  encode: reject: contract.py:121-124 Required Model Owner Signature missing for pause/resume; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-subscription-owner-signed-instead  expect=reject artifact=reject
+  why: reject: contract.py:121-124 only the model owner may pause or resume, the subscription owner signed
+  arg-sha: a4c50855a8b07b244034b0f949b01d51f95ba9c36a52145330f84008a8c4bc99
+  default=reject o1=reject OK
+  encode: reject: contract.py:121-124 only the model owner may pause or resume, the subscription owner signed; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-already-paused  expect=reject artifact=reject
+  why: reject: contract.py:135 Subscription is already paused
+  arg-sha: 3dee81481a7e11e672c5c768ca5b668fdcd7db9f05f6128908efbc2ac6b01f5e
+  default=reject o1=reject OK
+  encode: reject: contract.py:135 Subscription is already paused; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-funds-drained  expect=reject artifact=reject
+  why: reject: contract.py:173-175 Funds must remain the same: output 400 against input 1000
+  arg-sha: 158d00bff225c084aa104a821425849915ca276f35a2064ff34a5d3e8484df8d
+  default=reject o1=reject OK
+  encode: reject: contract.py:173-175 Funds must remain the same: output 400 against input 1000; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-funds-grow  expect=reject artifact=reject
+  why: reject: contract.py:175 input_amount == output_amount is an equality: output 1001 against input 1000
+  arg-sha: ac671f5883780131864a73221b4cd3d97facc749d70f4ef3a885a5a1b90ff6cc
+  default=reject o1=reject OK
+  encode: reject: contract.py:175 input_amount == output_amount is an equality: output 1001 against input 1000; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-first-output-not-own  expect=reject artifact=reject
+  why: reject: contract.py:128 own_output = tx_info.outputs[0]; the first output holds 400 although the second holds 1000 (funds compared on line 174-175)
+  arg-sha: a8d552a4dbb87acdbaec4097b6c1e86812324bce4e34fa870e5dbcf6bcdf6a79
+  default=reject o1=reject OK
+  encode: reject: contract.py:128 own_output = tx_info.outputs[0]; the first output holds 400 although the second holds 1000 (funds compared on line 174-175); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-no-outputs  expect=reject artifact=reject
+  why: reject: contract.py:128 own_output = tx_info.outputs[0]; an empty outputs list raises
+  arg-sha: a98a848fc1728bc1bbfa0891b9f94bbea535e6a5c3107d645615b31be9574f16
+  default=reject o1=reject OK
+  encode: reject: contract.py:128 own_output = tx_info.outputs[0]; an empty outputs list raises; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-pause-start-wrong  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; pause_start_time must be FinitePOSIXTime(current_time) = 1500, the output says 1499 (line 145)
+  arg-sha: 2ddb2dcea74fb10b822ab212d24f5b086d539f7058e751962a9f05cb399c7a1a
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; pause_start_time must be FinitePOSIXTime(current_time) = 1500, the output says 1499 (line 145); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-not-paused  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; is_paused must be True in the new datum (line 144)
+  arg-sha: 3cb9a3c204f1c6c5c9ca5a451001afa12eac169adde8fc1abba6cf6946b846f2
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; is_paused must be True in the new datum (line 144); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-amount-changed  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; payment_amount is copied unchanged: 101 against 100 (line 142)
+  arg-sha: a65854b8d5c541606872b267944502bcced24ec513f2beb2c285d7236a2917d5
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; payment_amount is copied unchanged: 101 against 100 (line 142); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-owner-changed  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; owner_pubkeyhash is copied unchanged (line 138)
+  arg-sha: 1449eb79a8a235bf87d17d974e84c87c1da8236ab644ddb126e56a857955ac8f
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; owner_pubkeyhash is copied unchanged (line 138); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-next-date-changed  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; next_payment_date is kept when pausing: 1001 against 1000 (line 140)
+  arg-sha: 39e79bf2ca773c5462c9aa98739d4cc8809e6f6b58a9718fec0ea844e89c5b23
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; next_payment_date is kept when pausing: 1001 against 1000 (line 140); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-extra-field  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum is full Data equality: a ninth field differs
+  arg-sha: f23e2ba62a94a2d048d99a18002868e57c37c0fa61765a3fe67a023ca49fd049
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum is full Data equality: a ninth field differs; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-no-datum  expect=reject artifact=reject
+  why: reject: contract.py:169 resolve_datum_unsafe on an output without a datum fails
+  arg-sha: c025d0d05d440e73da54f741d2d2547603e1005f623d32d2921f633e87777971
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: reject: contract.py:169 resolve_datum_unsafe on an output without a datum fails; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-output-datum-hash-unresolved  expect=reject artifact=reject
+  why: reject: contract.py:169 resolve_datum_unsafe on a datum hash absent from the transaction datums fails
+  arg-sha: 99a523cce33c25612766c80f8d7d2c91515d70535e86de3d92a7734bc892ca71
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: reject: contract.py:169 resolve_datum_unsafe on a datum hash absent from the transaction datums fails; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-lower-bound-neginf  expect=reject artifact=reject
+  why: reject: contract.py:131 current_time lower_bound time; a NegInf lower bound has no time (stated reading)
+  arg-sha: 581952c721cd0ff811cdd33fb60941d4f65d90c9d73c7367f088be2d659ef1bd
+  default=reject o1=reject OK
+  encode: reject: contract.py:131 current_time lower_bound time; a NegInf lower bound has no time (stated reading); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-lower-bound-posinf  expect=reject artifact=reject
+  why: reject: contract.py:131 current_time lower_bound time; a PosInf lower bound has no time (stated reading)
+  arg-sha: a4b2a4a75480c91df2e43b82eb4a2b1d2507a86d1dd8454713d82ecae86c85aa
+  default=reject o1=reject OK
+  encode: reject: contract.py:131 current_time lower_bound time; a PosInf lower bound has no time (stated reading); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-payload-not-bool  expect=reject artifact=reject
+  why: reject: contract.py:133 if redeemer.pause; the pause payload is a Bool constructor, an integer cannot be read (line 37)
+  arg-sha: 93d8cc98a642dc8d023e2710bf4bd60d6e6a2b8f926a46c12e113fdb59118847
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: reject: contract.py:133 if redeemer.pause; the pause payload is a Bool constructor, an integer cannot be read (line 37); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-pause-payload-missing  expect=reject artifact=reject
+  why: reject: contract.py:30-37,133 PauseResumeSubscription has the pause field, Constr 2 [] has none
+  arg-sha: 6942a51d8f0e1a9564b8231e1d63473ce7b0a56b409c8b218905d9c2c825fffb
+  default=reject o1=reject OK
+  encode: reject: contract.py:30-37,133 PauseResumeSubscription has the pause field, Constr 2 [] has none; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-resume-honest  expect=accept artifact=accept
+  why: accept: contract.py:149 paused, :152 pause_duration = 1500 - 1200, :155 extended_payment_date = 1000 + 300, :157-166 is_paused False and pause_start_time FinitePOSIXTime(0), :170 output datum equals it, :175 funds equal
+  arg-sha: fbe6759b058f2eba22f711ec8f3b8d4f5f126797a40c608a4b1da063db21b77e
+  default=accept o1=accept OK
+  encode: accept: contract.py:149 paused, :152 pause_duration = 1500 - 1200, :155 extended_payment_date = 1000 + 300, :157-166 is_paused False and pause_start_time FinitePOSIXTime(0), :170 output datum equals it, :175 funds equal; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-resume-zero-duration  expect=accept artifact=accept
+  why: accept: contract.py:152,155 paused at the resume time: duration 0, the next payment date stays 1000
+  arg-sha: 02f020e74e7ff500ee5e5faad5de4ce31db738e4c245a0c9e5e0a082bac7f2c5
+  default=accept o1=accept OK
+  encode: accept: contract.py:152,155 paused at the resume time: duration 0, the next payment date stays 1000; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-resume-output-datum-hash-resolved  expect=accept artifact=accept
+  why: accept: contract.py:169-170 the expected resumed datum supplied through the transaction datums for a datum hash
+  arg-sha: ecd4254bc35ba2045cefcf7328f460084a6dca5c4d5c97c8fb1c26e92f7be065
+  default=accept o1=accept OK
+  encode: accept: contract.py:169-170 the expected resumed datum supplied through the transaction datums for a datum hash; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-not-paused  expect=reject artifact=reject
+  why: reject: contract.py:149 Subscription is not paused
+  arg-sha: 70e51ce80a6c03e3910c7bed9d2fa6394b18e5f16e105d7f8fae490303672f15
+  default=reject o1=reject OK
+  encode: reject: contract.py:149 Subscription is not paused; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-model-owner-unsigned  expect=reject artifact=reject
+  why: reject: contract.py:121-124 Required Model Owner Signature missing for pause/resume
+  arg-sha: 5560c2207ab0a709de8a91c7e402348731d005209a27b30a619f6860bac7c735
+  default=reject o1=reject OK
+  encode: reject: contract.py:121-124 Required Model Owner Signature missing for pause/resume; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-date-not-extended  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; the next payment date must be extended by the pause duration: 1000 against 1300 (line 155)
+  arg-sha: cf1f79e23b367e31b40ecb0aa0713ac5977ff2b804dbf242731968fa69b50ac8
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; the next payment date must be extended by the pause duration: 1000 against 1300 (line 155); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-pause-start-not-reset  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; pause_start_time must be FinitePOSIXTime(0), the output keeps 1200 (line 165)
+  arg-sha: 9803efdd5db927712b3c9be17f2ee754e90b3ef29dce34c7daee2670b31639b2
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; pause_start_time must be FinitePOSIXTime(0), the output keeps 1200 (line 165); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-output-still-paused  expect=reject artifact=reject
+  why: reject: contract.py:170 output_datum == new_subscription_datum; is_paused must be False in the new datum (line 164)
+  arg-sha: 4400ba344e04f34d1da0d87e3a0eafe136294c87fdb44425dc09283894bc36e1
+  default=reject o1=reject OK
+  encode: reject: contract.py:170 output_datum == new_subscription_datum; is_paused must be False in the new datum (line 164); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-funds-drained  expect=reject artifact=reject
+  why: reject: contract.py:173-175 Funds must remain the same: output 999 against input 1000
+  arg-sha: 333b33906fbf28dcc0d04f7b22c611aa17b6a2707007a7d82150d81bb28f8772
+  default=reject o1=reject OK
+  encode: reject: contract.py:173-175 Funds must remain the same: output 999 against input 1000; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-resume-lower-bound-neginf  expect=reject artifact=reject
+  why: reject: contract.py:131 current_time lower_bound time; a NegInf lower bound has no time (stated reading, also read on line 152)
+  arg-sha: 8c8cb5a1b0416e26f03621667fd0abd9042a8df63ebf5f1570788c0802cd9021
+  default=reject o1=reject OK
+  encode: reject: contract.py:131 current_time lower_bound time; a NegInf lower bound has no time (stated reading, also read on line 152); Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row acc-unlock-output-datum-hash-resolved  expect=accept artifact=accept
+  why: accept: contract.py:116 resolve_datum_unsafe resolves a datum hash through the transaction datums; no equality is asserted on the result
+  arg-sha: 892914e1f452aa4b0601ee265935f1acb4a53362645aea0e4fb239e5e16ff032
+  default=accept o1=accept OK
+  encode: accept: contract.py:116 resolve_datum_unsafe resolves a datum hash through the transaction datums; no equality is asserted on the result; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-output-datum-hash-unresolved  expect=reject artifact=reject
+  why: reject: contract.py:116 resolve_datum_unsafe on a datum hash absent from the transaction datums fails
+  arg-sha: 7fa32b92dbe3280596117d4994c1a41df14c2a87b5a95c64a555df9076ff7557
+  default=reject o1=reject OK
+  encode: reject: contract.py:116 resolve_datum_unsafe on a datum hash absent from the transaction datums fails; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+row rej-unlock-output-no-datum  expect=reject artifact=reject
+  why: reject: contract.py:116 resolve_datum_unsafe on an output without a datum fails
+  arg-sha: 77351c08008158b7e76eb776af704dc919924f064953da1c8a02df09b5f2a7d8
+  default=reject o1=reject OK
+  encode: reject: contract.py:116 resolve_datum_unsafe on an output without a datum fails; Redeemer PaymentRedeemer = Union[UnlockPayment Constr 0 [input_index, output_index], UpdateSubscription Constr 1 [], PauseResumeSubscription Constr 2 [pause]] (contract.py:8-40); datum SubscriptionDatum Constr 0 [owner, model_owner, FinitePOSIXTime, intervall, amount, Token, is_paused, FinitePOSIXTime] (contract.py:43-52); def: datum record class SubscriptionDatum(PlutusData): owner_pubkeyhash: PubKeyHash model_owner_pubkeyhash: PubKeyHash next_payment_date: FinitePOSIXTime payment_intervall: int payment_amount: int payment_token: Token is_paused: bool pause_start_time: FinitePOSIXTime (contract.py:43-52)
+rows_tested=90 accepts_matched=32 rejects_matched=58
 
 RESULT: CLAIM-VERIFIED

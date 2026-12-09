@@ -41,10 +41,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 254, column 5-line 254, column 45: unknown function `SubscriptionUnlockPaysMaturedInstallment`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-118-smart-contracts-for-ai-inference-payments`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-118-smart-contracts-for-ai-inference-payments.json: 90 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (90 MATCH + 0 DIFFs: 32 original accepts, 58 original rejects), claim FAITHFUL. Rows reuse the PasCard w3d3 contexts (r37-batteries/CU-118.json) after a spot check of the after_ext cases against onchain/utils.py:3-22.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, cites, counts) via the unit verifier. Known checker limit: the wire cite contract.py:43-52 derives no shapes (SubscriptionDatum has no CONSTR_ID and bool, FinitePOSIXTime and Token fields, whose OpShin default constructor id is not derivable here), so the checker reports that one battery line for this unit.
 
 ## cardalog
 

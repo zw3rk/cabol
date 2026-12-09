@@ -39,10 +39,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 183, column 5-line 183, column 28: unknown function `ContractAmountMeetsGoal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-163-plinth-plutarch-comparison-crowdfund-spe`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.json: 108 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (108 MATCH + 0 DIFFs: 37 original accepts, 71 original rejects), claim FAITHFUL. The rows are the 108-row PasCard sibling battery (r37-batteries/CU-163.json) re-encoded with the original's datum and redeemer cites.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, wire cite Crowdfund.hs:201-209, cites, counts) via the unit verifier. The `.prefail.*` gap-proof files are retained untouched.
 
 ## cardalog
 

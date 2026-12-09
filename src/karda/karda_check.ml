@@ -277,6 +277,29 @@ let txout_of coll e sp =
 let as_int sp e ty =
   if ty = IR.TBool then IR.EIf (e, mk_int sp 1, mk_int sp 0, sp) else e
 
+(** Lexicographic order key of a byte string (at most 64 bytes): the
+    string zero-padded to 64 bytes read big-endian, scaled by 128, plus
+    its length. Two strings compare as builtin lessThanByteString
+    compares exactly when their keys compare as integers (the PasCard
+    lane's proven LexKey construction, mirrored here so `<` on byte
+    strings is bytewise). *)
+let lexkey_ir sp (e : IR.expr) : IR.expr =
+  let zeros = IR.EBytes (Bytes.make 64 '\x00', sp) in
+  let padded =
+    IR.ETernop
+      ( IR.SliceBytes, mk_int sp 0, mk_int sp 64,
+        IR.EBinop (IR.AppendBytes, e, zeros, sp),
+        sp )
+  in
+  IR.EBinop
+    ( IR.Add,
+      IR.EBinop
+        ( IR.Mul,
+          IR.EBinop (IR.ByteStringToInteger, IR.EBool (true, sp), padded, sp),
+          mk_int sp 128, sp ),
+      IR.EUnop (IR.ByteLength, e, sp),
+      sp )
+
 let rec lower_velem coll ve (e : IR.expr) : IR.expr =
   let sp = IR.span_of_expr e in
   let out p = IR.ETxOutProj (p, txout_of coll e sp, sp) in
@@ -344,6 +367,13 @@ let rec lower_velem coll ve (e : IR.expr) : IR.expr =
       let la = lower_velem coll a e and lb = lower_velem coll b e in
       match op with
       | IR.Mul when ta = IR.TBool && tb = IR.TBool -> IR.EBinop (IR.And, la, lb, s)
+      | IR.Lt | IR.Lte | IR.Gt | IR.Gte
+        when IR.is_bytes_like ta && IR.is_bytes_like tb ->
+          (* Bytewise order over a vector: each side is an atom or a
+             variable projection here (scalars are hoisted on lift),
+             so sharing it between the key length and key integer is
+             pure. *)
+          IR.EBinop (op, lexkey_ir s la, lexkey_ir s lb, s)
       | IR.Add | Sub | Mul | Div | Quot | Rem | Mod ->
           IR.EBinop (op, as_int s la ta, as_int s lb tb, s)
       | _ -> IR.EBinop (op, la, lb, s))
@@ -412,6 +442,14 @@ let prod_vec cx sp (v : vec) : IR.expr =
     ~body:(fun ~acc ~elem ->
       IR.EBinop (IR.Mul, acc, as_int sp (lower_velem v.vc v.ve elem) (velem_ty v.vc v.ve), sp))
 
+(** Byte-string concatenation over a ledger vector: one fused fold
+    appending each element. *)
+let concat_vec cx sp (v : vec) : IR.expr =
+  mk_fold cx sp v ~acc_ty:IR.TBytes ~init:(IR.EBytes (Bytes.empty, sp))
+    ~extra_preds:[]
+    ~body:(fun ~acc ~elem ->
+      IR.EBinop (IR.AppendBytes, acc, lower_velem v.vc v.ve elem, sp))
+
 (** Fold over a user collection value ([TList]/[TMap]): the fold runs
     over [UserList e]. A list folds its elements; a map folds its
     values (field 1 of the key/value pair), so asset-quantity maps sum
@@ -452,6 +490,14 @@ let fold_user cx sp e ty ~kind : IR.expr =
         (Printf.sprintf "`%s` over a list/map needs integer elements, got %s" what
            (show_ty valv_ty))
   in
+  let valv_bytes =
+    let raw =
+      match ty with
+      | IR.TMap _ -> IR.EProject (ev, 1, sp)
+      | _ -> ev
+    in
+    if over_data then IR.EUnop (IR.UnBData, raw, sp) else raw
+  in
   let acc_ty, init, body =
     match kind with
     | `Sum ->
@@ -467,6 +513,15 @@ let fold_user cx sp e ty ~kind : IR.expr =
         ( IR.TBool, IR.EBool (all, sp),
           fun ~acc ~elem ->
             IR.EBinop ((if all then IR.And else IR.Or), acc, elem, sp) )
+    | `Concat ->
+        if (not (IR.is_bytes_like valv_ty)) && not over_data then
+          err "KARD-E1053" sp
+            (Printf.sprintf "`(,/)` over a list/map needs byte-string elements, got %s"
+               (show_ty valv_ty));
+        ( IR.TBytes, IR.EBytes (Bytes.empty, sp),
+          fun ~acc ~elem ->
+            let _ = elem in
+            IR.EBinop (IR.AppendBytes, acc, valv_bytes, sp) )
   in
   IR.EFold
     ( { fold_coll = IR.UserList e; fold_acc_ty = acc_ty; fold_acc_init = init;
@@ -615,6 +670,11 @@ let tx_path sp (rest : string list) : kv =
          purpose gate ([CIR-E-PURPOSE]) refuses non-spending uses, the
          same posture as [ctx.cert]/[ctx.proposal]. *)
       KS (IR.EOwnTxOutRef sp, IR.TOpaqueData)
+  | [ "out" ] ->
+      (* Bare [tx.out]: the whole outputs as opaque Data, one per element
+         (the resolved-output twin of [tx.in.out]); feeds elementwise
+         {[o] PlutusV3.serialise[o]}' maps and the take/concat folds. *)
+      v IR.TxOutputs (VCol C_elem) "out"
   | [ "out"; p ] -> txo IR.TxOutputs p "out"
   | [ "in"; p ] -> txo IR.TxInputs p "in"
   | [ "ref"; p ] -> txo IR.TxRefInputs p "ref"
@@ -633,7 +693,7 @@ let tx_path sp (rest : string list) : kv =
   | [ "valid"; "from" ] -> KBound Lo
   | [ "valid"; "before" ] -> KBound Hi
   | [ "validity" ] -> KS (IR.EValidTime sp, IR.TOpaqueData)
-  | ("out" | "in" | "ref" | "mint" | "wdrl" | "votes" | "valid") :: [] ->
+  | ("in" | "ref" | "mint" | "wdrl" | "votes" | "valid") :: [] ->
       KTxPath rest
   | _ ->
       err "KARD-E1012" sp
@@ -672,11 +732,16 @@ let scalar_binop sp op (a, ta) (b, tb) : IR.expr * IR.ty =
                (show_ty ta) (show_ty tb));
         (IR.EBinop (op, a, b, sp), IR.TInt))
   | IR.Lt | Lte | Gt | Gte ->
-      if not (is_int ta && is_int tb) then
+      if IR.is_bytes_like ta && IR.is_bytes_like tb then
+        (* Bytewise order: compare lexicographic keys as integers. The
+           caller atomizes computed operands (each key reads its string
+           twice); atoms and variables are safe to share. *)
+        (IR.EBinop (op, lexkey_ir sp a, lexkey_ir sp b, sp), IR.TBool)
+      else if not (is_int ta && is_int tb) then
         err "KARD-E1020" sp
-          (Printf.sprintf "comparison needs integers, got %s and %s"
-             (show_ty ta) (show_ty tb));
-      (IR.EBinop (op, a, b, sp), IR.TBool)
+          (Printf.sprintf "comparison needs integers or byte strings, got %s and %s"
+             (show_ty ta) (show_ty tb))
+      else (IR.EBinop (op, a, b, sp), IR.TBool)
   | IR.Eq | Neq ->
       if ta = IR.TBlsMlResult || tb = IR.TBlsMlResult then
         err "KARD-E1020" sp
@@ -1298,19 +1363,40 @@ and elab_derived cx v a x sp : kv =
           KS (fold_user cx sp e t ~kind:`Prod, IR.TInt)
       | v -> err "KARD-E1024" sp (Printf.sprintf "`*/` needs a ledger vector or an integer list/map, got %s" (kv_name v)))
   | "&", "/" | "|", "/" -> (
-      match elab cx x with
-      | KV vc when velem_ty vc.vc vc.ve = IR.TBool ->
-          KS (all_any_vec cx sp vc ~all:(v = "&"), IR.TBool)
-      | KS (e, ((IR.TList _ | IR.TMap _) as t)) ->
-          KS (fold_user cx sp e t ~kind:(`All (v = "&")), IR.TBool)
-      | other -> err "KARD-E1024" sp (Printf.sprintf "`%s/` needs a Boolean ledger vector or a Boolean list/map, got %s" v (kv_name other)))
+      match pair_scan_of cx x with
+      | Some (p1, p2, body, lsp, xs, esp) ->
+          if v = "&" then KS (pair_scan_all cx p1 p2 body lsp xs esp sp, IR.TBool)
+          else
+            err "KARD-E1010" sp
+              "`|/ f':xs` (existential pair scan) is not in the \
+               statically-terminating subset; state the universal `&/ f':xs`"
+      | None -> (
+          match elab cx x with
+          | KV vc when velem_ty vc.vc vc.ve = IR.TBool ->
+              KS (all_any_vec cx sp vc ~all:(v = "&"), IR.TBool)
+          | KS (e, ((IR.TList _ | IR.TMap _) as t)) ->
+              KS (fold_user cx sp e t ~kind:(`All (v = "&")), IR.TBool)
+          | other ->
+              err "KARD-E1024" sp
+                (Printf.sprintf "`%s/` needs a Boolean ledger vector or a Boolean list/map, got %s" v
+                   (kv_name other))))
   | "+", "\\" -> (
       match elab cx x with
       | KV vc -> KScan vc
       | v -> err "KARD-E1024" sp (Printf.sprintf "`+\\` needs a ledger vector, got %s" (kv_name v)))
+  | ",", "/" -> (
+      match elab cx x with
+      | KV vc when IR.is_bytes_like (velem_ty vc.vc vc.ve) ->
+          KS (concat_vec cx sp vc, IR.TBytes)
+      | KS (e, ((IR.TList _ | IR.TMap _) as t)) ->
+          KS (fold_user cx sp e t ~kind:`Concat, IR.TBytes)
+      | v ->
+          err "KARD-E1024" sp
+            (Printf.sprintf "`,/` needs a byte-string ledger vector or a byte-string list/map, got %s"
+               (kv_name v)))
   | _ ->
       err "KARD-E1010" sp
-        (Printf.sprintf "`%s%s` is not in the statically-terminating subset (use +/ */ &/ |/ +\\)" v a)
+        (Printf.sprintf "`%s%s` is not in the statically-terminating subset (use +/ */ &/ |/ +\\ ,/)" v a)
 
 and lambda_cx cx = { cx with env = []; refs = []; guards = [] }
 
@@ -1345,10 +1431,217 @@ and elab_each cx f x sp : kv =
            vpreds = []; vkey = "" }
   | KFn ([ _ ], _, _), _ ->
       err "KARD-E1010" sp "`f' xs` needs a ledger vector, a decoded list or a map on the right"
-  | KFn _, _ -> err "KARD-E1010" sp "an each lambda takes exactly one parameter"
+  | KFn _, _ ->
+      err "KARD-E1010" sp
+        "an each lambda takes exactly one parameter; a two-parameter lambda \
+         scans adjacent pairs under `&/` (`&/ f':xs`)"
   | _ -> err "KARD-E1010" sp "`f' xs` needs a unary lambda and a ledger vector, list or map"
 
+(** Recognize an adjacent-pair scan operand ([f':xs] with a two-parameter
+    lambda): [Some] carries the lambda parts and the list operand for
+    [pair_scan_all], [None] keeps the ordinary each/fold path. *)
+and pair_scan_of cx x =
+  match x with
+  | Each (f, xs, esp) -> (
+      match elab cx f with
+      | KFn ([ p1; p2 ], body, lsp) -> Some (p1, p2, body, lsp, xs, esp)
+      | _ -> None)
+  | _ -> None
+
+(** Universal adjacent-pair scan ([&/ f':xs]): every consecutive pair of
+    the decoded list [xs] satisfies the two-parameter predicate [f]. One
+    fused fold threads the previous element as the accumulator; the
+    index seeds the first step (no sentinel value), so empty and
+    singleton lists hold vacuously. A violating pair fails the script
+    (fail-closed); the threaded value is discarded. *)
+and pair_scan_all cx p1 p2 body lsp xs esp sp : IR.expr =
+  let le, lt =
+    match elab cx xs with
+    | KS (le, (IR.TList _ as lt)) -> (atomize cx esp le lt, lt)
+    | KS (_, t) ->
+        err "KARD-E1053" esp
+          (Printf.sprintf "`&/ f':xs` scans adjacent pairs of a decoded list, got %s"
+             (show_ty t))
+    | v ->
+        err "KARD-E1053" esp
+          (Printf.sprintf "`&/ f':xs` scans adjacent pairs of a decoded list, got %s"
+             (kv_name v))
+  in
+  let et = match lt with IR.TList t -> t | _ -> assert false in
+  let init =
+    if is_int et then mk_int sp 0
+    else if et = IR.TBool then IR.EBool (false, sp)
+    else if IR.is_bytes_like et then IR.EBytes (Bytes.empty, sp)
+    else
+      err "KARD-E1053" esp
+        "pair scans need integer, Boolean or byte-string elements"
+  in
+  let acc = fresh cx "pa" and el = fresh cx "pe" and ix = fresh cx "pi" in
+  let cx' =
+    { cx with
+      env =
+        (p1, KS (IR.EVar (acc, lsp), et)) :: (p2, KS (IR.EVar (el, lsp), et)) :: cx.env }
+  in
+  let res, rt = scalar_closed cx' (Block (body, lsp)) in
+  if rt <> IR.TBool then
+    err "KARD-E1020" esp "`&/ f':xs` needs a Boolean pair predicate";
+  let fold =
+    IR.EFold
+      ( { fold_coll = IR.UserList le; fold_acc_ty = et; fold_acc_init = init;
+          fold_acc = acc; fold_elem = el; fold_index = ix; fold_pred = None;
+          fold_body =
+            IR.EIf
+              ( IR.EBinop (IR.Eq, IR.EVar (ix, sp), mk_int sp 0, sp),
+                IR.EVar (el, sp),
+                IR.EIf
+                  ( res,
+                    IR.EVar (el, sp),
+                    IR.EReject (et, "karda: adjacent pair violates the scan", sp),
+                    sp ),
+                sp ) },
+        sp )
+  in
+  let tmp = fresh cx "ps" in
+  IR.ELet (tmp, et, fold, IR.EBool (true, sp), sp)
+
 (* -- TxInfo map views ------------------------------------------------ *)
+
+(** First-n concatenation ([PlutusV3.takeConcat[n; proj; xs]]): the
+    [proj] bytes of the first [n] elements concatenated. [xs] is a decoded
+    list of projectable elements or a ledger vector; [n] counts from the
+    front, so negative counts take nothing. One fused fold threads the
+    bytes while the fold index guards each element, so no take materializes. *)
+and take_concat cx n f xs sp : kv =
+  let ne, nt = scalar cx n in
+  if not (is_int nt) then
+    err "KARD-E1020" sp
+      "takeConcat takes (count; projection; collection): the count is an integer";
+  let ne = atomize cx sp ne nt in
+  let pv = fresh cx "tp" and acc = fresh cx "ta" and el = fresh cx "te"
+  and ix = fresh cx "ti" in
+  let proj, elem_ty, coll, low =
+    match (elab cx f, elab cx xs) with
+    | KFn ([ p ], body, lsp), KS (le, (IR.TList t as lt)) ->
+        let le = atomize cx sp le lt in
+        let cx' = { cx with env = (p, KS (IR.EVar (pv, lsp), t)) :: cx.env } in
+        let res, rt = scalar_closed cx' (Block (body, lsp)) in
+        if not (IR.is_bytes_like rt) then
+          err "KARD-E1020" sp "takeConcat needs a byte-string projection";
+        (res, t, IR.UserList le, IR.EVar (el, sp))
+    | KFn ([ p ], body, lsp), KV vc ->
+        if vc.vpreds <> [] then
+          err "KARD-E1026" sp "takeConcat folds an unmasked vector";
+        let t = velem_ty vc.vc vc.ve in
+        let cx' = { cx with env = (p, KS (IR.EVar (pv, lsp), t)) :: cx.env } in
+        let res, rt = scalar_closed cx' (Block (body, lsp)) in
+        if not (IR.is_bytes_like rt) then
+          err "KARD-E1020" sp "takeConcat needs a byte-string projection";
+        (res, t, vc.vc, lower_velem vc.vc vc.ve (IR.EVar (el, sp)))
+    | KFn _, _ ->
+        err "KARD-E1014" sp
+          "takeConcat takes (count; unary projection; list or vector)"
+    | _, _ -> err "KARD-E1014" sp "takeConcat takes (count; projection; collection)"
+  in
+  KS
+    ( IR.EFold
+        ( { fold_coll = coll; fold_acc_ty = IR.TBytes;
+            fold_acc_init = IR.EBytes (Bytes.empty, sp); fold_acc = acc;
+            fold_elem = el; fold_index = ix; fold_pred = None;
+            fold_body =
+              IR.EIf
+                ( IR.EBinop (IR.Lt, IR.EVar (ix, sp), ne, sp),
+                  IR.ELet
+                    ( pv, elem_ty, low,
+                      IR.EBinop
+                        (IR.AppendBytes, IR.EVar (acc, sp), proj, sp),
+                      sp ),
+                  IR.EVar (acc, sp), sp ) },
+          sp ),
+      IR.TBytes )
+
+(** Sorted concatenation ([PlutusV3.sortedConcat[less; proj; xs]]):
+    insertion-sort the decoded list [xs] by the strict-less predicate
+    [less] (later equal elements sort first) and concatenate the [proj]
+    bytes in sorted order. One fused pair of folds: the outer threads the
+    sorted bytes; each step counts, over the whole list, the
+    strictly-less processed lengths for the insertion point (the fold
+    index marks processed elements) and splices the new payload in. *)
+and sorted_concat cx less proj xs sp : kv =
+  let le, et =
+    match elab cx xs with
+    | KS (le, (IR.TList t as lt)) -> (atomize cx sp le lt, t)
+    | KS (_, t) ->
+        err "KARD-E1053" sp
+          (Printf.sprintf "sortedConcat sorts a decoded list, got %s" (show_ty t))
+    | v ->
+        err "KARD-E1053" sp
+          (Printf.sprintf "sortedConcat sorts a decoded list, got %s" (kv_name v))
+  in
+  let a, b, lbody, llsp, p, pbody, plsp =
+    match (elab cx less, elab cx proj) with
+    | KFn ([ a; b ], lbody, llsp), KFn ([ p ], pbody, plsp) ->
+        (a, b, lbody, llsp, p, pbody, plsp)
+    | _ ->
+        err "KARD-E1014" sp
+          "sortedConcat takes (two-parameter less; unary projection; list)"
+  in
+  let acc = fresh cx "sa" and el = fresh cx "se" and ix = fresh cx "si" in
+  let acc2 = fresh cx "sj" and el2 = fresh cx "sk" and ix2 = fresh cx "sl" in
+  let pv = fresh cx "sm" and pi = fresh cx "sn" in
+  let cx_less =
+    { cx with
+      env =
+        (a, KS (IR.EVar (el2, llsp), et))
+        :: (b, KS (IR.EVar (el, llsp), et))
+        :: cx.env }
+  in
+  let less_res, less_rt = scalar_closed cx_less (Block (lbody, llsp)) in
+  if less_rt <> IR.TBool then
+    err "KARD-E1020" sp "sortedConcat needs a Boolean less predicate";
+  let proj_of evname =
+    let cx' = { cx with env = (p, KS (IR.EVar (evname, plsp), et)) :: cx.env } in
+    let res, rt = scalar_closed cx' (Block (pbody, plsp)) in
+    if not (IR.is_bytes_like rt) then
+      err "KARD-E1020" sp "sortedConcat needs a byte-string projection";
+    res
+  in
+  let proj_outer = proj_of el and proj_inner = proj_of el2 in
+  let pinsert =
+    IR.EFold
+      ( { fold_coll = IR.UserList le; fold_acc_ty = IR.TInt;
+          fold_acc_init = mk_int sp 0; fold_acc = acc2; fold_elem = el2;
+          fold_index = ix2; fold_pred = None;
+          fold_body =
+            IR.EIf
+              ( IR.EBinop (IR.And,
+                  IR.EBinop (IR.Lt, IR.EVar (ix2, sp), IR.EVar (ix, sp), sp),
+                  less_res, sp),
+                IR.EBinop (IR.Add, IR.EVar (acc2, sp),
+                  IR.EUnop (IR.ByteLength, proj_inner, sp),
+                  sp),
+                IR.EVar (acc2, sp), sp ) },
+        sp )
+  in
+  KS
+    ( IR.EFold
+        ( { fold_coll = IR.UserList le; fold_acc_ty = IR.TBytes;
+            fold_acc_init = IR.EBytes (Bytes.empty, sp); fold_acc = acc;
+            fold_elem = el; fold_index = ix; fold_pred = None;
+            fold_body =
+              IR.ELet (pv, IR.TBytes, proj_outer,
+                IR.ELet (pi, IR.TInt, pinsert,
+                  IR.EBinop (IR.AppendBytes,
+                    IR.EBinop (IR.AppendBytes,
+                      IR.ETernop (IR.SliceBytes, mk_int sp 0, IR.EVar (pi, sp),
+                        IR.EVar (acc, sp), sp),
+                      IR.EVar (pv, sp), sp),
+                    IR.ETernop (IR.SliceBytes, IR.EVar (pi, sp),
+                      IR.EBinop (IR.Sub, IR.EUnop (IR.ByteLength, IR.EVar (acc, sp), sp),
+                        IR.EVar (pi, sp), sp),
+                      IR.EVar (acc, sp), sp),
+                    sp), sp), sp) },
+          sp ),
+      IR.TBytes )
 
 (** [tx.datums @ h]: the datum Data behind a datum hash (a hit binds
     the datum Data; a miss is None). *)
@@ -1773,6 +2066,16 @@ and combine_values cx v ka kb sp : kv =
               err "KARD-E1028" sp
                 "`=` compares atoms; use `~` (match) for records and variants"
           | _ -> ());
+          let x, y =
+            match (v, snd x, snd y) with
+            | (("<" | "<=" | ">" | ">="), ta, tb)
+              when IR.is_bytes_like ta && IR.is_bytes_like tb ->
+                (* Bytewise order reads each side twice (key length and
+                   key integer): hoist computed operands so hashes and
+                   decodes run once. *)
+                ((atomize cx sp (fst x) ta, ta), (atomize cx sp (fst y) tb, tb))
+            | _ -> (x, y)
+          in
           let r, rt = scalar_binop sp (binop_of_verb sp v) x y in
           KS (r, rt)
       | _ ->
@@ -1988,6 +2291,14 @@ and elab_builtin cx path args sp : kv =
               (Printf.sprintf "serialise needs Data, got %s" (show_ty t));
           KS (IR.EUnop (IR.SerialiseData, x, sp), IR.TBytes)
       | _ -> err "KARD-E1014" sp "serialise takes one argument")
+  | [ "takeConcat" ] -> (
+      match args with
+      | [ n; f; xs ] -> take_concat cx n f xs sp
+      | _ -> err "KARD-E1014" sp "takeConcat takes (count; projection; collection)")
+  | [ "sortedConcat" ] -> (
+      match args with
+      | [ less; proj; xs ] -> sorted_concat cx less proj xs sp
+      | _ -> err "KARD-E1014" sp "sortedConcat takes (less; projection; list)")
   | [ "cons" ] | [ "consByte" ] -> (
       match args with
       | [ n; bs ] ->

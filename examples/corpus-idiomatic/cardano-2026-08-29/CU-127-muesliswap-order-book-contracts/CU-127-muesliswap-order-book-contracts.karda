@@ -32,29 +32,34 @@
 /    and every asset class of ownInValue by the nested map fold, each with the
 /    ordered/floor addend of its own class.
 /  - twoParties (:151-156): exactly two own-script inputs.
-/ The strict record decode (:48-64) is forced on every branch by reading each
-/ Order field (a self-comparison), so malformed unread fields reject as the
-/ source does.
+/ The record decode (:48-64,72-76) is the derived unsafeFromBuiltinData: the
+/ constructor tag must match and the declared fields are read positionally with
+/ their types, but surplus trailing fields are ignored and a missing one is an
+/ error. It is spelled with the raw Data readers (unConstrTag, unConstrFields,
+/ unB, unI), forced on every branch by a self-comparison of each Order field
+/ (the fields are strict), so a malformed field rejects as the source does and
+/ an extra field on Order, OrderDatum or the nullary CancelOrder is tolerated.
 imports:`PlutusV3;
-Ord: PlutusV3.constr[0; `creator`buyCurrency`buyToken`buyAmount ! (`bytes;`bytes;`bytes;`int)];
-OrderDatum: PlutusV3.constr[0; `odOrder ! ,Ord];
-OrderAction: PlutusV3.variant[`CancelOrder`FullMatch ! (
-               PlutusV3.constr[0; ()!()];
-               PlutusV3.constr[1; ()!()])];
 / quantity of one asset class in a value, 0 when absent (Value geq reads it so)
 qty: {[v;p;t] PlutusV3.valueOf[v; p; t]};
-validate: {[tx;d;act;own]
-  o: d.odOrder;
-  cur: o.buyCurrency; tok: o.buyToken; amt: o.buyAmount;
-  decoded: (o.creator = o.creator) & (cur = cur) & (tok = tok) & (amt = amt);
-  $[act.tag ~ `CancelOrder;
-    decoded & ((tx.sigs ? o.creator) < #tx.sigs);
-    [ isAda: (cur = 0x) & (tok = 0x);
+validate: {[tx;dd;rr;own]
+  od: PlutusV3.unConstrFields[dd];
+  ord: od @ 0;
+  of: PlutusV3.unConstrFields[ord];
+  tagok: ((PlutusV3.unConstrTag[dd]) = 0) & ((PlutusV3.unConstrTag[ord]) = 0);
+  creator: PlutusV3.unB[of @ 0];
+  cur: PlutusV3.unB[of @ 1]; tok: PlutusV3.unB[of @ 2]; amt: PlutusV3.unI[of @ 3];
+  decoded: tagok & (creator = creator) & (cur = cur) & (tok = tok) & (amt = amt);
+  rt: PlutusV3.unConstrTag[rr];
+  $[rt = 0;
+    decoded & ((tx.sigs ? creator) < #tx.sigs);
+    $[rt = 1;
+      [ isAda: (cur = 0x) & (tok = 0x);
       floor: 1500000;
       lovX: floor + amt * isAda;
       astX: amt + floor * isAda;
       keyLen: +/ ({[h] #h}' tx.out.pkh);
-      cmask: ({[h] h ~ o.creator}' tx.out.pkh);
+      cmask: ({[h] h ~ creator}' tx.out.pkh);
       gotLov: +/ tx.out.lovelace * cmask;
       gotAst: +/ ({[v] qty[v; cur; tok]}' tx.out.val) * cmask;
       sidx: & (tx.in.ref ~ tx.spent);
@@ -75,7 +80,8 @@ validate: {[tx;d;act;own]
             & (2 = +/ m)
             & (inLov >= (ownLov + lovX)) & (inAst >= (ownAst + astX))
             & covered ];
-        0b] ]]
+        0b] ];
+      0b] ]
  };
-validator: PlutusV3.spending[OrderDatum; OrderAction; validate];
+validator: PlutusV3.spending[`data; `data; validate];
 PlutusV3.export[`validator; validator];

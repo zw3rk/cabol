@@ -34,10 +34,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check` and `karda compile --params r36-batteries/CU-051-encoins-core-aiken.params.json` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-051-encoins-core-aiken`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-051-encoins-core-aiken.json: 69 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (69 MATCH + 0 DIFFs: 24 original accepts, 45 original rejects), claim FAITHFUL. Rows are the 68 verdicts the sibling PasCard, AdaBasic and CardaLog lanes read from encoins.ak, plus one Rewarding-purpose reject.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, wire cite encoins.ak:168-170, cites, counts) via the unit verifier.
 
 ## cardalog
 

@@ -1,14 +1,554 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.log
 unit: CU-163-plinth-plutarch-comparison-crowdfund-spe  corpus-row: CC-0163
-oracle: {"blob_sha": "b765cef3cee31236a2d08629442aeadb989d3fe0", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend Withdraw settlement path; converted form refuses instead of shipping the guard-free Withdraw settlement path", "path": "src/Crowdfund/Contracts/Crowdfund.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 173, column 45: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 173, column 45: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "b765cef3cee31236a2d08629442aeadb989d3fe0", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend mkCrowdfundValidator (Crowdfund.hs:361-372): CrowdfundDatum Constr 0 [recipient, goal, deadline, wallets] (CrowdfundState.hs:29-38, read at Crowdfund.hs:201-209; wallets a Map PubKeyHash Integer) and redeemer Donate(amount, donor) Constr 0 | Withdraw Constr 1 | Reclaim Constr 2 (Crowdfund.hs:343-355); the type module is the pinned sibling src/Crowdfund/Types/CrowdfundState.hs; verdicts follow the source text", "path": "src/Crowdfund/Contracts/Crowdfund.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 1934 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 3711 backend warnings [BE-UPLC-STRUCT-W]
+row acc-donate-new-donor  expect=accept artifact=accept
+  why: Crowdfund.hs:182-242 new donor D3 appends 50, ledger and lovelace grow by the amount
+  arg-sha: e1592d6a3486ca3f8122dff1c2d54f04427547d5ebfe2e578dc8621dc3a6b224
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-existing-donor  expect=accept artifact=accept
+  why: Crowdfund.hs:220-222 plookup PJust previousAmount: existing donor D1 adds 25 (100 -> 125)
+  arg-sha: 5fc1a948698bb4a7e780bba52e15f878a3f3f8995f1e1569dd43c00b1fe54c81
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-second-entry-donor  expect=accept artifact=accept
+  why: Crowdfund.hs:220-222 plookup PJust previousAmount: existing donor D2 (second entry) adds 60
+  arg-sha: e9b88ebf5070933b2572fc9c77837525d388349291fba098b2fd740ff2528871
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-new-entry-first  expect=accept artifact=accept
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: pfilterOutKey keeps the non-donor order; the new donor entry sits first
+  arg-sha: b0a003996c1371840d5f4bd6dd3d21ff86be36cd6d38931e456605a4d43cb858
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-donor-entry-moves  expect=accept artifact=accept
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: the donor's own entry moves, the others stay in order
+  arg-sha: c6ceca136926a629edd5d1a7eadfc364b3216b97bd3e07922d0e6b0e6b19ef19
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-non-donor-swap  expect=reject artifact=reject
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: order-sensitive list equality: non-donor entries swapped
+  arg-sha: 2b1b7cfc89c2df568a4c04e9e97e2202f17fcdadc5777ffa9e2d298f1156f589
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-ada-short  expect=reject artifact=reject
+  why: Crowdfund.hs:230-233 lovelace out short of pot + amount
+  arg-sha: 94b61c92b2053324b45f0bafbbf556153e6c6ea77a905d504d7960a4f7ce265b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-ada-over  expect=reject artifact=reject
+  why: Crowdfund.hs:230-233 lovelace out above pot + amount
+  arg-sha: da52eb052432e0f4204fb84a1fe593b9df5813590de4b93d414b6f6464984c71
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-two-contract-outputs  expect=reject artifact=reject
+  why: Crowdfund.hs:194 plistLength contractOutputs == 1 fails with two
+  arg-sha: 1c38e2774f27854b004d8ffe78bf423566d3eb90106bad06603f58197128f24b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-no-contract-output  expect=reject artifact=reject
+  why: Crowdfund.hs:194 no contract output
+  arg-sha: 405f6d8567971dc00943bb7f0aff8d6bf0778eb28a11a12bbf5e896d51fb18ac
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-datum-hash-output  expect=reject artifact=reject
+  why: Crowdfund.hs:173-176 pgetOutputDatum: a datum-hash continuing output is perror
+  arg-sha: f74c60936e88d6c99dd7bade872747daf129b88f4f358a0ea4a85c67c40f7688
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-no-datum-output  expect=reject artifact=reject
+  why: Crowdfund.hs:173-176 pgetOutputDatum: a datum-less continuing output is perror
+  arg-sha: 5e916cc1c8c67679bb2267b1fc08e22d4e9842cb74fb7d9f855eef78f63e5968
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-recipient-changed  expect=reject artifact=reject
+  why: Crowdfund.hs:234-235 outRecipient == pcfRecipient
+  arg-sha: 42ab6d647944becd952b9f9ea87b6bb4e7349dd0ec0451bc371796882c516e0b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-goal-changed  expect=reject artifact=reject
+  why: Crowdfund.hs:236-237 outGoal == pcfGoal
+  arg-sha: f8066118652e4504f022dad413beea1a847a33df116a5c24f5338ce65f1200ff
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-deadline-changed  expect=reject artifact=reject
+  why: Crowdfund.hs:238-239 outDeadline == pcfDeadline
+  arg-sha: 063d34d3cfceed6316342ce6af69b2080691e0414670390ca2389730d425ea38
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-non-donor-value-altered  expect=reject artifact=reject
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: a non-donor wallet value altered
+  arg-sha: 63b8d0b23e7ce184308d858b8301d67c5a0ca91b30cc9a7a726137f272749ad6
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-non-donor-dropped  expect=reject artifact=reject
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: a non-donor wallet dropped
+  arg-sha: 0f59a92a3f6d2c350ebe08578c0948af0719ececfbdb92d797b4847f3c58bc13
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-extra-wallet-added  expect=reject artifact=reject
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: an extra non-donor wallet added
+  arg-sha: 51b95c48bb693a2fb4f5269db8660f7cc40752fe69ce5956bd6d6d50d5413a1b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-new-entry-not-amount  expect=reject artifact=reject
+  why: Crowdfund.hs:221 PNothing amount outputWalletAmount: a new donor's entry must equal the amount
+  arg-sha: ff497205302058115a0a123d2333fb8d6b50b45c70bee2a6c2566a6a1130909b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-entry-not-prev-plus-amount  expect=reject artifact=reject
+  why: Crowdfund.hs:222 an existing donor's entry must equal previous + amount
+  arg-sha: b05daaa6bcd2f316de5ac2fc95daffc80fd65d82a15b54d7e1d0f997fd992d89
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-donor-entry-missing  expect=reject artifact=reject
+  why: Crowdfund.hs:218-223 plookup PNothing pconstant: plookup donor outputWallets is PNothing
+  arg-sha: 0d76334fb02d2a116b76f08226324d92243115232b5665c02281d68f8a666745
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-donor-unsigned  expect=reject artifact=reject
+  why: Crowdfund.hs:227-229 pmustBeSignedBy donor
+  arg-sha: bbbedcbd02c3d8e558769821d0de9ea3f90182c15c2109a4ff199e80eac64a87
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-donor-among-signers  expect=accept artifact=accept
+  why: Crowdfund.hs:126-135 pmustBeSignedBy scans every signatory
+  arg-sha: 6f5844a3497d9f9a3f6a7255c67728b5a4abb8d6827a8131c1317245766cc8c3
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-no-signers  expect=reject artifact=reject
+  why: Crowdfund.hs:227-229 no signatories
+  arg-sha: 98c19a2bb18376892c4f7bf0008abea76ffb99a23e72bab1ba76f57e2f4b472d
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-lower-bound-at-deadline  expect=reject artifact=reject
+  why: Crowdfund.hs:123 pfromData t deadline: t < deadline: a lower bound at the deadline is not before it
+  arg-sha: b6519d9e6eff13600f78b5a7769c0dfc8b4cc1c10b3b2bb12724cf0fad5bb24b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-open-lower-bound  expect=accept artifact=accept
+  why: Crowdfund.hs:123 pfromData t deadline: raw t, closure ignored: an open lower bound at deadline-1 is before the deadline
+  arg-sha: 6c66fb81da1a47b42404d168e9968b9b8269d9d8fa5bbe34d3c7db6b00fc35b1
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-lower-bound-neg-inf  expect=reject artifact=reject
+  why: Crowdfund.hs:124 pconstant False: a non-finite lower bound is False
+  arg-sha: 85511932d2af4c68623bbabe8b7f10cbed78f41728d959df368b47a123dba48a
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-lower-bound-pos-inf  expect=reject artifact=reject
+  why: Crowdfund.hs:124 pconstant False: a +inf lower bound is False
+  arg-sha: d9f8551ff7bf14ffcda2672ed766ec338afc4450805f7d56a2c9f74dc9911c81
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-zero-amount  expect=accept artifact=accept
+  why: Crowdfund.hs:222 no sign check on the amount: zero for an existing donor
+  arg-sha: c1016520572844e677397455cbc97d7bb3238bfb58715cdeeb1ce2bed8e0a3b6
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-negative-amount  expect=accept artifact=accept
+  why: Crowdfund.hs:222 no sign check: a negative amount for an existing donor
+  arg-sha: 034f69f20b834dff1ec08b9b8ad1a83fafd912c1002a5fc4c934aa4e11b223c3
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-dup-donor-input-first-is-prev  expect=accept artifact=accept
+  why: Crowdfund.hs:149-168 pfilterOutKey pelimList pcons: :218-222 filter removes every donor entry, plookup is the first match
+  arg-sha: 62dfe129859e22173a5bedeb2d70ad081eeb4e7a460e66c3dcce2d5f0b3cad2a
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-dup-donor-input-sums-both  expect=reject artifact=reject
+  why: Crowdfund.hs:222 plookup is the first match: previous is 100, not 107
+  arg-sha: 227ae087905df50eb3d08e417b19bbb11b0f29887304a3fdbfbfa22ef7160efe
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-dup-donor-output-first-read  expect=accept artifact=accept
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: :218 the filter drops every donor entry of the output, the first is read
+  arg-sha: 2d9ad84798ee39d3c9b79cd4393d570e5060356bbb142a011a72850e51f0f7a9
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-own-ada-differs-from-pot  expect=reject artifact=reject
+  why: Crowdfund.hs:336-339 contract input lovelace must equal the wallet sum
+  arg-sha: 897db7ebd736512fe43f99a105b7f0b36f1f8e50463e7cf4042a045ff3c04608
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-staked-output-ignored  expect=accept artifact=accept
+  why: Crowdfund.hs:69-81 full-address filter: an output at the same script with a staking part is not a contract output
+  arg-sha: 7b7905f196f73d7426717297025225a1920f021a47ac30e6e656d0946fd536ff
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-continuing-at-staked  expect=reject artifact=reject
+  why: Crowdfund.hs:194 the continuing output sits at a different staking part: no contract output
+  arg-sha: bbd2c9f0d2fa45492e27744ab5df473a53d7b9cdaac68a98de2ceace6ab81ca2
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-donate-other-outputs-ignored  expect=accept artifact=accept
+  why: Crowdfund.hs:69-81 outputs elsewhere are ignored
+  arg-sha: db53c0ec471ddec73710e72d405476d2734b9b522d8a65dce47403ce2a557850
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-two-contract-inputs-raise-gate  expect=reject artifact=reject
+  why: Crowdfund.hs:332 contractInputs pgetInputsByAddress: contractInputs, :336-339 two contract inputs overshoot the wallet sum
+  arg-sha: 157d00c11f7b119aef1ca04ffa9144d1f7e861aa72c7e56fe033e6685ef0cecc
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-continuing-datum-not-crowdfund  expect=reject artifact=reject
+  why: Crowdfund.hs:170-176 pgetOutputDatum POutputDatum punsafeCoerce: pfromData of an output datum that is not a four-field CrowdfundDatum fails
+  arg-sha: 0654a86c1959f1645c1af517ac5ca954e4f7b7ca5555f1178b127686611adb91
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-donor-not-bytes  expect=reject artifact=reject
+  why: Crowdfund.hs:343-349 PDonate pcheckDonate pfromData: pfromData pdonateDonor: a non-bytes donor is perror
+  arg-sha: 3ce377560ebdfbe39e53c9693731abdb1a421a7a275e0ee50e29a4d9eeb7f6cc
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-amount-not-integer  expect=reject artifact=reject
+  why: Crowdfund.hs:343-349 PDonate pcheckDonate pfromData: pfromData pdonateAmount: a non-integer amount is perror
+  arg-sha: f7b3c9d8df8f90c440fa3b1cafa906d766e67ad7f4f752c47d27cb53d7b5c1c6
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-donate-wallet-value-not-integer  expect=reject artifact=reject
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets unI traps on a non-integer wallet value
+  arg-sha: 0868550c38d3434e87da6d812c5c9a84a574994d29157f904c52e4a061fe049b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#aa))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-at-deadline  expect=accept artifact=accept
+  why: Crowdfund.hs:248-260 pcheckWithdraw pmustBeSignedBy pnot: recipient signs, lower bound at the deadline, pot 300 >= goal 250
+  arg-sha: e5fa0ddae8eaed3d911d8b8fc84369d1239aa2428c077e4ee0ebabd91d349eca
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-after-deadline  expect=accept artifact=accept
+  why: Crowdfund.hs:257-258 pnot pmustStartBeforeTimeout: lower bound after the deadline
+  arg-sha: 782b8c9a21aa97c17b314d19ef10f24f018df4e16553ec97348f2c3ea2bd9df7
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-before-deadline  expect=reject artifact=reject
+  why: Crowdfund.hs:123 pfromData t deadline: :257-258 lower bound at deadline-1
+  arg-sha: 076ff96b255ad124c2dc02f04a24cbfdd606f0ef5c1cf5adbd6424881c22e40b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-open-before-deadline  expect=reject artifact=reject
+  why: Crowdfund.hs:123 pfromData t deadline: raw t, closure ignored: open lower bound at deadline-1
+  arg-sha: ab412b547ea977a8f8610ac4e25e3b866b7d4cdc55589d02dab9e08df2e94ab6
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-lower-neg-inf  expect=accept artifact=accept
+  why: Crowdfund.hs:124 pconstant False: :257-258 a -inf lower bound makes pmustStartBeforeTimeout False, pnot passes
+  arg-sha: 072e917996d96928f19fda7bc460931c0b9a31ca49c413a27daf5d3563fdd874
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-lower-pos-inf  expect=accept artifact=accept
+  why: Crowdfund.hs:124 pconstant False: :257-258 a +inf lower bound makes pmustStartBeforeTimeout False, pnot passes
+  arg-sha: c6ec6935b64d50e27f1f0907c9e4969ddf9246c8c5dfa4aea7b52d39af67923c
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-recipient-unsigned  expect=reject artifact=reject
+  why: Crowdfund.hs:254-256 the recipient does not sign
+  arg-sha: 6df092f5581197d4e007f7d9a9dbcc8971ca4bd02d85558a694adee6e8eb8b28
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-no-signers  expect=reject artifact=reject
+  why: Crowdfund.hs:254-256 no signatories
+  arg-sha: 47a8b14bdecc97d99e073f9b4de2c24b9bcfd7f2d2204a8d985ca6160b87bd94
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-recipient-among-signers  expect=accept artifact=accept
+  why: Crowdfund.hs:126-135 the recipient among several signers
+  arg-sha: ab70d86917320c7ed346fae001b4510e6a0d4f0caf4c2ba1372b639a55e41e72
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-pot-below-goal  expect=reject artifact=reject
+  why: Crowdfund.hs:259-260 pot 300 below goal 301
+  arg-sha: 34e4f904d05421f9975322c22fd95dfadb623f3485ba1fee0e5cf8862be0218b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-pot-equals-goal  expect=accept artifact=accept
+  why: Crowdfund.hs:259-260 pot equals goal: >= is inclusive
+  arg-sha: b3256e26f8a38185756a0a2009dcfc11e87b1028025a1378cc02716eb729369f
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-own-ada-below-pot  expect=reject artifact=reject
+  why: Crowdfund.hs:336-339 contract input lovelace below the wallet sum
+  arg-sha: beaab8130a5b7dac58278897bac409c845d1efcf4a5c2533687a9ce03766df6f
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-own-ada-above-pot  expect=reject artifact=reject
+  why: Crowdfund.hs:336-339 contract input lovelace above the wallet sum
+  arg-sha: e7e2435de6978a0d939e04f719affbd1b4a283a989e13a084885edfa6659cdba
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-two-contract-inputs  expect=accept artifact=accept
+  why: Crowdfund.hs:97-106 pgetAdaFromInputs pelimList: :332 two contract inputs add up to the wallet sum
+  arg-sha: 2f72263db10bc47ae4347c283e02a3a6cf8bd1245fc59a493a333c11baf22f89
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-two-contract-inputs-overshoot  expect=reject artifact=reject
+  why: Crowdfund.hs:97-106 pgetAdaFromInputs pelimList: :336-339 two contract inputs overshoot the wallet sum
+  arg-sha: bb2f6f33854c9e09e361483ca6ed2fe42a99717f9366cb4ca7a5342b95fa6e58
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-outputs-not-examined  expect=accept artifact=accept
+  why: Crowdfund.hs:248-260 pcheckWithdraw pmustBeSignedBy pnot: Withdraw never reads the outputs
+  arg-sha: 0169767c46862f0a2a12d766a79f8520f59bcd17a2a45936ec423e4cc52e82a8
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-duplicate-wallet-keys-summed  expect=accept artifact=accept
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets adds every entry: 100 + 150 = 250 >= goal 250
+  arg-sha: 52d0843c25950633e0ca01af2141d6e892b1ec973024dbe7d6242d05cf43dd73
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-negative-wallet-lowers-pot  expect=reject artifact=reject
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: :259-260 a negative wallet value lowers the pot below goal 401
+  arg-sha: 25b2bcf1c779b261402b2b1c39faa415d0e01260cc5d79abf7d45c131bb19275
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-negative-wallet-pot-ok  expect=accept artifact=accept
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: :259-260 negative wallet value, pot 400 >= goal 400
+  arg-sha: af73d4979d741a98570a663060f9778a6b7261401956298c4d431529ca12a233
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-wallet-value-not-integer  expect=reject artifact=reject
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets unI traps on a non-integer wallet value
+  arg-sha: 5f389c8a6eda93608b0ca3cfe018116c9f88478410f89366c2c206c869133b64
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#aa))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-first-policy-not-ada  expect=accept artifact=accept
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: pgetLovelace is positional: the first policy entry's first quantity (300) is read, not ADA
+  arg-sha: 242e6d19ca1dc4680c50940836d2ac87a017c4dd8f1ad0827b315b96897c25ed
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-ada-second-first-wrong  expect=reject artifact=reject
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: positional pgetLovelace reads 7 from the first policy entry
+  arg-sha: 3a983103bcfacb1b86df214168da091aca5b731e1cb7791c9cb27f5f2a35ac1b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-withdraw-empty-value  expect=reject artifact=reject
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: an empty value reads as 0 lovelace, below the wallet sum 300
+  arg-sha: da0f30e3a145b87fbbfcf87a2f88c25368ee2c525882babdd647e0fe02b18b27
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-empty-everything-zero-goal  expect=accept artifact=accept
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: :137-144 empty wallets, empty value, zero goal: 0 == 0 and 0 >= 0
+  arg-sha: 29a1933e2cd0a31271ed3eaee54660e998ce11ff976541f0c0fde4b471b241a8
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-first-token-only  expect=accept artifact=accept
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: only the first token of the first policy entry counts
+  arg-sha: dd65bb29adc9aa38ed73a236ffe53ff5b6c0676d8b37e5a25fbd85d7c90d93f6
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-withdraw-non-bytes-wallet-key-unread  expect=accept artifact=accept
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets reads the values only; the key of (I 5, I 200) is never decoded in Withdraw
+  arg-sha: 25cdd5795206c46a0a0640cd00bb9ee5cf1e3a0fe75966c9fd4ef617ed49e129
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-first-donor  expect=accept artifact=accept
+  why: Crowdfund.hs:266-316 the first donor leaves, wallets rebuilt without it, 300 - 100 = 200
+  arg-sha: 76baabf7cc61d4d8070e214b3aa5abc07dee6d8f0d52afac34381a4bdb4ddc9a
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-second-donor  expect=accept artifact=accept
+  why: Crowdfund.hs:282-313 the second donor leaves
+  arg-sha: 42b9d9de16ea38b0782d6b0bc2e53e538691fc06d7c803fc34cd7ae48c9df926
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-at-deadline  expect=accept artifact=accept
+  why: Crowdfund.hs:285-286 pnot pmustStartBeforeTimeout: a lower bound at the deadline is not before it
+  arg-sha: e3796c1a2b1172360d340785ce6f04023faea3b3ec44764ee9735d3a7a01f054
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-before-deadline  expect=reject artifact=reject
+  why: Crowdfund.hs:285-286 pnot pmustStartBeforeTimeout: a lower bound before the deadline
+  arg-sha: de9b495f5bb4acca88a54c32bfd6e99ea484589dbce9d9e0b03498fe5e251c25
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-open-before-deadline  expect=reject artifact=reject
+  why: Crowdfund.hs:123 pfromData t deadline: raw t: an open lower bound at deadline-1 is before the deadline
+  arg-sha: a5edae735a18513f35ab25d9aba3d449b14403d23a654ae4301c104deee38852
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-lower-neg-inf  expect=accept artifact=accept
+  why: Crowdfund.hs:124 pconstant False: :285-286 a -inf lower bound passes pnot
+  arg-sha: 6abc7c0542a5344e44ede57d202985ab0232979006fdb32aa08b12c957f5323d
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-signer-not-donor  expect=reject artifact=reject
+  why: Crowdfund.hs:282-283 plookup signer wallets is PNothing
+  arg-sha: 9802395df6b6272b722c0a77e1dbb256a9c934a2f55c13b29e3768f886d6be1d
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-first-signer-not-donor  expect=reject artifact=reject
+  why: Crowdfund.hs:280-283 phead signatories is not a donor
+  arg-sha: f91ac4c94f376927944cb72d95f60639dc717afb0d021609b2145dabde21d687
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-first-signer-donor-others-ignored  expect=accept artifact=accept
+  why: Crowdfund.hs:280-283 only the first signatory counts
+  arg-sha: 641ca9fbcb8b434e955bb39ff1e14048cd8fb0af867e089253a39234392d2555
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-no-signers  expect=reject artifact=reject
+  why: Crowdfund.hs:281 currentSigner pfromData phead: phead of an empty signatory list
+  arg-sha: 46d35442b6e65da1f5cb2b7a274d1a7be5520c60c5c5dbe947dd0f9e06876ce4
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-signer-entry-stays  expect=reject artifact=reject
+  why: Crowdfund.hs:312-313 the signer's entry stays in the output wallets
+  arg-sha: 6ff0097996d276bd08ac2d32ed0671f69d7236dc35d261f58ddf5e07eecd7a6b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-ada-over  expect=reject artifact=reject
+  why: Crowdfund.hs:304-305 pgetAdaFromOutputs pgetAdaFromInputs withdrawAmount: lovelace out above input minus withdrawn
+  arg-sha: 2c78e41e982b8c14ec701eda029a6cdfd6059256383c8bcf2ad0357e89c1ecf3
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-ada-under  expect=reject artifact=reject
+  why: Crowdfund.hs:304-305 pgetAdaFromOutputs pgetAdaFromInputs withdrawAmount: lovelace out below input minus withdrawn
+  arg-sha: 3c2f3229f82f811a4b197de9bf7b72a8dfba46f5094897c1e02552870c13ff1c
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-remaining-reordered  expect=reject artifact=reject
+  why: Crowdfund.hs:312-313 order-sensitive: the remaining wallets reordered
+  arg-sha: 3e134dab3a4b22cfffce2ccd4bf2f8b52bcfa2a84bee019d5ab7f29563766d8b
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-remaining-in-order  expect=accept artifact=accept
+  why: Crowdfund.hs:312-313 the remaining wallets kept in order
+  arg-sha: 9398a3d0b820e6daac172fec6326728828286ba98cab65b030d518a4e2c8b7ae
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-remaining-value-altered  expect=reject artifact=reject
+  why: Crowdfund.hs:312-313 a remaining wallet value altered
+  arg-sha: a189a9c495c7bc37785faf98c96b4b0f85b6d60a288eb0855921f764ce604ebe
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-recipient-changed  expect=reject artifact=reject
+  why: Crowdfund.hs:306-307 outRecipient == pcfRecipient
+  arg-sha: 159fa47db7beb29f8cd7c77d301fa54470b850c484aadc39902b0e3ea382298d
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-goal-changed  expect=reject artifact=reject
+  why: Crowdfund.hs:308-309 outGoal == pcfGoal
+  arg-sha: d66f73812081787f3a8ba41a6ae0c8425880e1924b8018d6daeda8be8116b90d
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-deadline-changed  expect=reject artifact=reject
+  why: Crowdfund.hs:310-311 outDeadline == pcfDeadline
+  arg-sha: d35a4f2b5d4fd6ef4c6a746a1c7aca045117af354c1ab5df954b47b1179f58e0
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-two-contract-outputs  expect=reject artifact=reject
+  why: Crowdfund.hs:289-291 two contract outputs
+  arg-sha: c957c222663ea9291ba80a2d5bb9c82ccca493cd7e0598eef45f62c8bde50acb
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-no-contract-output-two-wallets  expect=reject artifact=reject
+  why: Crowdfund.hs:289-291 two wallets need one continuing output
+  arg-sha: 690573108f7f60f68c3e070e1a484f5a2b7af8672bc89bd8d189160b035ce955
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-datum-hash-output  expect=reject artifact=reject
+  why: Crowdfund.hs:173-176 a datum-hash continuing output is perror
+  arg-sha: 9fe3107a57e16aae19bd24b2ee3b3f0c70a34ac79dcc63c079a1c628beb076e3
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-no-datum-output  expect=reject artifact=reject
+  why: Crowdfund.hs:173-176 a datum-less continuing output is perror
+  arg-sha: c58bc1d934c3d0f920eff48fe47b697a78453965be46bbfb8094ae2faa8fb11a
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-single-wallet-closes  expect=accept artifact=accept
+  why: Crowdfund.hs:316 one wallet: no contract output remains
+  arg-sha: 6888a1cea0b861f719fd5b964029dfac83966f1434b3bd36fe521fe7d489960f
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-single-wallet-output-remains  expect=reject artifact=reject
+  why: Crowdfund.hs:316 one wallet but a contract output remains
+  arg-sha: 0157c729d0d6811d59a6730686d7bc6d7ed3775f812bcdc54a874d4f202cf539
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-single-wallet-before-deadline  expect=reject artifact=reject
+  why: Crowdfund.hs:285-286 pnot pmustStartBeforeTimeout: one wallet before the deadline
+  arg-sha: 7493e615f0df4d8e0c748904ff84bf4f69b4fad9c7e23095a0a4fbb8abdd26a9
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-own-ada-differs  expect=reject artifact=reject
+  why: Crowdfund.hs:336-339 the lovelace gate fails
+  arg-sha: f7b8917127d28d0dae2628f9fc783a38557f656f9eaa86e102835a6a70622c3d
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-dup-signer-first-match  expect=accept artifact=accept
+  why: Crowdfund.hs:282-284 :168 plookup is the first match; the filter drops every signer entry
+  arg-sha: 7cb8124a0e4d68712a667eecf8b928e0c0db2506072a842a7f71eda5290c0b95
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-dup-signer-withdraw-both  expect=reject artifact=reject
+  why: Crowdfund.hs:282-284 :304-305 withdrawing both entries leaves 200, not 250
+  arg-sha: c5f2bc060aa1e4e7554ff65780d484025b098f2b183b6e17a3b05577193e04d3
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-two-entries-one-donor-empty-ledger  expect=accept artifact=accept
+  why: Crowdfund.hs:287-288 pif pmapSize wallets: :313 two entries for the one donor close to an empty ledger
+  arg-sha: a4ddcc96e60be3faf3f6ef08733936c7ebf5575e248be706bfcc5b823b2ea053
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-output-wallets-keep-signer  expect=reject artifact=reject
+  why: Crowdfund.hs:312-313 the output wallets still hold a signer entry
+  arg-sha: 8577dbc452118b598d9c027d7a803226b182815ec373dad695c19b2cc9c96d64
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row acc-reclaim-payout-to-donor-unexamined  expect=accept artifact=accept
+  why: Crowdfund.hs:266-316 payouts to the donor are not examined
+  arg-sha: b28407279166f8b27214e1071a39765021b2677f7408d3eb5512ef03e211bd26
+  default=accept o1=accept OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-reclaim-continuing-at-staked  expect=reject artifact=reject
+  why: Crowdfund.hs:289-291 the continuing output at a different staking part is no contract output
+  arg-sha: 6924e70ad27f97d22cb219c77cc019731a5ddff535eba436626c481512cacf96
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-redeemer-constr-3  expect=reject artifact=reject
+  why: Crowdfund.hs:342-355 there is no fourth redeemer constructor
+  arg-sha: 7156954ce23f8fd6f7772ba1e4d8003777509144b6b54522ba854e192b04ad35
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: Crowdfund.hs:369 redeemer pfromData punsafeCoerce: the redeemer coercion to PCrowdfundRedeemer fails on an integer
+  arg-sha: e2c511f3554be75d6a331d575970420e488bdb99894a76e1643f39eeb1efe203
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: Crowdfund.hs:371-372 PDNothing perror the: a non-spending ScriptInfo is perror
+  arg-sha: 19b73a80dff60fc66d286a08952ddccc51c471b212a706412de392c7a923c275
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-spending-without-datum  expect=reject artifact=reject
+  why: Crowdfund.hs:371 PDNothing -> perror
+  arg-sha: 2239c9be5a6824de0d4431e909d1f763c6e03cb8945d78d041d30d4ba2b138ac
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-own-input-absent  expect=reject artifact=reject
+  why: Crowdfund.hs:37-52 pfindOwnInput traps when no input spends the out-ref
+  arg-sha: 722ac57ebd141bf25e479eb3213546c3e4b3e5df85ed3ffde93e15320314fa55
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-datum-three-fields  expect=reject artifact=reject
+  why: Crowdfund.hs:334 PCrowdfundDatum pcfWallets: pcfWallets: a three-field datum has no wallets
+  arg-sha: 59ebd275f4890a641b114a5982f376437c5b2c1eb88e064426450f29d741e493
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+row rej-datum-wallets-not-map  expect=reject artifact=reject
+  why: Crowdfund.hs:144 pto m: the wallets field is not a map
+  arg-sha: 6b52fc4b44bf501a6920606d039a189cd1c7e82bf7689af95132b857131ae963
+  default=reject o1=reject OK
+  encode: CrowdfundDatum = Constr 0 [cfRecipient, cfGoal, cfDeadline, cfWallets], makeIsDataIndexed tag 0 (CrowdfundState.hs:29-38); CrowdfundRedeemer Donate Integer PubKeyHash | Withdraw | Reclaim = Constr 0 [amount, donor] | Constr 1 | Constr 2 (CrowdfundState.hs:44-55); def: data CrowdfundDatum = CrowdfundDatum { cfRecipient :: PubKeyHash, cfGoal :: Integer, cfDeadline :: POSIXTime, cfWallets :: Map.Map PubKeyHash Integer } (CrowdfundState.hs:29-34); read by the validator as PCrowdfundDatum{pcfRecipient, pcfGoal, pcfDeadline, pcfWallets} (Crowdfund.hs:201-209); redeemer arms PDonate{pdonateAmount, pdonateDonor} | PWithdraw | PReclaim (Crowdfund.hs:343-355)
+rows_tested=108 accepts_matched=37 rejects_matched=71
 
 RESULT: CLAIM-VERIFIED

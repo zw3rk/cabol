@@ -35,10 +35,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check` and `karda compile --params r36-batteries/CU-052-cip-113-programmable-tokens-core.params.json` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-052-cip-113-programmable-tokens-core`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-052-cip-113-programmable-tokens-core.json: 100 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (100 MATCH + 0 DIFFs: 24 original accepts, 76 original rejects), claim FAITHFUL. Rows are the 100 verdicts of the sibling PasCard and CardaLog lanes.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, cites, counts) via the unit verifier.
 
 ## cardalog
 

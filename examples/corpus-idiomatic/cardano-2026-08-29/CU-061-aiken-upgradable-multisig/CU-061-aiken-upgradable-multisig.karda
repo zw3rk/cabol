@@ -54,17 +54,25 @@
 / check (an out-of-range index or a reference other than the spent one
 / rejects).
 /
-/ Disclosed divergence: the source's signer sweep (utils.ak:38-49) requires the
-/ datum signers to appear in non-decreasing byte order within the extra
-/ signatories. This surface has no byte ordering and no adjacent-pair
-/ traversal, so the artifact checks membership and counts only. Rows
-/ init-bytewise-decreasing, init-positional-disorder,
-/ update-new-datum-bytewise and update-new-datum-disorder are the 4
-/ disclosed DIFFs (the source rejects, the artifact accepts); the
-/ positional-disorder rows need unsorted extra signatories, which a ledger
-/ never produces, while the bytewise rows are reachable.
-/ Claim: PARTIAL (100-row battery: 26 original accepts, 74 original rejects,
-/ 96 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Signer sweep (utils.ak:38-49), stated exactly. The sweep drops the extra
+/ signatories below each datum signer (bytearray.compare == Less) and
+/ requires the head to equal the signer, restarting at each match, with
+/ threshold positive and at most the signer count. The artifact states the
+/ same verdict in two fused scans. Byte order is the surface's bytewise
+/ `<=` (a lexicographic key: the string zero-padded to 64 bytes read
+/ big-endian, scaled by 128, plus its length; at most 64-byte strings
+/ compare as builtin lessThanByteString compares exactly): the datum
+/ signers are non-decreasing (`&/ {[a;b] a <= b}' sg`). Position is the
+/ first-match rule: every signer equals the head of the signatories at or
+/ above it (`sweepPos`: `(tx.sigs @ (*& (tx.sigs >= s))) = s`), which meets
+/ the greedy restart-at-match exactly — the positional-disorder rows need
+/ unsorted extra signatories and the bytewise rows decreasing datum lists,
+/ and all four now reject on both sides. Sign/Update-current/Remove keep
+/ the membership count (`signedEnough`, utils.ak:56-81 `has_enough_signers`
+/ exactly: every datum signer found among the extra signatories reaches the
+/ threshold, at least one found).
+/ Claim: FAITHFUL (100-row battery: 26 original accepts, 74 original rejects,
+/ 100 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 D: PlutusV3.constr[0; `signers`threshold`fundpol`fundname`limit ! (PlutusV3.list[`bytes];`int;`bytes;`bytes;`int)];
 R: PlutusV3.variant[`Sign`Update`Remove ! (
@@ -75,10 +83,13 @@ MR: PlutusV3.variant[`InitM`EndM ! (
   PlutusV3.constr[0; `inIx`outIx ! (`int;`int)];
   PlutusV3.constr[1; ()!()])];
 signedN: {[tx;sg] +/ {[s] $[(tx.sigs ? s) < #tx.sigs; 1; 0]}' sg};
+sweepPos: {[tx;s] (tx.sigs @ (*& (tx.sigs >= s))) = s };
 validSigners: {[tx;d]
   sg: d.signers;
   th: d.threshold;
-  (th > 0) & ((#sg) >= th) & ((signedN[tx;sg]) = (#sg)) };
+  (th > 0) & ((#sg) >= th)
+  & (&/ {[a;b] a <= b}' sg)
+  & (&/ {[s] sweepPos[tx;s]}' sg) };
 signedEnough: {[tx;d]
   c: signedN[tx;d.signers];
   (c >= d.threshold) & (c >= 1) };

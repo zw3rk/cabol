@@ -16,7 +16,7 @@
 / preSerializedOutput] (deposit.ak:12-23); the redeemer is Claim = Constr 0 or
 / Recover(n) = Constr 1 [n] (deposit.ak:25-28). A missing datum, an unknown
 / redeemer tag and every non-spending purpose reject (deposit.ak:65,80-82).
-/ PARTIAL. Claim is stated exactly (deposit.ak:67-71): the validity upper bound
+/ FAITHFUL. Claim is stated exactly (deposit.ak:67-71): the validity upper bound
 / is finite and its payload at most the deadline, the inclusivity flag unread
 / (before_deadline, deposit.ak:170-175); the FIRST input holding exactly one
 / (head_id, HydraHeadV2) token is the head input (deposit.ak:85-91; the token
@@ -28,14 +28,16 @@
 / head input payment credential is always a one-field Constr (key or script),
 / so the record update of its decoded form with the out-ref as that field,
 / re-tagged 1, is the key.
-/ Recover (deposit.ak:72-76, :160-199) is NOT stated: it needs the sha2_256 of
-/ the concatenated serialised first n outputs against the sha2_256 of the
-/ concatenated preSerializedOutput of the commits sorted by output reference,
-/ and the surface has no byte-string concatenation fold (`,/` is refused,
-/ KARD-E1010), so every Recover spend rejects (fail closed, never fail open).
-/ The Recover accept rows are therefore disclosed DIFFs; the Recover reject
-/ rows match because Recover always rejects (they do not exercise the hash).
-/ Claim: PARTIAL (see the battery .log for the row tallies).
+/ Recover (deposit.ak:72-76, :160-199) is stated exactly: the validity lower
+/ bound is finite and its payload strictly after the deadline (after_deadline,
+/ :177-182); the own input is found by the spent out-ref and exactly one input
+/ holds its payment credential (only_own_deposit_spent, :160-168); the sha256
+/ of the concatenated serialised first n outputs (takeConcat: negative n takes
+/ nothing, n beyond the outputs takes all) equals the sha256 of the
+/ concatenated preSerializedOutput of the commits insertion-sorted by
+/ (txid, index) with the later equal element first (sortedConcat over the
+/ bytewise <, as list.sort over output_reference.compare, :206-210).
+/ Claim: FAITHFUL (see the battery .log for the row tallies).
 imports:`PlutusV3;
 headTok: 0x4879647261486561645632;
 OutRef: PlutusV3.constr[0; `txid`ix ! (`bytes;`int)];
@@ -75,7 +77,22 @@ claim: {[tx;d;own]
         0b];
       0b];
     0b]};
+refLess: {[x;y]
+  (x.input.txid < y.input.txid)
+    | ((x.input.txid = y.input.txid) & (x.input.ix < y.input.ix))};
+recover: {[tx;d;n]
+  v: Iv $ tx.validity;
+  lo: v.lo.pos;
+  $[lo.tag ~ `Fin;
+    $[lo.t > d.deadline;
+    [ oi: *& (tx.in.ref ~ tx.spent);
+      cred: (PlutusV3.unConstrFields[tx.in.addr @ oi]) @ 0;
+      (1 = #& {[a] ((PlutusV3.unConstrFields[a]) @ 0) ~ cred}' tx.in.addr)
+        & ((PlutusV3.sha256[PlutusV3.takeConcat[n; {[o] PlutusV3.serialise[o]}; tx.out]])
+           = (PlutusV3.sha256[PlutusV3.sortedConcat[refLess; {[c] c.pre}; d.commits]])) ];
+    0b];
+    0b]};
 deposit: {[tx;d;r;own]
-  $[r.tag ~ `Claim; claim[tx;d;own]; 0b]};
+  $[r.tag ~ `Claim; claim[tx;d;own]; recover[tx;d;r.n]]};
 validator: PlutusV3.spending[Deposit; Action; deposit];
 PlutusV3.export[`validator; validator];

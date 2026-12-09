@@ -38,10 +38,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 253, column 5-line 253, column 38: unknown function `PaymentExtendAdvancesSubscription`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`, sidecar r36-batteries/CU-062-payment-subscription.params.json), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-062-payment-subscription`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-062-payment-subscription.json: 271 rows, 268 MATCH + 3 disclosed DIFFs (55 original accepts, 216 original rejects), the artifact verdict equals the pluc verdict at default and -O1 on every row, claim PARTIAL. Example accept row init-subscription-with-an-ada-fee; example reject row init-service-token-absent; the three DIFF rows are the fail-closed range rows (negative installment time, installment times above 2^62, a head installment above 2^62 in an Extend). 259 of the rows are the sibling-lane original-shaped battery (every verdict re-derived against validation.ak, utils.ak and types.ak and matched by this independent artifact), 12 are new fold-carry and range probes.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, wire cite lib/payment-subscription/common/types.ak:51-54, cites, counts) via the unit verifier.
 
 ## cardalog
 

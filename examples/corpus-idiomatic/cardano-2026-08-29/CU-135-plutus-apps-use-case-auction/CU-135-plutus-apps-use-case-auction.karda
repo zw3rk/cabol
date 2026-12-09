@@ -1,15 +1,3 @@
-/ RECORDED GAP (lane 90 r31): the paths below are
-/ guard-free on the source check the honest guard spells, so
-/ the pre-gap form REJECTED valid Bids and Payouts the source ACCEPTS (Auction.hs)
-/ (value-proven: r34 battery CU-135.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-135.prefail (gap proof vs the pre-gap form) and CU-135-plutus-apps-use-case-auction.json
-/ (refusal, CLAIM-VERIFIED).
-
 / unit-id: CU-135-plutus-apps-use-case-auction
 / corpus-row: CC-0135
 / source-repo: IntersectMBO/plutus-apps
@@ -19,146 +7,127 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-135-karda
+/ date: 2026-12-09
+/ lane: w3e-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ plutus-apps use-case auction (Plutus.Contract.StateMachine), spending
-/ side. The file's only on-chain subject is the state machine spending
-/ validator - auctionTransition (:123-154), auctionStateMachine
-/ (:158-163), mkValidator and typedValidator (:165-177); the seller and
-/ buyer clients (auctionSeller :218-238, currentState :242-253,
-/ waitForChange :277-320, handleEvent :322-349, auctionBuyer :351-368)
-/ are off-chain Contract-monad host code, not policy - translated onto
-/ the locked Karda surface. The instance is parameterized by
-/ (ThreadToken, AuctionParams) (:158, :166): the thread token makes the
-/ instance unique and its presence on the spent input is state machine
-/ machinery (SM.mkStateMachine (Just threadToken), :160), and
-/ AuctionParams carries the owner address, which receives the auction
-/ proceeds (:59), the auctioned asset value (:60), and the bidding end
-/ time (:61). The spent datum is the source's AuctionState, a
-/ two-constructor sum Ongoing HighestBid or Finished HighestBid
-/ (:80-82) whose HighestBid payload carries the standing highest bid
-/ as an Ada amount and the highest bidder's address (:69-73); the
-/ redeemer is AuctionInput, Bid with a new amount and bidder, or
-/ Payout (:111-113). The initial state gives highestBid 0 and the
-/ seller as highest bidder, so an unbidded auction returns the asset
-/ to the seller (:105-106, initialised off-chain at :229).
-
-/ Source transitions, auctionTransition (:123-154); every other
-/ state and input combination is disallowed (:152-154), which rules
-/ out bids that do not go over the current highest bid:
-/ Bid newBid newBidder, only when newBid > highestBid (:131) - when a
-/   real bid stands (highestBid = 0 suppresses the refund,
-/   :132-133) an output pays the previous highest bidder exactly the
-/   standing bid (:133); the validity range must not go past
-/   apEndTime (Interval.lessThan applied to 1 + apEndTime, :134);
-/   the new Ongoing state's value drops the standing highest bid
-/   from the locked Ada and adds the new bid, keeping every non-Ada
-/   asset (:135-141).
-/ Payout, only once the auction has ended - the validity range must
-/   start at apEndTime (Interval.from, :146) - pays the owner the
-/   highest bid (:147) and the highest bidder the asset (:148), and
-/   the state becomes Finished with an empty value (:149). The
-/   machine's final state is Finished (:162-163).
-
-/ Mapping: the spendingValidator combinator owns the spending purpose
-/ (stated at the call site), the raw ABI, and the required-Just decode
-/ of the spent datum - the state machine's Data unwrapping and the
-/ untyped-wrapper plumbing (Scripts.mkUntypedValidator, :176-177) are
-/ boundary machinery the combinator replaces, together with the
-/ thread-token identification of the spent input (:160; mint and
-/ value inspection this surface does not sanction, KRD-15(6)). The
-/ locked policy receives only the checked TxInfo and the decoded
-/ datum; no redeemer reaches it, so the Bid and Payout dispatch and
-/ the redeemer-carried newBid and newBidder have no carrier here
-/ (KRD-15(4), KRD-15(6); the CU-006 and CU-123 precedent). One body
-/ serves both paths, and a redeemer-blind policy is sound only if it
-/ holds for every redeemer the transaction could carry.
-
-/ Inexpressible legs, recorded not silenced: the two paths' time
-/ fences contradict - Bid requires validity not past the deadline
-/ (an upper-bound fence, :134) while Payout requires validity from
-/ the deadline (an inclusive lower-bound fence, :146) - so no
-/ validity range satisfies both, and whichever fence the policy
-/ enforced, an adversary attaching the other redeemer gets a spend
-/ the source refuses: a bid past close, or an early payout, with
-/ none of that path's state checks verified. The Bid fence
-/ additionally needs a finite UPPER-bound validity projection, and
-/ only the effective lower bound tx[`validity;`from] is a documented
-/ checked view (KRD-15(5), KRD-15(6)); the Payout fence would spell
-/ as an inclusive >= over that lower bound (the Interval.from
-/ helper's own inclusive reading, KRD-16), but its deadline is the
-/ apEndTime parameter and the datum carries no end time - no policy
-/ carrier. The refund, owner-payout and asset-payout legs are
-/ output and value obligations (mustPayToAddress, :133, :147-148) -
-/ output and value traversal this surface does not sanction
-/ (KRD-15(5)); the Bid arm's state-value Ada accounting (:138-140)
-/ likewise needs unsanctioned value views; and the Bid guard
-/ newBid > highestBid (:131) compares a redeemer-carried amount
-/ against a datum field whose sum-type spelling the module owns
-/ (below). The source requires no signature on either path - owner
-/ and bidder are payees only - so no expressible guard is sound
-/ redeemer-blind. Posture (KRD-17(b)): fail closed.
-
-/ Net acceptance relation against the source: strictly stronger -
-/ this artifact rejects every transaction; it accepts nothing the
-/ source accepts and nothing it rejects.
-
-/ Validator parameters: the locked combinator takes none
-/ (KRD-19(3)). The (ThreadToken, AuctionParams) tuple has no locked
-/ construct: apOwner is a full Address, an identity with no
-/ sanctioned constant-literal spelling (KRD-12, KRD-19); apAsset is
-/ a whole multi-asset Value; and apEndTime's only consumers sit in
-/ the two contradicting path fences. Relocating the end time into
-/ the datum record would reshape the source's AuctionState, which
-/ carries no end time, and move instance selection to output-datum
-/ configuration while buying no enforceable check (the CU-006 and
-/ CU-123 disposition). The parameter record is a recorded gap -
-/ not relocated and not left an unresolved symbol.
-
-/ AuctionStateV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1; named for
-/ the source's own datum type) declares AuctionState as constrType
-/ tag 0 with the HighestBid payload fields highestBid and
-/ highestBidder in the source field order (:71-72). The source's
-/ two-constructor sum Ongoing and Finished (:81-82) has no
-/ single-tag constrType spelling; the module owns the Ongoing and
-/ Finished tag distinction and the policy reads no datum field (the
-/ CU-040 Status precedent). highestBid mirrors the source's Ada.Ada
-/ as an arbitrary-precision lovelace integer; highestBidder mirrors
-/ the source's Ledger.Address, a full credential address rather
-/ than a 28-byte payment-key hash; the field types are the product
-/ datum library's implementation contract, as with the CU-123 and
-/ CU-006 nested types; the gap is recorded.
-
-imports:`PlutusV3`AuctionStateV1;
-
-/ Pure business logic receives checked TxInfo and AuctionState values.
-/ Every source obligation is stated in the mapping comments above;
-/ none is enforceable soundly on this surface, so the body admits
-/ nothing.
-auctionLogic:{[tx;datum]
-  / Bid - refund the previous bidder, validity not past apEndTime,
-  / lock the new bid; Payout - validity from apEndTime, the owner
-  / paid the highest bid, the bidder receives the asset. Redeemer
-  / dispatch, the redeemer-carried bid, the parameter record, the
-  / upper-bound fence, and output and value traversal are all
-  / outside the sanctioned surface - fail closed.
-  / RECORDED GAP honest guard: the source check "payout pays the owner the highest bid (recorded gap: no output traversal)" needs a view
-  / this surface does not sanction; the operand is inexpressible,
-  / so this require refuses with located KARD-E2905 and no artifact ships.
-  require["payout pays the owner the highest bid (recorded gap: no output traversal)";
-    PayoutPaysHighestBid[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  AuctionStateV1.AuctionState;
-  auctionLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/
+/ plutus-apps use-case Auction (Plutus.Contract.StateMachine), spending
+/ purpose, on the open-world surface and the original wire shape:
+/ PlutusV3.spending[State; Input; auction]. The validator is the state
+/ machine validator SM.mkValidator over auctionStateMachine
+/ (Auction.hs:157-167). The datum is AuctionState, Ongoing = Constr 0
+/ [HighestBid] or Finished = Constr 1 [HighestBid], with HighestBid =
+/ Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82; Ada encodes as a bare
+/ integer); the redeemer is AuctionInput, Bid = Constr 0 [Ada, Address] or
+/ Payout = Constr 1 [] (Auction.hs:111-113); Address is the full ledger
+/ Address, decoded strictly. The deployment parameter `machine` is the
+/ Data Constr 0 [thread currency, owner Address, asset Value, end time]
+/ (the thread currency and AuctionParams of Auction.hs:56-62, :158-160;
+/ the out-ref of the thread token belongs to the minting policy, not to
+/ this spend). An absent datum, a malformed datum or redeemer, and any
+/ other purpose reject.
+/
+/ State machine wrapper (outside the pin, the family oracle): the spent
+/ input is found by the spending out-ref (`tx.spent`); its value holds
+/ exactly one token under the thread currency, named with the validator
+/ hash (`own`), quantity one (Auction.hs:160, Just threadToken). A Bid from
+/ Ongoing needs a non-final next state, so the continuation must be
+/ paid back to the whole spent address and some output must carry the next
+/ state inline; the two halves are independent. Payout and Finished are
+/ final: only the transition constraints apply.
+/ Bid (Auction.hs:131-142): newBid > highestBid; when highestBid is 0 there
+/ is neither refund nor time fence (:132-134), otherwise the previous bidder
+/ is paid the standing bid in lovelace at the whole bidder address and the
+/ raw validity upper bound lies below 1 + apEndTime (Interval.lessThan: a
+/ NegInf bound passes, Finite e passes when e < 1 + end, or when equal and
+/ open, PosInf fails; the lower bound is unread, :134). The continuation
+/ holds, at the whole spent address, lovelace of at least input lovelace -
+/ highestBid + newBid and, for every other asset of the spent value
+/ (the thread token included), its input quantity (geq per asset,
+/ :138-140); and some output carries Ongoing (HighestBid newBid newBidder)
+/ as an inline datum, compared as serialised Data so other inline datums
+/ are skipped (:135-137).
+/ Payout from Ongoing (Auction.hs:144-150): the raw validity lower bound is
+/ at least apEndTime (Interval.from: PosInf passes, Finite e passes when
+/ e > end, or when equal and closed, NegInf fails), the owner is paid the
+/ highest bid in lovelace and the highest bidder the whole apAsset, each as
+/ a per-asset sum at the whole address (:146-148). Every other pair of
+/ state and input, including Bid or Payout from Finished, rejects
+/ (:152-154).
+/ Claim: FAITHFUL (see the battery .log for the row tallies). Disclosed, not
+/ row-tested: the exact deployment encoding of the parameter tuple (the
+/ out-ref and the thread-token mint) is the sidecar's; Value maps are read
+/ with distinct policy and token keys; one instance (end 1000) is
+/ battery-tested; the state machine wrapper is read from the family oracle,
+/ not from an executed original; error trace strings are not carried.
+imports:`PlutusV3;
+machine: PlutusV3.param[`data];
+Value: PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
+Cred: PlutusV3.variant[`PubKey`Script ! (
+        PlutusV3.constr[0; `h ! ,`bytes];
+        PlutusV3.constr[1; `h ! ,`bytes])];
+StakeCred: PlutusV3.variant[`StakeHash`StakePointer ! (
+        PlutusV3.constr[0; `c ! ,Cred];
+        PlutusV3.constr[1; `slot`txix`certix ! (`int;`int;`int)])];
+Addr: PlutusV3.constr[0; `pay`stake ! (Cred; PlutusV3.option[StakeCred])];
+HB: PlutusV3.constr[0; `amt`bidder ! (`int; Addr)];
+State: PlutusV3.variant[`Ongoing`Finished ! (
+        PlutusV3.constr[0; `high ! ,HB];
+        PlutusV3.constr[1; `high ! ,HB])];
+Input: PlutusV3.variant[`Bid`Payout ! (
+        PlutusV3.constr[0; `amt`bidder ! (`int; Addr)];
+        PlutusV3.constr[1; ()!()])];
+Params: PlutusV3.constr[0; `policy`owner`asset`endt ! (`bytes; Addr; Value; `int)];
+OutDatum: PlutusV3.variant[`NoD`HashD`InlD ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; `h ! ,`bytes];
+        PlutusV3.constr[2; `d ! ,`data])];
+TxOut: PlutusV3.constr[0; `addr`val`dat`rs ! (`data; `data; OutDatum; `data)];
+Ext: PlutusV3.variant[`Neg`Fin`Pos ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; `t ! ,`int];
+        PlutusV3.constr[2; ()!()])];
+Bnd: PlutusV3.constr[0; `pos`inc ! (Ext;`bool)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bnd;Bnd)];
+upperBefore: {[v;lim]
+  h: v.hi.pos;
+  $[h.tag ~ `Neg; 1b;
+    $[h.tag ~ `Fin; $[v.hi.inc; h.t < lim; h.t <= lim]; 0b]]};
+fromEnd: {[v;e]
+  l: v.lo.pos;
+  $[l.tag ~ `Pos; 1b;
+    $[l.tag ~ `Fin; $[v.lo.inc; l.t >= e; l.t > e]; 0b]]};
+/ Sum of one asset (empty policy and token name: lovelace) at the whole address a.
+heldAt: {[tx;a;pol;tok] +/ (tx.out.asset . (pol;tok)) * (tx.out.addr = a)};
+/ Every asset of the Value v reaches its quantity at the address a (geq); an empty map holds.
+coverAt: {[tx;a;v] &/ {[e] &/ {[f] (heldAt[tx;a;e.k;f.k]) >= f.v }' e.v }' v};
+auction: {[tx;d;r;own]
+  p: Params $ machine;
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      inV: tx.in.val @ si;
+      inAddr: tx.in.addr @ si;
+      thread: (PlutusV3.valueOf[inV; p.policy; own] = 1)
+        & ((+/ {[e] $[e.k ~ p.policy; +/ {[f] 1}' e.v; 0]}' inV) = 1);
+      iv: Iv $ tx.validity;
+      $[d.tag ~ `Ongoing;
+        [ hb: d.high;
+          $[r.tag ~ `Bid;
+            [ new: r.amt;
+              nb: r.bidder;
+              refunded: $[hb.amt = 0; 1b;
+                ((heldAt[tx; hb.bidder; 0x; 0x]) >= hb.amt) & upperBefore[iv; p.endt + 1]];
+              exp: 0xd8799f , (PlutusV3.serialise[hb , `amt`bidder ! (new; nb)] , 0xff);
+              datumOut: 0 < #& {[o] o2: TxOut $ o; od: o2.dat; $[od.tag ~ `InlD; (PlutusV3.serialise[od.d]) = exp; 0b]}' tx.out;
+              needAda: ((PlutusV3.valueOf[inV; 0x; 0x]) - hb.amt) + new;
+              relock: ((heldAt[tx; inAddr; 0x; 0x]) >= needAda)
+                & (&/ {[e] &/ {[f] $[(e.k ~ 0x) & (f.k ~ 0x); 1b; (heldAt[tx; inAddr; e.k; f.k]) >= f.v] }' e.v }' inV);
+              thread & (new > hb.amt) & refunded & relock & datumOut ];
+            [ thread & fromEnd[iv; p.endt]
+                & ((heldAt[tx; p.owner; 0x; 0x]) >= hb.amt)
+                & coverAt[tx; hb.bidder; p.asset] ]] ];
+        0b] ];
+    0b]};
+validator: PlutusV3.spending[State; Input; auction];
+PlutusV3.export[`validator; validator];

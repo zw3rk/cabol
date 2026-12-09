@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0127",
   "expect_compiles": true,
   "oracle": {
@@ -15,7 +15,7 @@
     }
   },
   "purpose": "spending",
-  "reason": "w3d3g: spending[OrderDatum; OrderAction] with CancelOrder (creator signs) and FullMatch (correctFull + twoParties, OrderValidator.hs:89-91,141-156) stated exactly; strict record decode forced on every branch; PARTIAL only for the three extra-field rows the strict codecs reject",
+  "reason": "w3e: spending[data; data] with the derived-decoder reads spelled over the raw Data readers (tag check, positional fields, surplus fields ignored); CancelOrder (creator signs) and FullMatch (correctFull + twoParties, OrderValidator.hs:89-91,141-156) stated exactly; every Order field forced on every branch; FAITHFUL on every row at default and -O1",
   "rows": [
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -61,7 +61,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -75,7 +75,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100, I 9]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100, I 9]]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr"
@@ -89,7 +89,7 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100], I 9]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100], I 9]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "datum_shape": {
         "fields": [
           "Constr",

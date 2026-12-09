@@ -1,14 +1,380 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-060-pyth-crosschain-cardano-components.log
 unit: CU-060-pyth-crosschain-cardano-components  corpus-row: CC-0060
-oracle: {"blob_sha": "d91b7c5ea3e0b2f5a1dd80115b9fe8bbfd51dabe", "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43", "note": "publish/withdraw endpoints (pyth_price.ak:16-44); no locked spending, certifying, or rewarding combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)", "path": "lazer/contracts/cardano/validators/pyth_price.ak", "repo": "pyth-network/pyth-crosschain", "sha256": "e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 140, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 140, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "d91b7c5ea3e0b2f5a1dd80115b9fe8bbfd51dabe", "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43", "note": "validator pyth_price(pyth_id) pyth_price.ak:16-45: publish (certifying, :17-20) and withdraw (rewarding, :22-40) with state.ak:17-33 (state lookup) and is_active_withdraw_script (:47-58); rows 1-6 are the source tests (:121-214). pyth/message and pyth are the aiken.lock-pinned dependency pyth-lazer-cardano (outside the pin), read at 217b5917228b17f015719b27dd616a75ad6bd800 by the sibling lanes", "path": "lazer/contracts/cardano/validators/pyth_price.ak", "repo": "pyth-network/pyth-crosschain", "sha256": "e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-060-pyth-crosschain-cardano-components.params.json
+compile default exit=0
+  diag: 3236 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 5322 backend warnings [BE-UPLC-STRUCT-W]
+row single-real-price-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:121-135 validate_single_price
+  arg-sha: 1f5a8714816ba06fb20e5a677e5ed7463e1d3f5c895383f6d94bb5abcb136344
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-ends-before-the-range-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:137-151 validate_outdated_signer
+  arg-sha: 12d8acbe9352ceeadb4f868a356cb7aeaa77c8206de3ff23620cded54be996d4
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row two-prices-accept  expect=accept artifact=accept
+  why: pyth_price.ak:153-167 validate_multiple_prices
+  arg-sha: 2db4c957ec4c01ace76369f84817e386e1eff08ba8156f238a714d4d1fd0234f
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row untrusted-signer-key-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:169-188 validate_wrong_signer
+  arg-sha: c524fa637b07dbddea30d60bdbc0cd5be7209e535097eed15d504f8af4233478
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row no-reference-inputs-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:190-198 validate_no_signer_set
+  arg-sha: 86282a9b8519eed4bc522870cb7a7f2a09f01b0ccff6a8d12274ed7299301113
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row state-output-without-the-NFT-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:200-214 validate_missing_nft
+  arg-sha: caa094ddc08cfba4c6adf855b62de6af574bfe11ccf8e5bbfe354baa9be0e300
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row generated-signer-one-update-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:23-40 a genuine signature by a trusted key
+  arg-sha: 7bbdafb6e262e32802e82d147906fe712fa7b305eba7a1436874038b618b603f
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row generated-signer-two-payloads-accept  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 every update is verified
+  arg-sha: 1db15b6e343e0bd3c5c6c9663ecca664561f2a1c5a980f096b9ea2bb5c35491f
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row no-updates-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-39 list.for_each over an empty list
+  arg-sha: 8ffc0c0d875be0b95fa11a2b1feafc9fda9bc81fcfb28fe29158c131a99cbfef
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row key-credential-withdrawal-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:25 expect Script(hash) = credential
+  arg-sha: e036c1a3c26218b91e1abc302e7f58674b3bea9202a8dcfc4d8fd1586f647163
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row neither-active-nor-deprecated-script-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:26 is_active_withdraw_script (:47-58)
+  arg-sha: ace856674c91c380d8ffb7cc297e753c2964a18970162902c8784b1d3d5e5fd9
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row deprecated-script-whose-window-covers-the-range-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:52-56 deprecated entry covers the range
+  arg-sha: 8e87c97e822b3fea5f60a4a2a01a36febf9f4947b7488492690b62cfdf1da27d
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row deprecated-script-whose-window-ends-early-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:52-56 interval.includes fails
+  arg-sha: 99430f43a5f5ffbd2e3a272cdb3ea0aecf97e89ced2314709dad605ec21a304e
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row covering-window-recorded-for-another-script-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:52-56 deprecated == hash fails
+  arg-sha: eb74cc1512f4c123220b17159cfaa750f8b97e30c147c3c3099fd20ffaae9a09
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row second-deprecated-entry-matches-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:52-56 list.any over the deprecated entries
+  arg-sha: 688e5864fb8d1a762456c2a5fae6172336847a5e79012af01b58c41c58617de7
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row one-message-with-a-corrupted-signature-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 pyth/message (outside the pin) every update must verify
+  arg-sha: 6945b4afce54d6b9d0fb931d0beeed7231515ca38e03512c806b81c1dc827724
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signature-over-a-different-payload-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) signature is over the payload
+  arg-sha: 62186fc27d069dbdd59a57c016b9441682264396213ce758285d7ce91ff29c9b
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row bad-magic-with-a-valid-signature-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) expect magic
+  arg-sha: d75a5315dba4db2e2626fabc5afd480a4fa8bddf8de4a532d383be34c2435b26
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row payload-shorter-than-its-size-field-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) parser.bytes(size)
+  arg-sha: cc2530ec602bc4000d2d6ad0353dee826183ec9bc78b6b22e2ebd53639467ede
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row payload-longer-than-its-size-field-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) parser.run needs full consumption
+  arg-sha: 79e0904da9282a087c048140a7e7053f4ec6cf4eb4fda5c609cacfcbfecb3fc8
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row message-shorter-than-the-header-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) header parse fails
+  arg-sha: 0a19a15a50721bff4e0988e4f2deae03ac9e7242f95b5ab4e95283604793dcc2
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row empty-message-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) parser.bytes(4) on empty
+  arg-sha: e8aa90ab0a3623a63256115d0044c6f001147ed8cd1c9ee7a88d2baeb59ec23b
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row empty-payload-with-a-valid-signature-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 a zero-length payload parses and verifies
+  arg-sha: 3f1a0e919550eee6c149d43080bd1c9f956e5ffda24f21c689529e91ceba4d93
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-key-on-a-pubkey-shifted-by-one-byte-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:32-36 pyth/message (outside the pin) the signature fails under another key
+  arg-sha: b13fa2bf4bee58805a6a4ef14d4a3a17cc37dcbd1e5327cd6a8cc38e751a56c7
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signed-by-a-second-key-that-is-trusted-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 pyth/message (outside the pin) trusted second signer
+  arg-sha: c2c8bcf35a605209266d166c85fe13cf423506eed2e8f95ebdeeabc0c8da8991
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signed-by-a-key-that-is-not-listed-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 pyth/message (outside the pin) is_trusted false
+  arg-sha: 5e59dcf56e02d54f983655d2f1e9e6e9609406498685280f4852594f9cb4fb93
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row state-output-at-a-pubkey-address-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 state.ak:24 expect Script(_)
+  arg-sha: e079c048250a5bb9601b574a1ece65247434e205c2b5fcd26fa04765eb2aa08f
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row state-output-with-a-datum-hash-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 state.ak:25 expect InlineDatum
+  arg-sha: 178783a563449ee0eef353a582485bd746a573bf6806e33d90d289ed1250ceb2
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row state-output-without-a-datum-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 state.ak:25 expect InlineDatum
+  arg-sha: 8b355409fe5427e8fb6b699c195507faa455602909b5c00e7f97031f55b9c108
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row unrelated-reference-input-before-the-state-output-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:23-24 state.ak:19-31 find_map skips non-NFT inputs
+  arg-sha: d909cf688d343fd13d1812c79465ffce5941191c3cf22723cf1e5188e9a40077
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row first-NFT-output-at-a-pubkey-address-aborts-the-lookup  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 state.ak:19-31 the first NFT carrier decides
+  arg-sha: 66047e2fa623b5d68f217f6c291557565cfc203e09ca7a1421af20579b5646ed
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row first-NFT-output-wins-over-a-later-bad-one  expect=accept artifact=accept
+  why: pyth_price.ak:23-24 state.ak:19-31 find_map stops at the first match
+  arg-sha: b412b2d9c86e662994acab7baaddfa8b1d14b5eb881ce346ac9ba560ac1c9fe5
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row first-NFT-output-wins-over-a-later-good-one  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 state.ak:19-31 the later carrier is never tried
+  arg-sha: 000c5db55b82975a8142b9db012bf5c6f75b5d8b8c09c5c891e2dec1c9c95529
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row NFT-with-a-second-asset-of-the-same-policy-is-not-strict  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 assets.has_nft_strict
+  arg-sha: 51f53a8b9af69c9295c3d3a12a490bccd8cec5c6af811123674280cb653b1e13
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row NFT-beside-another-policys-token-is-not-strict  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 assets.has_nft_strict
+  arg-sha: 6da13f45fc4dcd1a32b2c2b56c0c5c58af311d53cf8193de4a1c0bf025ed90ba
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row non-strict-carrier-is-skipped-for-a-later-strict-one  expect=accept artifact=accept
+  why: pyth_price.ak:23-24 state.ak:22-29 non-strict carriers are skipped
+  arg-sha: 3c1913eb185251434cf15dafd37af3efc97e2b265c83bc545061d0efcdf793f9
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row NFT-quantity-two-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 assets.has_nft_strict quantity one
+  arg-sha: dd5e0414cf120d1a9908df34f9bd1ee72cdbac1374c6579507be4322b86325b2
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row other-asset-name-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 the asset is "Pyth State"
+  arg-sha: bdf597646f65daf4b5611849ef3e6e79ec71893b1e0200d422f8b6cad6b2d9c5
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row NFT-of-another-policy-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23-24 the policy is pyth_id
+  arg-sha: aa22d0dd42e112b57bc2bdce4f42ddfc7d83ce3ed21aebfdb3cd7f27a3071388
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row NFT-with-more-lovelace-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:23-24 assets.has_nft_strict ignores the lovelace amount
+  arg-sha: c7771502a84783f6135ce3e8de5e32af0542d81b829941c0229722c6dec29914
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row first-entry-for-the-key-wins-when-it-is-expired  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 pyth/message (outside the pin) pairs.get_first
+  arg-sha: d1d3acfd05e52abd91e1bb31e2f3b52242eeb73f05fd11535b8aa336ea678772
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row first-entry-for-the-key-wins-when-it-is-valid  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 pyth/message (outside the pin) pairs.get_first
+  arg-sha: 64433581267d827c14cc5239b60761630773c286da7e404b4a6b5368297d6321
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-upper-exclusive-at-the-range-end-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 interval.includes upper bound normalised to 999
+  arg-sha: 655b5bba495c2636e90f58409281ce7fb4c0deb5d311af596f3b8f6a550d55a7
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-upper-exclusive-one-past-the-range-end-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 interval.includes upper bound normalised to 1000
+  arg-sha: a2af94fdc57ae3d4d77fbfef3165bafa615de8f3c6376f2095092ebded58b344
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-starting-after-the-range-start-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 interval.includes lower bound
+  arg-sha: b021178e588b2736322d2fa632dee2b2427b3339f2348cc9df610d1817b7655b
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-lower-exclusive-at-the-range-start-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 interval.includes lower bound normalised to 1
+  arg-sha: be78d52ec7bf22b4b2a3186bfc4067a91e80aac39c1470aebd780a6839eb0d69
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-lower-exclusive-below-the-range-start-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 interval.includes lower bound normalised to 0
+  arg-sha: bba5db7f193d1020a9572971c217a187b098942de7fc372fdaf12f4392d69d22
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-with-an-infinite-upper-bound-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 interval.includes positive infinity upper
+  arg-sha: f2413eafc9a5b8f3fd5004c76cf3480f194b340ae29dfec5a3ecb79d2138efb5
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row unbounded-signer-window-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 interval.includes both bounds infinite
+  arg-sha: f582687a0b5830faa0da4d634142f68356f87e50f24ee0536cdeaf0e388405ad
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row range-unbounded-above-needs-an-unbounded-signer-window  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 interval.includes a finite upper cannot cover +inf
+  arg-sha: 91219e4a55e6cb0a88b3958bb84251fc7c2324ba0d3c19805aac181d3b0c4451
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row range-unbounded-above-under-an-unbounded-signer-window-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 interval.includes +inf covers +inf
+  arg-sha: b7eb16253343af7b574925129e4fe62ca73ddf2d09b61501f33545fa51689aba
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row empty-signer-window-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 interval.includes is_empty(self)
+  arg-sha: 9e07896b4deb0ac53728a8a31989ed55640af88fadb8793c813c36f47addbd9e
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row empty-validity-range-is-included-by-any-window  expect=accept artifact=accept
+  why: pyth_price.ak:27-38 interval.includes is_empty(other)
+  arg-sha: 4e11fd2e76df4254f668d9962120230db844ecc7428ffa5e1ad138cd6c5fa97d
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-that-is-an-integer-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23 expect pyth: Pyth checks every signer entry
+  arg-sha: 081445a5f3a8fed272757f485e2906f25f7e4a6b02b92db153bcd52aec9f5a38
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row signer-window-with-a-bad-bound-type-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23 expect pyth: Pyth checks the interval bound type
+  arg-sha: 894f20c63dbc4bb8a20a8971f670ad3b9602c98ba7407871841e29f13b8a3db0
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row deprecated-entry-that-is-not-a-window-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23 expect pyth: Pyth checks every deprecated entry
+  arg-sha: 1150310adad1f4aec93c7b5997bb86f7d8214c364164a5f04cbc3113c5aff934
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row governance-with-a-non-integer-chain-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23 expect pyth: Pyth checks governance.emitter_chain
+  arg-sha: 0b7705007b6c8bdfbaa9d9fb94558885696166b08e817fc2136652f6268ac0d2
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row state-datum-short-of-withdraw_script-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23 expect pyth: Pyth needs all four fields
+  arg-sha: 880551d439e1e66a32a10a0e370a6149b65e7d0b041629c2a9c73809e3467c37
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row state-datum-that-is-an-integer-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:23 expect pyth: Pyth needs a constructor
+  arg-sha: 50cf3128d5e23b24ba78231f113278aad3bd3276d59c89e405a526a5c7bdf00b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row integer-redeemer-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:22 updates is a List<ByteArray>
+  arg-sha: 1f8654539757525dc6af53ca46fcbabe6d5f369bc1297f0ea1ccced71ccb5802
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row update-that-is-not-bytes-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:27-38 each update is a ByteArray
+  arg-sha: 810ad967071d1aa35a3cbf8f371f2b43ee8a11a8fb0ec0b51c53ba862061b610
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row constructor-redeemer-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:22 updates is a List<ByteArray>
+  arg-sha: 9b978b524b1c1ca43766c3dd6cc431d54a3ca22960381c040e9b498d6023ea62
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Rewarding is ScriptInfo Constr 2 [Credential], the redeemer is List<ByteArray> (pyth_price.ak:22), the state is the Pyth record Constr 0 [Governance, Pairs<VerificationKey, Interval>, Pairs<Interval, ScriptHash>, ScriptHash] as the inline datum of a reference Input (pyth_price.ak:23-26, pyth_price.ak:87-114); def: validator pyth_price(pyth_id: StateId) { withdraw(updates: List<ByteArray>, credential: Credential, self: Transaction) } (pyth_price.ak:16-22)
+row register-credential-certificate-accepts  expect=accept artifact=accept
+  why: pyth_price.ak:17-20 expect RegisterCredential { .. }
+  arg-sha: 29ee36a24406011a0d375593dbe62275c922c146f13e1520c9dd0e8e4dcbf816
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row unregister-credential-certificate-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:18 UnregisterCredential is not RegisterCredential
+  arg-sha: 227b31fffda8d0decf1132210d7c0ec567aefd5bb8f55c51e8ee500d8f66b56b
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row delegate-credential-certificate-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:18 DelegateCredential is not RegisterCredential
+  arg-sha: 476c62dc550c6c2fdd2d6ac615da5cb24b2580334a3425321ba7805819ee2726
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row register-and-delegate-certificate-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:18 RegisterAndDelegateCredential is not RegisterCredential
+  arg-sha: 34e8815915c183f5046058e06a4416d5a795925b5489dd6711059f170f212895
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row pool-registration-certificate-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:18 RegisterStakePool is not RegisterCredential
+  arg-sha: 1844e1cccf8562c164cb772921023c527d64bfdc60200761862d64800c1979ba
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row registration-in-the-script-info-beats-the-transaction-list  expect=accept artifact=accept
+  why: pyth_price.ak:17-20 the handler certificate is the script info payload
+  arg-sha: ff2536f6b4d4ec5c5a52b89283a49e1a1db96925a1eedd343cc6e75def62e06c
+  default=accept o1=accept OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row deregistration-in-the-script-info-loses-to-a-listed-registration  expect=reject artifact=reject
+  why: pyth_price.ak:17-20 the handler certificate is the script info payload
+  arg-sha: d4d355a5c7cb10ecfeecb2f625243b7d9aef71b56d1ea84166a8d90e3833ad6b
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo]: Certifying is ScriptInfo Constr 3 [index, Certificate] and RegisterCredential is TxCert Constr 0 (pyth_price.ak:17-18); def: validator pyth_price(pyth_id: StateId) { publish(_: Never, certificate: Certificate, _t: Transaction) } (pyth_price.ak:16-20)
+row spending-purpose-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:42-44 else(_) fail
+  arg-sha: 02ab050c5872ba32809b01c95738be733027e3f3f1e16830764d069c08294b2d
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo] with a spending, minting, voting or proposing ScriptInfo; def: validator pyth_price(pyth_id: StateId) { publish ... withdraw ... else(_) { fail } } (pyth_price.ak:16-17)
+row minting-purpose-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:42-44 else(_) fail
+  arg-sha: d290bec9d102547abcc4fc75ec297edf2febf85e5f6c23b455968c9bef81ff70
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo] with a spending, minting, voting or proposing ScriptInfo; def: validator pyth_price(pyth_id: StateId) { publish ... withdraw ... else(_) { fail } } (pyth_price.ak:16-17)
+row voting-purpose-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:42-44 else(_) fail
+  arg-sha: c76d570b2e8d3345ea6a78013060122e514cd159bff219c6e18ff93ad414dbbd
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo] with a spending, minting, voting or proposing ScriptInfo; def: validator pyth_price(pyth_id: StateId) { publish ... withdraw ... else(_) { fail } } (pyth_price.ak:16-17)
+row proposing-purpose-rejects  expect=reject artifact=reject
+  why: pyth_price.ak:42-44 else(_) fail
+  arg-sha: 68b8ad068e3a06e748d9f8e5bc16a5dcad8b1c5796a640b7fb6a484413a05f74
+  default=reject o1=reject OK
+  encode: Transaction ScriptContext Constr 0 [Transaction, Redeemer, ScriptInfo] with a spending, minting, voting or proposing ScriptInfo; def: validator pyth_price(pyth_id: StateId) { publish ... withdraw ... else(_) { fail } } (pyth_price.ak:16-17)
+rows_tested=73 accepts_matched=22 rejects_matched=51
 
 RESULT: CLAIM-VERIFIED

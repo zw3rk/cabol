@@ -1,18 +1,659 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0138",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e",
-    "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "spend Redeem/Refund; both paths fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-138-plutus-apps-use-case-escrow.prefail.karda",
-    "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs",
-    "repo": "IntersectMBO/plutus-apps",
-    "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.karda",
+ "corpus_row": "CC-0138",
+ "unit": "CU-138-plutus-apps-use-case-escrow",
+ "purpose": "spending",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-138-plutus-apps-use-case-escrow.params.json",
+ "claim": "FAITHFUL",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "Wave 3e rows in the ORIGINAL wire shape: datum = bare PaymentPubKeyHash bytes (Escrow.hs:180), redeemer Action Redeem=Constr 0 [] / Refund=Constr 1 [] (Escrow.hs:175,182), EscrowParams {escrowDeadline, escrowTargets :: [EscrowTarget DatumHash]} (Escrow.hs:143-151, :219-222) bound as deployment parameters: deadline 2000, targets [PaymentPubKeyTarget a1.. (3000000 lovelace + 2 CUR/TOK), PaymentPubKeyTarget b2.. (1000000 lovelace), ScriptTarget 5c.. d1..(32 bytes) (2000000 lovelace + 1 CUR/TOK2)]. Verdicts derived by reading Escrow.hs validate (:207-215) and meetsTarget (:195-204), Interval.hs after/before (:424-432) with the Ord instances through inclusiveUpperBound/inclusiveLowerBound (:219-232, :253-282), and the PlutusLedgerApi V2 valuePaidTo / scriptOutputsAt definitions (public ledger API) - not by running the artifact.",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"
+ },
+ "reason": "Wave 3e: spending[`bytes; Action] with deadline and target-list deployment parameters, the raw validity bounds, per-asset output sums and the script-target single-output rule; every row matches the source verdict at default and -O1.",
+ "wire": {
+  "cite": "Escrow.hs:179-180",
+  "shapes": [
+   {
+    "tag": "B",
+    "fields": []
+   }
+  ]
+ },
+ "rows": [
+  {
+   "name": "acc-redeem-all-targets-met-upper-closed-1999",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: upper Finite 1999 closed, 2000 > 1999 true // escrowDeadline `after` txInfoValidRange (Escrow.hs:210-211), upperBound h > t (the external Ledger.Interval); key a1 paid 3000000+2 CUR/TOK, key b2 1000000, script 5c.. has exactly one output with hash d1.. and 2000000+1 (meetsTarget :195-204); no signature is read (:210-212)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
   },
-  "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-138-plutus-apps-use-case-escrow"
+  {
+   "name": "acc-redeem-upper-open-2000",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: open upper 2000 -> inclusiveUpperBound Finite 1999 (the external Ledger.Interval), 2000 > 1999 true // upperBound h > t (the external Ledger.Interval), escrowDeadline-after (:211)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-upper-neginf",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: upper NegInf: Finite 2000 > NegInf true // upperBound h > t (the external Ledger.Interval); Ord Extended derived, so after holds (:211)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-upper-closed-0",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: upper Finite 0 closed, 2000 > 0 true (:211)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 0], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-key-overpaid",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: excess funds tolerated // meetsTarget comment on excess funds (Escrow.hs:186-190), valuePaidTo ptx (unPaymentPubKeyHash pkh) (Escrow.hs:197-198) // a1 paid 5000000+9 CUR/TOK",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 9)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-key-paid-across-two-outputs",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: valuePaidTo sums EVERY output of the key credential (mconcat of pubKeyOutputsAt in the ledger-API Contexts module, outside the pinned file); the key target calls valuePaidTo ptx (unPaymentPubKeyHash pkh) (Escrow.hs:197-198) // a1 gets 1000000+1 CUR/TOK and 2000000+1 CUR/TOK in two outputs, summed 3000000+2",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-key-paid-with-staking-part",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: valuePaidTo matches on Address (PubKeyCredential pk) _ in the ledger-API Contexts module, so the staking part is ignored; the key target calls valuePaidTo ptx (unPaymentPubKeyHash pkh) (Escrow.hs:197-198) // a1 paid at a base address",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]]]], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-key-assets-split-across-outputs",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: per-asset sums across outputs (valuePaidTo mconcat then geq, :198): a1 lovelace in one output, tokens in another",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 0)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-script-output-overpaid",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: script output value geq vl tolerates excess (Escrow.hs:203 vl' `geq` vl): 3000000+4 CUR/TOK2+1 CUR/TOK extra",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 4), (B #746f6b, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-extra-unrelated-outputs",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: outputs to other keys and other scripts are not examined (valuePaidTo/scriptOutputsAt filter by credential, :198, :200)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-ignores-signatories",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: no txSignedBy leg on this branch (:210-212); an unrelated signer is irrelevant",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-output-order-irrelevant",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: targets are found by credential, not position (:198, :200)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-redeem-script-credential-twin-of-key-ignored",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Redeem: an output at a SCRIPT credential whose hash bytes equal key a1 does not count for the key target (PubKeyCredential only) but a real a1 output also exists, so the key target holds (:198)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-upper-closed-2000",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: upper Finite 2000 closed: 2000 > 2000 false // upperBound h > t (the external Ledger.Interval), escrowDeadline-after fails (:211)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-upper-open-2001",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: open upper 2001 -> inclusive 2000: 2000 > 2000 false (:211, the external Ledger.Interval)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 2001], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-upper-closed-5000",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: upper 5000 closed is after the deadline (:211)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-upper-posinf",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: upper PosInf: Finite 2000 > PosInf false // upperBound h > t (the external Ledger.Interval), unbounded range fails (:211)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-key-a-short-lovelace",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: a1 paid 2999999 < 3000000 lovelace: geq fails (:198), all meetsTarget false (:212)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2999999)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-key-a-short-token",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: a1 paid 1 CUR/TOK < 2: geq fails per asset (:198)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-key-a-wrong-token-name",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: a1 paid CUR/TOK2 instead of CUR/TOK: CUR/TOK sum is 0 < 2 (:198)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-key-b-unpaid",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: key b2 receives nothing: valuePaidTo = 0 < 1000000 (:198), all fails (:212)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-key-b-short-by-one",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: b2 paid 999999 < 1000000 (:198)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-key-paid-at-script-credential",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: key a1 value sits at a SCRIPT credential with the same hash bytes: valuePaidTo needs PubKeyCredential (:198), so a1 gets 0",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-missing",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: scriptOutputsAt 5c.. = [] -> `_ -> False` (Escrow.hs:204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-two-outputs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: scriptOutputsAt 5c.. has TWO matching outputs (each fine alone): the single-element pattern [(d', v')] fails, `_ -> False` (:200-204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-wrong-datum-hash",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: datum hash d2.. /= d1..: dataValue' == OutputDatumHash dataValue false (:201-202)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-inline-datum",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: OutputDatum is an inline datum, not OutputDatumHash dh: equality false (:202)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 2 [I 5], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-no-datum",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: NoOutputDatum /= OutputDatumHash (:202)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-short-lovelace",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: script output value 1999999 < 2000000: vl' `geq` vl false (:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1999999)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-short-token",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: script output lacks the CUR/TOK2 token: geq false (:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-script-target-paid-at-key-credential",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: the script target value sits at a key credential 5c..: scriptOutputsAt matches ScriptCredential only (:200), so the list is []",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-no-outputs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: no outputs at all: every target unmet (:198, :204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-late-and-short",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Redeem: both legs fail (:211, :212)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeem-datum-not-bytes",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "DatumType Escrow = PaymentPubKeyHash (Escrow.hs:179-180) // the typed validator decodes the datum as PaymentPubKeyHash bytes BEFORE the Redeem branch runs (:219-222 mkUntypedValidator): an integer datum aborts, Redeem included",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [I 7]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "I",
+    "fields": []
+   },
+   "non_wire": "bare-kind"
+  },
+  {
+   "name": "rej-redeem-datum-absent",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "DatumType Escrow = PaymentPubKeyHash (Escrow.hs:179-180) // the typed validator is applied to a datum: a spend without a datum has none to decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 1 []]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)"
+  },
+  {
+   "name": "rej-redeemer-unknown-constr-2",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Action = Redeem | Refund (Escrow.hs:175) // two constructors, so Constr 2 [] does not decode as Action (:182)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-redeemer-integer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Action decodes Constr only (:182): an integer redeemer fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-minting-purpose-twin",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Escrow is a spending (typed) validator (:217-222): run as a minting purpose with the same transaction it never validates",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)"
+  },
+  {
+   "name": "acc-refund-lower-closed-2000",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: lower Finite 2000 closed, 1999 < 2000 true // (escrowDeadline - 1) `before` txInfoValidRange (Escrow.hs:213-214), lowerBound h < f (the external Ledger.Interval); contributor signs (:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-refund-lower-closed-2500",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: lower 2500 closed after the deadline, contributor signs (:214-215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-refund-lower-open-1999",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: open lower 1999 -> inclusiveLowerBound Finite 2000 (the external Ledger.Interval): 1999 < 2000 true (:214, :426)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-refund-lower-posinf",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: lower PosInf: Finite 1999 < PosInf true // lowerBound h < f (the external Ledger.Interval), contributor signs (:214-215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-refund-contributor-among-signers",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: txSignedBy is membership in the signatories (:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2100], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5, B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-refund-ignores-targets",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: no meetsTarget leg on this branch (:213-215): no outputs at all",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "acc-refund-ignores-upper-bound",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "Refund: only the range lower bound is read (:214): upper 9000",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 1 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-lower-closed-1999",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: lower 1999 closed: 1999 < 1999 false (:214) // lowerBound h < f (the external Ledger.Interval)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-lower-open-1998",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: open lower 1998 -> inclusive 1999: 1999 < 1999 false (:214, the external Ledger.Interval)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1998], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-lower-neginf",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: lower NegInf: Finite 1999 < NegInf false (:214) // lowerBound h < f (the external Ledger.Interval)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-lower-zero",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: lower 0 is far before the deadline (:214)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-unsigned",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: time leg holds but the contributor does not sign: txSignedBy false (:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-other-signer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: signed by someone other than the datum contributor (:215)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-signed-but-early",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: contributor signs but the lower bound is before the deadline (:214)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "name": "rej-refund-datum-not-bytes",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "Refund: an integer datum cannot decode as PaymentPubKeyHash (:180)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b, I 2)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #746f6b32, I 1)])], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 0], Constr 0 [I 9]]]))",
+   "encoder": "Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)",
+   "datum_shape": {
+    "tag": "I",
+    "fields": []
+   },
+   "non_wire": "bare-kind"
+  }
+ ]
 }

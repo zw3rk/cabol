@@ -1,14 +1,357 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-051-encoins-core-aiken.log
 unit: CU-051-encoins-core-aiken  corpus-row: CC-0051
-oracle: {"blob_sha": "505556774d150b4ef9f25af43f3caab99654a744", "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a", "note": "standing refusal at check; source at pinned path (see oracle)", "path": "validators/encoins.ak", "repo": "encryptedcoins/encoins-core-aiken", "sha256": "a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 144, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 144, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "505556774d150b4ef9f25af43f3caab99654a744", "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a", "note": "minting validator encoinsPolicyCheck(par: EncoinsPolicyParams = (Value, ByteArray), red: EncoinsRedeemerOnChain, context) (encoins.ak:21-22, 65-164) with the redeemer the Aiken 4-tuple (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) = Data list (encoins.ak:24-38), and spending validator ledgerValidatorCheck(_datum: Void, _redeemer: Void, context) with parameter EncoinsLedgerValidatorParams { policyId } (encoins.ak:168-184); library value_extra.ak isNonnegativeValue read at the same commit; the stdlib value algebra is read as per-key totals; the original is an Aiken script built against a V2 context so every verdict is a source-derived oracle fed through V3 contexts; the redeemer rows and verdicts are the 68 rows the sibling PasCard, AdaBasic and CardaLog lanes read from encoins.ak", "path": "validators/encoins.ak", "repo": "encryptedcoins/encoins-core-aiken", "sha256": "a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-051-encoins-core-aiken.params.json
+compile default exit=0
+  diag: 2087 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 3803 backend warnings [BE-UPLC-STRUCT-W]
+row acc-m01-ledger-mode-signed-2-deposits-balanced  expect=accept artifact=accept
+  why: source accepts: ledger mode: signed, 2 deposits, balanced, first 1014 ADA, second 4 ADA; encoins.ak:65-164 // artifact accepts
+  arg-sha: 8fc43e708322e4409e6ec97f28a62f99ce7df5e2293e2ab07358e70733d212cd
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m02-wallet-mode-signed-balanced-by-v  expect=accept artifact=accept
+  why: source accepts: wallet mode: signed, balanced by v = 5 ADA, first output 1005 ADA; encoins.ak:127 // artifact accepts
+  arg-sha: a4dd6e3b2b591fca0e46345e001629cfabab9ce547afdbbd35d3b8d69c69c5d1
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m03-ledger-mode-no-reference-input  expect=reject artifact=reject
+  why: source rejects: ledger mode, no reference input; encoins.ak:91-100 // artifact rejects
+  arg-sha: 46f9c3efdfdd2695de66b9bc4f20d611f6adfb17e83abffb2a2c5cea47ca4299
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m04-ledger-mode-beacon-key-address  expect=reject artifact=reject
+  why: source rejects: ledger mode, beacon at a key address; encoins.ak:96 // artifact rejects
+  arg-sha: 675c56b332c16ba3ff17f8b07c168d657562d75fd2cb7de5beb6ce579f61fa6a
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m05-ledger-mode-ledger-address-reference-input  expect=reject artifact=reject
+  why: source rejects: ledger mode, ledger-address reference input without the beacon; encoins.ak:96-97 // artifact rejects
+  arg-sha: 1e831e61ce0086143b863e35787fe7c747b42d0d93e77690e347a06b2dcec0f8
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m06-ledger-mode-beacon-on-different-reference  expect=reject artifact=reject
+  why: source rejects: ledger mode, beacon on a different reference input; encoins.ak:92-100 // artifact rejects
+  arg-sha: 3aee282a2ed1ae7c9a415634093818938b36268c211a0a132788a74061508823
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m07-ledger-mode-beacon-quantity-2-plus  expect=accept artifact=accept
+  why: source accepts: ledger mode, beacon quantity 2 plus a foreign token (>= beacon); encoins.ak:97-98 // artifact accepts
+  arg-sha: 0e4d2a119cf6800e770ba18401ae0b59d8abf737fa6735db69054d8efcb16572
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m08-ledger-mode-first-reference-input-wrong  expect=accept artifact=accept
+  why: source accepts: ledger mode, first reference input wrong, second valid; encoins.ak:93-99 // artifact accepts
+  arg-sha: 71af9317f5aba2a1f8adda862a2486fafc0c6d8525cbf866b04e34fd71965bd9
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m09-ledger-mode-reference-input-holds-beacon  expect=reject artifact=reject
+  why: source rejects: ledger mode, the reference input holds the beacon token name under another policy; encoins.ak:97-98 // artifact rejects
+  arg-sha: b7b4e2d8b50b2a4cca877fb83353fc269255193649833e828b3863f3251f3633
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m10-wallet-mode-redeemer-deposits-differ-quantity  expect=reject artifact=reject
+  why: source rejects: wallet mode, redeemer deposits differ in quantity from the mint; encoins.ak:85 // artifact rejects
+  arg-sha: e2b6a9db84162da68b6a7643ff396e66d93277492627c78c57d6b5df33c215f9
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m11-wallet-mode-redeemer-names-another-token  expect=reject artifact=reject
+  why: source rejects: wallet mode, redeemer names another token; encoins.ak:85 // artifact rejects
+  arg-sha: 36e5cd19ae10d06a2063901f19d9fc04fea8752cfc08420b7d56764b3482b701
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m12-two-units-minted-redeemer-deposit-list  expect=reject artifact=reject
+  why: source rejects: two units minted, redeemer deposit list in the reverse order; encoins.ak:85 // artifact rejects
+  arg-sha: e45bcab91076feadf461706148496b0bc3434255510351fe0859bc5748b220eb
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m13-two-units-minted-redeemer-deposit-list  expect=accept artifact=accept
+  why: source accepts: two units minted, redeemer deposit list in mint order (wallet mode); encoins.ak:85 // artifact accepts
+  arg-sha: a2eed2c25e98ca9663a2d0730999a4ae5a8f16f3c6276b1c7b100c7db93e5309
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m14-wallet-mode-second-policy-also-mints  expect=reject artifact=reject
+  why: source rejects: wallet mode, a second policy also mints; encoins.ak:85 // artifact rejects
+  arg-sha: 802a9a02067b0cd5d9b59f6d9abb401bdfb19cd155202e2feb828cf638f4df8a
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m15-wallet-mode-only-foreign-policy-mints  expect=reject artifact=reject
+  why: source rejects: wallet mode, only a foreign policy mints; encoins.ak:84-85 // artifact rejects
+  arg-sha: dc1da7e3881bed78e46ec1beb6feb1a37b05b72a96424d4f9599756df80e39cb
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m16-wallet-mode-signature-by-another-key  expect=reject artifact=reject
+  why: source rejects: wallet mode, signature by another key; encoins.ak:88 // artifact rejects
+  arg-sha: d62da93875bd3b1793edc8471aca18835a14ee9518f3432361843b8cd4048dcc
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m17-wallet-mode-signature-signed-over-another  expect=reject artifact=reject
+  why: source rejects: wallet mode, signature signed over another proof hash; encoins.ak:42 // artifact rejects
+  arg-sha: 698bf927d0a880d0ee0af1479c18afb9680b4903c863e15cc4531e4e360afb0b
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m18-wallet-mode-signature-signed-over-other  expect=reject artifact=reject
+  why: source rejects: wallet mode, signature signed over other fees; encoins.ak:41-42 // artifact rejects
+  arg-sha: bbae7be281c157de95a57d23eeb31104d8bec79b952fb269eeb3912d6b3e25ca
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m19-ledger-mode-produced-ada-short-by  expect=reject artifact=reject
+  why: source rejects: ledger mode, produced ADA short by 1 lovelace; encoins.ak:130 // artifact rejects
+  arg-sha: 4b4f35016ee29bad41346b6a0a132072e56e0c15bc6ff71e7ba51150db5bbf19
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m20-ledger-mode-produced-ada-over-by  expect=reject artifact=reject
+  why: source rejects: ledger mode, produced ADA over by 1 lovelace; encoins.ak:130 // artifact rejects
+  arg-sha: 1c7c3882082fe6ecf58b056125844d00bd280304a83fa6daada53aab87dac6d0
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m21-wallet-mode-produced-ada-short-by  expect=reject artifact=reject
+  why: source rejects: wallet mode, produced ADA short by 1 lovelace; encoins.ak:127 // artifact rejects
+  arg-sha: 3a2d3ba2d6f444a25798e73a286f49e06ae93173f68e86b5d74563d1f3e6f7f3
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m22-wallet-mode-produced-ada-over-by  expect=reject artifact=reject
+  why: source rejects: wallet mode, produced ADA over by 1 lovelace; encoins.ak:127 // artifact rejects
+  arg-sha: 5e6c417d4686947ec0aca231b02d2b502fe416f4e4771b33c8d3d4e021c126d0
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m23-wallet-mode-ledger-output-with-another  expect=reject artifact=reject
+  why: source rejects: wallet mode, ledger output with another inline datum is not produced; encoins.ak:120 // artifact rejects
+  arg-sha: ead691a9f6d5983f42acea4d7f7c13ce2ce1a9c80fe940afd79a7217f281e978
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m24-wallet-mode-ledger-output-without-datum  expect=reject artifact=reject
+  why: source rejects: wallet mode, ledger output without a datum is not produced; encoins.ak:120 // artifact rejects
+  arg-sha: f194c6f9208378e32195c4e7b0ee992b3283e74ce2b2daca754bef574c18d58a
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m25-wallet-mode-ledger-output-with-datum  expect=reject artifact=reject
+  why: source rejects: wallet mode, ledger output with a datum hash is not produced; encoins.ak:120 // artifact rejects
+  arg-sha: 475c7d3dbe99bab2af17d1f5e0ab66b13fca113ed4473c6b46d40f45cd0bb32f
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m26-wallet-mode-extra-hash-datum-ledger  expect=accept artifact=accept
+  why: source accepts: wallet mode, an extra hash-datum ledger output is ignored; encoins.ak:120 // artifact accepts
+  arg-sha: 4921427b9f44ad7bd584acf9a59236462eaaab28091562a976e586c405680416
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m27-wallet-mode-extra-key-address-output  expect=accept artifact=accept
+  why: source accepts: wallet mode, an extra key-address output is ignored; encoins.ak:120 // artifact accepts
+  arg-sha: ca50f48ea556b917f2595db0e42b16c0b542d9718d896b11edfae926347b4ca7
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m28-wallet-mode-ledger-input-with-3999999  expect=accept artifact=accept
+  why: source accepts: wallet mode, a ledger input with 3999999 lovelace is not spent from the ledger; encoins.ak:108-109 // artifact accepts
+  arg-sha: 68e29abe9f76e0440af08f64a0fac8993acb4d4ee049f0474c468309a33ffd36
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m29-wallet-mode-ledger-input-exactly-4000000  expect=accept artifact=accept
+  why: source accepts: wallet mode, a ledger input of exactly 4000000 lovelace is spent from the ledger; encoins.ak:109 // artifact accepts
+  arg-sha: 00eed582028d4e4f7f768ae02eeefc229cd499337c905bb44f066019fed3137e
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m30-wallet-mode-balance-that-would-need  expect=reject artifact=reject
+  why: source rejects: wallet mode, balance that would need the 3999999-lovelace input counted; encoins.ak:108-109 // artifact rejects
+  arg-sha: 7fc54a26d379735599a7c3947d6a683c70be06f98676402ebc042496b7cecd9e
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m31-first-produced-output-15-ada-1000  expect=reject artifact=reject
+  why: source rejects: first produced output of 15 ADA (< 1000 ADA); encoins.ak:49 // artifact rejects
+  arg-sha: 116e8832e147f45d42abfb3c72a1e9452b8a23e2e0c826362c21cb5382936782
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m32-first-produced-output-exactly-1000-ada  expect=accept artifact=accept
+  why: source accepts: first produced output of exactly 1000 ADA; encoins.ak:49 // artifact accepts
+  arg-sha: 46dc2d27cfed06308213d245011cce452b1e937afd30c576fea6c5e22524d4d1
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m33-first-produced-output-999999999-lovelace  expect=reject artifact=reject
+  why: source rejects: first produced output of 999999999 lovelace; encoins.ak:49 // artifact rejects
+  arg-sha: 1cde7bfbf8a2cf2dced90d50ea15fb44ef019759e4ca7ae7265e11bd1598d5b9
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m34-first-produced-output-with-three-assets  expect=reject artifact=reject
+  why: source rejects: first produced output with three assets; encoins.ak:49 // artifact rejects
+  arg-sha: 4eb4faf9320a4f0f45bc489b8bcc9ba2df241f61bf2ed011317937213c9cc264
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m35-first-produced-output-with-two-assets  expect=accept artifact=accept
+  why: source accepts: first produced output with two assets; encoins.ak:49 // artifact accepts
+  arg-sha: 92c6480c84a41946900b26b5838c932b1b045ad3dbcda6b8578b6277c427ab31
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m36-second-produced-output-4-ada-plus  expect=accept artifact=accept
+  why: source accepts: second produced output of 4 ADA plus one token; encoins.ak:59 // artifact accepts
+  arg-sha: e06e3e670368448cc192e8ec1f99cbc661c21923175fb2904e2c49bb55aa9318
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m37-second-produced-output-5-ada-plus  expect=reject artifact=reject
+  why: source rejects: second produced output of 5 ADA plus one token; encoins.ak:59 // artifact rejects
+  arg-sha: e70be4cd362d4bd8d46b1f4bbad054ae2ac6ba963f45adbb1274bfde605ae54d
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m38-second-produced-output-4-ada-only  expect=reject artifact=reject
+  why: source rejects: second produced output of 4 ADA only; encoins.ak:59 // artifact rejects
+  arg-sha: bd588b825842527a5fc05ca1f2f7f2c38fdcee7e279a7452bf000562928c80e3
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m39-second-produced-output-4-ada-plus  expect=reject artifact=reject
+  why: source rejects: second produced output of 4 ADA plus two tokens; encoins.ak:59 // artifact rejects
+  arg-sha: 52296ab0ef9cd040bbbf89aef190d45860e272c16c3d076125b7a16c23ce185b
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m40-small-produced-output-first-large-one  expect=reject artifact=reject
+  why: source rejects: small produced output first, large one second; encoins.ak:49 // artifact rejects
+  arg-sha: 34c1377e7881903647df4c862ef25dfef8a9be372ac42cdc6f654105ecef87da
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m41-third-produced-output-4-ada-plus  expect=accept artifact=accept
+  why: source accepts: third produced output of 4 ADA plus one token; encoins.ak:55-62 // artifact accepts
+  arg-sha: 9e9ca14791c9aac677aac7b75b4e1d3471e3f8b752131e748c034a0c61377caa
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m42-third-produced-output-5-ada-plus  expect=reject artifact=reject
+  why: source rejects: third produced output of 5 ADA plus one token; encoins.ak:55-62 // artifact rejects
+  arg-sha: 4a4313bead730010d9e7626227a467a42955be9a29b46d56663d3ec95b25f36a
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m43-v-3-fees-2-change-output  expect=accept artifact=accept
+  why: source accepts: v = -3, fees 2: change output of exactly 1 ADA covers the skim; encoins.ak:143-151 // artifact accepts
+  arg-sha: 12eefadd1e4f59a68380ea8634698a71df9bb433a713456e1d9199590a9fd21e
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m44-v-3-fees-2-change-output  expect=reject artifact=reject
+  why: source rejects: v = -3, fees 2: change output of 999999 lovelace; encoins.ak:147-148 // artifact rejects
+  arg-sha: 49789bd4cca3c42aeafc0bf6058f27b405994ca506b6c41d68d075a7a49ea147
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m45-v-3-fees-2-no-change  expect=reject artifact=reject
+  why: source rejects: v = -3, fees 2: no change output; encoins.ak:143-151 // artifact rejects
+  arg-sha: 88ffa8f041b5c9954bc8c749eb0f0035e9268f5131b1beb3ee3def42676b4320
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m46-v-3-fees-2-1-ada  expect=reject artifact=reject
+  why: source rejects: v = -3, fees 2: the 1 ADA output goes to another address; encoins.ak:147 // artifact rejects
+  arg-sha: 3589442e1cee9d51f4e762467b65976e81a3a5acf9ad23970679ecf7d02a3fa8
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m47-v-3-fees-2-abs-fees  expect=accept artifact=accept
+  why: source accepts: v = -3, fees -2: abs(fees) makes the skim 1 ADA; encoins.ak:76 // artifact accepts
+  arg-sha: f843f6c303a6a720c4f473716c64c1531efd6ab0f3ffe0fe9e53665129dfefe5
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m48-v-3-fees-2-change-output  expect=reject artifact=reject
+  why: source rejects: v = -3, fees -2: change output of 999999 lovelace; encoins.ak:76 // artifact rejects
+  arg-sha: bdffa5f9ae47de3982e93517c81337d9ecc7d9d5ed9dcf1cf0b310bd2940259d
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m49-ledger-mode-v-100-deposits-cut  expect=accept artifact=accept
+  why: source accepts: ledger mode v = -100: deposits cut the skim to 90 ADA, change of 90 ADA; encoins.ak:135-151 // artifact accepts
+  arg-sha: 9d42c10366fbe2876b751d77ca232818dca20ae1353f85b0821f6fef83479bb2
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m50-ledger-mode-v-100-change-89999999  expect=reject artifact=reject
+  why: source rejects: ledger mode v = -100: change of 89999999 lovelace; encoins.ak:135-151 // artifact rejects
+  arg-sha: 371e256363e437ad2b5c1926fa3ca8398e1dcb933b8170d3f8310bf1ca563e1c
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m51-wallet-mode-v-100-with-2  expect=reject artifact=reject
+  why: source rejects: wallet mode v = -100 with 2 deposits declared: change of 95 ADA; encoins.ak:135-142 // artifact rejects
+  arg-sha: a1c6044588590ff68ccd62043402908c2e7f01c4d0ef5dcaecfd37cb013f4992
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m52-wallet-mode-v-100-with-2  expect=accept artifact=accept
+  why: source accepts: wallet mode v = -100 with 2 deposits declared: change of 98 ADA; encoins.ak:135-142 // artifact accepts
+  arg-sha: 2321f70d83b55c9e811bf08207f960601cd2cc23ba6d5902cbdaa32c145589eb
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m53-wallet-mode-mint-2-units-one  expect=reject artifact=reject
+  why: source rejects: wallet mode, mint of 2 units of one token; encoins.ak:159 // artifact rejects
+  arg-sha: 8e7662d90eb668dbd30037610ac5d157d70c5974c36b5c2ca177d521fc37b0fc
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m54-ledger-mode-burn-one-unit-abs  expect=accept artifact=accept
+  why: source accepts: ledger mode burn of one unit (abs 1); encoins.ak:159 // artifact accepts
+  arg-sha: c9b0005e5ca349448c39a9e64a21997e46a0044d858379b3ebdf2b9f8d7e0c09
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m55-ledger-mode-burn-two-units  expect=reject artifact=reject
+  why: source rejects: ledger mode burn of two units; encoins.ak:159 // artifact rejects
+  arg-sha: 3088144791c6908ed81939c9fcf010008a8cd8e64712b1106497dcc09ee2da56
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m56-wallet-mode-two-ledger-inputs-are  expect=accept artifact=accept
+  why: source accepts: wallet mode, two ledger inputs are summed; encoins.ak:114-127 // artifact accepts
+  arg-sha: 8bca8986951f186dd34a5f66f33018fa17127fdc96263ac87427722f97cd43c9
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-m57-wallet-mode-two-identical-4-ada  expect=accept artifact=accept
+  why: source accepts: wallet mode, two identical 4 ADA produced outputs both count; encoins.ak:117-124 // artifact accepts
+  arg-sha: 0eca3bd43bcc608257ea8177660d95338c4cc2c73c7d434657b6e792790afa04
+  default=accept o1=accept OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m58-wallet-mode-token-spent-ledger-input  expect=reject artifact=reject
+  why: source rejects: wallet mode, a token of the spent ledger input is dropped from the produced output; encoins.ak:115-127 // artifact rejects
+  arg-sha: f91d1a6ef7a99152a7dcbfb1d638c7b36ddb3eb65c50d1edad5e313c53c054ce
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m59-wallet-mode-token-appears-produced-output  expect=reject artifact=reject
+  why: source rejects: wallet mode, a token appears in the produced output that was not spent; encoins.ak:124-127 // artifact rejects
+  arg-sha: a562b781b05fda51c755352cd8150b6b6bdc7ddaa1a1b9ed19cf9b22cedec0c1
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m60-wallet-mode-signature-63-bytes  expect=reject artifact=reject
+  why: source rejects: wallet mode, signature of 63 bytes; encoins.ak:88 // artifact rejects
+  arg-sha: db828d02e0c51443c6901812500ff06df2241ec14b1b00e97cf04bcaaffd8f8c
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row rej-m61-wallet-mode-redeemer-integer-not-4  expect=reject artifact=reject
+  why: source rejects: wallet mode, redeemer is an integer, not the 4-tuple; encoins.ak:37-75 // artifact rejects
+  arg-sha: 5cc1bf0069a261ee36de97c9fbe86de62e4adf491e296e6d2df049bae24a1135
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+row acc-l01-ledger-spend-mint-policy-redeemer-present  expect=accept artifact=accept
+  why: source accepts: Ledger spend, Mint(policy) redeemer present; encoins.ak:180-182 // artifact accepts
+  arg-sha: 399966c56b3e26b1f8e8656d7286c0408050a2a5ad476c6d77adc92713e8025c
+  default=accept o1=accept OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row rej-l02-ledger-spend-no-redeemers  expect=reject artifact=reject
+  why: source rejects: Ledger spend, no redeemers; encoins.ak:182 // artifact rejects
+  arg-sha: 403eff1aaf638e37ef4cdfa3cf1ee2fc2892ac695888a14d58dd89ba0831cde6
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row rej-l03-ledger-spend-mint-other-policy-only  expect=reject artifact=reject
+  why: source rejects: Ledger spend, Mint(other policy) only; encoins.ak:181-182 // artifact rejects
+  arg-sha: efc36d394151c7c153a8c9878ead7a3de4a50cba060f591fddeadd8f447957ac
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row rej-l04-ledger-spend-spending-redeemer-only  expect=reject artifact=reject
+  why: source rejects: Ledger spend, a Spending redeemer only; encoins.ak:182 // artifact rejects
+  arg-sha: 538a358e9b8adcec7f1228f21e106c0f4c1feac5f376f661c2ab4b71003dbd4a
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row acc-l05-ledger-spend-spending-redeemer-then-mint  expect=accept artifact=accept
+  why: source accepts: Ledger spend, Spending redeemer then Mint(policy); encoins.ak:182 // artifact accepts
+  arg-sha: 1a487500ed9c45f2a3f0a8e0000f33cff988019d889bc2465d3844b84ab16f07
+  default=accept o1=accept OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row acc-l06-ledger-spend-mint-policy-present-datum  expect=accept artifact=accept
+  why: source accepts: Ledger spend, Mint(policy) present, datum and redeemer are ignored (not Void); encoins.ak:174-175 // artifact accepts
+  arg-sha: 2ee23827f1819291e6d60f8a4d203675ec40d7500707070b79aee55d53a06816
+  default=accept o1=accept OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row acc-l07-ledger-spend-mint-policy-present-redeemer  expect=accept artifact=accept
+  why: source accepts: Ledger spend, Mint(policy) present, redeemer value is ignored; encoins.ak:182 // artifact accepts
+  arg-sha: d6104f81643d68e3da724827adf5197b3ddff8cd77abf17149113b89655620e8
+  default=accept o1=accept OK
+  encode: ScriptInfo Spending with the Void datum Constr 0 [] and Void redeemer (encoins.ak:172-175); def: fn ledgerValidatorCheck(_datum: Void, _redeemer: Void, context: ScriptContext) -> Bool (encoins.ak:172-176); def: type EncoinsLedgerValidatorParams { policyId: PolicyId } (encoins.ak:168-170); the tx redeemers map key Mint(policyId) = Constr 0 [policyId] (encoins.ak:177-182)
+row rej-x01-rewarding-purpose-minting-redeemer  expect=reject artifact=reject
+  why: source rejects: the policy requires expect Mint(encoinsSymb) = context.purpose, so a Rewarding purpose with the accepted mint-mode redeemer and transaction fails (encoins.ak:73); the spending validator has no handler for it either (encoins.ak:172-183) // artifact rejects
+  arg-sha: 4dc663139364b6e5dbecb8b0588f5ce36265a5a8cfe006952bb46e81703024d2
+  default=reject o1=reject OK
+  encode: Redeemer EncoinsRedeemerOnChain, the Aiken 4-tuple as a Data list [List [ledgerAddr, changeAddr, I fees], List [I v, Map deposits], B proofHash, B sig] (encoins.ak:24-38); def: type EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) (encoins.ak:37-38); def: type EncoinsInputOnChain = (Int, List<(ByteArray, Int)>) (encoins.ak:28-29); validator parameter par: EncoinsPolicyParams = (Value, ByteArray) and ScriptInfo Mint(encoinsSymb) (encoins.ak:21-22, 65-73)
+rows_tested=69 accepts_matched=24 rejects_matched=45
 
 RESULT: CLAIM-VERIFIED

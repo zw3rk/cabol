@@ -233,13 +233,33 @@ class OpenWorldWireDerivationTest(unittest.TestCase):
         self.assertEqual(shapes, [{"tag": 0, "fields": ["I", "Constr", "B"]}])
 
     def test_opshin_nonprimitive_without_constr_id_fails(self):
+        # A source that calls check_integrity reads the tag: the sha256
+        # default tag needs the field class text, so derivation fails.
         full = ("from opshin.prelude import *\n"
                 "class Registration(PlutusData):\n"
                 "    subject: Token\n"
-                "    signer: PubKeyHash\n")
+                "    signer: PubKeyHash\n"
+                "def validator(d: Registration):\n"
+                "    d.check_integrity()\n")
         ok, reason = rec.derive_datum_shapes(full, ".py", full)
         self.assertFalse(ok)
         self.assertIn("non-primitive", reason)
+
+    def test_opshin_nonprimitive_without_check_integrity_is_unread(self):
+        # No check_integrity: opshin reads the datum positionally and
+        # never compares the constructor tag, so the wire tag is "unread".
+        full = ("from opshin.prelude import *\n"
+                "class Registration(PlutusData):\n"
+                "    subject: Token\n"
+                "    signer: PubKeyHash\n"
+                "    live: bool\n")
+        ok, shapes = rec.derive_datum_shapes(full, ".py", full)
+        self.assertTrue(ok, shapes)
+        self.assertEqual(
+            shapes, [{"tag": "unread", "fields": ["Constr", "B", "Constr"]}])
+        self.assertTrue(rec._tag_is("unread", 5))
+        self.assertFalse(rec._tag_is("unread", "I"))
+        self.assertFalse(rec._tag_is(0, 5))
 
     def test_positional_haskell_gamestate(self):
         src = (
@@ -263,6 +283,70 @@ class OpenWorldWireDerivationTest(unittest.TestCase):
             {"tag": 1, "fields": ["B", "B", "B"]},
             {"tag": 2, "fields": []},
         ])
+
+
+class UnitsShardingTest(unittest.TestCase):
+    """--units filters reverify() exactly like check_row (shard parity).
+
+    Regression: check_row recorded battery specs only for the shard while
+    reverify() walked every row, so any sharded --check --reverify run
+    failed with "[reverify-battery] no battery spec recorded" for units
+    outside the shard.
+    """
+
+    def _run_reverify(self, units):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = tmp.name
+        exe = os.path.join(root, "karda")
+        Path(exe).write_text("fake-exe")
+        pluc = os.path.join(root, "pluc")
+        Path(pluc).write_text("fake-pluc")
+        rows = [
+            {"unit": "CU-001-alpha", "class": "RECORDED-GAP"},
+            {"unit": "CU-002-beta", "class": "RECORDED-GAP"},
+        ]
+        calls = []
+        diag = "x.karda:1:2: error: [KARD-E0001] refused"
+
+        def fake_run_cmd(args, timeout=None):
+            calls.append(args)
+            return (1, "", diag)
+
+        old_failures = list(rec.FAILURES)
+        rec.FAILURES[:] = []
+        old_pluc = rec.PLUC
+        rec.PLUC = pluc
+        old_bin = os.environ.get("KARDA_BIN")
+        os.environ["KARDA_BIN"] = exe
+        try:
+            with mock.patch.object(rec, "run_cmd", side_effect=fake_run_cmd):
+                rec.reverify(root, rows, [], units)
+            failures = list(rec.FAILURES)
+        finally:
+            rec.FAILURES[:] = old_failures
+            rec.PLUC = old_pluc
+            if old_bin is None:
+                os.environ.pop("KARDA_BIN", None)
+            else:
+                os.environ["KARDA_BIN"] = old_bin
+        return failures, calls
+
+    def test_shard_skips_outside_units(self):
+        failures, calls = self._run_reverify(["CU-001"])
+        self.assertEqual(failures, [])
+        self.assertEqual(len(calls), 2)  # default + -O1 for the one unit
+        for args in calls:
+            joined = " ".join(args)
+            self.assertIn("CU-001-alpha", joined)
+            self.assertNotIn("CU-002-beta", joined)
+
+    def test_no_shard_covers_all_units(self):
+        failures, calls = self._run_reverify([])
+        self.assertEqual(failures, [])
+        touched = {" ".join(a) for a in calls}
+        self.assertTrue(any("CU-001-alpha" in t for t in touched))
+        self.assertTrue(any("CU-002-beta" in t for t in touched))
 
 
 if __name__ == "__main__":

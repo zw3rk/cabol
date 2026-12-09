@@ -1,14 +1,397 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-115-teddyswap-uada.log
 unit: CU-115-teddyswap-uada  corpus-row: CC-0115
-oracle: {"blob_sha": "1e45bde1e254db5c31fc34785308f51efe9fce0b", "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8", "note": "locked form states no purpose combinator for the uada endpoints (uada/onchain/uada.py); standing refusal", "path": "uada/onchain/uada.py", "repo": "teddy-swap/uada-contracts", "sha256": "2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 155, column 31: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 155, column 31: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "1e45bde1e254db5c31fc34785308f51efe9fce0b", "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8", "note": "w3d3 FAITHFUL: verdicts derived by reading the pinned uada/onchain/uada.py and its sibling uada/onchain/util.py (get_script_hash :21-33, UAdaStakingPosition :36-45, check_mint_exactly_n_with_name :137-145, token_present_in_output :158-167); the wire shapes (Plutus V3 ScriptContext rows) come from the CardaLog w3d3 battery of the same unit and each verdict was re-read against the Python text, not taken from any artifact. Assumptions outside the pinned snapshot (the fetched cache holds only uada.py and util.py): OpShin 0.20.0 prelude resolve_datum_unsafe (prelude.py:77-90), std/fractions.py ceil_fraction (:110-111), std/math.py sign (:10-11), compiler.py negative list-index wrap (:655-667), and uada/onchain/utils/ext_fraction.py mul_fraction_int (:4-6); the source targets the V2 ledger API (tx_info.wdrl StakingHash) and this wire is Plutus V3 where the withdrawal key and rewarding payload are the Credential itself.", "path": "uada/onchain/uada.py", "repo": "teddy-swap/uada-contracts", "sha256": "2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-115-teddyswap-uada.params.json
+compile default exit=0
+  diag: 738 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1277 backend warnings [BE-UPLC-STRUCT-W]
+row mint-withdrawal-present  expect=accept artifact=accept
+  why: Mint: the own ScriptCredential is a withdrawals key (:142, :70-80): ACCEPT (uada.py:138-145 check_withdrawal_invoked)
+  arg-sha: 2958eaf636dfb25da7873938061c9f71811bea0203038db5f3ea3c9f5bfa4e8c
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row mint-withdrawal-absent  expect=reject artifact=reject
+  why: Mint: the withdrawals map is empty (:78-80): REJECT (uada.py:70-80 check_withdrawal_invoked)
+  arg-sha: d1e6234bf699c05c9611c5fc069d13319de9a66a141451212ef747ea5dc2c430
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row mint-withdrawal-key-is-a-pubkey-credential  expect=reject artifact=reject
+  why: Mint: the own hash only as a PubKeyCredential key, not StakingHash(ScriptCredential) (:77-79): REJECT (uada.py:77-79)
+  arg-sha: 6e57daa341d85beb2a8b1b374a4d5e6a5036ca0b9631ebe9297a79994c6d5a2f
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row mint-withdrawal-for-another-script  expect=reject artifact=reject
+  why: Mint: only another script's credential withdraws (:79): REJECT (uada.py:77-79)
+  arg-sha: ba6c8038f86a057d18fa5588fdc6acec2fbee47fdb72346cb2f6b701860dde79
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row mint-own-among-several-withdrawals  expect=accept artifact=accept
+  why: Mint: the own credential among several withdrawal keys (:79): ACCEPT (uada.py:79)
+  arg-sha: d20ad8aa83449dc0cf3b97672fd4f2130ce530c379c0a0f690aa47c6eddccbe3
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-ok-nft-at-input-1  expect=accept artifact=accept
+  why: Spend: withdrawal present and the NFT is held by the input at redeemer index 1 (:155-162): ACCEPT (uada.py:147-162)
+  arg-sha: 7d80be30bf2fe223d8aeab37f0e33bad44112c089ac79d08ef5182b0609c0194
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-ok-nft-at-own-input-0  expect=accept artifact=accept
+  why: Spend: index 0 is the spent input itself, which holds the NFT (:159-162): ACCEPT (uada.py:159-162)
+  arg-sha: 3ee3b97e9ed6b5929870daa7a61bf46693e921b32685ff90f7e972bf574f14a9
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-no-withdrawal  expect=reject artifact=reject
+  why: Spend: the withdrawals map is empty (:155, :78-80): REJECT (uada.py:155 check_withdrawal_invoked)
+  arg-sha: 307a0b850c505d3d8e9d47fa8c59dc93d9ac41891533edd2d0981919c31d0561
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-withdrawal-pubkey-credential  expect=reject artifact=reject
+  why: Spend: the own hash withdraws only as a PubKeyCredential (:77-79): REJECT (uada.py:77-79 own_staking_credential)
+  arg-sha: b1e7af7cdd39ab000477ef69284e4e93a57934150749d68829aca1f3f10456c4
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-nft-quantity-zero  expect=reject artifact=reject
+  why: Spend: the indexed input lists the NFT at quantity 0 (token_name, util.py:164-167, > 0): REJECT (uada.py:160-162)
+  arg-sha: 9dc875f7f635eec82da964b882cf255388f3ca65118d44946c6be909f70690f3
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-nft-in-another-input  expect=reject artifact=reject
+  why: Spend: the NFT sits in input 1 but the redeemer index names input 0 (:159-162): REJECT (uada.py:159-162)
+  arg-sha: c04949a3f73c740826fc5c189e31eb5f33700d76d12bcf1c9bfa07dd26290775
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-index-out-of-range  expect=reject artifact=reject
+  why: Spend: the redeemer index 7 is beyond the input list (:159): REJECT (uada.py:159-162 redeemer.unique_nft_input_index)
+  arg-sha: 593674f49157e2638f6abec7fa11acf79024aa6ef901601fedf7f432391770de
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-nft-other-token-name  expect=reject artifact=reject
+  why: Spend: the indexed input holds the NFT policy under another token name (util.py:164-167): REJECT (uada.py:160-162)
+  arg-sha: d5b32c4fd9ab98fd94c2aadc7eeaa79b74479aa16df16f19ca6fd94121b79eca
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-nft-other-policy  expect=reject artifact=reject
+  why: Spend: the indexed input holds the token name under another policy (util.py:164-167): REJECT (uada.py:160-162)
+  arg-sha: 5a2aa939505581880812149b210756e539643d7c0e874b31a80c250c6bed69f1
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-datum-is-nothing  expect=reject artifact=reject
+  why: Spend: the datum is Nothing (constructor 6), not a UAdaStakingPosition (:149): REJECT (uada.py:149)
+  arg-sha: 89382a539fab67a9ca6c1d89cf0c9d72445b21b7dcf972788b8f568f69eb543d
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-no-datum  expect=reject artifact=reject
+  why: Spend: the spent input carries no datum, so the datum is Nothing (:121, :149): REJECT (uada.py:147-151 isinstance(datum, UAdaStakingPosition))
+  arg-sha: c82d6cd02d1f6fc5f761df68afd6aa5615674784fea4cf6214dfc67626f501ce
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-redeemer-contract-interaction  expect=reject artifact=reject
+  why: Spend: a ContractInteractionRedeemer is not a WithdrawUAdaStakingPosition, falling to assert False (:150, :214-215): REJECT (uada.py:148-151)
+  arg-sha: 0815875830093520b7fc24cb3fbb51c6b591c73c5981248fb623000a81cb25b1
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-redeemer-nothing  expect=reject artifact=reject
+  why: Spend: a Nothing redeemer (constructor 6) is not a WithdrawUAdaStakingPosition (:150, :214-215): REJECT (uada.py:148-151)
+  arg-sha: 078d380b7917a1788a64ea843981a4e7860a218d599f51a6ebe117586d9c64e0
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-own-ref-not-among-inputs  expect=reject artifact=reject
+  why: Spend: the own reference is absent from the inputs, so get_script_hash fails first (:135, util.py:21-27): REJECT (uada.py:135)
+  arg-sha: 3a1fd7662e8e26e054a0e3316f34ef803f38c8bf9554e9b66507f62abb6d8d1d
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-mint-ok  expect=accept artifact=accept
+  why: Reward: net mint of 100 ada, uADA minted exactly, 1 percent fee paid to the treasury (:172-213): ACCEPT (uada.py:163-213)
+  arg-sha: b8e241e864b0b564dadfaf5ea0adae8038b5798bf4bfdec799baaf0fcc5a1d12
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-burn-ok  expect=accept artifact=accept
+  why: Reward: net burn of 100 ada charges the withdrawal fee, the mint fee is ignored (:194-203): ACCEPT (uada.py:194-203)
+  arg-sha: 8ae56cb3aa09dbf8775c7b5404c6684796dc3243366f4f280b1dc7565c34a4a5
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-mint-quantity-mismatch  expect=reject artifact=reject
+  why: Reward: the minted uADA differs from locked minus unlocked (:178-181, util.py:144): REJECT (uada.py:179-181)
+  arg-sha: 8bd34cf315f85db41b780f7f1e8844e4dfc8dd804458064dcc34ebe2cd546a1b
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-burn-sign-mismatch  expect=reject artifact=reject
+  why: Reward: a net burn of 100 ada with a positive mint of 100 ada (:178-181): REJECT (uada.py:178-181)
+  arg-sha: 06ad0aa8a8c6c91c8dbc0f0dca55fa02034e60a021dc89d5e0fbf180789cf0f3
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-extra-token-under-own-policy  expect=reject artifact=reject
+  why: Reward: a second token name under the own policy (util.py:145, len == 1): REJECT (uada.py:179-181)
+  arg-sha: 790f151d73f1095ad53baf392649b4fe00fb1a318fbb76c538644cac20b02aa5
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-wrong-token-name  expect=reject artifact=reject
+  why: Reward: the minted name is uADB not uADA (:170, util.py:144 key lookup): REJECT (uada.py:170)
+  arg-sha: 274f962d9ba1e71f92f41c8bcd1c7bd0f2281b9ad465c14ff3d33eee0f3cb4a4
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-no-mint-entry-zero-diff  expect=reject artifact=reject
+  why: Reward: locked equals unlocked and no own-policy mint entry exists, so the subscript fails (util.py:144): REJECT (uada.py:179-181)
+  arg-sha: dcee5f7a06014a7571f8b66e96cf91856850de59353001b6f8e71e0d994a3c47
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-zero-mint-zero-diff  expect=accept artifact=accept
+  why: Reward: locked equals unlocked with a zero uADA entry, mint fee 500000 is below the threshold (:110, :204-213): ACCEPT (uada.py:194-213)
+  arg-sha: b30bf3192eb69caed552391fd19830de745d7c1c83511f1dc907f089f6db07a8
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-other-policy-mint-only  expect=reject artifact=reject
+  why: Reward: uADA is minted under another policy only (util.py:144 key lookup): REJECT (uada.py:179-181)
+  arg-sha: cf1361fff4eedf9dedd2af9ed0e2041868f49a8c217e30e78615df446b38770c
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-two-script-inputs-counted  expect=accept artifact=accept
+  why: Reward: two identical-valued own-script inputs both count as unlocked, 10 ada (:46-51): ACCEPT (uada.py:44-51)
+  arg-sha: 9fd99a1d1f4dc544fb0823711fa1f05c8467bfef2c65a471a07936a9fa996390
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-key-address-same-hash-not-counted  expect=accept artifact=accept
+  why: Reward: an output at a PubKeyCredential with the own hash is not at the ScriptCredential (:49, :65): ACCEPT (uada.py:49 script_credential == payment_cred)
+  arg-sha: 20a386652c51d4b4af95399aa98abd8a13d40b313817908deda1260c7743b786
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-foreign-script-output-not-counted  expect=accept artifact=accept
+  why: Reward: an output at another script credential is not locked in this script (:64-66): ACCEPT (uada.py:63-66)
+  arg-sha: 7951ac743c0762e1565b1b76a4f15e5a3a900e1454ad40f535788200d6fb650b
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-staked-script-output-counted  expect=accept artifact=accept
+  why: Reward: a locked output at the own script credential with a staking part still counts (:64-66): ACCEPT (uada.py:63-66)
+  arg-sha: 562fdb93614adac02681d8d2b03c14b3cda9393a9a0a006a2c216889f167b6b0
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-auth-nft-missing  expect=reject artifact=reject
+  why: Reward: the reference input holds no auth NFT (:187-189): REJECT (uada.py:187-189)
+  arg-sha: d68b924536335fcc9b6d33732d83fca376026627670d18674d1f28032f4b8b03
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-auth-nft-other-policy  expect=reject artifact=reject
+  why: Reward: the reference input holds an NFT of another policy (:187-189): REJECT (uada.py:187-189)
+  arg-sha: b9d9e017cfb00d096a7fa6f340ce69e3062690231d3c23411018bf9cb301646b
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-auth-nft-quantity-zero  expect=reject artifact=reject
+  why: Reward: the auth NFT is listed at quantity 0 (token_name, util.py:164-167, > 0): REJECT (uada.py:187-189)
+  arg-sha: a9fbb73fcb8cdf4b6bd2dfb379c723fdb914bc0373b7dc5099e37470251132c4
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-auth-nft-wrong-token-name  expect=reject artifact=reject
+  why: Reward: the auth policy is held under a non-empty token name, the check names the empty one (:188): REJECT (uada.py:187-189)
+  arg-sha: f8327041f30634af41a67f99bcb9706d7ff0e2fab3a8d107429b89f7dc27870a
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-ref-index-selects-nft-input  expect=accept artifact=accept
+  why: Reward: the redeemer index 1 selects the second reference input, which carries the NFT (:184-186): ACCEPT (uada.py:184-186)
+  arg-sha: 464ea9940f3ff5530fa61f34c79099be0be9551f5140ac675ad0bc24c06e2b51
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-ref-index-selects-bare-input  expect=reject artifact=reject
+  why: Reward: index 0 selects the reference input without the NFT although input 1 has it (:184-189): REJECT (uada.py:184-189)
+  arg-sha: 6e10e23e57de03c7a46e8a17f7be620d0a7533cb16ecd4416c6a9b164779dc50
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-ref-index-out-of-range  expect=reject artifact=reject
+  why: Reward: reference input index 4 is beyond the list (:184-186): REJECT (uada.py:184-186)
+  arg-sha: fc2d66eec434bc609cccc0b5027b0de161d2af1124b703447d5dd2c897dba356
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fee-params-hash-resolved  expect=accept artifact=accept
+  why: Reward: the fee parameters come by datum hash from the witness map (OpShin prelude.py lines 83-84): ACCEPT (uada.py:190-193)
+  arg-sha: 0f29f195b77a2cca41e4cdfba783de45cc1bf945ee1fb87ae7603a76034970c1
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fee-params-hash-unresolved  expect=reject artifact=reject
+  why: Reward: the datum hash has no witness (OpShin prelude.py lines 83-84, dict subscript): REJECT (uada.py:190-193)
+  arg-sha: 4ccd650a1efd934dbc85cee4613d53ca57788bdc338039f2f8348c88681f82a0
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fee-params-no-datum  expect=reject artifact=reject
+  why: Reward: the reference input carries no datum (OpShin prelude.py lines 85-89): REJECT (uada.py:190-193)
+  arg-sha: f6952ac2bdbc3a81a1857938d76c69bae49592ee7162fbf859baf0bbe6addb4d
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-ceil-1-3  expect=accept artifact=accept
+  why: Reward: fee = ceil(100000000 / 3) = 33333334, paid in full (:93-96): ACCEPT (uada.py:91-96)
+  arg-sha: 5477b8ee05add3b4c62ed1b47b0fd0acb976a71a7fd41566a0a8a2e7b0a97632
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-floor-1-3-short  expect=reject artifact=reject
+  why: Reward: 33333333 paid is below ceil(100000000 / 3) (:93-96, :114-116): REJECT (uada.py:93-96)
+  arg-sha: 508774ad298bbe19965c912f3562d35e2305c710c2500f66cf8703e489d168b6
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-exact-3-2  expect=accept artifact=accept
+  why: Reward: fee = 3 * 100000000 / 2 = 150000000 exactly (:93-96): ACCEPT (uada.py:93-96 mul_fraction_int, ceil_fraction)
+  arg-sha: 4e305d519102226fd62775483a1073da62995f954432203b0b486d24e1031e4c
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-exact-3-2-short  expect=reject artifact=reject
+  why: Reward: 149999999 paid against the exact fee 150000000 (:114-116): REJECT (uada.py:114-116 expected_fee)
+  arg-sha: 6e9e670c3eaac5bcdc45f00b79db952243baf42df49afb125130f38ade760a1f
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-below-min-fee  expect=accept artifact=accept
+  why: Reward: ceil is 100, below the min fee 2000000, so the min fee is charged (:94-96): ACCEPT (uada.py:91-96)
+  arg-sha: b6378d4f10000bbaba7de853e8d123b13c3e95b8fc24ce051a5e8a66dbc90981
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-below-min-fee-short  expect=reject artifact=reject
+  why: Reward: the min fee 2000000 is owed although the fraction is smaller (:91-96, :114-116): REJECT (uada.py:114-116 expected_fee)
+  arg-sha: ba508b86b2438c84ceeb00239669689fb7f557528872429b586540ce09009f43
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fraction-zero-denominator  expect=reject artifact=reject
+  why: Reward: a zero denominator makes ceil_fraction divide by zero (:93, std OpShin fractions.py lines 110-111): REJECT (uada.py:93)
+  arg-sha: ba1e80a08303801552a510cce785cefc6289ae618295fa3b980b8683e1600fed
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-nothing-percent-min-fee  expect=accept artifact=accept
+  why: Reward: Nothing percent charges the min fee exactly, 3000000 paid (:91-92, :204-213): ACCEPT (uada.py:91-92)
+  arg-sha: 34ada47bdccf89ad66f1e28efa2a0c6eb17f3a78bd5ee1ae5d5df6472e7eeb61
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-mint-fee-not-withdrawal-fee  expect=reject artifact=reject
+  why: Reward: a net mint charges the mint fee 3000000, not the withdrawal fee 1000000 (:204-213): REJECT (uada.py:204-213)
+  arg-sha: 38239cecff3f5b117f4947ac7553cf1cdfccd91e6d756293a12e5ed782356f5b
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-burn-fraction-withdrawal-fee  expect=accept artifact=accept
+  why: Reward: a net burn charges withdrawal fee ceil(1/50 * 100000000) = 2000000, not the mint fee (:194-203): ACCEPT (uada.py:194-203)
+  arg-sha: 394a4fec6aa1d12fb2c1db9324ef38d7d308b13006a82cc753d030d651739eba
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-burn-fraction-short  expect=reject artifact=reject
+  why: Reward: 1999999 paid against the withdrawal fee 2000000 (:114-116): REJECT (uada.py:114-116 expected_fee)
+  arg-sha: af6c8ad9cc6df1028cf815d646c2852076450682b98fb26c7bcf54980b9f0312
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fee-below-threshold-no-payout  expect=accept artifact=accept
+  why: Reward: min fee 999999 is below 1000000, so no payout is needed and the payout index is never read (:110): ACCEPT (uada.py:110-111 expected_fee, payout_index)
+  arg-sha: c5bad2b753acddb700e8867f7f0d35f88915e69370defd22e605a97d9eacbb10
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fee-at-threshold-needs-payout  expect=accept artifact=accept
+  why: Reward: min fee 1000000 reaches the threshold and the payout is checked (:110-116): ACCEPT (uada.py:110-116)
+  arg-sha: 3c1ca6d2fd99c15092f27e7ab8797453d63754b70f4808f8fc9a7ab6831ef9f7
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-fee-at-threshold-payout-short  expect=reject artifact=reject
+  why: Reward: 999999 paid against the fee 1000000 (:114-116): REJECT (uada.py:114-116 expected_fee)
+  arg-sha: b4cdf48239e5c5c7797381d880ae6e95e72431dee2c995e6f66941f5cdda683f
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-index-out-of-range  expect=reject artifact=reject
+  why: Reward: a fee of 1000000 with a payout index 9 beyond the outputs (:111): REJECT (uada.py:110-111 txouts[payout_index])
+  arg-sha: 36405b157a2a71317f66e88c3e2bf722beca37e50878b24b7cec4ff9329c5060
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-wrong-address  expect=reject artifact=reject
+  why: Reward: the payout output is not at the treasury address (:112): REJECT (uada.py:112)
+  arg-sha: ff2c26093ac91c4ef98b16c0d5d8795ed63dee7c0a65bb478177f7d0634b93cd
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-treasury-stake-part-differs  expect=reject artifact=reject
+  why: Reward: the payout address differs from the treasury address in its staking part (:112, full Address equality): REJECT (uada.py:112)
+  arg-sha: 2650a8bfb854cfb9bcc473121596764d8488b27346b536467342ce4e17acb8bd
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-wrong-datum  expect=reject artifact=reject
+  why: Reward: the payout output datum differs from treasury_out_datum (:113): REJECT (uada.py:113)
+  arg-sha: e06673e015ddc9ddc965775b080c6afb53f3bf35da74ee7f2e5aa256bda9a4d1
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-no-datum  expect=reject artifact=reject
+  why: Reward: the payout output has no datum while treasury_out_datum is inline (:113): REJECT (uada.py:113)
+  arg-sha: c9dbffdf472420dcc17ee56193df5b18178602ef83f3cf1ec24348220a1e6fa4
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-datum-hash-form  expect=accept artifact=accept
+  why: Reward: treasury_out_datum is a datum hash and the payout carries that same hash (:113): ACCEPT (uada.py:113)
+  arg-sha: 99e6b9e2d5db745a3b3151898500141b3cbcd8be1401f5f675a3af271fba6eaa
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-index-picks-wrong-output  expect=reject artifact=reject
+  why: Reward: a treasury output exists at index 0 but the redeemer index names the script output (:111-112): REJECT (uada.py:111-112)
+  arg-sha: f5b302cf0ba66a4b07b81f2e80c361c9bfd7fa1cdcc7182c2e36663f8a36e954
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-first-of-two  expect=accept artifact=accept
+  why: Reward: the indexed payout is the first of two treasury outputs, the second is ignored (:111): ACCEPT (uada.py:110-112 payout_tx_out)
+  arg-sha: b1052439dc3661788a487749775f32de38299445484e6435307bb9318292f093
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-surplus-ok  expect=accept artifact=accept
+  why: Reward: the payout holds more than the fee (:114-116, >=): ACCEPT (uada.py:114-116)
+  arg-sha: 3cf6624470a38d281640389e9c0fbd475479855e2a9bd8a3c021d21f6c9f4e81
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-redeemer-withdraw  expect=reject artifact=reject
+  why: Reward: a WithdrawUAdaStakingPosition redeemer is not a ContractInteractionRedeemer (:163-165, :214-215): REJECT (uada.py:163-165)
+  arg-sha: 3c2e15fbee933481b4d4ab9c1465c81375c780e15342c7b1101f77a4f817e650
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-redeemer-nothing  expect=reject artifact=reject
+  why: Reward: a Nothing redeemer is not a ContractInteractionRedeemer (:163-165, :214-215): REJECT (uada.py:163-165)
+  arg-sha: ce268119e4f13012841ebf7333b3b5840a36b3aa2ac13f785d055a1f5ee305ad
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row certifying-purpose  expect=reject artifact=reject
+  why: A certifying purpose reaches assert False (:135, util.py:32, :214-215): REJECT (uada.py:214-215)
+  arg-sha: 2de099acde4988dc912a215afa45760753eaeea5870e28f665cdfee330d2e7d3
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row voting-purpose  expect=reject artifact=reject
+  why: A voting purpose reaches assert False (:135, util.py:32, :214-215): REJECT (uada.py:214-215)
+  arg-sha: 52d4addc400d3230cb293986f93100e08d240b22dadb12f477600463c5815fc1
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-negative-index-1-last-input  expect=accept artifact=accept
+  why: Spend: redeemer index -1 wraps to the last input, which holds the NFT (:159, LessThanInteger over LengthList in OpShin compiler.py lines 660-666): ACCEPT (uada.py:159-162)
+  arg-sha: a1b67c2300c066bfabe65e43d4cfef8613192dff93e1517ff5cc212340c73590
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-negative-index-2-first-input  expect=reject artifact=reject
+  why: Spend: redeemer index -2 wraps to input 0, which holds no NFT (:159-162): REJECT (uada.py:159-162)
+  arg-sha: 154fcc479b290cb245642af192dd8069358a85032b7a42c2313c8cbcb2828ab1
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row spend-negative-index-before-the-start  expect=reject artifact=reject
+  why: Spend: redeemer index -3 is before the first of two inputs (:159): REJECT (uada.py:159-162 redeemer.unique_nft_input_index)
+  arg-sha: 481c395f7182f0207bce4f9bd5a70e11c2f4c712dfd4fc3efd2466809c540e98
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-ref-index-1-last-input  expect=accept artifact=accept
+  why: Reward: reference index -1 wraps to the last reference input, which carries the NFT (:184-186): ACCEPT (uada.py:184-186)
+  arg-sha: be636141c46f3ae6cf12fc6747e87e1fea7c7a9bf4340b092690bfcbe614d5eb
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-ref-index-2-first-input  expect=reject artifact=reject
+  why: Reward: reference index -2 wraps to the first reference input, which has no NFT (:184-189): REJECT (uada.py:184-189)
+  arg-sha: 9f03d71216b587223fec0533ae0aec2d6041db7a2d31626a739cff1cd05fb729
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-index-1-last-output  expect=accept artifact=accept
+  why: Reward: payout index -1 wraps to the last output, the treasury payout (:111-116): ACCEPT (uada.py:111-116)
+  arg-sha: ec72ab08ce61918f165a5437c30e2ed189d82464deb8bfe8b5269128446a433b
+  default=accept o1=accept OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-index-2-script-output  expect=reject artifact=reject
+  why: Reward: payout index -2 wraps to the script output, not the treasury (:111-112): REJECT (uada.py:111-112)
+  arg-sha: 0fc84897e9c4484b0945f4a257a995955fe5d942f50ffd890c67b062f72728a7
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+row reward-payout-index-before-the-start  expect=reject artifact=reject
+  why: Reward: payout index -3 is before the first of two outputs (:111): REJECT (uada.py:110-111 txouts[payout_index])
+  arg-sha: 86e296b783c8171dc7fb6ec10f1ea4bcf293c199ebc746fc449d45d29b1ff1a0
+  default=reject o1=reject OK
+  encode: Datum UAdaStakingPosition Constr 1 [B policy_id, B token_name] (util.py:36-45) and Redeemer WithdrawUAdaStakingPosition Constr 1 [I unique_nft_input_index] (uada.py:5-8) or ContractInteractionRedeemer Constr 2 [I parameter_auth_nft_ref_utxo_index, I treasury_payout_tx_out_index] (uada.py:11-16), fee parameters UAdaFeeParams Constr 5 (uada.py:18-31), dispatch in uada.py:138-215; def: @dataclass class UAdaStakingPosition(PlutusData): CONSTR_ID = 1 policy_id: PolicyId token_name: TokenName (util.py:36-45); def: @dataclass class WithdrawUAdaStakingPosition(PlutusData): CONSTR_ID = 1 unique_nft_input_index: int (uada.py:5-8)
+rows_tested=77 accepts_matched=26 rejects_matched=51
 
 RESULT: CLAIM-VERIFIED

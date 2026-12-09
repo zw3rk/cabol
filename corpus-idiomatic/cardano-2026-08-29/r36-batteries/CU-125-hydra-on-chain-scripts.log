@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-125-hydra-on-chain-scripts.log
 unit: CU-125-hydra-on-chain-scripts  corpus-row: CC-0125
-oracle: {"blob_sha": "d58d7aea68f91271f51bffd07b3d6f5eb86181ab", "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d", "note": "spend Claim :67-71 with expect_increment_redeemer :85-114 / is_head_increment :118-120 / is_claimed_deposit :131-139, Recover :72-76 with only_own_deposit_spent :160-168 / recover_outputs :184-199, else fail :80-82; hydra_head_v2 = \"HydraHeadV2\" from hydra-plutus/validators/util.ak:3; verdicts hand-derived from the pinned deposit.ak, stdlib list.sort/take/reduce, output_reference.compare, pairs.get_first read from aiken-lang/stdlib tag v2 (the Recover accept verdicts are the sibling lane derivation, rows kept as disclosed DIFFs; this artifact rejects every Recover)", "path": "hydra-plutus/validators/deposit.ak", "repo": "cardano-scaling/hydra", "sha256": "40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f"}
-claim: PARTIAL
+oracle: {"blob_sha": "d58d7aea68f91271f51bffd07b3d6f5eb86181ab", "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d", "note": "spend Claim :67-71 with expect_increment_redeemer :85-114 / is_head_increment :118-120 / is_claimed_deposit :131-139, Recover :72-76 with only_own_deposit_spent :160-168 / recover_outputs :184-199, else fail :80-82; hydra_head_v2 = \"HydraHeadV2\" from hydra-plutus/validators/util.ak:3; verdicts hand-derived from the pinned deposit.ak, stdlib list.sort/take/reduce, output_reference.compare, pairs.get_first read from aiken-lang/stdlib tag v2 (the Recover accept verdicts are the sibling lane derivation, now matched by this artifact)", "path": "hydra-plutus/validators/deposit.ak", "repo": "cardano-scaling/hydra", "sha256": "40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f"}
+claim: FAITHFUL
 compile default exit=0
-  diag: 129 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 238 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 220 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 424 backend warnings [BE-UPLC-STRUCT-W]
 row acc-claim-honest  expect=accept artifact=accept
   why: source accepts: the validity upper bound 1000 is not after the deadline 1000; the head input (quantity 1 of HydraHeadV2) is spent with an Increment redeemer whose IncrementRedeemer names this deposit; before_deadline expect_increment_redeemer datum.head_id own_ref (deposit.ak:67-71) // artifact accepts: upper bound finite and <= deadline; first head input; Spend-purpose redeemer found; tag 0; one field; claimed reference equals own reference
   arg-sha: 39f97093846b6bbb840f70d9be9748354bc75ffb35d056347f6b05c6a2469ba5
@@ -116,65 +116,65 @@ row rej-claim-first-head-input-has-no-redeemer  expect=reject artifact=reject
   arg-sha: 31941179a4c37f27d56c81bf3543bb2ee33c453c4a2f7dc4a0979e0aa25ced9d
   default=reject o1=reject OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-honest  expect=accept artifact=reject
+row acc-recover-honest  expect=accept artifact=accept
   why: source accepts: the lower bound 1001 is after the deadline 1000, the deposit is the only input at its credential, and the first 2 outputs hash like the 2 commits sorted by out-ref; recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: lower bound > deadline; one own-credential input; sha256 of the concatenated serialised outputs equals sha256 of the sorted commit bytes
   arg-sha: 7434ae08d741787ea2e9a049888b35c879ec9df99102bc8e2b0bf0e47e66bd95
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-commits-sorted-by-reference  expect=accept artifact=reject
+row acc-recover-commits-sorted-by-reference  expect=accept artifact=accept
   why: source accepts: the commits are listed in descending out-ref order; hashPreSerializedCommits sorts them ascending, so the outputs follow the ascending order; hashPreSerializedCommits list.sort output_reference.compare (deposit.ak:206-210) // artifact accepts: the rank loop emits the commits in ascending reference order
   arg-sha: a74cb95ad22fb05c25ff070318c8afd7404bf96374ec9659e64c2a50b67a15e9
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-index-breaks-txid-tie  expect=accept artifact=reject
+row acc-recover-index-breaks-txid-tie  expect=accept artifact=accept
   why: source accepts: two commits with the same transaction id sort by output index: index 0 before index 1; hashPreSerializedCommits list.sort output_reference.compare (deposit.ak:206-210) // artifact accepts: RefLess falls back to the output index on equal transaction ids
   arg-sha: 177685953bb822755040b3af4e943ed47f198415eaa58720a4698248fa369687
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-three-commits  expect=accept artifact=reject
+row acc-recover-three-commits  expect=accept artifact=accept
   why: source accepts: three commits, listed out of order, sorted by out-ref: (01,0) (01,1) (02,0); hashPreSerializedCommits list.sort output_reference.compare (deposit.ak:206-210) // artifact accepts: the rank loop sorts three commits
   arg-sha: 63ba2631899c2b7befcc1d9a621d0f91ca721466d28b6e0872207c28f38d4bd8
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-extra-outputs-ignored  expect=accept artifact=reject
+row acc-recover-extra-outputs-ignored  expect=accept artifact=accept
   why: source accepts: list.take(n) uses only the first n outputs: n = 1 ignores the other outputs; recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: only the first n outputs are serialised
   arg-sha: cbb29f5262b6087b193a1b057f3c3dc628ef36e0e592999321ba70c2212e9faf
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-n-exceeds-outputs  expect=accept artifact=reject
+row acc-recover-n-exceeds-outputs  expect=accept artifact=accept
   why: source accepts: list.take(5) over two outputs takes both; recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: the index guard Idx < n covers every output
   arg-sha: 4e8a762ca15f2c4984983112642cdcca01c123b8bfeb2db709874c0641298b29
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-nothing-to-recover  expect=accept artifact=reject
+row acc-recover-nothing-to-recover  expect=accept artifact=accept
   why: source accepts: n = 0 and no commits: the empty hashes are equal (the claim-side deposit period is over); recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: sha256 of the empty concatenation on both sides
   arg-sha: 522e5142c7268cbf8d9756e89d56a13711a2fa5fe1b876bfe03228289fa22ffa
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-negative-n-takes-nothing  expect=accept artifact=reject
+row acc-recover-negative-n-takes-nothing  expect=accept artifact=accept
   why: source accepts: list.take(-2) is the empty list (n <= 0): equal to no commits; recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: no output satisfies Idx < n for a negative n
   arg-sha: d48c6c8264b1f4eae3c06ccbd5b70b3bcda1cfd745606f11e9abd5e23cda3214
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-one-commit-two-outputs  expect=accept artifact=reject
+row acc-recover-one-commit-two-outputs  expect=accept artifact=accept
   why: source accepts: a single commit carrying the concatenation of two output encodings hashes like two outputs: the hash only sees the concatenated bytes (deposit.ak:149-154 notes this weaker-than-identical equality); recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: both sides hash the same byte string
   arg-sha: 41d329cdd5dd2bcef9037972cc232370d759681eb680e04ec9a0d15eed159e0e
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-duplicate-references-later-first  expect=accept artifact=reject
+row acc-recover-duplicate-references-later-first  expect=accept artifact=accept
   why: source accepts: two commits with the same out-ref: the insertion sort of list.sort puts the later list element first, so the outputs follow [second, first]; hashPreSerializedCommits list.sort output_reference.compare (deposit.ak:206-210) // artifact accepts: the rank loop breaks reference ties by putting the later list element first
   arg-sha: e1b79c38601f34f470fbb020b440aff70067a55d683940be74f9e6805c167fc5
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-staked-foreign-input-other-credential  expect=accept artifact=reject
+row acc-recover-staked-foreign-input-other-credential  expect=accept artifact=accept
   why: source accepts: inputs at another script credential or at pubkey addresses do not count: the deposit is the only input at its payment credential; only_own_deposit_spent own_credential list.count payment_credential (deposit.ak:161-167) // artifact accepts: only inputs with the own script hash are counted
   arg-sha: 0c49960162c3974d69874ac0daf25ba4d941f8ae8e231cbc79f545da5baaef0c
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
-row acc-recover-validity-upper-bound-ignored  expect=accept artifact=reject
+row acc-recover-validity-upper-bound-ignored  expect=accept artifact=accept
   why: source accepts: Recover reads only the lower bound: an upper bound before the deadline is fine; recover_outputs depositOutputs hashOfOutputs preSerializedCommits (deposit.ak:189-198) // artifact accepts: only Iv.Lo is read on the Recover arm
   arg-sha: 862e15c8c57ced8dea08e74977cb613c74937f0b5386df821c9942b968b63f0e
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: Datum Constr 0 [B head_id, I deadline, List commits] and Redeemer Claim = Constr 0 [] / Recover = Constr 1 [I n], deposit.ak:19-28; def: pub type Datum { head_id: PolicyId, deadline: Int, commits: List<Commit>, } (deposit.ak:19-23); def: pub type Redeemer { Claim Recover(Int) } (deposit.ak:25-28)
 row rej-recover-at-deadline  expect=reject artifact=reject
   why: source rejects: the lower bound 1000 is not after the deadline 1000: after_deadline is False (DepositPeriodNotReached); after_deadline lower_bound bound_type (deposit.ak:177-182) // artifact rejects: lower bound 1000 > 1000 is false

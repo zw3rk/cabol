@@ -1,18 +1,490 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0116",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "21a4e606ea5ef14668a02200f190631ce4187b78",
     "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7",
-    "note": "spend Spending arm (token_trust.py:20-48); converted form refuses instead of shipping the guard-free path",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; token_trust.py:15-48 (validator), :5-9 (Registration); the imported cip68.py and util.py are outside the fetched bytes and modelled (own_address(pid) = script credential pid with no staking part, resolve_spent_utxo = the input named by the spent out-ref, policy_id_from_address = its payment credential hash)",
     "path": "onchain_token_verification/contracts/token_trust.py",
     "repo": "MuesliSwapTeam/onchain-token-verification",
     "sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf"
   },
-  "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-116-muesliswap-on-chain-token-verification"
+  "purpose": "spending",
+  "reason": "Wave 3e: PlutusV3.dispatch[spending; minting] over the shared output loop of token_trust.py:28-48; every battery row matches the source verdict at default and -O1 under the stated model of the unvendored helpers.",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:17-19,32-33,46-48 token at own_addr, successor signer signs; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-token-to-own-address-signer-signs",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:17-19,32-33,46-48 token at own_addr, successor signer signs"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:46-48 signer in mint.keys(); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-signer-is-a-minting-policy-key",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:46-48 signer in mint.keys()"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []])], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:37-41 datum hash resolved in tx_info.data; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-hash-datum-resolved",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:37-41 datum hash resolved in tx_info.data"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:28 loop over no outputs; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-burn-no-outputs",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:28 loop over no outputs"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:32-35 outputs elsewhere without the token need no datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-other-outputs-ignored",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:32-35 outputs elsewhere without the token need no datum"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:28-48 every own output is checked; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-two-own-outputs-both-valid",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:28-48 every own output is checked"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 0)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:32 only a positive quantity must sit at own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-zero-quantity-elsewhere",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:32 only a positive quantity must sit at own_addr"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #74727573746564, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:32 the token is (own pid, trusted); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-foreign-policy-trusted-name-elsewhere",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:32 the token is (own pid, trusted)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "accept",
+      "encoder": "accept: token_trust.py:35-48 an own-address output with a datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-mint-own-output-without-token-still-needs-datum-and-has-it",
+      "purpose": "minting",
+      "why": "accept: token_trust.py:35-48 an own-address output with a datum"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:32-33 Sending tokens to wrong address; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-token-sent-elsewhere",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:32-33 Sending tokens to wrong address"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:28-33 every output is checked; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-token-split-one-copy-elsewhere",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:28-33 every output is checked"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:44-45 Outputs to contract address need a datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-own-output-no-datum",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:44-45 Outputs to contract address need a datum"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:39-41,46 data.get(hash, Nothing()) has no signer; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-own-output-hash-unresolved",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:39-41,46 data.get(hash, Nothing()) has no signer"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #52525252525252525252525252525252525252525252525252525252, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:46-48 signer neither a signatory nor a mint key; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-successor-signer-unsigned",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:46-48 signer neither a signatory nor a mint key"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #74727573746564, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:47 mint.keys() are policy ids, not token names; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-signer-equals-token-name-not-policy",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:47 mint.keys() are policy ids, not token names"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:35-45 a second own output lacks the datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-second-own-output-bad",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:35-45 a second own output lacks the datum"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:33 the whole Address must equal own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-token-at-staked-own-address",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:33 the whole Address must equal own_addr"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:33 a key credential is not own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-token-at-key-address-same-hash",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:33 a key credential is not own_addr"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], I 5, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:46 signer is a PubKeyHash; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-successor-signer-not-bytes",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:46 signer is a PubKeyHash"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b]]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:8,46 no field 1 to read; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-mint-successor-datum-has-one-field",
+      "purpose": "minting",
+      "why": "reject: token_trust.py:8,46 no field 1 to read"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "accept: token_trust.py:20-25,28-48 datum signer signs, successor valid; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-continue-with-successor",
+      "why": "accept: token_trust.py:20-25,28-48 datum signer signs, successor valid"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "accept: token_trust.py:29-31 tokens not sent to the contract are burned; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-burn-no-outputs",
+      "why": "accept: token_trust.py:29-31 tokens not sent to the contract are burned"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "accept: token_trust.py:24 own_addr is the spent input's whole address; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-own-address-with-staking-part",
+      "why": "accept: token_trust.py:24 own_addr is the spent input's whole address"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 5 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 5 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 5
+      },
+      "encoder": "accept: token_trust.py:5-9,22 field 1 read positionally, no constructor-tag check (stated modelling limit, see unit header); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-datum-tag-agnostic",
+      "why": "accept: token_trust.py:5-9,22 field 1 read positionally, no constructor-tag check (stated modelling limit, see unit header)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "accept: token_trust.py:46-48 signer in mint.keys(); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-successor-signer-is-a-mint-key",
+      "why": "accept: token_trust.py:46-48 signer in mint.keys()"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []])], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "accept: token_trust.py:37-41 hash resolved in tx_info.data; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-hash-datum-successor",
+      "why": "accept: token_trust.py:37-41 hash resolved in tx_info.data"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #52525252525252525252525252525252525252525252525252525252, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "accept: token_trust.py:46-47 successor signer is a signatory; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "accept",
+      "name": "acc-spend-successor-signer-differs-but-signs",
+      "why": "accept: token_trust.py:46-47 successor signer is a signatory"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:21-23 Designated signer is not present; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-datum-signer-absent",
+      "why": "reject: token_trust.py:21-23 Designated signer is not present"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:32-33 Sending tokens to wrong address; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-token-moved-to-other-address",
+      "why": "reject: token_trust.py:32-33 Sending tokens to wrong address"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 3], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:24 resolve_spent_utxo finds no input; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-own-input-missing",
+      "why": "reject: token_trust.py:24 resolve_spent_utxo finds no input"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:44-45 Outputs to contract address need a datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-successor-no-datum",
+      "why": "reject: token_trust.py:44-45 Outputs to contract address need a datum"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:39-41,46 Nothing() has no signer; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-successor-hash-unresolved",
+      "why": "reject: token_trust.py:39-41,46 Nothing() has no signer"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #52525252525252525252525252525252525252525252525252525252, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:46-48 successor signer neither signs nor mints; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-successor-signer-unsigned",
+      "why": "reject: token_trust.py:46-48 successor signer neither signs nor mints"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:33 the plain script address is not the staked own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-token-at-plain-address-while-own-staked",
+      "why": "reject: token_trust.py:33 the plain script address is not the staked own_addr"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:15,22 the datum is required; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-no-datum",
+      "why": "reject: token_trust.py:15,22 the datum is required"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [I 7], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [I 7]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "reject: token_trust.py:5-9,22 the datum is a Registration; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-datum-not-constr",
+      "non_wire": "bare-instead-of-constr",
+      "why": "reject: token_trust.py:5-9,22 the datum is a Registration"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "reject: token_trust.py:8,22 no field 1 (signer); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-spend-datum-one-field",
+      "non_wire": "fewer-field",
+      "why": "reject: token_trust.py:8,22 no field 1 (signer)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272]]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:26-27 Wrong purpose; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-rewarding-purpose",
+      "purpose": "rewarding",
+      "why": "reject: token_trust.py:26-27 Wrong purpose"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101, B #746f6b], B #51515151515151515151515151515151515151515151515151515151, Constr 1 []]], Constr 1 []]], I 0, Map [(B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #74727573746564, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []]]]))",
+      "artifact": "reject",
+      "encoder": "reject: token_trust.py:26-27 Wrong purpose; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)",
+      "expect": "reject",
+      "name": "rej-certifying-purpose",
+      "purpose": "certifying",
+      "why": "reject: token_trust.py:26-27 Wrong purpose"
+    }
+  ],
+  "unit": "CU-116-muesliswap-on-chain-token-verification",
+  "wire": {
+    "cite": "token_trust.py:5-9",
+    "shapes": [
+      {
+        "fields": [
+          "Constr",
+          "B",
+          "Constr"
+        ],
+        "tag": "unread"
+      }
+    ]
+  }
 }

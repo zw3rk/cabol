@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0061",
   "expect_compiles": true,
   "oracle": {
@@ -18,7 +18,7 @@
     }
   },
   "purpose": "spending",
-  "reason": "Wave 3d-3 dual dispatch: spending Sign/Update/Remove plus minting Init/End; 100 rows, 26 original accepts, 74 original rejects, 96 MATCH + 4 disclosed DIFFs (datum signer order sweep, utils.ak:38-49); every other row matches at default and -O1.",
+  "reason": "Wave 3e dual dispatch: spending Sign/Update/Remove plus minting Init/End; 100 rows, 26 original accepts, 74 original rejects, 100 MATCH + 0 disclosed DIFFs (the datum signer order sweep, utils.ak:38-49, is stated exactly via the bytewise pair scan and the positional first-match); every row matches at default and -O1.",
   "unit": "CU-061-aiken-upgradable-multisig",
   "wire": {
     "cite": "types.ak:7-13",
@@ -231,16 +231,16 @@
     {
       "name": "init-bytewise-decreasing",
       "expect": "reject",
-      "artifact": "accept",
-      "why": "source refuses: signer list [K2,K1] is bytewise decreasing, the sweep cannot match K1 after K2 (utils.ak:38-49); artifact accepts (disclosed DIFF)",
+      "artifact": "reject",
+      "why": "source refuses: signer list [K2,K1] is bytewise decreasing, the sweep cannot match K1 after K2 (utils.ak:38-49); artifact rejects (MATCH)",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 5], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #abababababababababababababababababababababababababababab], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #f87c8cdff80b3c16bf12efe2e73e32ffe7724756d7b51fdc7951070de2434276, I 1)])], Constr 2 [Constr 0 [List [B #02020202020202020202020202020202020202020202020202020202, B #01010101010101010101010101010101010101010101010101010101], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]], Constr 1 []]], I 500000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #f87c8cdff80b3c16bf12efe2e73e32ffe7724756d7b51fdc7951070de2434276, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], Map [], Map [], B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
       "encoder": "multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }"
     },
     {
       "name": "init-positional-disorder",
       "expect": "reject",
-      "artifact": "accept",
-      "why": "source refuses: datum [K1,K2] against unsorted signatories [K2,K1] fails the positional sweep (utils.ak:38-49); artifact accepts (disclosed DIFF)",
+      "artifact": "reject",
+      "why": "source refuses: datum [K1,K2] against unsorted signatories [K2,K1] fails the positional sweep (utils.ak:38-49); artifact rejects (MATCH)",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 5], Constr 0 [Constr 0 [Constr 0 [B #01010101010101010101010101010101010101010101010101010101], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #abababababababababababababababababababababababababababab], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #f87c8cdff80b3c16bf12efe2e73e32ffe7724756d7b51fdc7951070de2434276, I 1)])], Constr 2 [Constr 0 [List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]], Constr 1 []]], I 500000, Map [(B #abababababababababababababababababababababababababababab, Map [(B #f87c8cdff80b3c16bf12efe2e73e32ffe7724756d7b51fdc7951070de2434276, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #02020202020202020202020202020202020202020202020202020202, B #01010101010101010101010101010101010101010101010101010101], Map [], Map [], B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #abababababababababababababababababababababababababababab]]))",
       "encoder": "multisig.ak:12-18 mint r: MintMultisig InitMultiSig EndMultiSig + types.ak:15-18 MintMultisig; def: pub type MintMultisig { InitMultiSig { input_index: Int, output_index: Int } EndMultiSig }"
     },
@@ -1163,8 +1163,8 @@
     {
       "name": "update-new-datum-bytewise",
       "expect": "reject",
-      "artifact": "accept",
-      "why": "source refuses: new signer list [K3,K1] is bytewise decreasing (utils.ak:38-49); artifact accepts (disclosed DIFF)",
+      "artifact": "reject",
+      "why": "source refuses: new signer list [K3,K1] is bytewise decreasing (utils.ak:38-49); artifact rejects (MATCH)",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #abababababababababababababababababababababababababababab], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #67676767676767676767676767676767676767676767676767676767, Map [(B #46554e44, I 10000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #6d7369672d7374617465, I 1)])], Constr 2 [Constr 0 [List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #abababababababababababababababababababababababababababab], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #67676767676767676767676767676767676767676767676767676767, Map [(B #46554e44, I 10000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #6d7369672d7374617465, I 1)])], Constr 2 [Constr 0 [List [B #03030303030303030303030303030303030303030303030303030303, B #01010101010101010101010101010101010101010101010101010101], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]], Constr 1 []]], I 500000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202, B #03030303030303030303030303030303030303030303030303030303], Map [], Map [], B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]]]]))",
       "encoder": "multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }",
       "datum_shape": {
@@ -1181,8 +1181,8 @@
     {
       "name": "update-new-datum-disorder",
       "expect": "reject",
-      "artifact": "accept",
-      "why": "source refuses: new datum [K1,K2] against unsorted signatories [K2,K1,K3] fails the positional sweep (utils.ak:38-49); artifact accepts (disclosed DIFF)",
+      "artifact": "reject",
+      "why": "source refuses: new datum [K1,K2] against unsorted signatories [K2,K1,K3] fails the positional sweep (utils.ak:38-49); artifact rejects (MATCH)",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #abababababababababababababababababababababababababababab], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #67676767676767676767676767676767676767676767676767676767, Map [(B #46554e44, I 10000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #6d7369672d7374617465, I 1)])], Constr 2 [Constr 0 [List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #abababababababababababababababababababababababababababab], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #67676767676767676767676767676767676767676767676767676767, Map [(B #46554e44, I 10000000)]), (B #abababababababababababababababababababababababababababab, Map [(B #6d7369672d7374617465, I 1)])], Constr 2 [Constr 0 [List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]], Constr 1 []]], I 500000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #02020202020202020202020202020202020202020202020202020202, B #01010101010101010101010101010101010101010101010101010101, B #03030303030303030303030303030303030303030303030303030303], Map [], Map [], B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [List [B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202], I 2, B #67676767676767676767676767676767676767676767676767676767, B #46554e44, I 5000000]]]]))",
       "encoder": "multisig.ak:21-27 spend datum_option Option<MultisigDatum> redeemer MultisigRedeemer + types.ak:7-13 MultisigDatum signers threshold fund_policy_id fund_asset_name spending_limit; def: pub type MultisigDatum { signers: List<PubKeyHash>, threshold: Int, fund_policy_id: PolicyId, fund_asset_name: AssetName, spending_limit: Int }",
       "datum_shape": {

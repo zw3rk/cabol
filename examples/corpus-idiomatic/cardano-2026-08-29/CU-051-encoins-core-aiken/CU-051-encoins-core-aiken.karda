@@ -7,139 +7,143 @@
 / license: MIT
 / purpose: minting/spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-11-22
-/ lane: l90-r18-cu-051-karda
+/ lane: w3e-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ ENCOINS core (encryptedcoins/encoins-core-aiken, validators/encoins.ak),
-/ translated onto the locked Karda surface. One source file hosts two
-/ endpoints, and the purpose token names both, primary first. The mint
-/ endpoint encoinsPolicyCheck (encoins.ak:65-166) is the file's primary
-/ policy: a minting validator - a two-argument endpoint whose
-/ expect Mint(encoinsSymb) = context.purpose (encoins.ak:73) both proves
-/ the purpose is Mint and binds encoinsSymb to the policy's own symbol
-/ for the body to use (encoins.ak:84-85). The spend endpoint
-/ ledgerValidatorCheck (encoins.ak:172-184) is the second half: a
-/ spending validator whose datum and redeemer are both the source's
-/ Void (encoins.ak:173-175) and whose parameter record carries the
-/ policyId (encoins.ak:168-170). The sibling module
-/ encoins_core_aiken/value_extra.ak is part of the same snapshot commit.
-
-/ Mint endpoint, kept as contract, not as code. Its validator parameter
-/ par (encoins.ak:21-22) is the pair (beacon, verifierPKH): the beacon
-/ token as a Value and the verifier's ed25519 public key hash as a
-/ ByteArray. Its redeemer (encoins.ak:25-38) is (TxParams,
-/ EncoinsInputOnChain, ProofHash, ProofSignature): the ledger address,
-/ the change address and the signed fees; the user's ADA amount v with
-/ the per-input pairs of a byte array and a deposit amount; the proof
-/ hash; the signature. The imposed conjunction (encoins.ak:164) demands
-/ all seven conditions:
 /
-/ cond0 (encoins.ak:84-85): the tokens minted under encoinsSymb equal
-/   the redeemer's inputs list exactly, and the transaction mints under
-/   exactly this one policy and no other.
-/ cond1 (encoins.ak:40-43,88): the verifier's ed25519 signature over
-/   sha2_256 of the serialised (params, input, proofHash) triple -
-/   everything but the signature itself.
-/ cond2 (encoins.ak:91-100): some reference input sits at the ledger
-/   address and holds at least the beacon value - the output's value
-/   merged with the negated beacon stays entrywise nonnegative
-/   (value_extra.ak:11-13).
-/ cond3, wallet mode (encoins.ak:102-127): the merged value of the
-/   ledger outputs - outputs at the ledger address carrying an inline
-/   Void datum (encoins.ak:117-124) - equals the merged value of the
-/   ledger inputs - spent inputs at the ledger address holding at least
-/   a minAdaTxOutInLedger of 4000000 lovelace (encoins.ak:16,102-115) -
-/   plus the user's val, where val is v * 1000000 lovelace
-/   (encoins.ak:77).
-/ cond4, ledger mode (encoins.ak:129-130): the same equality with the
-/   minted value and the deposits added - deposits are the sum of the
-/   redeemer inputs' deposit amounts (encoins.ak:79-80), each worth one
-/   4000000-lovelace minimum, as valDeposits.
-/ cond5 (encoins.ak:45-63,132): the ledger outputs are well-formed -
-/   the first carries at most 2 assets and at least a
-/   minMaxAdaTxOutInLedger of 1000000000 lovelace (encoins.ak:18), and
-/   each following one exactly 2 assets and exactly 4000000 lovelace.
-/ cond6 (encoins.ak:134-151): the protocol take - val, the absolute
-/   fees and the ledger-mode deposits (encoins.ak:134-142) - is
-/   nonnegative in lovelace, or some output at the change address
-/   covers it: the output's value merged with the take stays entrywise
-/   nonnegative, i.e. the output holds at least the negated take
-/   (encoins.ak:143-151, value_extra.ak:11-13).
-/ cond7 (encoins.ak:153-161): every minted asset's quantity has
-/   absolute value exactly 1.
-
-/ Spend endpoint, kept as contract, not as code. Its whole body
-/ (encoins.ak:178-182) is has_key(info.redeemers, Mint(policyId)): the
-/ ledger UTxO may only be consumed by a transaction that also carries a
-/ Mint redeemer for that policy, i.e. spending the ledger state is
-/ gated on the mint endpoint running in the same transaction. The
-/ ledger outputs the mint endpoint checks carry InlineDatum(Void)
-/ (encoins.ak:120), the datum-less ledger state the spend endpoint
-/ ignores.
-
-/ Mapping (lane 90 r18): the mint endpoint (the file's primary
-/ policy) now has a locked host -- anyValidator with the Minting
-/ purpose cast (the R3-MK combinator wave retired the KRD-15(2)
-/ blocker), and the own policy id derives from the ScriptInfo
-/ (m`currencySymbol, FAM-2). Its legs are stated as code as far as
-/ the locked views reach; the checker stops at the first whole-map
-/ view cond0 needs (KARD-E2827 below), and no weaker surrogate is
-/ written in its place.
-/ cond0 (encoins.ak:84-85) as code: the tokens minted under the own
-/ symbol equal exactly the redeemer's inputs list, and the
-/ transaction mints under exactly this one policy. The whole-mint
-/ map read it needs is unsanctioned; the per-name scalar views and
-/ censuses cannot state the list equality without the redeemer side,
-/ and the redeemer never reaches a locked policy (KRD-15(4)).
-/ cond1-cond7 as contract, not code: cond1 needs the crypto and
-/ hash primitives verify_ed25519_signature, sha2_256 and
-/ serialise_data, none of which the locked surface sanctions (the
-/ KARD-E2905 class); cond2-cond6 need Value algebra (merge, negate,
-/ from_lovelace, lovelace_of, flatten, policies, tokens, add),
-/ reference-input value probes and whole-Address comparison;
-/ cond7 needs per-asset quantity enumeration. No fragment is
-/ extracted: unlike the CU-084 library function whose amounts
-/ arrived as a source-faithful parameter, every quantity here is
-/ read from the transaction's mint field or the redeemer, so a
-/ standalone restatement would be decoration (the CU-201 rule). The
-/ source carries no validity-range leg, so no time fence is mapped
-/ (KRD-16 n/a).
-/ Spend endpoint (ledgerValidatorCheck, encoins.ak:172-184) as
-/ contract, not code: its datum is the source's Void, a
-/ no-constructor type with no attested constrType spelling
-/ (KRD-14, KRD-15(3)), and its sole check needs the TxInfo
-/ redeemers view, ScriptPurpose value construction of
-/ Mint(policyId), and a dict has_key operation, all outside the
-/ sanctioned surface (KRD-15(6); the CU-084
-/ ScriptPurpose-construction gap). No entry is stated for it.
-
-/ Validator parameters (KRD-19(3)): the mint endpoint's beacon (a
-/ Value) and verifierPKH (a ByteArray identity) and the spend
-/ endpoint's policyId are recorded gaps - no Value spelling and no
-/ frozen byte-array literal; the FAM-2 0x key-hash spelling covers
-/ 28-byte key hashes, not this 32-byte ed25519 verification key -
-/ and their only consumers sit in the refused legs. There is no
-/ datum module here to relocate them into, so they are recorded,
-/ not relocated and not left unresolved symbols (the CU-048
-/ disposition).
-
-/ Posture and net acceptance relation (lane 90 r18): the checker
-/ refuses this module, so the artifact states no on-chain entry and
-/ authorizes no transaction; the recorded gap stays a gap. The
-/ source's wallet- and ledger-mode mint/spend pairs meeting the
-/ seven conditions and the redeemers gate are absent here. The
-/ artifact is strictly stronger than the source (it accepts
-/ nothing), never weaker.
+/ ENCOINS core (encoins.ak) on the open-world surface: one dual-purpose script,
+/ PlutusV3.dispatch[spending; minting], that carries both source validators.
+/ Script parameters come from the deployment sidecar
+/ r36-batteries/CU-051-encoins-core-aiken.params.json: beacon (the Value of the
+/ policy parameter par = (beacon, verifierPKH), encoins.ak:21-22), verifier (its
+/ ed25519 key bytes) and ledgerParams (EncoinsLedgerValidatorParams { policyId }
+/ = Constr 0 [policyId], encoins.ak:168-170). Every other purpose has no handler
+/ and rejects.
+/
+/ MINTING (encoinsPolicyCheck, encoins.ak:65-165). The redeemer is the Aiken
+/ 4-tuple (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature)
+/ (encoins.ak:24-38), a Data list [[ledgerAddr, changeAddr, fees], [v, deposit
+/ map], proofHash, signature]. Every conjunct of encoins.ak:164 is stated:
+/  cond0 (:84-85): the mint holds exactly one policy, the own one, and its
+/    token map equals the redeemer deposit map pair for pair, in the same
+/    sequence (deep match of the two maps).
+/  cond1 (:40-43, :88): ed25519 under the verifier key over sha2_256 of the
+/    serialised triple (params, input, proofHash); a non-empty Data list
+/    serialises as 0x9f, the three element serialisations, 0xff, so the signed
+/    bytes are rebuilt from the three wire elements.
+/  cond2 (:91-100): some reference input at the ledger address holds at least
+/    the beacon (valueGeq; ledger output values carry positive quantities, so
+/    isNonnegativeValue of merge(value, negate(beacon)) is the same relation).
+/  cond3 and cond4 (:103-130), Wallet and Ledger mode: Aiken compares two
+/    canonical Values with ==. Here that is equality of per-(policy, token)
+/    totals over every key that occurs among the produced ledger outputs
+/    (address equal to ledgerAddr, datum InlineDatum(Void), :117-124), the
+/    spent ledger inputs holding at least 4000000 lovelace (:103-115), the mint
+/    (Ledger mode only) and the ADA term v * 1000000 (plus deposits * 4000000 in
+/    Ledger mode). Both modes are walked by one key sweep (allKeys).
+/  cond5 (:45-63, :132): the first produced ledger output has at most two assets
+/    and at least 1000000000 lovelace; every later one exactly two assets and
+/    exactly 4000000 lovelace. Outputs count in list order, so byte-identical
+/    outputs both count.
+/  cond6 (:76, :135-151): the skim v*1000000 + abs(fees)*1000000 +
+/    depositsOrZero*4000000 is non-negative, or some output at changeAddr
+/    covers it; depositsOrZero is the deposits only when cond4 holds (:135-140).
+/  cond7 (:154-161): every minted or burnt quantity has absolute value 1.
+/
+/ SPENDING (ledgerValidatorCheck, encoins.ak:172-183). The Void datum and the
+/ Void redeemer are never read. The script accepts exactly when the transaction
+/ redeemers map holds the key Mint(policyId) = Constr 0 [policyId]
+/ (encoins.ak:181-182).
+/
+/ Disclosed out-of-battery corners: Aiken Value equality needs both sides
+/ canonical; ledger Values are, so equality of per-key totals is the same
+/ relation. A transaction whose ADA term is exactly zero depends on the stdlib
+/ merge of zero entries and is not asserted. isNonnegativeValue (value_extra.ak,
+/ read at the pinned commit, not part of the pinned blob) is applied to ledger
+/ output values whose quantities the ledger keeps positive, so the program
+/ checks the entries the arithmetic adjusts (the ADA term of a spent input and
+/ of a change output, every beacon key) and does not re-check the others for
+/ negativity. The original is built against a V2 context, so every verdict is a
+/ source-derived oracle fed through V3 contexts (the V3 mint has no zero ADA
+/ entry). The redeemer is decoded by position where it is read (proof hash and
+/ signature forced to bytes, fees and v to integers); extra list elements and
+/ the shape of the two addresses beyond equality are not asserted by any row.
+/ The parameter tuple par rides as the two parameters beacon and verifier.
+/ Claim: FAITHFUL (see the battery log for the row tallies, default and -O1
+/ under the pinned pluc).
 imports:`PlutusV3;
-encoinMint:{[ctx]
-  m: Minting $ ctx`scriptInfo;
-  own: m`currencySymbol;
-  minted: ctx`tx`mint;
-  cond0_ok: minted = redeemer_inputs_single_policy;
-  ok: cond0_ok;
-  require["encoins mint: cond0"; ok];
-  1b
- };
-compiledValidator:PlutusV3.anyValidator[encoinMint];
-PlutusV3.exportValidator[`compiledValidator;encoinMint];
+Val: PlutusV3.map[`bytes; PlutusV3.map[`bytes;`int]];
+Deps: PlutusV3.map[`bytes;`int];
+Out: PlutusV3.constr[0; `addr`val`dat`rs ! (`data;Val;`data;`data)];
+LP: PlutusV3.constr[0; `pid ! ,`data];
+Tup: PlutusV3.list[`data];
+beacon: PlutusV3.param[Val];
+verifier: PlutusV3.param[`bytes];
+ledgerParams: PlutusV3.param[`data];
+/ produced ledger output: at the ledger address with the inline Void datum
+/ (Constr 2 [Constr 0 []] serialises as d87b9fd87980ff), encoins.ak:117-121
+prodOut: {[x;la] (x.addr ~ la) & ((PlutusV3.serialise[x.dat]) = 0xd87b9fd87980ff)};
+/ spent ledger input keeping at least minAdaTxOutInLedger (encoins.ak:104-112)
+spentOut: {[x;la] (x.addr ~ la) & ((PlutusV3.valueOf[x.val; ""; ""]) >= 4000000)};
+prodQ: {[tx;la;p;t] +/ {[o] x: Out $ o; $[prodOut[x;la]; PlutusV3.valueOf[x.val; p; t]; 0]}' tx.out};
+spentQ: {[tx;la;p;t] +/ {[o] x: Out $ o; $[spentOut[x;la]; PlutusV3.valueOf[x.val; p; t]; 0]}' tx.in.out};
+/ length(flatten(v)): the (policy, token) entries of an output value
+nEnt: {[x] +/ {[e] #?(e.v)}' x.val};
+/ checkLedgerOuputValue2 (encoins.ak:58-63): exactly two assets, exactly 4000000 lovelace
+shapeB: {[x] (nEnt[x] = 2) & ((PlutusV3.valueOf[x.val; ""; ""]) = 4000000)};
+/ checkLedgerOuputValue1 head (encoins.ak:51-52): at most two assets, at least 1000000000
+shapeA: {[x] (nEnt[x] <= 2) & ((PlutusV3.valueOf[x.val; ""; ""]) >= 1000000000)};
+/ one key of the equalities cond3 (mode 0) and cond4 (mode 1): produced total minus
+/ spent total equals the adjustment (the ADA key) or the minted quantity
+keyOk: {[tx;la;a3;a4;m;p;t]
+  net: (prodQ[tx;la;p;t]) - (spentQ[tx;la;p;t]);
+  mq: PlutusV3.valueOf[tx.mintdata; p; t];
+  isAda: (p = "") & (t = "");
+  $[m = 0;
+    $[isAda; net = a3; net = 0];
+    $[isAda; net = mq + a4; net = mq]]};
+valKeys: {[tx;la;a3;a4;m;v] &/ {[e] &/ {[f] keyOk[tx;la;a3;a4;m;e.k;f.k]}' e.v}' v};
+/ every key that occurs among produced outputs, spent inputs, the mint, and ADA
+allKeys: {[tx;la;a3;a4;m]
+  (keyOk[tx;la;a3;a4;m;"";""])
+  & (&/ {[o] x: Out $ o; $[prodOut[x;la]; valKeys[tx;la;a3;a4;m;x.val]; 1b]}' tx.out)
+  & (&/ {[o] x: Out $ o; $[spentOut[x;la]; valKeys[tx;la;a3;a4;m;x.val]; 1b]}' tx.in.out)
+  & (valKeys[tx;la;a3;a4;m;tx.mintdata]) };
+/ encoinsPolicyCheck (encoins.ak:65-165)
+mintLogic: {[tx;r;own]
+  ps: r @ 0;
+  ip: r @ 1;
+  sg: PlutusV3.unB[r @ 3];
+  pf: PlutusV3.unB[r @ 2];
+  pl: Tup $ ps;
+  la: pl @ 0;
+  ca: pl @ 1;
+  fw: PlutusV3.unI[pl @ 2];
+  fees: $[fw < 0; 0 - fw; fw];
+  il: Tup $ ip;
+  v: PlutusV3.unI[il @ 0];
+  deps: Deps $ il @ 1;
+  deposits: +/ {[e] e.v}' deps;
+  mh: tx.mintdata @ own;
+  c0: $[mh.tag ~ `Some; ((mh.v) ~ deps) & ((#?tx.mintdata) = 1); 0b];
+  c1: PlutusV3.verifyEd25519[verifier; PlutusV3.sha256[0x9f , (PlutusV3.serialise[ps]) , (PlutusV3.serialise[ip]) , (PlutusV3.serialise[r @ 2]) , 0xff]; sg];
+  c2: 0 < #& {[o] x: Out $ o; (x.addr ~ la) & PlutusV3.valueGeq[x.val; beacon]}' tx.ref.out;
+  a3: v * 1000000;
+  a4: (v * 1000000) + deposits * 4000000;
+  w: allKeys[tx;la;a3;a4;0];
+  l: allKeys[tx;la;a3;a4;1];
+  np: +/ {[o] x: Out $ o; $[prodOut[x;la]; 1; 0]}' tx.out;
+  nb: +/ {[o] x: Out $ o; $[prodOut[x;la]; $[shapeB[x]; 1; 0]; 0]}' tx.out;
+  c5: $[np = 0; 1b;
+    [ fx: Out $ tx.out @ (*& {[o] x: Out $ o; prodOut[x;la]}' tx.out);
+      shapeA[fx] & ((np - nb) = $[shapeB[fx]; 0; 1]) ]];
+  dz: $[l; deposits; 0];
+  skim: (v * 1000000) + (fees * 1000000) + dz * 4000000;
+  c6: $[skim >= 0; 1b; 0 < #& {[o] x: Out $ o; (x.addr ~ ca) & (((PlutusV3.valueOf[x.val; ""; ""]) + skim) >= 0)}' tx.out];
+  c7: &/ ((tx.mint.qty = 1) | (tx.mint.qty = -1));
+  (PlutusV3.len[pf] >= 0) & c0 & c1 & c2 & (w | l) & c5 & c6 & c7 };
+/ ledgerValidatorCheck (encoins.ak:172-183)
+spendLogic: {[tx;r;own]
+  rl: tx.redeemers @ PlutusV3.constr[0; PlutusV3.unConstrFields[ledgerParams]];
+  $[rl.tag ~ `Some; 1b; 0b] };
+validator: PlutusV3.dispatch[PlutusV3.spending[`data; spendLogic]; PlutusV3.minting[Tup; mintLogic]];
+PlutusV3.export[`validator; validator];

@@ -34,10 +34,10 @@
 
 ## karda
 
-- Wave 3d-3 (PARTIAL, 2026-12-09): `karda check` exit 0; `karda compile` exit 0 at default and -O1; 77-row original-shaped battery, 28 original accepts, 49 original rejects, 74 MATCH + 3 disclosed DIFFs (extra-field rows, fail-closed), default and -O1 agree under the pinned pluc (r36-batteries/CU-127-muesliswap-order-book-contracts.log); FullMatch and CancelOrder both stated.
-
-- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
-- exit: 0
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-127-muesliswap-order-book-contracts`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-127-muesliswap-order-book-contracts.json: 77 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (77 MATCH + 0 DIFFs: 28 original accepts, 49 original rejects), claim FAITHFUL. The 3 former extra-field DIFF rows now match.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, wire cite OrderValidator.hs:72-76, cites, counts) via the unit verifier.
 
 ## cardalog
 

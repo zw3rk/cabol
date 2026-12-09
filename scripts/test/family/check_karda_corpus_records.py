@@ -98,7 +98,8 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
 Usage:
   check_karda_corpus_records.py [--root R] [--check | --regen]
     [--reverify] [--units SUB1,SUB2,...]
---reverify also recompiles every unit (default and -O1: gaps must refuse
+--reverify also recompiles every unit in the --units shard when one is
+given (default and -O1: gaps must refuse
 with a located diagnostic and ship nothing; FAITHFUL/PARTIAL must compile)
 and re-runs every FAITHFUL/PARTIAL battery spec against the built karda
 exe and the approved pluc (pluc output must equal the spec `artifact`
@@ -417,7 +418,9 @@ def check_row(root, row, fetch, batteries):
                          # Wave 3d-3: CU-020 CardaLog sibling datum module.
                          "product_datum_v1.clog",
                          # Wave 3d-3 c2: CU-117 CardaLog sibling datum module.
-                         "vesting_params_v1.clog"):
+                         "vesting_params_v1.clog",
+                         # Wave 3e: CU-118 CardaLog sibling datum module.
+                         "subscription_datum_v1.clog"):
                     continue
                 # The recorded deployment descriptor (<unit>.deployment.json,
                 # e.g. CU-039) is owned data, not source: byte-copies are
@@ -643,6 +646,8 @@ PY_TYPE_KIND = {
     # opshin.ledger api_v2/v3: `PubKeyHash = bytes` (a key hash is a bytes
     # value on the wire, not a Constr node); CU-105 Listing.owner.
     "PubKeyHash": "B",
+    # A Plutus Bool is Constr 0 [] / Constr 1 [] on the wire.
+    "bool": "Constr",
 }
 PEBBLE_TYPE_KIND = {"int": "I", "string": "B", "bytes": "B", "PubKeyHash": "B"}
 # Plutus V3 ledger-API types a pebble contract may cast its datum to
@@ -855,6 +860,14 @@ def _ak_record_variants(body, aliases=None):
     if body[pos:].strip():
         return "unparsed aiken enum tail %r" % body[pos:].strip()[:40]
     return out
+
+
+def _tag_is(derived_tag, tag):
+    """A derived wire tag admits a row tag when equal, or when the wire
+    tag is "unread" (opshin source with no check_integrity) and the row
+    tag is a Constr tag."""
+    return derived_tag == tag or (derived_tag == "unread" and
+                                  isinstance(tag, int))
 
 
 def derive_datum_shapes(cited, ext, context=None):
@@ -1152,13 +1165,28 @@ def derive_datum_shapes(cited, ext, context=None):
             # Only primitive field types are supported here.
             detmap = {"bytes": "bytes", "PubKeyHash": "bytes",
                       "int": "int", "POSIXTime": "int",
-                      "str": "str"}
+                      "str": "str", "bool": "bool"}
             det = []
+            underivable = None
             for fname, fty in ptypes:
                 if fty not in detmap:
-                    return (False, "no CONSTR_ID and non-primitive field "
-                            "%r in %s" % (fty, cname))
+                    underivable = fty
+                    break
                 det.append("%s:%s" % (fname, detmap[fty]))
+            if underivable is not None:
+                # The sha256 tag needs the pluthon text of the field type
+                # (a class from another module). Opshin reads a datum
+                # positionally and never checks the constructor tag unless
+                # the source calls check_integrity, so the tag is unread
+                # there. Only that case yields the wildcard tag "unread";
+                # a source that calls check_integrity still fails closed.
+                full_src = _strip_comments(
+                    context if context is not None else text, ".py")
+                if "check_integrity" in full_src:
+                    return (False, "no CONSTR_ID and non-primitive field "
+                            "%r in %s" % (underivable, cname))
+                shapes.append({"tag": "unread", "fields": fields})
+                continue
             shapes.append({"tag": int(hashlib.sha256(
                 ("cons[%s](_;%s)" % (cname, ",".join(det))
                  ).encode()).hexdigest(), 16) % 2**32,
@@ -1492,7 +1520,7 @@ def check_non_wire_reason(reason, shape, derived):
         if tag not in dtags:
             return None
         return "tag %r is a derived tag" % (tag,)
-    sametag = [s for s in derived if s.get("tag") == tag]
+    sametag = [s for s in derived if _tag_is(s.get("tag"), tag)]
     if reason == "extra-field":
         if any(len(fields) > len(s.get("fields", [])) for s in sametag):
             return None
@@ -1518,12 +1546,13 @@ def check_non_wire_reason(reason, shape, derived):
             % (tag, len(fields))
     if reason == "bare-instead-of-constr":
         if tag in BARE_KINDS and dtags and \
-                all(isinstance(t, int) for t in dtags):
+                all(isinstance(t, int) or t == "unread" for t in dtags):
             return None
         return "not a bare shape against Constr wire"
     if reason == "constr-instead-of-bare":
         if isinstance(tag, int) and \
-                all(not isinstance(t, int) for t in dtags):
+                all(not isinstance(t, int) and t != "unread"
+                    for t in dtags):
             return None
         return "not a Constr shape against bare wire"
     if reason == "bare-kind":
@@ -1854,13 +1883,13 @@ def row_tied_to_disclosure(blocks, shape, expect, artifact,
             if mtag is None and mkinds is None and marity is not None:
                 blocked = False
                 if dtags is not None:
-                    if tag not in dtags:
+                    if not any(_tag_is(t, tag) for t in dtags):
                         blocked = True
                     else:
                         sametag = [
                             d for d in derived
                             if isinstance(d, dict) and
-                            d.get("tag") == tag]
+                            _tag_is(d.get("tag"), tag)]
                         for d in sametag:
                             df = list(d.get("fields", []))
                             if len(df) == arity and not _kinds_match(
@@ -2298,7 +2327,9 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         if derived is not None:
             norm = {"tag": shape.get("tag"),
                     "fields": list(shape.get("fields", []))}
-            if any(norm["tag"] == d.get("tag") and
+            if any((norm["tag"] == d.get("tag") or
+                    (d.get("tag") == "unread" and
+                     isinstance(norm["tag"], int))) and
                    _kinds_match(norm["fields"], d.get("fields", []))
                    for d in derived):
                 if brow.get("non_wire"):
@@ -3324,7 +3355,7 @@ def run_cmd(args, timeout=None):
     return p.returncode, (p.stdout or ""), (p.stderr or "")
 
 
-def reverify(root, rows, batteries):
+def reverify(root, rows, batteries, units=()):
     exe = os.environ.get("KARDA_BIN") or os.path.join(root, EXE_REL)
     if not os.path.exists(exe):
         fail("-", "reverify", "missing built exe %s; build first" % EXE_REL)
@@ -3340,6 +3371,12 @@ def reverify(root, rows, batteries):
         return
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
         u = r.get("unit")
+        # Shard parity with main(): --units SUBS limits reverify to the
+        # same units check_row records battery specs for, so a sharded
+        # run never reports "no battery spec recorded" for units outside
+        # the shard.
+        if units and not any(s in (u or "") for s in units):
+            continue
         src = os.path.join(root, UNITS_REL, u, u + ".karda")
         if r.get("class") == "RECORDED-GAP":
             for lvl, flag in (("default", []), ("o1", ["-O", "1"])):
@@ -3516,7 +3553,7 @@ def main(argv):
         if NOTES_BEGIN not in ntxt or want_n not in ntxt:
             fail("-", "generated", "RELEASE-NOTES.md corpus table not current; run --regen")
     if do_reverify:
-        reverify(root, rows, batteries)
+        reverify(root, rows, batteries, units)
     if FAILURES:
         print("%d FAILURES:" % len(FAILURES))
         for f in FAILURES:

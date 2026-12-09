@@ -29,10 +29,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 152, column 5-line 152, column 25: unknown function `PayoutPaysHighestBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`, sidecar `r36-batteries/CU-135-plutus-apps-use-case-auction.params.json`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-135-plutus-apps-use-case-auction`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-135-plutus-apps-use-case-auction.json: 30 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (30 MATCH + 0 DIFFs: 8 original accepts, 22 original rejects), claim FAITHFUL. Rows reuse the Wave 3d-3 CardaLog original-shaped contexts (test/cardalog/corpus_batteries).
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, wire cite Auction.hs:80-82, cites, counts) via the unit verifier.
 
 ## pascard
 

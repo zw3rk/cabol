@@ -7,89 +7,168 @@
 / license: Apache-2.0
 / purpose: minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3-cu-0052-karda
-/ reviewer: queued
-
-/ CIP-113 programmable-token issuance minting policy (cardano-foundation
-/ cip113-programmable-tokens, validators/issuance_mint.ak), translated onto
-/ the locked Karda surface. The source is a minting policy: an Aiken
-/ validator (source lines 20-141) whose only live endpoint is the mint arm
-/ (line 39, redeemer MintingRegistryProof, own_policy, transaction) and
-/ whose every other purpose fails (lines 138-140). The locked surface's
-/ frozen extension list sanctions only the spendingValidator combinator; no
-/ minting combinator exists (style guide KRD-15(2)), so no entry is stated
-/ and nothing is exported here -- registering a spendingValidator would swap
-/ the purpose the source declares. This is the recorded CU-201 disposition
-/ for whole-body minting-endpoint logic (KRD-17 posture: no-export; net
-/ acceptance relation: the artifact admits no transaction, strictly
-/ stronger than the source, which admits a mint when the conditions below
-/ hold).
+/ lane: w3e-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ The four validator parameters have no locked home either: the
-/ programmable-logic-base credential (line 22), the registry-node currency
-/ symbol (line 24), the minting-logic credential (line 26), and the one-shot
-/ protocol-params NFT policy (line 37) are compile-time parameters of the
-/ unstated minting entry. This surface has no frozen identity-literal
-/ spelling (KRD-12) and no stated entry or datum module to relocate them
-/ into (KRD-19(3)); they are kept below as their contract, not as unresolved
-/ symbols or placeholder literals.
+/ CIP-113 programmable-token issuance minting policy (validator issuance_mint,
+/ issuance_mint.ak:20-141) on the open-world surface:
+/ PlutusV3.minting[MintingRegistryProof; mintLogic]. The four validator
+/ parameters come from the deployment sidecar
+/ r36-batteries/CU-052-cip-113-programmable-tokens-core.params.json:
+/ plbCred (programmable_logic_base, a Credential), registryCs
+/ (registry_node_cs), mintLogicCred (minting_logic_cred, a Credential) and
+/ paramsCs (params_policy), issuance_mint.ak:20-37. The redeemer is
+/ MintingRegistryProof, RefInput { index } Constr 0 / OutputIndex { index }
+/ Constr 1 (types.ak:115-118); every other purpose has no handler and rejects
+/ (the source else(_) { fail }, :138-140).
 /
-/ Policy decisions kept as contract, not as code (each needs views or forms
-/ outside the locked set, and is recorded, never silenced):
+/ The policy accepts exactly when (1) minting_logic_invoked: some withdrawal is
+/ keyed by the minting_logic_cred parameter (:45-51, required by the and block
+/ :128-135), and (2) the registry proof holds (:87-126).
+/ OutputIndex reads the output at index (list.at then expect Some: a negative
+/ or too large index rejects), RefInput the reference input at index. Both run
+/ verify_registry_node (:178-198): besides Ada, exactly one policy holds the
+/ value, registry_node_cs, with exactly one asset named own_policy at quantity
+/ one (stdlib has_nft_strict); the output has an inline datum
+/ (expect_inline_datum); the datum decodes as RegistryNode (Constr 0 [key,
+/ next, four Credentials, global_state_cs], every field checked as the Aiken
+/ expect does, nodeOk forces what the lazy record decode leaves unread); and
+/ its key equals own_policy. Custody follows: OutputIndex demands custody_ok,
+/ RefInput demands delegate_covers_own_registry_node or custody_ok (the or is
+/ lazy: a covering delegate skips custody).
+/ custody_ok is no_escape (:157-176) over every output, byte-identical outputs
+/ counted separately: an output at the programmable_logic_base payment
+/ credential needs the stake credential Some(Inline(_)) (a missing or pointer
+/ stake credential rejects) and the seizable shape (no datum hash, no
+/ reference script); any other output holds no token of own_policy.
+/ delegate_covers_own_registry_node (:222-265): the coordination UTxO is the
+/ FIRST reference input whose value is the strict NFT (params_policy,
+/ "ProtocolParams", params.ak:9); none means no cover. Its inline datum must
+/ exist and be a Constr (a trap otherwise, so the transaction rejects); (a)
+/ transfer_cred is field 2 (params.ak:131-134; a missing field or a bad
+/ Credential traps) and the redeemer under Withdraw(transfer_cred) = Constr 2
+/ [Credential], if any, must decode as TransferRedeemer (Constr 0 [params_idx,
+/ List<RegistryProof>], types.ak:27-31; a bad cast traps) and covers iff some
+/ proof is TokenExists(index) (:343-350); (b) only when (a) did not cover,
+/ third_party_cred is field 3 (params.ak:138-143) and the
+/ Withdraw(third_party_cred) redeemer must decode as ThirdPartyRedeemer
+/ (Constr 0 with three integers, types.ak:53-60) and covers iff its
+/ registry_node_idx equals index (:273-283). The Withdraw key is rebuilt from
+/ the credential Data by the record-update key trick (spendKey, the one-field
+/ Data list [credential]).
 /
-/ 1. minting_logic_invoked (lines 45-51): the transaction's withdrawals
-/    must include a withdrawal of the minting_logic_cred credential -- the
-/    substandard's proof that its withdraw-0 logic ran. Needs the
-/    withdrawals view; no sanctioned TxInfo view exposes it (KRD-15(6)).
-/ 2. custody_ok and no_escape (lines 58-60, 157-176): NO token of
-/    own_policy may sit at a non-programmable output, and every
-/    programmable output must carry an inline stake credential plus a
-/    seizable output shape (no datum hash, no reference script). A universal
-/    over the transaction outputs with per-output address, credential, and
-/    value-token access -- ledger traversal views attested only on the
-/    pre-lock route (KRD-15(5)).
-/ 3. Redeemer dispatch (lines 87-126): OutputIndex means the policy's
-/    registry node appears among the transaction outputs, found by
-/    positional list.at with expect-Some failure; RefInput means the node is
-/    a reference input and a delegate validator MAY enforce custody instead,
-/    with local custody as the fallback. In-policy constructor dispatch is
-/    pre-lock route only (KRD-15(4)), and both arms live inside the
-/    unstated minting endpoint.
-/ 4. verify_registry_node (lines 178-198): the node output must carry the
-/    registry NFT under registry_node_cs with asset name exactly own_policy
-/    (has_nft_strict), an inline datum decoding to RegistryNode, and a datum
-/    key equal to own_policy. Needs NFT-value inspection, inline-datum
-/    extraction, and datum decoding -- unsanctioned.
-/ 5. delegate_covers_own_registry_node with find_transfer_redeemer,
-/    find_tp_redeemer, and third_party_covers_own_registry_node (lines
-/    222-329): locate the coordination UTxO among the reference inputs by
-/    the params policy's NFT, read the LIVE delegate credentials from its
-/    datum fields 2 and 3, find each delegate's Withdraw redeemer in the
-/    redeemer map by credential, and accept delegation only when that
-/    redeemer names the SAME registry-node index our RefInput redeemer did;
-/    every None case falls back to local custody. Needs the
-/    reference-inputs view, ScriptPurpose construction and matching,
-/    redeemer-map lookup, and raw constructor-field access -- unsanctioned.
-/ 6. The final composition (lines 128-135): minting_logic_invoked AND
-/    valid_minting, so an issuance without the substandard's withdrawal
-/    proof rejects even when custody or delegation holds.
-/
-/ What the locked surface does express, kept as code: the pure decision
-/ kernel of transfer_scope_covers (lines 343-350) -- the transfer delegate's
-/ redeemer covers this mint only if its proofs contain TokenExists naming
-/ the SAME registry-node index our RefInput redeemer did. The source folds
-/ list.any over RegistryProof values against expected_proof
-/ TokenExists(own_registry_node_idx); here the proofs arrive as the node
-/ indices of their TokenExists entries (the extraction is a recorded
-/ deviation, and it is exact: a non-TokenExists proof never equals
-/ TokenExists(idx) in the source's own equality, so filtering it out first
-/ cannot change the verdict). The any is spelled in the threshold-count
-/ reduction idiom (KRD-08), which matches the source on the empty edge:
-/ list.any over an empty proof list is False, and an empty index list
-/ counts zero.
-
-transferScopeCovers:{[proofNodeIndices;ownRegistryNodeIdx]
-  coveredCount:+/ownRegistryNodeIdx=proofNodeIndices;
-  coveredCount>=1
- };
+/ Disclosed out-of-battery corners: the library files registry_node.ak,
+/ assets.ak, utils.ak and stdlib v3.1.0 (has_nft_strict, tokens) are not in the
+/ pinned source blob; their semantics were read at the same commit and tag by
+/ the sibling lanes, and the CardaLog lane confirmed its 100 verdicts by
+/ running the original compiled with aiken 1.1.24. A Constr with MORE fields
+/ than a type has is not fed to any row. The custody scan decodes the whole
+/ Address only for outputs at the programmable_logic_base payment credential
+/ and reads the payment credential alone elsewhere. A Value with duplicate or
+/ non-canonical keys is read as a ledger Value (unique keys, Ada first).
+/ Claim: FAITHFUL (see the battery log for the row tallies, default and -O1
+/ under the pinned pluc).
+imports:`PlutusV3;
+Val: PlutusV3.map[`bytes; PlutusV3.map[`bytes;`int]];
+Out: PlutusV3.constr[0; `addr`val`dat`rs ! (`data;Val;`data;`data)];
+Cred: PlutusV3.variant[`KeyC`ScriptC ! (
+        PlutusV3.constr[0; `h ! ,`bytes];
+        PlutusV3.constr[1; `h ! ,`bytes])];
+KeyCred: PlutusV3.constr[0; `h ! ,`data];
+ScriptCred: PlutusV3.constr[1; `h ! ,`data];
+Node: PlutusV3.constr[0; `key`next`c1`c2`c3`c4`gs ! (`bytes;`bytes;Cred;Cred;Cred;Cred;`bytes)];
+Stk: PlutusV3.variant[`InlineS`PointerS ! (
+        PlutusV3.constr[0; `c ! ,`data];
+        PlutusV3.constr[1; `a`b`d ! (`int;`int;`int)])];
+MStk: PlutusV3.variant[`SomeS`NoS ! (
+        PlutusV3.constr[0; `s ! ,Stk];
+        PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `pay`stake ! (`data;MStk)];
+RegP: PlutusV3.variant[`Exists`Missing ! (
+        PlutusV3.constr[0; `i ! ,`int];
+        PlutusV3.constr[1; `i ! ,`int])];
+Xfer: PlutusV3.constr[0; `pidx`proofs ! (`int;PlutusV3.list[RegP])];
+Tp: PlutusV3.constr[0; `pidx`nidx`ostart ! (`int;`int;`int)];
+Prf: PlutusV3.variant[`RefInput`OutputIndex ! (
+        PlutusV3.constr[0; `index ! ,`int];
+        PlutusV3.constr[1; `index ! ,`int])];
+plbCred: PlutusV3.param[`data];
+registryCs: PlutusV3.param[`bytes];
+mintLogicCred: PlutusV3.param[`data];
+paramsCs: PlutusV3.param[`bytes];
+/ the one-field Data list [rf] of a Credential cred: the record update of the decoded
+/ credential with rf as its only field, re-read as fields (tag 0 key, tag 1 script)
+spendKey: {[cred;rf]
+  $[(PlutusV3.unConstrTag[cred]) = 0;
+    PlutusV3.unConstrFields[(KeyCred $ cred) , `h ! ,rf];
+    PlutusV3.unConstrFields[(ScriptCred $ cred) , `h ! ,rf]]};
+protoTok: 0x50726f746f636f6c506172616d73;
+/ stdlib assets.has_nft_strict: besides Ada exactly one policy, cs, holding exactly
+/ one asset, nm, at quantity one
+nftStrict: {[v;cs;nm]
+  np: +/ {[e] $[e.k = ""; 0; 1]}' v;
+  lk: v @ cs;
+  $[lk.tag ~ `Some;
+    (np = 1) & ((#?(lk.v)) = 1) & ((PlutusV3.valueOf[v; cs; nm]) = 1);
+    0b] };
+/ forces a Credential field the lazy record decode would leave unread
+credOk: {[c]
+  $[c.tag ~ `KeyC;
+    (PlutusV3.len[c.h]) >= 0;
+    $[c.tag ~ `ScriptC; (PlutusV3.len[c.h]) >= 0; 0b]] };
+nodeOk: {[nd]
+  ((PlutusV3.len[nd.next]) >= 0) & ((PlutusV3.len[nd.gs]) >= 0)
+  & credOk[nd.c1] & credOk[nd.c2] & credOk[nd.c3] & credOk[nd.c4] };
+intOk: {[n] (n - n) = 0 };
+/ verify_registry_node (issuance_mint.ak:178-198)
+verifyNode: {[x;cs;own]
+  nd: Node $ (PlutusV3.unConstrFields[x.dat]) @ 0;
+  (PlutusV3.unConstrTag[x.dat] = 2) & nftStrict[x.val; cs; own] & (nd.key = own) & nodeOk[nd] };
+/ one output of no_escape (issuance_mint.ak:157-176)
+okOut: {[x;own]
+  pay: (PlutusV3.unConstrFields[x.addr]) @ 0;
+  $[pay ~ plbCred;
+    [ a: Addr $ x.addr;
+      st: a.stake;
+      $[st.tag ~ `SomeS;
+        [ ss: st.s;
+          $[ss.tag ~ `InlineS;
+            ((PlutusV3.unConstrTag[x.dat]) <> 1) & ((PlutusV3.unConstrTag[x.rs]) = 1);
+            0b] ];
+        0b] ];
+    [ lk: x.val @ own;
+      $[lk.tag ~ `Some; 0b; 1b] ]] };
+custodyOk: {[tx;own] &/ {[o] x: Out $ o; okOut[x;own]}' tx.out };
+isCoord: {[o] x: Out $ o; nftStrict[x.val; paramsCs; protoTok]};
+/ delegate_covers_own_registry_node (issuance_mint.ak:222-265)
+delegate: {[tx;j]
+  $[0 = #& {[o] isCoord[o]}' tx.ref.out;
+    0b;
+    [ ci: *& {[o] isCoord[o]}' tx.ref.out;
+      cx: Out $ tx.ref.out @ ci;
+      flds: PlutusV3.unConstrFields[(PlutusV3.unConstrFields[cx.dat]) @ 0];
+      c2: Cred $ flds @ 2;
+      ra: tx.redeemers @ PlutusV3.constr[2; spendKey[flds @ 2; flds @ 2]];
+      cova: $[ra.tag ~ `Some;
+              [ xf: Xfer $ ra.v;
+                intOk[xf.pidx] &
+                0 < #& {[p] $[p.tag ~ `Exists; p.i = j; 0b]}' xf.proofs ];
+              0b];
+      $[cova;
+        1b;
+        [ c3: Cred $ flds @ 3;
+          rb: tx.redeemers @ PlutusV3.constr[2; spendKey[flds @ 3; flds @ 3]];
+          $[rb.tag ~ `Some;
+            [ tp: Tp $ rb.v;
+              intOk[tp.pidx] & intOk[tp.ostart] & (tp.nidx = j) ];
+            0b] ]] ]] };
+/ the mint arm (issuance_mint.ak:39-136)
+mintLogic: {[tx;r;own]
+  inv: 0 < #& (tx.wdrl.cred ~ mintLogicCred);
+  $[r.tag ~ `OutputIndex;
+    [ x: Out $ tx.out @ r.index;
+      inv & verifyNode[x; registryCs; own] & custodyOk[tx;own] ];
+    [ x: Out $ tx.ref.out @ r.index;
+      inv & verifyNode[x; registryCs; own] & $[delegate[tx; r.index]; 1b; custodyOk[tx;own]] ]] };
+validator: PlutusV3.minting[Prf; mintLogic];
+PlutusV3.export[`validator; validator];

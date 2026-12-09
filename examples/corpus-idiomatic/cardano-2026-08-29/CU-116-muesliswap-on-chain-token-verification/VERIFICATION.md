@@ -32,10 +32,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 111, column 5-line 111, column 28: unknown function `TrustedTokensReturnHome`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-116-muesliswap-on-chain-token-verification`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-116-muesliswap-on-chain-token-verification.json: 39 rows, every artifact verdict equals the original verdict and the pluc verdict at default and -O1 (39 MATCH + 0 DIFFs: 16 original accepts, 23 original rejects), claim FAITHFUL. Rows reuse the PasCard w3d3 contexts after a spot check against token_trust.py.
+- checker: `scripts/test/family/check_karda_corpus_records.py` (original-sha, cites, counts) via the unit verifier. Known checker limit: the wire cite token_trust.py:5-9 derives no shapes (the Registration class has no CONSTR_ID and a non-primitive Token field, whose OpShin default constructor id is not derivable from the fetched bytes), so the checker reports that one battery line for this unit.
 
 ## cardalog
 

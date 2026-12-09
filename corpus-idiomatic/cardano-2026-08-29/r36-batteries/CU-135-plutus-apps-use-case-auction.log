@@ -1,14 +1,164 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-135-plutus-apps-use-case-auction.log
 unit: CU-135-plutus-apps-use-case-auction  corpus-row: CC-0135
-oracle: {"blob_sha": "0dfa558eb939fff1ca411b4a89e4b9fee6dc65b1", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "converted form refuses instead of shipping the guard-free path (Auction.hs:131-148 Bid/Payout transition)", "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 158, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 158, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "0dfa558eb939fff1ca411b4a89e4b9fee6dc65b1", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "Wave 3e rows in the original wire shape (AuctionState datum, AuctionInput redeemer, Auction.hs:69-82, :111-113) with the deployment parameter Constr 0 [thread currency, owner Address, asset Value, end 1000]; verdicts read from Auction.hs auctionTransition (:123-154) plus the state machine wrapper family oracle (thread token :160, independent continuation value and datum halves), not by running the artifact; rows shared with the AdaBasic and CardaLog Wave 3d-3 batteries", "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-135-plutus-apps-use-case-auction.params.json
+compile default exit=0
+  diag: 532 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 925 backend warnings [BE-UPLC-STRUCT-W]
+row acc-bid-first-bid-exact-continuation  expect=accept artifact=accept
+  why: Bid on highestBid 0: newBid 2000000 > 0 (Auction.hs:131); a zero previous bid has neither refund nor time fence, so the late upper bound is fine (:132-134); continuation 7000000 = 5000000 - 0 + 2000000 with the thread and auction tokens and the Ongoing next state inline (:135-141); thread token held (:160)
+  arg-sha: f6db33c0676c8b06313a1aec6d4731b8fec5d9a6eb790129b5e74ad64415317a
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-bid-raise-refund-closed-upper-at-end  expect=accept artifact=accept
+  why: Bid 3000000 > 1000000 (:131); previous bidder (owner) refunded 1000000 (:133); upper bound closed at the end 1000 < 1001 (:134); continuation 8000000 = 6000000 - 1000000 + 3000000 with both tokens and the next datum (:135-141); an unrelated inline datum on another output is skipped
+  arg-sha: 544a2a4c2c89ba3324e5d418b112f5609071c6472cba80c9bd35b1020d185b91
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-bid-continuation-overfunded  expect=accept artifact=accept
+  why: Overfunded continuation 9000000 >= 8000000: geq per asset (:138-140); refund 2000000 >= 1000000 (:133)
+  arg-sha: 6cb8995d03b4a19b7f821e8d79e2c15f137c44cc96f21d834958f4d51c4330b2
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-bid-continuation-value-and-datum-split  expect=accept artifact=accept
+  why: The value half (script output, no datum) and the datum half (another output) are independent (:135-141): the adjusted value at the spent address and some output carrying the inline next state
+  arg-sha: efee73aabb89cafc1e1f8017194ab0a5daecfbec4dce4a134ff30c490fe2ca7f
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-bid-continuation-summed-across-script-outputs  expect=accept artifact=accept
+  why: Per-asset sums over the whole spent address: 3000000 + 5000000 lovelace and the tokens split across two script outputs reach the adjusted value (:138-140)
+  arg-sha: 7613018e9b121317aa691c36d8837fa81fe6c831f5ee7a635aa6d476d8ec5821
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-not-strictly-higher  expect=reject artifact=reject
+  why: newBid 1000000 is not > highestBid 1000000: no transition (:131, :152-154)
+  arg-sha: 1edaaea568d1de2caff424a4baeb2dc481fc6cd914e56b1e88f76fe8f2b957a0
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-upper-closed-at-end-plus-one  expect=reject artifact=reject
+  why: Interval.lessThan (1 + apEndTime): upper bound closed at 1001 is not below 1001 (:134)
+  arg-sha: 4fca4c8023f4bea3bf700b44aeac4b9381ddd8935f7e7416f68bbddbe9b51bef
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-bid-upper-open-at-end-plus-one  expect=accept artifact=accept
+  why: Interval.lessThan (1 + apEndTime): upper bound open at 1001 is inside (:134)
+  arg-sha: 2ba50352f6d45eea0e7a277e9a905cfd8e080d705134366c88f468751c68b2bb
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-previous-bidder-not-refunded  expect=reject artifact=reject
+  why: mustPayToAddress highestBidder (Ada.toValue highestBid): no output pays the previous bidder (:133)
+  arg-sha: 432992c41a2337edc17ccc6ac19804749869e16b98da1326374abc4934affa25
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-refund-paid-to-new-bidder  expect=reject artifact=reject
+  why: The refund goes to the new bidder, not the previous highest bidder: the whole-address sum at the previous bidder is 0 (:133)
+  arg-sha: 015e857e0474ca83827eb60ccb97aaab75464c0c05eb7afa4e07790cb56bd232
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-continuation-short-one-lovelace  expect=reject artifact=reject
+  why: Continuation lovelace 7999999 < 6000000 - 1000000 + 3000000 (:138-140)
+  arg-sha: e2317f6ee3e07063e5a3b1060075090a4037a05bbd87c07588f9659e9deff893
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-continuation-drops-auction-token  expect=reject artifact=reject
+  why: The non-ada value of the input (the auctioned asset) must be locked again (Value.noAdaValue oldStateValue, :138)
+  arg-sha: cc011f7f3006c132818a5d885695b2c2e89fb1417b8254ec38f29639b4ffee35
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-continuation-drops-thread-token  expect=reject artifact=reject
+  why: The thread token is part of the input value and must be locked again (:138, :160)
+  arg-sha: 0c9c79ec8923a18b7d586b6b2086094ee0733a7936d976774140e7b458dd202f
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-continuation-datum-keeps-previous-bidder  expect=reject artifact=reject
+  why: No output carries Ongoing (HighestBid 3000000 newBidder): the datum names the previous bidder (:135-137)
+  arg-sha: 128c48078f88a163729aa274f7150df79be8a4bd6dc80066d0cd4e3a331d0480
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-thread-token-absent  expect=reject artifact=reject
+  why: The spent input holds no token under the thread currency: the state machine thread token check fails (:160)
+  arg-sha: d0f7af2d64e67c0a1e803db11fe87c54e35ab6f096f5b1bfc4af67c9cd132a95
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-thread-policy-second-token  expect=reject artifact=reject
+  why: The thread currency holds a second token name beside the validator-hash token (:160)
+  arg-sha: 0aca5399c8bfeb77d929f83c6227bbd59e4448fc5253034babc95b795f8cb00e
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-thread-token-quantity-two  expect=reject artifact=reject
+  why: The thread token quantity is 2, not 1 (:160)
+  arg-sha: 3aa642a200861acc565e077eb270e8cdb147a2c5ab71f32e8ac73e724b434d76
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-payout-at-deadline  expect=accept artifact=accept
+  why: Payout from Ongoing: lower bound closed at the end (Interval.from apEndTime, :146); owner paid 1500000 >= 1000000 (:147); bidder paid 2 of the asset >= 1 (:148)
+  arg-sha: 8901e8391943068ce0160590536217d1331d767e1534c1f300c049d4e214926f
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-payout-lower-open-at-deadline  expect=reject artifact=reject
+  why: Interval.from apEndTime: an open lower bound at the end is not contained (:146)
+  arg-sha: 40d602178b78170a9262fdb54cbd67761ca2a755511947fc3da890a80abc348d
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-payout-lower-before-deadline  expect=reject artifact=reject
+  why: Interval.from apEndTime: lower bound 999 precedes the end (:146)
+  arg-sha: b29d422fb1a2b1904028e59dd748417a3f2b9601946dee85708ef3a754d72de6
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-payout-bidder-not-paid-asset  expect=reject artifact=reject
+  why: mustPayToAddress highestBidder apAsset: the bidder receives no auctioned token (:148)
+  arg-sha: 543d7aee27d0537a517730be8c37164169df00ade02f2eefdfd7fc13bd178348
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-payout-owner-short-one-lovelace  expect=reject artifact=reject
+  why: mustPayToAddress apOwner (Ada.toValue highestBid): 999999 < 1000000 (:147)
+  arg-sha: 150a3d38e4ae6c4b150626fd0109e383a3f6929a35a6faf5baa61be76bfe4657
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-payout-from-finished  expect=reject artifact=reject
+  why: Only (Ongoing, Payout) pays out; (Finished, Payout) is Nothing (:144, :152-154)
+  arg-sha: 200e8b47163aac2bc4a3355884608d055f08771cf696e74bd254d233c54980a8
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-from-finished  expect=reject artifact=reject
+  why: Only (Ongoing, Bid) bids; (Finished, Bid) is Nothing (:131, :152-154)
+  arg-sha: f1b034f2048afbbaa795556821d7374871871905991f64373615ce276c5ed545
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-datum-integer  expect=reject artifact=reject
+  why: The spent datum must decode as AuctionState: an integer is not a Constr (:80-82)
+  arg-sha: 93782abb9b2c92c088654915a588c7bd39fcff40579d7342e9cf8e51b2b83b3a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: The redeemer must decode as AuctionInput: an integer is not a Constr (:111-113)
+  arg-sha: 9c83651247199cc9b4382d0ac1016f23eca69d8a76a6d377ba23f1649497ed4b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-purpose-minting  expect=reject artifact=reject
+  why: The state machine validator is a spending validator (:165-167); a minting purpose has no spend handler
+  arg-sha: a609c21a5afc9b8b7bcef041372c9ac3e305123f68a3d0487fc903772307c175
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-datum-absent  expect=reject artifact=reject
+  why: The typed validator needs the spent datum (:176-177, mkUntypedValidator): an absent datum fails
+  arg-sha: 0a07c5658809e6cfa2fe3cc607020072e0182bede235d369bf32cbf6adc4cbd1
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row acc-payout-lower-posinf  expect=accept artifact=accept
+  why: Interval.from apEndTime: a PosInf lower bound is inside (:146)
+  arg-sha: 49d196e08233e7db3976a39ecb2dda711b1c32570d9b9930064a6971d2d81aa2
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+row rej-bid-upper-posinf  expect=reject artifact=reject
+  why: Interval.lessThan (1 + apEndTime): a PosInf upper bound is not below the limit (:134)
+  arg-sha: dc9cfaaeb6661ff80802745cd44bf76a110bdeffdc28e9fea6fdd79d77998930
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing = Constr 0 [HighestBid] | Finished = Constr 1 [HighestBid], HighestBid = Constr 0 [Ada, Address] (Auction.hs:69-73, :80-82); redeemer AuctionInput Bid = Constr 0 [Ada, Address] | Payout = Constr 1 [] (Auction.hs:111-113); def: data AuctionState = Ongoing HighestBid | Finished HighestBid (Auction.hs:80-82); def: data AuctionInput = Bid { newBid :: Ada.Ada, newBidder :: Address } | Payout (Auction.hs:111-113)
+rows_tested=30 accepts_matched=8 rejects_matched=22
 
 RESULT: CLAIM-VERIFIED

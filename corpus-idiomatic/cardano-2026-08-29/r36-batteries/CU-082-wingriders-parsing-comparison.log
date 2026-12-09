@@ -1,14 +1,407 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-082-wingriders-parsing-comparison.log
 unit: CU-082-wingriders-parsing-comparison  corpus-row: CC-0082
-oracle: {"blob_sha": "0a211f1750488d8180491d684ed7d6f84942a18f", "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f", "note": "spending pool Evolve over redeemer request_indices (pool.ak:19-94); every conjunct needs request indexing, output-tail traversal, oil-floor quantity reads, datums-dict resolution, credential inspection, sha3_256 naming, validity-end fence; PARTIAL subset: rejection only (fail-closed 0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-082-wingriders-parsing-comparison.prefail.karda", "path": "aiken/validators/pool.ak", "repo": "WingRiders/parsing-education", "sha256": "a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 225, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 225, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "0a211f1750488d8180491d684ed7d6f84942a18f", "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f", "note": "Wave 3d-3 PasCard re-expression, original wire shape: validator pool(config) spend; datum Option<Data> = Some(PoolDatum Constr 0 [request_hash, a_policy_id, a_asset_name, b_policy_id, b_asset_name]); redeemer PoolRedeemer = Evolve Constr 0 [List<Int> request_indices]; request inputs carry a RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:18-89) inline or by datum hash through the witness datums (pool.ak:222-238). lib/utils.ak, lib/types.ak and lib/constants.ak at the same pinned commit supply zip, finite_tx_validity_range_timestamps, flat_assets_from_value and the oil constants. The PoolConfig parameter is the three sidecar params RewardPolicy (staking_rewards_policy_id, e1 x28), EnforcedHash (enforced_script_output_datum_hash, d3 x32) and Treasury (treasury_holder_script_hash, 7a x28); validity_policy_id reaches only the unused flt_shares quantity (utils.ak:28). Every verdict is read off the Aiken text (cites per row), not off the artifact.", "path": "aiken/validators/pool.ak", "repo": "WingRiders/parsing-education", "sha256": "a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-082-wingriders-parsing-comparison.params.json
+compile default exit=0
+  diag: 1854 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1866 backend warnings [BE-UPLC-STRUCT-W]
+row A1-single-request-key-beneficiary-swap  expect=accept artifact=accept
+  why: pool.ak:62-93 the nine conjuncts of :165-184 all hold
+  arg-sha: 99483d19ce4d930ffd700d3962e8d8c9f3500432bd7678d9df7274b0dd9de6c3
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A2-two-requests-indices-1-2  expect=accept artifact=accept
+  why: pool.ak:62-71 two requests zip with the outputs after the first
+  arg-sha: 4473f85c6286b0c90dc5f92589cc5a2161c8c769ce2f89f5a18fb3155e52d17a
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A3-indices-reversed-2-1-compensations-in-redeemer-order  expect=accept artifact=accept
+  why: pool.ak:62-71 zip by redeemer position
+  arg-sha: 6a8b4be33de4949733aadc7b780a75eb06d6b6f4af43c407f98fb9a54bb90711
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A4-surplus-outputs-after-the-compensations-are-free  expect=accept artifact=accept
+  why: tail_list of transaction.outputs (pool.ak:70-71); zip with leftovers in the second list (utils.ak:77-91)
+  arg-sha: 92f6f5cff637a30833e0a51110bfe8d040e7f9c9324faf208dd86c9a8a84ba84
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A5-first-output-the-pool-is-never-inspected  expect=accept artifact=accept
+  why: tail_list: the first output is the pool, the rest are compensations (pool.ak:70-71)
+  arg-sha: eab8173ec255fb126f65a9db6d8835806db0b24a8f9a1d0aea2a3c931f7646d3
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A6-unreferenced-extra-input-is-ignored  expect=accept artifact=accept
+  why: pool.ak:62-69 only indexed inputs are read
+  arg-sha: 04fdc916b134bc499b48da9598c9a616b42c9594ca0829e699264dcab35cf392
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A7-request-datum-by-hash-through-the-witness-set  expect=accept artifact=accept
+  why: pool.ak:222-233 DatumHash arm resolves through the witness datums
+  arg-sha: 5217dd3d1c7ea8402d103b7f0a58715a9e737c6aa86e6271c2e008a0010a3f07
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A8-script-beneficiary-enforced-datum-hash-on-the-compensation  expect=accept artifact=accept
+  why: pool.ak:139-142 script beneficiary expects DatumHash(enforced)
+  arg-sha: c21306feada7a3fc61543c5566e9b6bbbe6a41aa671a24562bbcef3f01a99a0b
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A9-ExtractTreasury-to-the-treasury-script  expect=accept artifact=accept
+  why: pool.ak:150-152 treasury script hash matches
+  arg-sha: 3955b3ea4044cf7b978561d576e1b7babb33b2959cb027b73fda1aba77966cee
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A10-AddStakingRewards-ADA-pool-reward-token-returned  expect=accept artifact=accept
+  why: pool.ak:153-163 authorized (:201-220)
+  arg-sha: 5de3374134a048deb79ab6143e5b61565fcc172eaf0d1a18c891c14768495dad
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A11-AddLiquidity-action-passes  expect=accept artifact=accept
+  why: pool.ak:162 other actions are allowed
+  arg-sha: f9f301ee3e3d879a675fa4081f0dca688a2727dede08d1beed03d3af736da791
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A12-WithdrawLiquidity-action-passes  expect=accept artifact=accept
+  why: pool.ak:162 other actions are allowed
+  arg-sha: 6fea09db0992de14d4273192661c2079482c66461cefe84b0756aaca9cb08aa7
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A13-non-ADA-pool-oil-exact-input-4000000-compensation-2000000  expect=accept artifact=accept
+  why: both flat_assets_from_value calls (pool.ak:114-135) run the exact oil check qty_ada_without_oil == 0 (utils.ak:50)
+  arg-sha: 850932f0d13aa5712be65130eccca5048472535fd70484ea4f64c88de457edc4
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A14-ADA-pool-surplus-lovelace-on-both-sides  expect=accept artifact=accept
+  why: both flat_assets_from_value calls (pool.ak:114-135) run the ADA oil check qty_ada_without_oil >= 0 (utils.ak:48)
+  arg-sha: a605207143b833b88f9a3f20696185b0588acc179bfa08375c2ffb669df2cd0d
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A15-open-upper-bound-at-deadline-1-closure-ignored  expect=accept artifact=accept
+  why: pool.ak:57-58 raw Finite bounds, closure flags unread
+  arg-sha: 0249524cb610d39f976f7ae4f03b9fa9f15e67b79734ef7bb919abeb12997288
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A16-request-input-address-with-a-stake-part  expect=accept artifact=accept
+  why: pool.ak:137 payment credential only
+  arg-sha: f201122d70bf024718d951ed42e38e3c2e57d80e2f40218bb9982ac02a6cc7a6
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A17-beneficiary-with-a-stake-part-compensation-at-the-same-address  expect=accept artifact=accept
+  why: pool.ak:167 whole Address equality
+  arg-sha: b6c6b6e2bbe9d775d9e91d4263fdc5e718f38e54b3e9a2511e2191ec92647f5b
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A18-unrelated-tokens-in-request-and-compensation-values  expect=accept artifact=accept
+  why: pool.ak:114-135 flat_assets_from_value looks up only the A, B and share quantities with quantity_of, so other tokens are ignored (utils.ak:25-29)
+  arg-sha: cd0d6a528a70b0e91b8a787a7f9a81b21f9e333dad4801ece267186b70dc4203
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row A19-owner-address-is-not-constrained-script-owner  expect=accept artifact=accept
+  why: owner_address is a RequestDatum field (types.ak:70-89) never read by the nine conjuncts (pool.ak:165-184)
+  arg-sha: 4a7eb1a5ff2975d913467b4d7744bfa286a67139778d3b2874729f0796bf7393
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B1-empty-request-indices  expect=reject artifact=reject
+  why: pool.ak:92 at least one processed request
+  arg-sha: 46b7a11dbe22e8d6fb9fbc533d1f829c17674a6cac931b5c7d73ed28a0203b71
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B2-duplicated-index-1-1  expect=reject artifact=reject
+  why: pool.ak:60 contains_duplicate (utils.ak:119-133)
+  arg-sha: 040e9edfe61ae9fbb21894054890328058ffd6ac4395553477de8a883e19456c
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B3-non-adjacent-duplicate-1-2-1  expect=reject artifact=reject
+  why: pool.ak:60 contains_duplicate (utils.ak:119-133), non-adjacent repeats included
+  arg-sha: 34c0dfc9ea88b7e73acd663466d4c0dc06faa2500a77fa5fa8c240128812864e
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B4-out-of-range-index-5  expect=reject artifact=reject
+  why: pool.ak:66 expect Some(input) = list.at
+  arg-sha: 2f14c89eeaf6ee8599fed3b84bb692c22e3437b10d1883a494592c4cb3d94eb9
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B5-negative-index-1  expect=reject artifact=reject
+  why: pool.ak:66 list.at of a negative index is None
+  arg-sha: c5dcdd8c9b5e3b3f0bc1d2bce487dfed666c2ad56fa1f5864b2f4ac1b23c12ea
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B6-index-0-names-the-pool-input-itself  expect=reject artifact=reject
+  why: pool.ak:66 the pool input is not at the request script (:171)
+  arg-sha: c187605aa1f3f9603ebf101423facaa02a9c23fbb1953eb269feeb32dc260d88
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B7-no-compensation-output-at-all-only-the-pool-output  expect=reject artifact=reject
+  why: pool.ak:70-71 zip fails short (utils.ak:86)
+  arg-sha: 1cd1d5b0b8e0c06d7d627dafd08e7bbf7ab2391e1a4ee98e59f188699f936f81
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B8-two-requests-one-compensation  expect=reject artifact=reject
+  why: pool.ak:70-71 zip fails short (utils.ak:86)
+  arg-sha: 999f9073ffa5c79dbc0e9b00268fd94096eb985604e14494efc8a756bda7aec4
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B9-no-outputs-at-all  expect=reject artifact=reject
+  why: tail_list of transaction.outputs (pool.ak:71); an empty list makes the builtin fail
+  arg-sha: 1a92ce3c4311a1c53690bb965530cd4e0d1d1d532a126a6739e2d86c52d4c3aa
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B10-indices-2-1-but-compensations-in-input-order  expect=reject artifact=reject
+  why: pool.ak:167 pairing by redeemer position
+  arg-sha: 5c7544d161aae8b10a4f530f2d75e6d3032e326da9c9d824c8dffd8956abe609
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B11-second-request-invalid-first-valid  expect=reject artifact=reject
+  why: pool.ak:110-195 every request must pass
+  arg-sha: 104535810e046c7e4e2cd6fe5a7c7329c87ace4d45f20101e582403b77d3f494
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row B12-second-request-input-at-a-foreign-script  expect=reject artifact=reject
+  why: pool.ak:171 foreign request script
+  arg-sha: 781fdca1f1c95f6d9ac349d92aee19aeffb9d58b50f7f4f008af839f248ec48c
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C1-compensation-to-another-key  expect=reject artifact=reject
+  why: pool.ak:167 output address must be the beneficiary
+  arg-sha: 3201b63fee8e3c59737bb840bbfd07b43ddafe7a62b3e6ec90fd55ff16a1dfc5
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C2-compensation-to-the-beneficiary-key-with-another-stake-part  expect=reject artifact=reject
+  why: pool.ak:167 whole Address equality
+  arg-sha: abb5ff2f32707f5c392890fa62bf783d4d2c9f627692a0e8978994f31898afa4
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C3-deadline-equals-the-validity-end  expect=reject artifact=reject
+  why: pool.ak:169 strict <
+  arg-sha: 2c47103bd797726fa3d03c1e91d1ed332c4a24e9b6bbd18d8c7df2cb2607b8ce
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C4-deadline-before-the-validity-end  expect=reject artifact=reject
+  why: tx_validity_end < request_datum.deadline (pool.ak:168-169); a deadline in the past fails
+  arg-sha: cf13eb73cca24471423da02e7b9a0ea3e34fcc94b359643ec09ccd823e266b2d
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C5-no-finite-upper-validity-bound  expect=reject artifact=reject
+  why: pool.ak:57-58 finite_tx_validity_range_timestamps; the upper_bound arm fails on a non-Finite bound (utils.ak:143-146)
+  arg-sha: 8edeae4b2f0df8c05bfa0ca102136ea9071186d7fa8a196306e36160d98a46a4
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C6-no-finite-lower-validity-bound  expect=reject artifact=reject
+  why: pool.ak:57-58 both bounds forced (utils.ak:138-141)
+  arg-sha: 607073053fea9e0a4103d546c8940972b3ef2f226896100fdc5dc92a67aadf89
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C7-request-input-at-a-foreign-script-hash  expect=reject artifact=reject
+  why: pool.ak:171 actual_validator_hash == request_hash
+  arg-sha: 96ed368fdd7e6b1634f0c373382e848fb5c4062eedb76d152743c6b5d0ffbfc9
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C8-request-input-at-a-key-credential  expect=reject artifact=reject
+  why: pool.ak:137 script_hash_from_address of the input address; its expect Script(hash) fails on a key credential (utils.ak:66)
+  arg-sha: e0d8bca0eddc939d699b6ab167f720d0643ee30a870bba82d80efad19634afea
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C9-pool-datum-names-another-request-hash  expect=reject artifact=reject
+  why: pool.ak:171 request_hash differs
+  arg-sha: 23da5e2e804c9ec16f7bfe28c47f73b009694a61d1227af0ca615435b7a0eb02
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C10-request-a-policy-id-differs  expect=reject artifact=reject
+  why: pool.ak:173 request A policy
+  arg-sha: e6cd83db49e70f43dbe87a6a93d313de7bf356050cfdcc44070e20cca45fa3a1
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C11-request-a-asset-name-differs  expect=reject artifact=reject
+  why: pool.ak:175 request A asset name
+  arg-sha: b5d320961d61069f12e177c406a80428bb8782c34547a509bf5a4bc0970b9e30
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C12-request-b-policy-id-differs  expect=reject artifact=reject
+  why: pool.ak:177 request B policy
+  arg-sha: a7225982ba91ba4c26351d13b575da5f41b4546fe6aaa435a953e87dc836b9fe
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C13-request-b-asset-name-differs  expect=reject artifact=reject
+  why: pool.ak:179 request B asset name
+  arg-sha: c1c993b59656b609709a8d3e2e29da473f031ed9d904db6d743e858dd1be9c6c
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C14-key-beneficiary-inline-datum-on-the-compensation  expect=reject artifact=reject
+  why: pool.ak:139-146 key beneficiary expects NoDatum (:181)
+  arg-sha: 1b6fe3341b82f955648a9a6d812a45afbac56f440625280ade0292bfc720baf4
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C15-key-beneficiary-datum-hash-on-the-compensation  expect=reject artifact=reject
+  why: pool.ak:139-146 key beneficiary expects NoDatum (:181)
+  arg-sha: ec5b67cd275af861839b4bb4ac58354ac89f3ff7979638d26ab88c0fcbf1d594
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C16-script-beneficiary-no-datum-on-the-compensation  expect=reject artifact=reject
+  why: pool.ak:139-146 script beneficiary expects the enforced datum hash (:181)
+  arg-sha: 3d8ea1be9832226b840c7a1e0a0cbfe014cdacd9f61cf6943eac939e416779a3
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C17-script-beneficiary-another-datum-hash  expect=reject artifact=reject
+  why: pool.ak:139-146 script beneficiary expects the enforced datum hash (:181)
+  arg-sha: 6086b3baf9f0b42df5f9eef3c1a70c5f988567e2e30fe237d22a28a3ac34725d
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C18-script-beneficiary-inline-datum-on-the-compensation  expect=reject artifact=reject
+  why: pool.ak:139-146 script beneficiary expects the enforced datum hash (:181)
+  arg-sha: f2e6ecf78764acd637a37334a7072879afab028dbf4280a5a6a1f665d8809137
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C19-ExtractTreasury-with-a-key-beneficiary  expect=reject artifact=reject
+  why: pool.ak:152 script_hash_from_address fails on a key credential (utils.ak:66)
+  arg-sha: 6a74c0701ee18ce8bbfa07ca987469ed495c2566dde9e937a20d69341e591739
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C20-ExtractTreasury-to-a-foreign-script  expect=reject artifact=reject
+  why: pool.ak:152 beneficiary is not the treasury script
+  arg-sha: 1ada36cfe590ba42b88b70f07325870b16c589eedd13cfbf8b8df423f38272bd
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C21-AddStakingRewards-on-a-non-ADA-pool  expect=reject artifact=reject
+  why: pool.ak:216 ada_policy_id == a_policy_id
+  arg-sha: 63145489a0895842da89d56c2ce6b5e5795ebe68f91b4db668904b28590651d2
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C22-AddStakingRewards-request-lacks-the-reward-token  expect=reject artifact=reject
+  why: pool.ak:210-211 has_reward_token
+  arg-sha: bb06253326f76ebaced1c59b390cd6e2c8afe839eb1afbf0c79cce9ad803d21e
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C23-AddStakingRewards-compensation-lacks-the-reward-token  expect=reject artifact=reject
+  why: pool.ak:212-213 did_return_reward_token
+  arg-sha: e72e7236483d349f9a38ae75ae1f0fe05d6e2e5a24fb41f624da72f165dede47
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C24-AddStakingRewards-request-carries-two-reward-tokens  expect=reject artifact=reject
+  why: pool.ak:211 quantity == 1
+  arg-sha: 3e6ecdb687049bc2b300b30b67f9636284f6781249ad86c6654811b169bd0124
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C25-AddStakingRewards-reward-token-of-another-pool-id  expect=reject artifact=reject
+  why: pool.ak:209-213 the token name is the pool share class
+  arg-sha: fb4eebf40e762fdcf8f85cc7a2e917176a3ee8080e8b97dd9e5311d9c418fb1c
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row C26-AddStakingRewards-reward-token-under-another-policy  expect=reject artifact=reject
+  why: pool.ak:208-213 the policy is staking_rewards_policy_id
+  arg-sha: 2ec77ad93df0697ff7c15565d74f34e84df6201b4bde23963e098b5cf49b0154
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row D1-ADA-pool-request-input-short-of-the-4000000-oil  expect=reject artifact=reject
+  why: pool.ak:115-123 request_oil_ada + agent_fee_ada is the oil_ada argument for the request input. The ADA arm needs qty_ada_without_oil >= 0 (utils.ak:48)
+  arg-sha: 70b3ad6ab096ad9c5fbe799c8eebdc24fc350d37c6dfe854c0317a013de41aea
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row D2-ADA-pool-compensation-short-of-the-2000000-oil  expect=reject artifact=reject
+  why: pool.ak:126-134 request_oil_ada is the oil_ada argument for the compensation. The ADA arm needs qty_ada_without_oil >= 0 (utils.ak:48)
+  arg-sha: d909dd401657c9d8a47e7364f772a0e8870e4d98fb8805a527fdf048de055134
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row D3-non-ADA-pool-request-input-above-the-exact-oil  expect=reject artifact=reject
+  why: pool.ak:115-123 request_oil_ada + agent_fee_ada is the oil_ada argument for the request input. A non-ADA oil must be exact (utils.ak:50)
+  arg-sha: 8a75e50738b18567dc1d972d1e6bc0ff810544962728163fe5be1ec0209f1220
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row D4-non-ADA-pool-compensation-above-the-exact-oil  expect=reject artifact=reject
+  why: pool.ak:126-134 request_oil_ada is the oil_ada argument for the compensation. A non-ADA oil must be exact (utils.ak:50)
+  arg-sha: 0bcca9b1ce29b2ae8a36ec3f0d3feeeb92a3f69e8abb39d4f23ed800ea9e02f3
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row E1-request-input-without-a-datum  expect=reject artifact=reject
+  why: pool.ak:234 NoDatum -> fail
+  arg-sha: b30a62901f778b37f6320210e6686c73d6b24dc72738a67f0d3df2a7648d4a98
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row E2-datum-hash-with-no-witness-datum  expect=reject artifact=reject
+  why: pool.ak:231 expect Some(d) = dict.get(datums, hash)
+  arg-sha: 215dbcd1a799e336f644ad61da2372da1b8aefa098bf8500e7e6c666bfe31d72
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row E3-request-datum-with-seven-fields  expect=reject artifact=reject
+  why: pool.ak:236 expect RequestDatum is a strict cast
+  arg-sha: e1d1b6a1fe5dd4499a88775b5aff5083aa8ee1a529eab9b3ec8a027acb2b57e1
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row E4-request-action-tag-5  expect=reject artifact=reject
+  why: pool.ak:236 expect RequestDatum rejects action tag 5; RequestAction has tags 0..4 (types.ak:57-68)
+  arg-sha: 2d7679f2a61c0ef871c5e9081104f337a90cfa835db22646290ca2fc47b1c8ea
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row E5-swap-direction-tag-2  expect=reject artifact=reject
+  why: pool.ak:236 expect RequestDatum rejects swap direction tag 2; SwapDirection has tags 0..1 (types.ak:50-55)
+  arg-sha: 7035d450c7e28173418b1a944d790985c45cf63c7ad97aaceff723a50da1c686
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row E6-request-deadline-is-bytes  expect=reject artifact=reject
+  why: pool.ak:236 deadline is an Int
+  arg-sha: 09b0f69d751c3fd553998e75750343b5b79320e11ae05e16e238f2fb67bd376c
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F1-pool-datum-absent  expect=reject artifact=reject
+  why: pool.ak:27 expect Some(datum_some) = datum
+  arg-sha: f950bd7569f23c06455a892eac6ca7f53c91e95fb9586bcb9e33ad3cb6b5df4c
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F2-pool-datum-with-four-fields  expect=reject artifact=reject
+  why: pool.ak:28 expect PoolDatum is a strict cast (types.ak:23-36)
+  arg-sha: 1c73fa53c799c3cfa19e652cbd02cb9dedac2ecc607486b8145a3c4d832e9331
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F3-redeemer-constructor-1  expect=reject artifact=reject
+  why: pool.ak:29 PoolRedeemer has the single constructor Evolve (types.ak:18-20)
+  arg-sha: 5cd9b04c7c5a844b189952c327e445e68ea82988c53f4348ad9fb66fd57b2351
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F4-redeemer-payload-is-an-integer  expect=reject artifact=reject
+  why: pool.ak:29-30 request_indices is a List<Int>
+  arg-sha: ec306771c355d59ecec67be63f2d44ef15e47cb99795fcfc34283d4fa5079781
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F5-redeemer-list-holds-a-bytestring  expect=reject artifact=reject
+  why: pool.ak:29-30 List<Int> elements are integers
+  arg-sha: b8db98d8f93f95b2498b4b2213d536f3d946c4b6656d544224454b841e654a4a
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F6-redeemer-without-the-indices-field  expect=reject artifact=reject
+  why: pool.ak:29-30 Evolve carries request_indices
+  arg-sha: af24d84ff6e68e471ff8273f262e6bfcceb473e3945f2bade96091b4eb20d7d3
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row F7-minting-purpose  expect=reject artifact=reject
+  why: pool.ak:34-36 else(_) fail
+  arg-sha: 0a6df8816443787b2d092354be50cd4d0b6d93e03872e7a0ec85fd6542e5aee5
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row G1-owner-address-with-an-unknown-credential-tag  expect=reject artifact=reject
+  why: pool.ak:236 expect datum: RequestDatum is a strict cast over owner_address: Address (types.ak:70-89), whose Credential has tags 0..1
+  arg-sha: 35b9c6d4c393401e6c11a407aed7f051c6b6c9062292492566250effb34a3c1e
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row G2-beneficiary-stake-credential-with-an-unknown-tag  expect=reject artifact=reject
+  why: pool.ak:236 expect datum: RequestDatum is a strict cast over beneficiary: Address, whose stake Credential has tags 0..1 (the compensation output repeats the malformed address, so only the cast rejects)
+  arg-sha: 5c894118528bb20f18d9e539859c8aa47d0d96d9196356b432b8fadcd72ae32e
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row G3-owner-address-with-a-stake-pointer  expect=accept artifact=accept
+  why: pool.ak:236 expect RequestDatum accepts a Pointer stake reference (slot, tx index, cert index integers) in owner_address: Address; the field is otherwise unread (:165-184)
+  arg-sha: 1daf41c95b15ff0071f49b49f843b5712f67389ce5f1819b9d2b5e358a04351d
+  default=accept o1=accept OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row G4-swap-min-wanted-tokens-is-bytes  expect=reject artifact=reject
+  why: pool.ak:236 expect RequestDatum fails on a bytes min_wanted_tokens; the declaration Swap { direction: SwapDirection, min_wanted_tokens: Int } (types.ak:59); the field is Int
+  arg-sha: 9f453f398c26772336dcc328a72c2e57924d00c68dd5879f7b38fd6f74c47c64
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+row G5-owner-stake-pointer-with-a-bytes-component  expect=reject artifact=reject
+  why: pool.ak:236 expect datum: RequestDatum casts the owner_address stake pointer (types.ak:75, StakingPtr slot, transaction/address) component by component; a byte string in a pointer slot is not an Int
+  arg-sha: 2e8faf503f56c029ccf3beb5b24f941571b1f78a169e1a1d4f19cb09f7a7bdaa
+  default=reject o1=reject OK
+  encode: Datum PoolDatum Constr 0 [B request_hash, B a_policy_id, B a_asset_name, B b_policy_id, B b_asset_name] and Redeemer Evolve Constr 0 [List request_indices] (pool.ak:27-30, types.ak:18-36); request inputs carry RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:50-89, pool.ak:222-238); def: pub type PoolDatum { request_hash: ScriptHash, a_policy_id: PolicyId, a_asset_name: AssetName, b_policy_id: PolicyId, b_asset_name: AssetName } (types.ak:23-36); def: pub type PoolRedeemer { Evolve { request_indices: List<Int> } } (types.ak:18-20)
+rows_tested=79 accepts_matched=20 rejects_matched=59
 
 RESULT: CLAIM-VERIFIED

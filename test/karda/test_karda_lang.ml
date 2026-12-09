@@ -182,6 +182,161 @@ let test_precedence _ =
   | A.Assign (_, A.Monad ("&", A.Dyad ("=", _, _, _), _), _) -> ()
   | _ -> assert_failure "& x = y must read & (x = y)")
 
+(** Wave 3e: bytewise order comparisons and the adjacent-pair scan. *)
+let bytes_prelude =
+  "imports:`PlutusV3;\n\
+   P: PlutusV3.constr[0; `a`b ! (`bytes;`bytes)];\n\
+   L: PlutusV3.constr[0; `xs ! (PlutusV3.list[`bytes])];\n"
+
+let bytes_src body =
+  bytes_prelude ^ "p: {[tx;d;r;own]\n  " ^ body ^ " };\n"
+  ^ "validator: PlutusV3.spending[P; `data; p];\n"
+  ^ "PlutusV3.export[`validator; validator];\n"
+
+let list_src body =
+  bytes_prelude ^ "p: {[tx;d;r;own]\n  " ^ body ^ " };\n"
+  ^ "validator: PlutusV3.spending[L; `data; p];\n"
+  ^ "PlutusV3.export[`validator; validator];\n"
+
+let ab a b = uC 0 [ uB a; uB b ]
+let lxs xs = uC 0 [ uL (List.map uB xs) ]
+
+let test_bytes_order _ =
+  (* Strict and non-strict accept the ordered pair, refuse the flip. *)
+  let p = progs (bytes_src "(d.a < d.b) & (d.a <= d.b)") in
+  check_accept ~label:"bytes order accept" p
+    (ctx ~datum:(ab (Bytes.of_string "a") (Bytes.of_string "b")) ());
+  check_reject ~label:"bytes order flip" p
+    (ctx ~datum:(ab (Bytes.of_string "b") (Bytes.of_string "a")) ());
+  (* Equal strings: <= holds, < refuses. *)
+  let q = progs (bytes_src "d.a <= d.b") in
+  check_accept ~label:"bytes order equal-le" q
+    (ctx ~datum:(ab (Bytes.of_string "ab") (Bytes.of_string "ab")) ());
+  let r = progs (bytes_src "d.a < d.b") in
+  check_reject ~label:"bytes order equal-lt" r
+    (ctx ~datum:(ab (Bytes.of_string "ab") (Bytes.of_string "ab")) ());
+  (* Shorter-is-prefix sorts first, whatever the integer reading says. *)
+  let s = progs (bytes_src "d.a < d.b") in
+  check_accept ~label:"bytes order prefix" s
+    (ctx ~datum:(ab (Bytes.of_string "a") (Bytes.of_string "ab")) ());
+  (* Lexicographic, not integer: "b" (0x62) > "aa" (0x6161). *)
+  check_reject ~label:"bytes order not-integer" s
+    (ctx ~datum:(ab (Bytes.of_string "b") (Bytes.of_string "aa")) ())
+
+let test_bytes_order_vector _ =
+  (* Elementwise >= over the signatory vector feeds the positional
+     first-match: the head of the (>= s) suffix must be s itself. *)
+  let p = progs (bytes_src "((tx.sigs @ (*& (tx.sigs >= d.a))) = d.a)") in
+  let k1 = Bytes.of_string "K1" and k2 = Bytes.of_string "K2" in
+  check_accept ~label:"bytes vector positional" p
+    (ctx ~datum:(ab k1 k1) ~sigs:[ k1; k2 ] ());
+  check_reject ~label:"bytes vector displaced" p
+    (ctx ~datum:(ab k1 k1) ~sigs:[ k2; k1 ] ())
+
+let test_pair_scan _ =
+  let p = progs (list_src "&/ {[a;b] a <= b}' d.xs") in
+  let sorted = List.map Bytes.of_string [ "K1"; "K2"; "K3" ]
+  and dup = List.map Bytes.of_string [ "K1"; "K1"; "K2" ]
+  and single = [ Bytes.of_string "K9" ]
+  and flipped = List.map Bytes.of_string [ "K1"; "K3"; "K2" ] in
+  check_accept ~label:"pair scan sorted" p (ctx ~datum:(lxs sorted) ());
+  check_accept ~label:"pair scan duplicates" p (ctx ~datum:(lxs dup) ());
+  check_accept ~label:"pair scan empty" p (ctx ~datum:(lxs []) ());
+  check_accept ~label:"pair scan single" p (ctx ~datum:(lxs single) ());
+  check_reject ~label:"pair scan flipped" p (ctx ~datum:(lxs flipped) ());
+  (* The existential pair scan stays out of the subset. *)
+  let d = compile_error (list_src "|/ {[a;b] a <= b}' d.xs") in
+  assert_equal ~msg:"existential pair scan code" ~printer:Fun.id "KARD-E1010"
+    d.D.code;
+  (* A bare two-parameter each (outside &/) explains itself. *)
+  let d2 = compile_error (list_src "{[a;b] a <= b}' d.xs") in
+  assert_equal ~msg:"bare pair each code" ~printer:Fun.id "KARD-E1010"
+    d2.D.code
+
+(** Wave 3e: concatenation and order-restoring folds. *)
+let b = Bytes.of_string
+
+let blob_src body =
+  bytes_prelude
+  ^ "W: PlutusV3.constr[0; `xs`want ! (PlutusV3.list[`bytes];`bytes)];\n\
+     p: {[tx;d;r;own]\n  " ^ body ^ " };\n"
+  ^ "validator: PlutusV3.spending[W; `data; p];\n"
+  ^ "PlutusV3.export[`validator; validator];\n"
+
+let pair_src body =
+  bytes_prelude
+  ^ "Q: PlutusV3.constr[0; `ps`want ! (PlutusV3.list[P];`bytes)];\n\
+     p: {[tx;d;r;own]\n  " ^ body ^ " };\n"
+  ^ "validator: PlutusV3.spending[Q; `data; p];\n"
+  ^ "PlutusV3.export[`validator; validator];\n"
+
+let test_concat_fold _ =
+  let q = progs (blob_src "(,/ d.xs) = d.want") in
+  let cat xs =
+    uC 0 [ uL (List.map (fun x -> uB (b x)) xs); uB (b (String.concat "" xs)) ]
+  in
+  check_accept ~label:"concat fold" q
+    (ctx ~datum:(cat [ "K1"; "K2"; "K3" ]) ());
+  check_accept ~label:"concat fold empty" q (ctx ~datum:(cat []) ());
+  check_reject ~label:"concat fold mismatch" q
+    (ctx ~datum:(uC 0 [ uL (List.map (fun x -> uB (b x)) [ "K1"; "K2"; "K3" ]); uB (b "K1K3") ]) ())
+
+let test_take_concat _ =
+  let r = progs (blob_src "(PlutusV3.takeConcat[2; {[x] x}; d.xs]) = d.want") in
+  let cat2 xs =
+    uC 0 [ uL (List.map (fun x -> uB (b x)) xs); uB (b (String.concat "" xs)) ]
+  in
+  check_accept ~label:"takeConcat first two" r
+    (ctx
+       ~datum:
+         (uC 0
+            [ uL (List.map (fun x -> uB (b x)) [ "K1"; "K2"; "K3" ]); uB (b "K1K2") ])
+       ());
+  check_accept ~label:"takeConcat over-take takes all" r
+    (ctx ~datum:(cat2 [ "K1"; "K2" ]) ());
+  check_reject ~label:"takeConcat drops the tail" r
+    (ctx ~datum:(cat2 [ "K1"; "K2"; "K3" ]) ());
+  let r0 = progs (blob_src "(PlutusV3.takeConcat[0; {[x] x}; d.xs]) = d.want") in
+  check_accept ~label:"takeConcat zero" r0
+    (ctx ~datum:(uC 0 [ uL (List.map (fun x -> uB (b x)) [ "K1"; "K2" ]); uB (b "") ]) ());
+  let rn =
+    progs (blob_src "(PlutusV3.takeConcat[(0 - 2); {[x] x}; d.xs]) = d.want")
+  in
+  check_accept ~label:"takeConcat negative takes nothing" rn
+    (ctx ~datum:(uC 0 [ uL (List.map (fun x -> uB (b x)) [ "K1"; "K2" ]); uB (b "") ]) ())
+
+let test_sorted_concat _ =
+  let q =
+    progs
+      (pair_src
+         "(PlutusV3.sortedConcat[{[x;y] x.a <= y.a}; {[e] e.a}; d.ps]) = d.want")
+  in
+  let pack ps want =
+    uC 0 [ uL (List.map (fun (a, x) -> uC 0 [ uB a; uB x ]) ps); uB (b want) ]
+  in
+  check_accept ~label:"sortedConcat sorted" q
+    (ctx ~datum:(pack [ (b "K1", b "x"); (b "K2", b "y") ] "K1K2") ());
+  check_accept ~label:"sortedConcat descending" q
+    (ctx ~datum:(pack [ (b "K2", b "y"); (b "K1", b "x") ] "K1K2") ());
+  check_accept ~label:"sortedConcat duplicates later-first" q
+    (ctx
+       ~datum:
+         (pack [ (b "K1", b "x"); (b "K1", b "y"); (b "K2", b "z") ] "K1K1K2")
+       ());
+  check_reject ~label:"sortedConcat wrong order" q
+    (ctx ~datum:(pack [ (b "K2", b "y"); (b "K1", b "x") ] "K2K1") ())
+
+let test_whole_outputs _ =
+  (* Bare [tx.out] exposes each output as Data; serialising the first
+     one round-trips a non-empty byte string. *)
+  let p =
+    progs
+      (bytes_src
+         "(#(PlutusV3.takeConcat[1; {[o] PlutusV3.serialise[o]}; tx.out])) > 0")
+  in
+  check_accept ~label:"whole outputs serialise" p
+    (ctx ~datum:(uC 0 [ uB (b "a"); uB (b "b") ]) ~outputs:[ pay ben 3 ] ())
+
 let suite =
   "karda_lang"
   >::: [ "masked-vector" >:: test_masked_vector; "masked-sum" >:: test_masked_sum;
@@ -190,6 +345,14 @@ let suite =
          "dict-update-match" >:: test_dict_update_and_match;
          "multiway-tag" >:: test_multiway_tag; "arith-cond" >:: test_arith_and_cond;
          "fences" >:: test_fences; "input-columns" >:: test_input_columns;
+         "bytes-order" >:: test_bytes_order;
+         "bytes-order-vector" >:: test_bytes_order_vector;
+         "pair-scan" >:: test_pair_scan;
+         "concat-fold" >:: test_concat_fold;
+         "take-concat" >:: test_take_concat;
+         "sorted-concat" >:: test_sorted_concat;
+         "whole-outputs" >:: test_whole_outputs;
          "refusals" >:: test_refusals; "precedence" >:: test_precedence ]
+
 
 let () = run_test_tt_main suite

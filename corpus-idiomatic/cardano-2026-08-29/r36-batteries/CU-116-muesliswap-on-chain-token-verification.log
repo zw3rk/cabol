@@ -1,14 +1,208 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-116-muesliswap-on-chain-token-verification.log
 unit: CU-116-muesliswap-on-chain-token-verification  corpus-row: CC-0116
-oracle: {"blob_sha": "21a4e606ea5ef14668a02200f190631ce4187b78", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "note": "spend Spending arm (token_trust.py:20-48); converted form refuses instead of shipping the guard-free path", "path": "onchain_token_verification/contracts/token_trust.py", "repo": "MuesliSwapTeam/onchain-token-verification", "sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 109, column 75: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 109, column 75: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "21a4e606ea5ef14668a02200f190631ce4187b78", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; token_trust.py:15-48 (validator), :5-9 (Registration); the imported cip68.py and util.py are outside the fetched bytes and modelled (own_address(pid) = script credential pid with no staking part, resolve_spent_utxo = the input named by the spent out-ref, policy_id_from_address = its payment credential hash)", "path": "onchain_token_verification/contracts/token_trust.py", "repo": "MuesliSwapTeam/onchain-token-verification", "sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 346 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 673 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-token-to-own-address-signer-signs  expect=accept artifact=accept
+  why: accept: token_trust.py:17-19,32-33,46-48 token at own_addr, successor signer signs
+  arg-sha: a114f1547abdcddcc24f0902e8fb6cf03300e6d555f9256df07445dd0944d405
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:17-19,32-33,46-48 token at own_addr, successor signer signs; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-signer-is-a-minting-policy-key  expect=accept artifact=accept
+  why: accept: token_trust.py:46-48 signer in mint.keys()
+  arg-sha: 35cf24917d12fad752d61c0ab19990d847b1559a2629e5cf17dbb726129e053c
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:46-48 signer in mint.keys(); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-hash-datum-resolved  expect=accept artifact=accept
+  why: accept: token_trust.py:37-41 datum hash resolved in tx_info.data
+  arg-sha: 197b2589bb2c093a24076c8f42cd7913889cab8a00ffe1ed12172c914526bddb
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:37-41 datum hash resolved in tx_info.data; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-burn-no-outputs  expect=accept artifact=accept
+  why: accept: token_trust.py:28 loop over no outputs
+  arg-sha: f6ab688da92f34433e6d19a43479299166d6d83eb194ada0bcaf5edb00b037fb
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:28 loop over no outputs; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-other-outputs-ignored  expect=accept artifact=accept
+  why: accept: token_trust.py:32-35 outputs elsewhere without the token need no datum
+  arg-sha: db28b1e01d7d7fae6c5ff7a0c0a6779ee9c37a934be0e63945293e49134c0cbe
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:32-35 outputs elsewhere without the token need no datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-two-own-outputs-both-valid  expect=accept artifact=accept
+  why: accept: token_trust.py:28-48 every own output is checked
+  arg-sha: 40e73fadd49ddc0a1315759351fe7c484f5d73201d2f1b6be9dc1134cfdd1a43
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:28-48 every own output is checked; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-zero-quantity-elsewhere  expect=accept artifact=accept
+  why: accept: token_trust.py:32 only a positive quantity must sit at own_addr
+  arg-sha: 4511153ab44ef33bab2b2d31382b1aab8b25fc1cb95ef6d76c989071c8fee6be
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:32 only a positive quantity must sit at own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-foreign-policy-trusted-name-elsewhere  expect=accept artifact=accept
+  why: accept: token_trust.py:32 the token is (own pid, trusted)
+  arg-sha: 8255e33543c57f0fdc21bfee416941aed497dbf9c89d60f1ac23a32a7635089e
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:32 the token is (own pid, trusted); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-mint-own-output-without-token-still-needs-datum-and-has-it  expect=accept artifact=accept
+  why: accept: token_trust.py:35-48 an own-address output with a datum
+  arg-sha: dbe1d98c6eeb26430f1ac8788c6d39c474b1bf0edbb4c35367f7b5e6a7cb8505
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:35-48 an own-address output with a datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-token-sent-elsewhere  expect=reject artifact=reject
+  why: reject: token_trust.py:32-33 Sending tokens to wrong address
+  arg-sha: bba96406db6e44f1ce1bfb9c3dd1fb969108ffbbc9d974a94a0666e3182cabe5
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:32-33 Sending tokens to wrong address; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-token-split-one-copy-elsewhere  expect=reject artifact=reject
+  why: reject: token_trust.py:28-33 every output is checked
+  arg-sha: bca38b72a83b60a833304130b6016794f922d1faeed1c48d2c4da8d0c7d5c974
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:28-33 every output is checked; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-own-output-no-datum  expect=reject artifact=reject
+  why: reject: token_trust.py:44-45 Outputs to contract address need a datum
+  arg-sha: 0a2241c41f748427e7ffece953524916fa4d1c70d6e96d062106d12f731d8089
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:44-45 Outputs to contract address need a datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-own-output-hash-unresolved  expect=reject artifact=reject
+  why: reject: token_trust.py:39-41,46 data.get(hash, Nothing()) has no signer
+  arg-sha: 383410df917b8795d0c10f5f39fd8a7d22d701eaaeb2b3cf08c62b43ce386192
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:39-41,46 data.get(hash, Nothing()) has no signer; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-successor-signer-unsigned  expect=reject artifact=reject
+  why: reject: token_trust.py:46-48 signer neither a signatory nor a mint key
+  arg-sha: 9ade5dd826073c93e50234022daceb7e00bdb152b82d07224c2ff3c5fadfa774
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:46-48 signer neither a signatory nor a mint key; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-signer-equals-token-name-not-policy  expect=reject artifact=reject
+  why: reject: token_trust.py:47 mint.keys() are policy ids, not token names
+  arg-sha: c28655a1dcca3b25f07401fc0dc0c7e16645ee91770d03aaac397a59b4397db5
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:47 mint.keys() are policy ids, not token names; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-second-own-output-bad  expect=reject artifact=reject
+  why: reject: token_trust.py:35-45 a second own output lacks the datum
+  arg-sha: fc21f9cab9e24b8bfd76a88ba88485258ad11dc794368ab34eb6f38fb93d2d6f
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:35-45 a second own output lacks the datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-token-at-staked-own-address  expect=reject artifact=reject
+  why: reject: token_trust.py:33 the whole Address must equal own_addr
+  arg-sha: d59f2132b16a424a5f251174f9bb93e38c092f68d63b3901632560e5be7f8b8d
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:33 the whole Address must equal own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-token-at-key-address-same-hash  expect=reject artifact=reject
+  why: reject: token_trust.py:33 a key credential is not own_addr
+  arg-sha: 0aa8cb19b40119a485927e24b03f95016596f5c61b98c405ba20538a11fc6e4e
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:33 a key credential is not own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-successor-signer-not-bytes  expect=reject artifact=reject
+  why: reject: token_trust.py:46 signer is a PubKeyHash
+  arg-sha: 21dc59fbbe9f2b7ef4da7dc54cd7e0d2d0f787b4656b09c53a328439586ecd29
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_5))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
+  encode: reject: token_trust.py:46 signer is a PubKeyHash; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-mint-successor-datum-has-one-field  expect=reject artifact=reject
+  why: reject: token_trust.py:8,46 no field 1 to read
+  arg-sha: 586458d6af34b987e3f04db67139f765a60b0e121574b761f17e18c3fb905268
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:8,46 no field 1 to read; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-continue-with-successor  expect=accept artifact=accept
+  why: accept: token_trust.py:20-25,28-48 datum signer signs, successor valid
+  arg-sha: 534085338f5570e2f7d7b69ea989d9ece27426fce49e77b7b8e75328fbaad485
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:20-25,28-48 datum signer signs, successor valid; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-burn-no-outputs  expect=accept artifact=accept
+  why: accept: token_trust.py:29-31 tokens not sent to the contract are burned
+  arg-sha: 2b1cf83672593f0c95517cae424cb2395d73bac65c9d99ac63bf0b941d08cecd
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:29-31 tokens not sent to the contract are burned; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-own-address-with-staking-part  expect=accept artifact=accept
+  why: accept: token_trust.py:24 own_addr is the spent input's whole address
+  arg-sha: e46dd7e9f5338fb6c91cdeda63df177f6608c7dc68a675368d0c46df6e6fc8d2
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:24 own_addr is the spent input's whole address; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-datum-tag-agnostic  expect=accept artifact=accept
+  why: accept: token_trust.py:5-9,22 field 1 read positionally, no constructor-tag check (stated modelling limit, see unit header)
+  arg-sha: ad89e590b4b71eec34f00b5a0d8b73e114b127d75598ce973a0244ef21953435
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:5-9,22 field 1 read positionally, no constructor-tag check (stated modelling limit, see unit header); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-successor-signer-is-a-mint-key  expect=accept artifact=accept
+  why: accept: token_trust.py:46-48 signer in mint.keys()
+  arg-sha: 29a12680bbb6b21133ab785e6f3e85c5ab52a1b8531c76deee20a21eae6157dd
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:46-48 signer in mint.keys(); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-hash-datum-successor  expect=accept artifact=accept
+  why: accept: token_trust.py:37-41 hash resolved in tx_info.data
+  arg-sha: a7400df5b31e2d8c0cf1f54bb312c162d5bf1f82aea6239d3445c9c105dd452d
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:37-41 hash resolved in tx_info.data; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row acc-spend-successor-signer-differs-but-signs  expect=accept artifact=accept
+  why: accept: token_trust.py:46-47 successor signer is a signatory
+  arg-sha: d64a1f2fc1f189fdd9a2d9ebd5b0b3b5a15bc76e094e9af478b19440005ad8d6
+  default=accept o1=accept OK
+  encode: accept: token_trust.py:46-47 successor signer is a signatory; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-datum-signer-absent  expect=reject artifact=reject
+  why: reject: token_trust.py:21-23 Designated signer is not present
+  arg-sha: feb2c91f1c394bbdb2c67723ab892ef91406d76036c9281950d3d353079dd697
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:21-23 Designated signer is not present; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-token-moved-to-other-address  expect=reject artifact=reject
+  why: reject: token_trust.py:32-33 Sending tokens to wrong address
+  arg-sha: d425634fb7ea7bd74bb3bda8cafca87afeaaf32e9c0516032e9c82229ba86a3f
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:32-33 Sending tokens to wrong address; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-own-input-missing  expect=reject artifact=reject
+  why: reject: token_trust.py:24 resolve_spent_utxo finds no input
+  arg-sha: 64379eaa471876610e1649a797de3151c89b1fc8ccc8d6e2356d20f1f9c2a9c2
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:24 resolve_spent_utxo finds no input; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-successor-no-datum  expect=reject artifact=reject
+  why: reject: token_trust.py:44-45 Outputs to contract address need a datum
+  arg-sha: dd89e586498486034f46d782ba594a0e35afbbf0ed44eedba10ebdc5ebb558e2
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:44-45 Outputs to contract address need a datum; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-successor-hash-unresolved  expect=reject artifact=reject
+  why: reject: token_trust.py:39-41,46 Nothing() has no signer
+  arg-sha: 411cc21d223825d2feac778119b55d64c4cb1dd089c8ed6f029c5cb792c9bfaf
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:39-41,46 Nothing() has no signer; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-successor-signer-unsigned  expect=reject artifact=reject
+  why: reject: token_trust.py:46-48 successor signer neither signs nor mints
+  arg-sha: 5ca45104f09170ce20a4f07d6db05227e82ab2f8161117d3b380d7ecdc6fe348
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:46-48 successor signer neither signs nor mints; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-token-at-plain-address-while-own-staked  expect=reject artifact=reject
+  why: reject: token_trust.py:33 the plain script address is not the staked own_addr
+  arg-sha: 76e74abf998e6ee527bfb68c267582ec5b3778e072eb9ceba67011f9dbcbed15
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:33 the plain script address is not the staked own_addr; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-no-datum  expect=reject artifact=reject
+  why: reject: token_trust.py:15,22 the datum is required
+  arg-sha: 0e390dec93c911e88e2d18e56f6ef953f529cabaaead5d863bdc9db893362a48
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:15,22 the datum is required; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-datum-not-constr  expect=reject artifact=reject
+  why: reject: token_trust.py:5-9,22 the datum is a Registration
+  arg-sha: 1ae6b689ecd71b06b888a36c90bd2be542539c523a9e89ee78abc9d570109dcc
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: reject: token_trust.py:5-9,22 the datum is a Registration; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-spend-datum-one-field  expect=reject artifact=reject
+  why: reject: token_trust.py:8,22 no field 1 (signer)
+  arg-sha: f68b12373c244cc9201474f67c31f1c5a064860aa2556749e059c35ff13ec56a
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:8,22 no field 1 (signer); Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-rewarding-purpose  expect=reject artifact=reject
+  why: reject: token_trust.py:26-27 Wrong purpose
+  arg-sha: 5e29b7c2c828a1caf1e2b4a2c528f884d46bc46a30c71343b5136164806b0901
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:26-27 Wrong purpose; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+row rej-certifying-purpose  expect=reject artifact=reject
+  why: reject: token_trust.py:26-27 Wrong purpose
+  arg-sha: 7f973261e4f49ebd883c3fce2e9e553a90f2c2e3efc9f9c47da9aa22cce5161a
+  default=reject o1=reject OK
+  encode: reject: token_trust.py:26-27 Wrong purpose; Registration datum Constr 0 [Token subject, B signer, Union[CIP68Datum, Nothing] metadata] (token_trust.py:5-9); validator reads datum.signer (token_trust.py:22,46); def: class Registration(PlutusData): subject: Token signer: PubKeyHash metadata: Union[CIP68Datum, Nothing] (token_trust.py:5-9)
+rows_tested=39 accepts_matched=16 rejects_matched=23
 
 RESULT: CLAIM-VERIFIED

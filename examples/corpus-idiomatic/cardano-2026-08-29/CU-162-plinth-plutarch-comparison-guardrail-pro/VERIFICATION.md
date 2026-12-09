@@ -33,10 +33,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check` and `karda compile --params r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.params.json` (and the wide sidecar r36-batteries/CU-162-wide.params.json for five rows) at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-162-plinth-plutarch-comparison-guardrail-pro`.
+- exit: 0 at both levels; `ok`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.json: 77-row, 32 original accepts, 45 original rejects, 73 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc, claim PARTIAL. Rows: 77 tested. Example accept row acc-id14-three-levels; example reject row rej-ids-descending; example DIFF row diff-four-nested-list-levels.
+- checker: `scripts/test/family/check_karda_corpus_records.py --check --units CU-162-plinth-plutarch-comparison-guardrail-pro` (original-sha, cites, counts).
 
 ## cardalog
 

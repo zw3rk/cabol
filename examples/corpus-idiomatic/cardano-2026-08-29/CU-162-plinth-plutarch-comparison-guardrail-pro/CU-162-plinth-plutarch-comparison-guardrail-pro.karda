@@ -5,181 +5,147 @@
 / source-path: src/Constitution/Contracts/ConstitutionSorted.hs
 / source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
 / license: BSD-3-Clause
-/ purpose: proposing (the source's sole endpoint; no locked combinator -- no entry registered)
+/ purpose: proposing
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-29
-/ lane: w5-cu-0162-karda
+/ lane: w3e-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ Plinth-Plutarch comparison -- constitution guardrail (the Plutarch
-/ side of the pair, ConstitutionSorted.hs; the module's only export,
-/ :11-13), translated onto the locked Karda surface (locked FC01
-/ fixture layer: slash comments and q-shaped bindings). One
-/ parameterized validator mkConstitutionValidator
-/ (ConstitutionSorted.hs:272-276) takes the guardrail config as its
-/ first Data argument -- a list of (paramId, ParamValue) entries, the
-/ wire shape of PConfigEntry (ConstitutionConfig.hs:158-164) -- and
-/ acts only on ProposingScript contexts (:245-248; every other
-/ script info errors, :266). From the proposal procedure it reads
-/ the governance action (:249), decodes it as a raw constr (:250-252)
-/ and dispatches on the action tag: tag 0 (ParameterChange) runs the
-/ sorted rule join over the changed params carried at action field 1
-/ (:255-261); tag 2 (TreasuryWithdrawals) passes unconditionally
-/ (:263); any other tag errors (:265; the repo's neg12 test names
-/ that class, test/Constitution/Test/ConstitutionSorted.hs:213-215).
-
-/ The rule join (prunRules, :197-232) is a sorted merge of the
-/ config entries against the changed params -- a data map read by
-/ pasMap and punsafeCoerce into builtin integer/Data pairs
-/ (:256-260): equal ids validate the new value against the entry's
-/ predicates and advance both sides (:213-221); a changed id above
-/ the config's skips a config entry (:222-224); a changed id below
-/ the config's fails -- a change no config entry covers (:225);
-/ changes remaining at config exhaustion fail (:231) and changes
-/ exhausted pass (:228). Unsorted changed params are the repo's own
-/ negative class (test unsorted1, "deliberately unsorted params
-/ (sorted validator rejects)", test/Constitution/Test/
-/ ConstitutionSorted.hs:217-219, asserted rejected at :267). Value
-/ validation
-/ (pvalidateParamValue, :156-187): ParamInteger checks every
-/ (PredKey, [Integer]) entry -- MinValue expected <= actual,
-/ MaxValue expected >= actual, NotEqual expected /= actual, with ALL
-/ expecteds required to hold (pintPredAllExpected, :50-66);
-/ ParamRational reads the new value as [num, den] (:163-165; the
-/ repo's rat builder pins the same encoding, test :49-50) and
-/ compares by cross-multiplication (pratPredAllExpected, :103-121);
-/ ParamList recurses pairwise over equal-length lists (:167-186,
-/ length mismatch False); ParamAny passes (:187).
-
-/ Purpose mapping: the source's sole endpoint is a proposing
-/ validator -- pwithChangedParams errors unless the script info is
-/ PProposingScript (:246-248, :266). The frozen locked extension
-/ list is exactly module, imports:, constrType, cast,
-/ spendingValidator, exportValidator (PHASE8 authority, "Karda"
-/ freeze paragraph; KRD-15(2)); no proposing combinator exists, and
-/ registering a spendingValidator would swap the source's purpose
-/ while fabricating a required-Just spent datum the source does not
-/ have. The artifact therefore records the gap and registers no
-/ entry (KRD-17 no-export posture; the CU-201/CU-084/CU-060
-/ disposition for non-spending endpoint logic). The source's
-/ punsafeCoerce casts (:258-260, :275), the phoistAcyclic/pfix
-/ recursion plumbing (:50, :75, :103, :131, :158, :169, :204) and
-/ the pcheck Unit wrapper (:32-33; Boolean-to-Unit conversion is
-/ combinator-owned, LD-K3) are boundary and host machinery, not
-/ policy.
-
-/ Inexpressible legs, recorded not silenced:
 /
-/ EXTRACT (:245-266): reading the script info, the proposal
-/ procedure and the governance action needs ScriptInfo and context
-/ views no locked TxInfo view exposes (only the signatories and the
-/ validity lower bound are documented checked views, KRD-06,
-/ KRD-15(6)); the action-tag dispatch and the field-1 map
-/ extraction need constructor inspection and data-map traversal
-/ (KRD-15(4)-(6); the unit's cabol sibling renders this leg on
-/ CABOL's own boundary forms -- no karda counterpart exists).
+/ Plinth-Plutarch comparison, constitution guardrail
+/ (seungheonoh/plinth-plutarch-comparison, ConstitutionSorted.hs, the
+/ Plutarch side) on the open-world surface (Wave 3e):
+/ PlutusV3.proposing[`data; logic]. mkConstitutionValidator
+/ (ConstitutionSorted.hs:272-276) takes the guardrail configuration as an
+/ applied Data parameter, here the deployment parameter `config`
+/ (PlutusV3.param[`data], bound through the sidecar r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.params.json):
+/ a list of PConfigEntry Constr 0 [paramId, ParamValue] ascending
+/ paramId (ConstitutionConfig.hs:158-164, read as the original's own type
+/ definitions, a library file outside the pinned blob). Only a
+/ ProposingScript passes (:246-248; every other ScriptInfo is perror, :266):
+/ the combinator rejects every other purpose.
 /
-/ JOIN (:197-232): the merge is a pfix recursion over two data
-/ lists with a three-way id comparison branching per step -- the
-/ sanctioned set has no recursion, no list walking and no three-way
-/ dispatch (KRD-15). The id equality and ordering comparisons
-/ themselves are sanctioned forms, but they have no carriers here.
+/ The governance action is field 2 of the proposal procedure carried inside the
+/ ScriptInfo (:249-250), read as raw Constr Data. Its constructor index
+/ picks the leg: 0 (ParameterChange) takes field 1, the changed-parameter
+/ map (:256-260), and runs the sorted rule scan prunRules (:197-232) over
+/ it; 2 (TreasuryWithdrawals) is accepted outright, whatever its fields
+/ (:263); any other index fails (:265). Only the index and field 1 are read,
+/ so a ParameterChange with fewer than two fields fails (phead of an empty
+/ tail) and the other action fields are ignored. The redeemer is never read.
 /
-/ INTEGERS (:50-88): the per-key universal over the expecteds list
-/ needs the data-list traversal that yields it (:78) and the PredKey
-/ dispatch (:55-59; MinValue/MaxValue/NotEqual are constructor tags
-/ 0-2, ConstitutionConfig.hs:24-29) -- in-policy constructor
-/ dispatch, KRD-15(4). The per-key-arm decisions the surface CAN
-/ spell are rendered below; an all-elements universal is spelled
-/ with the KRD-08 &/ mask reduction, a length-then-count gate
-/ having no length intrinsic on this surface.
+/ The scan (:197-232). The source walks the configuration and the changed
+/ map together: equal ids validate the changed value and advance both
+/ sides (:213-221); a changed id above the configuration head skips that
+/ entry (:222-224); a changed id below it fails (:225); changes left at
+/ configuration end fail (:231) and an exhausted changed map passes (:228).
+/ For a configuration with strictly ascending ids (the deployment shape)
+/ that is exactly: the changed ids are strictly ascending, and each changed
+/ id names a configuration entry whose ParamValue accepts the changed value.
+/ The first half is the adjacent-pair scan over the map keys (`!ch` lists
+/ the keys, reversed map sequence, so ascending ids read as a descending
+/ scan: `&/ {[x;y] x > y}' (!ch)`); the second half is a nested each that
+/ reads the entry whose id equals the changed key and validates its value
+/ lazily (the value check runs only on an id match).
 /
-/ RATIONALS (:103-146): every arm compares by cross-multiplication,
-/ (en * actualDen) against (actualNum * ed) (:110-112) --
-/ multiplication is unattested on the locked surface (the CU-010
-/ constant-product disposition; no accepted karda artifact spells a
-/ multiplication), and the actual [num, den] read (:163-165) is
-/ data-list traversal besides. Recorded, not rendered; no
-/ equal-denominator surrogate is written -- a surrogate states a
-/ rule the source does not make.
+/ pvalidateParamValue (:156-187). ParamInteger (Constr 0 [list of IntPred])
+/ decodes the changed value as an Integer (:161) and requires, for every
+/ (key, expected list) entry and every expected value e, MinValue e <= a,
+/ MaxValue e >= a, NotEqual e /= a (:55-58; empty lists are vacuously true,
+/ :65, :87). ParamRational (Constr 1) reads the changed value as a list and
+/ takes its head and the head of its tail as numerator and denominator
+/ (:163-165, extra elements ignored, fewer than two fail) and compares through
+/ cross-multiplication with no normalisation and no sign handling
+/ (:110-112). ParamList (Constr 2) needs equal lengths and validates the
+/ elements pairwise (:167-186, mismatched lengths fail, :181 and :184).
+/ ParamAny (Constr 3) accepts any value (:187).
 /
-/ PARAMVALUE (:156-187): the four-way constructor dispatch
-/ (ParamInteger/ParamRational/ParamList/ParamAny, tags 0-3,
-/ ConstitutionConfig.hs:42-48) is in-policy constructor dispatch
-/ (KRD-15(4)), and the ParamList arm's pairwise recursion over
-/ equal-length lists (:167-186) adds the recursion gap. PParamAny's
-/ constant-True arm (:187) is not spelled as a binding -- the
-/ constant-Boolean combination is unattested (KRD-15(8)) -- and
-/ governs nothing without the dispatch that reaches it; recorded.
-
-/ What the locked surface does express are the three integer-arm
-/ decisions of pintPredAllExpected (:55-59), rendered as pure
-/ Boolean kernels over relocated parameters: the actual value and
-/ the entry's expected-values vector arrive by parameter (the
-/ CU-084 amounts / CU-060 arm-kernel device), the traversal and
-/ dispatch that produce them being the gaps recorded above.
-/ Comparisons, inequality and the mask reduction are sanctioned
-/ forms; MinValue reads "actual at least expected" and MaxValue
-/ keeps the source's own operand order (expected >= actual, :56-57),
-/ both with the attested >= spelling.
-
-/ minValueHolds: the PMinValue arm (:56) as a universal over the
-/ expected values -- every expected must be at most the actual.
-/ `actual` is the changed integer value and `expecteds` the entry's
-/ expected-value vector; both arrive by parameter (INTEGERS above).
-/ The source's empty-expecteds base case is True (:65); the
-/ reduction's behavior on an empty vector is unattested on this
-/ surface -- recorded, not claimed.
-minValueHolds:{[actual;expecteds]
-  allHolds:&/actual>=expecteds;
-  allHolds };
-
-/ maxValueHolds: the PMaxValue arm (:57) -- every expected must be
-/ at least the actual, spelled in the source's own operand order
-/ (expected >= actual).
-maxValueHolds:{[actual;expecteds]
-  allHolds:&/expecteds>=actual;
-  allHolds };
-
-/ notEqualHolds: the PNotEqual arm (:58) -- no expected equals the
-/ actual (the source negates an equality; the attested surface
-/ spelling is <>).
-notEqualHolds:{[actual;expecteds]
-  allHolds:&/expecteds<>actual;
-  allHolds };
-
-/ Validator parameter: the guardrail config has no locked
-/ destination. The locked combinator takes none (KRD-19(3)) and the
-/ datum-module relocation default has no datum module to live in on
-/ a non-spending path (the CU-060 disposition); no identity literals
-/ are involved, so no placeholder question arises. The config
-/ remains a named contract parameter only, pinned on the wire as
-/ sorted (paramId, ParamValue) entries whose predicate and pair
-/ records are ConstitutionConfig.hs:104-164.
-
-/ Time mapping: the source states no validity or time fence
-/ anywhere (searched this session: no validity-interval, POSIX or
-/ finite-bound construct occurs in the pinned file) -- the KRD-16
-/ helper pins do not arise.
-
-/ Variant record: the repo's Plinth twin
-/ src/Constitution/Contracts/ConstitutionSortedPlinth.hs (same
-/ commit, sha256 cc221c36..., plinthConstitutionScript :185-187) is
-/ the unselected side of the comparison -- the same guardrail
-/ policy in keyed form. It pins the action indices this record
-/ cites (the ParameterChange pattern with the changed params at
-/ field 1, :165-169, and TreasuryWithdrawals -> True, :170) and the
-/ per-key integer/rational arms (:64-89). Only the row-pinned
-/ Plutarch source is translated.
-
-/ Net acceptance relation: no entry is registered, so the artifact
-/ deploys nothing on-chain -- it accepts nothing and rejects
-/ nothing. Against the source the relation is neither weaker nor
-/ stronger as a policy: the artifact states no endpoint at all, and
-/ the source's sole endpoint is a proposing validator no locked
-/ combinator can state (KRD-15(2)), so there is no input class on
-/ which both decide. Every decision leg with policy content the
-/ surface can spell is rendered above, and the omissions are ledger
-/ views, constructor dispatch, data-map traversal, rational
-/ cross-multiplication and recursion -- never a weaker surrogate
-/ that would accept a transaction the source rejects.
+/ Static bounds. ParamList nests recursively within the source. The surface has
+/ no recursion and no zip, so the nesting is unrolled to four levels (the
+/ configured value and three nested ParamList levels; a ParamList at the
+/ fourth level is the static bound and fails) and the pairwise walk reads
+/ list positions 0..K-1 with K = 2 at the configured level, 2 at
+/ the next and 1 at the third; a configured ParamList longer than its
+/ K fails. The source accepts those deeper or longer shapes: the battery
+/ names the disclosed DIFF rows. Claim: PARTIAL (see the battery log for
+/ the tallies, default and -O1 under the pinned pluc).
+imports:`PlutusV3;
+config: PlutusV3.param[`data];
+IntPred: PlutusV3.constr[0; `k`xs ! (`data;PlutusV3.list[`int])];
+Pair: PlutusV3.constr[0; `num`den ! (`int;`int)];
+RatPred: PlutusV3.constr[0; `k`xs ! (`data;PlutusV3.list[Pair])];
+Entry: PlutusV3.constr[0; `id`val ! (`int;`data)];
+Prop: PlutusV3.constr[0; `dep`ret`act ! (`data;`data;`data)];
+Chg: PlutusV3.map[`int;`data];
+intHolds: {[k;e;a]
+  kt: PlutusV3.unConstrTag[k];
+  $[kt = 0; e <= a; $[kt = 1; e >= a; $[kt = 2; e <> a; 0b]]]};
+ratHolds: {[k;p;an;ad]
+  kt: PlutusV3.unConstrTag[k];
+  lhs: p.num * ad;
+  rhs: an * p.den;
+  $[kt = 0; lhs <= rhs; $[kt = 1; lhs >= rhs; $[kt = 2; lhs <> rhs; 0b]]]};
+intLeaf: {[ps;act]
+  a: PlutusV3.unI[act];
+  &/ {[p] &/ {[e] intHolds[p.k;e;a]}' p.xs}' ps};
+ratLeaf: {[ps;act]
+  l: PlutusV3.unList[act];
+  an: PlutusV3.unI[l @ 0];
+  ad: PlutusV3.unI[l @ 1];
+  &/ {[p] &/ {[e] ratHolds[p.k;e;an;ad]}' p.xs}' ps};
+/ level 3: the static bound, a ParamList here fails
+v3: {[pv;act]
+  tg: PlutusV3.unConstrTag[pv];
+  fs: PlutusV3.unConstrFields[pv];
+  $[tg = 0; intLeaf[PlutusV3.list[IntPred] $ (fs @ 0); act];
+    $[tg = 1; ratLeaf[PlutusV3.list[RatPred] $ (fs @ 0); act];
+      tg = 3]]};
+/ level 2: positions 0..0 of a ParamList
+v2: {[pv;act]
+  tg: PlutusV3.unConstrTag[pv];
+  fs: PlutusV3.unConstrFields[pv];
+  $[tg = 0; intLeaf[PlutusV3.list[IntPred] $ (fs @ 0); act];
+    $[tg = 1; ratLeaf[PlutusV3.list[RatPred] $ (fs @ 0); act];
+      $[tg = 2;
+        [ is: PlutusV3.list[`data] $ (fs @ 0);
+          ac: PlutusV3.unList[act];
+          ((#is) = #ac) & ((#is) <= 1)
+          & $[(#is) > 0; v3[is @ 0; ac @ 0]; 1b] ];
+        tg = 3]]]};
+/ level 1: positions 0..1 of a ParamList
+v1: {[pv;act]
+  tg: PlutusV3.unConstrTag[pv];
+  fs: PlutusV3.unConstrFields[pv];
+  $[tg = 0; intLeaf[PlutusV3.list[IntPred] $ (fs @ 0); act];
+    $[tg = 1; ratLeaf[PlutusV3.list[RatPred] $ (fs @ 0); act];
+      $[tg = 2;
+        [ is: PlutusV3.list[`data] $ (fs @ 0);
+          ac: PlutusV3.unList[act];
+          ((#is) = #ac) & ((#is) <= 2)
+          & $[(#is) > 0; v2[is @ 0; ac @ 0]; 1b]
+          & $[(#is) > 1; v2[is @ 1; ac @ 1]; 1b] ];
+        tg = 3]]]};
+/ level 0: positions 0..1 of a ParamList
+v0: {[pv;act]
+  tg: PlutusV3.unConstrTag[pv];
+  fs: PlutusV3.unConstrFields[pv];
+  $[tg = 0; intLeaf[PlutusV3.list[IntPred] $ (fs @ 0); act];
+    $[tg = 1; ratLeaf[PlutusV3.list[RatPred] $ (fs @ 0); act];
+      $[tg = 2;
+        [ is: PlutusV3.list[`data] $ (fs @ 0);
+          ac: PlutusV3.unList[act];
+          ((#is) = #ac) & ((#is) <= 2)
+          & $[(#is) > 0; v1[is @ 0; ac @ 0]; 1b]
+          & $[(#is) > 1; v1[is @ 1; ac @ 1]; 1b] ];
+        tg = 3]]]};
+logic: {[tx;r;subj]
+  p: Prop $ ctx.proposal;
+  a: p.act;
+  t: PlutusV3.unConstrTag[a];
+  $[t = 0;
+    [ ch: Chg $ ((PlutusV3.unConstrFields[a]) @ 1);
+      cf: PlutusV3.list[Entry] $ config;
+      ok: &/ {[x;y] x > y}' (!ch);
+      m: &/ {[e] |/ {[c] $[c.id = e.k; v0[c.val; e.v]; 0b]}' cf}' ch;
+      ok & m ];
+    $[t = 2; 1b; 0b]] };
+validator: PlutusV3.proposing[`data; logic];
+PlutusV3.export[`validator; validator];
