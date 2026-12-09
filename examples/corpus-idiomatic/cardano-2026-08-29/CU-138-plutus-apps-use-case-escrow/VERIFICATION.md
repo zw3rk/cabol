@@ -15,10 +15,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-138-plutus-apps-use-case-escrow --levels default,O1` (approved pluc; validator parameters from CU-138-plutus-apps-use-case-escrow.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.cabol | Contract: CU-138-PLUTUS-ESCROW | Author: W2-CU-138-CABOL
+- mechanical state: 44-row wire battery PASS (15 accept/accept, 29 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-138-ESCROW compiles clean at default and -O1
 
 ## cardalog
 

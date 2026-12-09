@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-082-wingriders-parsing-comparison --workdir <workdir>` (approved pluc; `--params` from CU-082-*.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.cabol | Contract: CU-082-WINGRIDERS-POOL | Author: W7-CU-0082-CABOL
+- mechanical state: 74-row wire battery PASS (19 accept/accept, 54 reject/reject incl. 1 purpose, 0 gap) at default and -O1, 148 runs, 0 failures
+- diagnostic: contract CU-082-WINGRIDERS-POOL compiles clean at default and -O1
 
 ## pascard
 

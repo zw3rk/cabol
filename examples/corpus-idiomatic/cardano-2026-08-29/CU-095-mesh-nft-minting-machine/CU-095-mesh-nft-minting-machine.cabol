@@ -8,113 +8,64 @@
       * purpose: minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0095-cabol
+      * lane: w3e-cu-095-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-095-MESH-NFT-MINTING-MACHINE.
-       AUTHOR. "W3-CU-0095-CABOL".
-       DATE-WRITTEN. "2026-09-27".
-       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       AUTHOR. "W3E-CU-095-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
-      * CABOL implementation of the MeshJS plutus-NFT minting
-      * machine (plutus_nft.ak, validator plutus_nft/mint, 18-41):
-      * an oracle-serial NFT minter. The oracle state UTxO (a
-      * different script, oracle.ak 32-72) sits at the oracle
-      * script address carrying the one-shot oracle NFT (minted by
-      * oracle_nft.ak) and an inline OracleDatum {count,
-      * lovelace_price, fee_address} (oracle.ak 21-25); each
-      * RMint spends it and this policy issues the next collection
-      * NFT named collection_name ++ " (" ++ decimal-ascii(count)
-      * ++ ")", exactly one token of the whole mint value; RBurn
-      * requires every mint entry under the policy to be negative.
+      * CABOL implementation of the Mesh NFT minting machine
+      * (plutus_nft.ak, validator plutus_nft(collection_name,
+      * oracle_nft), mint handler 19-36): a minting policy whose
+      * redeemer MintPolarity selects
       *
-      * Helper semantics, pinned by the workspace aiken.lock
-      * (sidan-lab/vodka 0.1.1-beta, the pin this source ships):
-      * inputs_with_policy filters inputs whose output value
-      * carries ANY token of the policy — name-agnostic — and the
-      * expect [auth_input] demands exactly one (23);
-      * only_minted_token requires the entire flattened mint value
-      * to be exactly [(policy, name, quantity)] — any second
-      * entry fails, even under another policy (31; the source's
-      * own fail_mint_with_mix, 89-111); check_policy_only_burn
-      * requires every entry under the policy to carry a negative
-      * quantity, other policies unconstrained (34; the source's
-      * success_burn_with_other_minting 125-135 and
-      * fail_burn_with_mix 149-160); convert_int_to_bytes is
-      * decimal-ASCII of the integer ("123"), not binary encoding
-      * (26-30).
+      *   RMint = Constr 0 [] (22-32): exactly one transaction
+      *     input holds the oracle NFT policy (inputs_with_policy,
+      *     expect [auth_input], 23); its datum is inline (24) and
+      *     an OracleDatum { count, .. } (25); the asset name is
+      *     collection_name ++ " (" ++ decimal(count) ++ ")"
+      *     (26-30, vodka convert_int_to_bytes); the whole
+      *     transaction mint is exactly that one token with
+      *     quantity 1 under the own policy (only_minted_token,
+      *     31).
+      *   RBurn = Constr 1 [] (34, check_policy_only_burn): every
+      *     mint entry under the own policy is negative; other
+      *     policies are unconstrained.
       *
-      * Redeemer (plutus_nft.ak 13-16; plutus.json
-      * plutus_nft/MintPolarity): RMint = Constr 0, RBurn = Constr
-      * 1, both nullary — declaration order; dispatches via
-      * EVALUATE MATCHING (CBL-15, the FC05 idiom; nullary WHEN
-      * CONSTR n () binds, the CU-005/CU-008 precedent). A
-      * non-mint purpose fails the source's else(_) (38-40): on
-      * this LINKAGE the ScriptPurpose Mint = Constr 0 [PolicyId]
-      * tag is the one purpose declaration (LD-C3; no
-      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-4), so a
-      * non-mint invocation rejects at the boundary decode.
+      * Every other purpose (38-40, else(_) fail) rejects at the
+      * tagged LINKAGE boundary (MINTING-INFO TAG MINTING).
       *
-      * Recorded gaps (CBL-26; every policy leg beyond the
-      * boundary is inexpressible, CBL-25). The V3 ScriptContext
-      * probe CALL table (src/cps/transform.ml dispatch table at
-      * the base pin) has no route for any of them:
-      *   - Oracle-input census (23): inputs_with_policy scans
-      *     inputs by policy alone; the input probes are
-      *     per-(policy, name) with a compile-time literal index
-      *     (value-of-input-asset) or aggregate per-name sums
-      *     (value-spent-of-asset). The deployed oracle NFT's ""
-      *     name is a test convention, not policy — oracle_nft's
-      *     RMint pins only the spent UTxO reference, not the
-      *     minted name or quantity (oracle_nft.ak 18-30) — so
-      *     spelling a name would fabricate a source value
-      *     (CBL-30(3)). Not restated.
-      *   - Inline-datum read (24-25): the auth input is the
-      *     oracle spending validator's UTxO, credentialed by a
-      *     different script (oracle.ak) than the oracle NFT
-      *     policy the validator is parameterised on (the policy
-      *     id is oracle_nft.ak's hash); the read probes
-      *     (read-input-datum-field-*) find the first input at a
-      *     script-hash credential, which the parameter does not
-      *     name. OracleDatum {count} is unreachable. Not
-      *     restated.
-      *   - Asset-name construction (26-30): collection_name is a
-      *     ByteArray validator parameter with no datum to
-      *     relocate it to (CBL-30(3)) and the serial needs
-      *     decimal-ASCII of count; the byte primitives encode
-      *     binary (integer-to-bytestring) or prepend single
-      *     bytes (cons-bytestring) — no concatenation of a
-      *     parameter with a computed decimal serial. Not
-      *     restated.
-      *   - Mint exactness (31): only_minted_token needs the
-      *     constructed name and forbids ANY other entry in the
-      *     whole mint value; value-of-mint-asset is a per-name
-      *     lookup and no probe enumerates or totals a mint map
-      *     per name or per policy. Not restated.
-      *   - Burn-only polarity (34): check_policy_only_burn
-      *     quantifies over every name under the policy; with no
-      *     mint enumeration the quantifier has no carrier. Not
-      *     restated.
+      * Validator parameters (CBL-41 SCRIPT-PARAMETERS, Wave
+      * 3e-1): COLLECTION-NAME and ORACLE-NFT are declared in
+      * source order and supplied at compile time from the
+      * deployment sidecar CU-095-*.params.json (Plutus Data CBOR
+      * per entry).
       *
-      * Validator parameters (CBL-30(3)): collection_name and
-      * oracle_nft have no locked construct; a minting policy has
-      * no datum to relocate them to, and every consumer of each
-      * is itself a recorded gap above (the CU-051/CU-048/CU-052
-      * precedent), so declaring them would fabricate unused
-      * deployment values. policy_id is bound by the LINKAGE:
-      * MINTING-INFO TAG 0 carries the policy's own currency
-      * symbol; its consumers (only_minted_token,
-      * check_policy_only_burn) are the gaps above.
+      * Oracle census: every input's resolved Value is walked
+      * (a non-map Value faults); an input holds the policy when
+      * its Value has a policy entry equal to ORACLE-NFT (any
+      * token name, any quantity), and exactly one such input
+      * must exist. Its output datum must be OutputDatum tag 2
+      * (inline); a missing datum or a datum hash rejects. The
+      * inline datum is decoded strictly as Constr 0 with three
+      * fields (rebuilt whole) and count an integer; the price
+      * and fee address stay raw Data.
       *
-      * Net acceptance relation (CBL-28): the artifact accepts
-      * nothing — strictly stronger than the source, which
-      * accepts oracle-serial collection mints and policy-scoped
-      * burns; every such transaction rejects here (reject-all
-      * posture, CBL-28(b), the CU-052 shape). Fail-closed:
-      * accepting after only the redeemer-polarity check would
-      * authorise unverified minting and burning under this
-      * policy — the exact transitions the source policy exists
-      * to gate.
+      * Asset name: COLLECTION-NAME (any length) with the bytes
+      * " (" , the decimal digits of count (a count below ten is
+      * one digit; larger counts by repeated division up to 29
+      * digits, a larger count rejects) and ")". Leading zeros
+      * are never produced.
+      *
+      * Mint check: every (policy, name, quantity) entry of the
+      * mint is walked; exactly one entry must exist and it must
+      * be (own policy, constructed name, 1). Burn: every entry
+      * under the own policy must have a negative quantity. The
+      * vodka helper bodies (vodka_converter, vodka_inputs,
+      * vodka_mints) are outside the pinned snapshot and are read
+      * from the file's own tests (43-160) and the vodka
+      * documentation, as in the sibling batteries.
       *
        SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
@@ -122,19 +73,68 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 COLLECTION-NAME USAGE DATA.
+       05 ORACLE-NFT      USAGE DATA.
+       WORKING-STORAGE SECTION.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Input census scratch.
+       01 WS-CENSUS.
+          05 WS-IN-IDX          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LEN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AUTH-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AUTH-DATUM      USAGE DATA.
+          05 WS-OUT             USAGE DATA.
+          05 WS-VALUE           USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-HAS-POLICY      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-V-KEY           USAGE DATA.
+          05 WS-V-VAL           USAGE DATA.
+      *    Oracle datum scratch.
+       01 WS-ORACLE.
+          05 WS-O-DTAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-INLINE        USAGE DATA.
+          05 WS-O-COUNT         USAGE DATA.
+          05 WS-O-PRICE         USAGE DATA.
+          05 WS-O-FEE           USAGE DATA.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Asset-name construction scratch.
+       01 WS-NAMING.
+          05 WS-COLL-B          PIC X(64) VALUE SPACES.
+          05 WS-DIGITS          PIC X(32) VALUE SPACES.
+          05 WS-REST            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIGIT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STEP            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NAME            PIC X(96) VALUE SPACES.
+          05 WS-NAME-D          USAGE DATA.
+      *    Mint scratch.
+       01 WS-MINT-SCAN.
+          05 WS-M-POL           USAGE DATA.
+          05 WS-M-TOKENS        USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-M-TOK           USAGE DATA.
+          05 WS-M-QTY           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRIES         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MATCHES         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEPT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POL-EQ          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOK-EQ          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (oracle census; gap)
+             03 TX-IN          USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (exactness; gap)
+             03 MINT-VALUE     USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range; unused
-             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -142,46 +142,185 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    MintPolarity (plutus_nft.ak 13-16): RMint = Constr 0,
-      *    RBurn = Constr 1, both nullary. Kept opaque; the
-      *    constructor dispatch happens in the procedure below
-      *    (CBL-15).
           02 REDEEMER          USAGE DATA.
-      *
-      * ScriptPurpose Mint = Constr 0 [PolicyId]; the tag on this
-      * group is the one purpose declaration (LD-C3) and binds the
-      * policy's own currency symbol — the source's policy_id.
+      *    ScriptInfo Minting = Constr 0 [PolicyId]: the policy
+      *    id is the policy_id argument of the mint handler.
           02 MINTING-INFO      USAGE DATA TAG MINTING.
-             03 POLICY-SYMBOL  USAGE DATA.
+             03 OWN-POLICY     USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-NFT-MINT.
-      *
-      *    The polarity drives the source's two arms (20-34).
-      *    Both arms reject: every leg they run — the oracle-input
-      *    census, the inline OracleDatum read, the serialised
-      *    asset name, the mint exactness, and the burn-only
-      *    quantifier — has no locked spelling (banner gaps), and
-      *    the entry fails closed rather than authorise unverified
-      *    mints or burns (CBL-28(b)). No ACCEPT path exists by
-      *    policy.
-      *
            EVALUATE MATCHING REDEEMER
-              WHEN CONSTR 0 ()
-      *    RMint: the oracle-serial mint (21-32) — census, datum
-      *    read, name construction and mint exactness are all
-      *    recorded gaps.
-                 REJECT BECAUSE
-                    "ORACLE-SERIAL MINT PROOF NOT VERIFIABLE HERE"
-              WHEN CONSTR 1 ()
-      *    RBurn: the policy-scoped burn-only check (34) — the
-      *    all-names-negative quantifier is a recorded gap.
-                 REJECT BECAUSE
-                    "POLICY BURN-ONLY PROOF NOT VERIFIABLE HERE"
-              WHEN OTHER
-                 REJECT BECAUSE
-                    "MINT POLARITY SHAPE NOT RECOGNISED"
-           END-EVALUATE.
+               WHEN CONSTR 0 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "RMINT REDEEMER SHAPE WRONG"
+                   END-IF
+                   PERFORM MINT-ARM
+               WHEN CONSTR 1 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "RBURN REDEEMER SHAPE WRONG"
+                   END-IF
+                   PERFORM BURN-ARM
+               WHEN OTHER
+                   REJECT BECAUSE "MINT POLARITY NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       MINT-ARM.
+           PERFORM FIND-AUTH-INPUT
+           PERFORM READ-ORACLE-COUNT
+           PERFORM BUILD-ASSET-NAME
+           PERFORM CHECK-ONLY-MINTED.
+      *
+       FIND-AUTH-INPUT.
+      *    inputs_with_policy (23): count the inputs whose Value
+      *    holds the oracle policy; remember the datum of the
+      *    last one (the census must be exactly one).
+           MOVE 0 TO WS-AUTH-COUNT
+           COMPUTE WS-IN-LEN = LENGTH OF TX-IN
+           PERFORM VARYING WS-IN-IDX FROM 1 BY 1
+               UNTIL WS-IN-IDX > WS-IN-LEN
+               CALL "data-constr-field-data"
+                   USING TX-IN(WS-IN-IDX) 1 RETURNING WS-OUT
+               CALL "data-constr-field-data"
+                   USING WS-OUT 1 RETURNING WS-VALUE
+               MOVE 0 TO WS-HAS-POLICY
+               PERFORM VARYING WS-V-KEY, WS-V-VAL IN WS-VALUE
+                   CALL "data-equals"
+                       USING WS-V-KEY ORACLE-NFT RETURNING WS-FLAG
+                   IF WS-FLAG IS EQUAL TO 1
+                       MOVE 1 TO WS-HAS-POLICY
+                   END-IF
+               END-PERFORM
+               IF WS-HAS-POLICY IS EQUAL TO 1
+                   ADD 1 TO WS-AUTH-COUNT
+                   CALL "data-constr-field-data"
+                       USING WS-OUT 2 RETURNING WS-AUTH-DATUM
+               END-IF
+           END-PERFORM
+           IF WS-AUTH-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE ORACLE INPUT REQUIRED"
+           END-IF.
+      *
+       READ-ORACLE-COUNT.
+      *    expect InlineDatum(input_datum) (24): OutputDatum tag 2.
+           CALL "data-constr-tag" USING WS-AUTH-DATUM
+               RETURNING WS-O-DTAG
+           IF WS-O-DTAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "ORACLE DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data" USING WS-AUTH-DATUM 0
+               RETURNING WS-O-INLINE
+      *    expect OracleDatum { count, .. } (25): Constr 0 with
+      *    three fields, count an integer.
+           CALL "data-constr-field-data" USING WS-O-INLINE 0
+               RETURNING WS-O-COUNT
+           CALL "data-constr-field-data" USING WS-O-INLINE 1
+               RETURNING WS-O-PRICE
+           CALL "data-constr-field-data" USING WS-O-INLINE 2
+               RETURNING WS-O-FEE
+           MOVE FUNCTION LIST-DATA(WS-O-COUNT, WS-O-PRICE,
+               WS-O-FEE) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-O-INLINE WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-O-COUNT
+               RETURNING WS-COUNT.
+      *
+       BUILD-ASSET-NAME.
+      *    collection_name ++ " (" ++ decimal(count) ++ ")"
+      *    (26-30); decimal(n) is one digit below ten, else the
+      *    digits by repeated division (leading zeros never).
+           CALL "data-as-bytestring" USING COLLECTION-NAME
+               RETURNING WS-COLL-B
+           MOVE WS-COUNT TO WS-REST
+           IF WS-COUNT IS LESS THAN 10
+               COMPUTE WS-DIGIT = WS-COUNT + 48
+               MOVE FUNCTION CONS-BYTES(WS-DIGIT, x"")
+                   TO WS-DIGITS
+           ELSE
+               MOVE x"" TO WS-DIGITS
+               PERFORM VARYING WS-STEP FROM 1 BY 1
+                   UNTIL WS-STEP > 29
+                   IF WS-REST IS GREATER THAN 0
+                       COMPUTE WS-DIGIT =
+                           FUNCTION MOD-INTEGER(WS-REST, 10) + 48
+                       MOVE FUNCTION CONS-BYTES(WS-DIGIT, WS-DIGITS)
+                           TO WS-DIGITS
+                       COMPUTE WS-REST =
+                           FUNCTION DIVIDE-INTEGER(WS-REST, 10)
+                   END-IF
+               END-PERFORM
+               IF WS-REST IS NOT EQUAL TO 0
+                   REJECT BECAUSE "ORACLE COUNT HAS TOO MANY DIGITS"
+               END-IF
+           END-IF
+           MOVE FUNCTION APPEND-BYTESTRING(WS-COLL-B, x"2028")
+               TO WS-NAME
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NAME, WS-DIGITS)
+               TO WS-NAME
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NAME, x"29")
+               TO WS-NAME
+           MOVE FUNCTION B-DATA(WS-NAME) TO WS-NAME-D.
+      *
+       CHECK-ONLY-MINTED.
+      *    only_minted_token (31): the mint is exactly one entry,
+      *    (own policy, name, 1).
+           MOVE 0 TO WS-ENTRIES
+           MOVE 0 TO WS-MATCHES
+           PERFORM VARYING WS-M-POL, WS-M-TOKENS IN MINT-VALUE
+               CALL "data-equals"
+                   USING WS-M-POL OWN-POLICY RETURNING WS-POL-EQ
+               PERFORM VARYING WS-M-TOK, WS-M-QTY IN WS-M-TOKENS
+                   ADD 1 TO WS-ENTRIES
+                   CALL "data-equals"
+                       USING WS-M-TOK WS-NAME-D RETURNING WS-TOK-EQ
+                   IF WS-POL-EQ IS EQUAL TO 1
+                       IF WS-TOK-EQ IS EQUAL TO 1
+                           IF WS-M-QTY IS EQUAL TO 1
+                               ADD 1 TO WS-MATCHES
+                           END-IF
+                       END-IF
+                   END-IF
+               END-PERFORM
+           END-PERFORM
+           IF WS-ENTRIES IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINT MUST BE EXACTLY ONE TOKEN"
+           END-IF
+           IF WS-MATCHES IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED TOKEN IS NOT THE NEXT NFT"
+           END-IF.
+      *
+       BURN-ARM.
+      *    check_policy_only_burn (34): every own-policy entry is
+      *    negative; other policies are unconstrained.
+           MOVE 0 TO WS-KEPT
+           PERFORM VARYING WS-M-POL, WS-M-TOKENS IN MINT-VALUE
+               CALL "data-equals"
+                   USING WS-M-POL OWN-POLICY RETURNING WS-POL-EQ
+               IF WS-POL-EQ IS EQUAL TO 1
+                   PERFORM VARYING WS-M-TOK, WS-M-QTY IN WS-M-TOKENS
+                       IF WS-M-QTY IS NOT LESS THAN 0
+                           ADD 1 TO WS-KEPT
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-KEPT IS GREATER THAN 0
+               REJECT BECAUSE "BURN HAS A NON-NEGATIVE OWN ENTRY"
+           END-IF.
       *
        END CONTRACT CU-095-MESH-NFT-MINTING-MACHINE.

@@ -12,20 +12,14 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Own-input location by txOutRef (VestingValidator.scala 53-54) untranslated: needs input-list scan plus outref record equality (CBL-25: no list-length intrinsic, no whole-record equality).
-- Double-satisfaction guard — exactly one vesting input at the contract credential (59-62) untranslated: needs credential-scoped input scanning and list counting.
-- contractAmount = own input lovelace (64) untranslated: no value/lovelace extraction intrinsic on this surface.
-- Own-outputs collection (66) untranslated: same input/output scanning gap.
-- released/availableAmount (70-72) untranslated: depends on contractAmount; linearVesting (124-131) is arithmetic-expressible in isolation but has no reachable gate here.
-- requestedAmount <= availableAmount (78-81) fail-closed: REJECT BECAUSE "AVAILABLE VESTED AMOUNT NOT VERIFIABLE" (CBL-28 rung b).
-- Beneficiary lovelace conservation incl. fee (83-97) untranslated: needs input/output scanning, value sums, and fee binding; unreachable behind the fail-closed reject.
-- Full-withdrawal branch requested == contractAmount (99) untranslated: equality against the unavailable contractAmount.
-- Continuing-output legs (101 exactly-one output, 108 address pin, 113-116 full-value preservation incl. native tokens, 118-121 inline-datum preservation) untranslated: no output scan, address/value comparison, or whole-record datum equality; unreachable behind the fail-closed reject.
-- Redeemer amount binds to PIC S9(18) USAGE COMP-5 vs source unbounded BigInt Lovelace: amounts beyond 18 digits cannot bind (total lovelace supply ~4.5e16 fits; theoretical).
-- Net acceptance relation: artifact accepts nothing — strictly stronger than the source (reject-all posture, CBL-28; CU-017 adabasic shape).
-- No ACCEPT statement exists: every path terminates in REJECT BECAUSE — there is no accepting path, stated in the banner.
-
-Lane uncertainties for the reviewer: Parser deliberately NOT run (lane law forbids builds/parses; controller verifies; A6 expects locked-surface forms to fail the pre-lock route anyway). REJECT treated as terminal, inferred from canonical guard shapes (FC03:63-67, FC04) and CU-022; even if it were not, every path ends at a REJECT so no fall-through accept arises. Scalus Action assumed to encode as Constr 0 [amount] (single case class deriving ToData) — the same reading CU-022 applied to Scalus case classes. The source's getValidityStartTime lower-bound reading is left unpinned because no time verb is used (CBL-27 not implicated): the vesting schedule only feeds the untranslated amount gate. Header date pinned to 2026-09-22 per the ask, not today (2026-09-23).
+- Wave 3e-1 (FAITHFUL, ADDENDUM 16): the retired reject-all form is replaced by the whole VestingValidator.spend entry on the original wire shape (Config Constr 0 [beneficiary, startTimestamp, duration, initialAmount], Action Constr 0 [amount], VestingValidator.scala:14-23). No validator parameters, no sidecar.
+- Strict decode (47-49): the spending datum is required; every Config field is unwrapped by its strict Data accessor and the whole Data is rebuilt (`LIST-DATA` + `CONSTR-DATA`, CU-005 idiom) and compared with the original, so extra or missing fields, wrong field types and wrong tags reject; the redeemer is decoded the same way (`EVALUATE MATCHING` + whole-Data rebuild). Amounts use unbounded `USAGE INTEGER`; the former 18-digit COMP-5 narrowing is gone.
+- Own input (53) is located by the spending out-ref through a walk over the transaction inputs (out-ref txid and index); the double-satisfaction guard (59-62) counts inputs whose payment credential equals the own credential (credential compare, so a second input differing only in the staking part counts).
+- Vesting schedule (68-72, 124-131) is exact in `USAGE INTEGER` arithmetic over `tx-valid-from` (the validity lower bound); released = initialAmount - own lovelace; the request must not exceed linearVesting - released, and the beneficiary must sign (`VALIDATE SIGNATURE`).
+- Beneficiary accounting (83-97) is exact: lovelace paid to the beneficiary key credential equals request + beneficiary input lovelace - fee, summed over every credential-matching input and output (two identical beneficiary outputs sum).
+- Continuation (99-121): a request equal to the contract amount needs nothing more; otherwise exactly one output sits at the own credential, at the full own address (staking part compared), holding the own Value minus the requested lovelace compared per (policy, token) entry in both directions (native tokens stripped, added, requantified or renamed reject), and carrying the spent datum inline (the OutputDatum is rebuilt as Constr 2 [datum]; a datum hash or no datum rejects).
+- Disclosed library readings (the Scalus library source is not in the fetched file, same as the sibling ports): Value equality and subtraction agree with a per-entry comparison on canonical ledger Values, and getAdaFromInputs/getAdaFromOutputs sum credential-matched lovelace. `tx-valid-from` reads an open finite lower bound L as L + 1 where the source reads the bare L (open-lower-bound ruling: ledger-unreachable at the exact boundary; the open-lower-bound row accepts under both readings).
+- Net acceptance relation: FAITHFUL. The 33-row battery (10 accepts, 23 rejects, approved pluc, default and -O1) matches the original verdict on every row. Non-spending purposes reject at the tagged-LINKAGE boundary (SPENDING-INFO TAG 1), the source else arm (41-46). Error strings are not carried.
 
 ## cardalog
 

@@ -14,10 +14,9 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.cabol | Contract: CU-019-FACTORY | Author: PILOT-CU-0019-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-019-cardano-foundation-template-factory-aike`
+- exit: 0 (rows: 76 failures: 0 = 38 battery rows x default -O3 and -O1, approved pluc, `--params` sidecar `CU-019-*.params.json`)
+- mechanical state: compiled clean; 38 rows (9 ACCEPT / 27 REJECT wire rows, 2 purpose rows), expect_cabol == expect_original on every row, 0 gap rows
 
 ## cardalog
 

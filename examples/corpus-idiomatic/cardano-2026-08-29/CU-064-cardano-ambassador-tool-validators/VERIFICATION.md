@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-064-cardano-ambassador-tool-validators --levels default,O1` (approved pluc, sidecar `--params`)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.cabol | Contract: CU-064-PROPOSAL-SPEND | Author: W5-CU-064-CABOL
+- mechanical state: 32-row wire battery PASS (8 accept/accept, 24 reject/reject, 0 disclosed) at default and -O1
+- diagnostic: contract CU-064-PROPOSAL-SPEND compiles clean at default and -O1
 
 ## pascard
 

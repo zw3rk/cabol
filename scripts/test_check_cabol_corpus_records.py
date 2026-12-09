@@ -708,8 +708,8 @@ class TestBites(unittest.TestCase):
         # A probe entry without its probe program on disk fails.
         saved = B.CAP_PROBES
         forged = dict(saved)
-        forged["CAP-01"] = dict(saved["CAP-01"],
-                                probe="CAP-01-no-such-file.cabol")
+        cid = sorted(saved)[0]
+        forged[cid] = dict(saved[cid], probe=cid + "-no-such-file.cabol")
         B.CAP_PROBES = forged
         try:
             expect_fail(C.check_capability_probes, "CABOL-CR-013")
@@ -721,7 +721,8 @@ class TestBites(unittest.TestCase):
         # checker must pin the exact CALL spelling under test.
         saved = B.CAP_PROBES
         forged = dict(saved)
-        forged["CAP-01"] = dict(saved["CAP-01"], missing_builtin="")
+        cid = sorted(saved)[0]
+        forged[cid] = dict(saved[cid], missing_builtin="")
         B.CAP_PROBES = forged
         try:
             expect_fail(C.check_capability_probes, "CABOL-CR-013")
@@ -731,6 +732,9 @@ class TestBites(unittest.TestCase):
     def test_cr013_cap_waiver_missing(self):
         # Dropping a waiver while the gap claim stands must fail.
         saved = getattr(B, "CAP_WAIVERS", {})
+        if "CAP-02" not in saved:
+            # Wave 3e-1: CAP-02 retired with its gap row (CU-082 FAITHFUL).
+            self.skipTest("CAP-02 waiver retired")
         B.CAP_WAIVERS = {k: v for k, v in saved.items()
                          if k != "CAP-02"}
         try:
@@ -742,7 +746,10 @@ class TestBites(unittest.TestCase):
         # A waiver pointed at a non-gap row binds nothing.
         saved = getattr(B, "CAP_WAIVERS", {})
         forged = dict(saved)
-        forged["CAP-02"] = dict(saved["CAP-02"], battery="payout-shaped")
+        base = saved.get("CAP-02") or {
+            "unit": B.CAP_PROBES["CAP-11"]["unit"], "battery": "x",
+            "capability": "x", "reason": "x"}
+        forged["CAP-02"] = dict(base, battery="payout-shaped")
         B.CAP_WAIVERS = forged
         try:
             expect_fail(C.check_capability_probes, "CABOL-CR-013")
@@ -860,8 +867,8 @@ class TestBites(unittest.TestCase):
         # Unknown function; validator parameters spell via CBL-41
         # and stay unrendered only behind the fail-closed Buy).
         waivers = getattr(B, "CAP_WAIVERS", {})
-        assert sorted(waivers) == ["CAP-02", "CAP-10"], \
-            "want waivers exactly CAP-02 and CAP-10, got " + \
+        assert set(waivers) <= {"CAP-02", "CAP-10"}, \
+            "want waivers within CAP-02 and CAP-10, got " + \
             ",".join(sorted(waivers))
         for pid, w in sorted(waivers.items()):
             for field in ("unit", "battery", "capability", "reason"):

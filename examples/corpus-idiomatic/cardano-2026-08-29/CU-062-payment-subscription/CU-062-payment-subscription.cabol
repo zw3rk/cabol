@@ -8,261 +8,297 @@
       * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
-      * lane: w7-cu-0062-cabol
+      * lane: w3e-cu-062-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-062-PAYMENT-SUBSCRIPTION.
-       AUTHOR. "W7-CU-0062-CABOL".
+       AUTHOR. "W3E-CU-0062-CABOL".
        DATE-WRITTEN. "2026-09-30".
-       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
       *
       * CABOL implementation of the Anastasia-Labs payment-
-      * subscription payment validator (validators/payment-multi-
-      * validator.ak, validator payment, with its same-commit
-      * support modules lib/payment-subscription/common/{types,
-      * utils,cip68}.ak and lib/payment-subscription/payment-multi-
-      * validator/{validation,utils}.ak). A subscription state
-      * machine: minting the singleton "subscription" token opens
-      * a subscription against a service UTxO (read as a reference
-      * input); the payment UTxO — locked by this same script and
+      * subscription multi-validator (validators/payment-multi-
+      * validator.ak, validator payment(service_policy_id,
+      * account_policy_id), with its same-commit support modules
+      * lib/payment-subscription/common/{types,utils,cip68}.ak and
+      * lib/payment-subscription/payment-multi-validator/
+      * {validation,utils}.ak). A subscription state machine:
+      * minting the singleton "subscription" token opens a
+      * subscription against a service UTxO (read as a reference
+      * input); the payment UTxO, locked by this same script and
       * carrying the token, the prepaid installments and an inline
-      * PaymentDatum — is extended, drawn down by the merchant, or
+      * PaymentDatum, is extended, drawn down by the merchant, or
       * closed (penalty or burn) through the spending arms.
       *
-      * Datum shapes (types.ak). ServiceDatum (read from the
-      * service reference input; Constr 0, nine positional fields,
-      * types.ak 94-104): 0 service_fee_policyid, 1
-      * service_fee_assetname, 2 service_fee, 3
-      * penalty_fee_policyid, 4 penalty_fee_assetname, 5
-      * penalty_fee, 6 interval_length, 7 num_intervals, 8
-      * is_active. PaymentDatum (inline on the payment output;
-      * Constr 0, six positional fields, types.ak 37-44): 0
-      * service_reference_tokenname, 1
-      * subscriber_reference_tokenname, 2 subscription_start, 3
-      * subscription_end, 4 original_subscription_end, 5
-      * installments (a list of Installment = Constr 0
-      * [claimable_at, claimable_amount], types.ak 32-35).
-      * PaymentValidatorDatum: Payment = Constr 0, Penalty =
-      * Constr 1 (types.ak 51-54).
+      * Wave 3e-1: the whole validator (mint handler :14-46, spend
+      * handler :48-144, else(_) fail :146) shares one entry behind
+      * SCRIPT-PURPOSE. ANY; the opaque ScriptInfo constructor tag
+      * selects the arm (0 minting, 1 spending), any other purpose
+      * rejects. service_policy_id and account_policy_id (:13) are
+      * CBL-41 SCRIPT-PARAMETERS in source order, supplied from the
+      * sidecar CU-062-*.params.json. The own policy is the minting
+      * ScriptInfo payload; on the spend arm it is the script hash
+      * of the input at payment_input_index.
       *
-      * Mint redeemer (MintPayment, types.ak 56-63):
-      * InitSubscripton (the source's spelling) = Constr 0
-      * {service_ref_input_index, subscriber_input_index,
-      * payment_output_index}; TerminateSubscription = Constr 1 [].
+      * Data (types.ak:30-104). PaymentDatum = Constr 0 [service_ref_tn,
+      * subscriber_ref_tn, start, end, original_end, installments],
+      * Installment = Constr 0 [claimable_at, claimable_amount];
+      * PaymentValidatorDatum = Payment (Constr 0 [PaymentDatum]) |
+      * Penalty (Constr 1 [PenaltyDatum = Constr 0 [service_ref_tn,
+      * subscriber_ref_tn]]). MintPayment = InitSubscripton (Constr 0,
+      * three indexes) | TerminateSubscription (Constr 1). SpendPayment
+      * = Extend (Constr 0, four) | MerchantWithdraw (Constr 1, five) |
+      * Unsubscribe (Constr 2, four) | SubscriberWithdraw (Constr 3,
+      * three). ServiceDatum = Constr 0 [fee_policy, fee_asset, fee,
+      * penalty_policy, penalty_asset, penalty_fee, interval_length,
+      * num_intervals, is_active (Bool: Constr 0 / 1)]. Every datum
+      * and redeemer is a strict typed cast (Aiken expect), the
+      * installments included: each is rebuilt from its fields and
+      * compared as whole Data, so a wrong arity or a non-integer
+      * field rejects.
       *
-      * Subject choice (LD-C3; CBL-04; the CU-092 dual-purpose
-      * rule): the source validator carries both purposes (mint =
-      * Init/Terminate, payment-multi-validator.ak 14-46; spend =
-      * Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw,
-      * 48-144). One LINKAGE boundary declares exactly one
-      * ScriptInfo constructor, so this artifact renders the
-      * MINTING entry (MINTING-INFO TAG 0 is the one purpose
-      * declaration; no SCRIPT-PURPOSE on the locked tagged
-      * LINKAGE) and a spending invocation rejects at the boundary
-      * decode, as does every other non-minting purpose (the
-      * source's else(_) fail, payment-multi-validator.ak 146-148).
-      * The spending side is the dropped alternative, recorded
-      * here not silenced: all four spend arms are gated by legs
-      * with no locked spelling — the party tokens' asset names
-      * are runtime-derived CIP-68 prefix swaps of the datum token
-      * names (common/utils.ak 4-18, cip68.ak 4-8; the registry
-      * has no bytestring drop/concat and no name-free value
-      * probe), the service token's presence in the reference
-      * input's value has no reference-input value probe, and the
-      * installment schedule legs need list traversal the surface
-      * lacks — so a spending render would fail closed in every
-      * arm (the CU-064 shape), while the minting render still
-      * decides the termination leg exactly and carries the
-      * initial-mint census core. Extend (validation.ak 223-312),
-      * MerchantWithdraw (315-480), Unsubscribe (483-604) and
-      * SubscriberWithdraw (607-686) are therefore unrendered with
-      * the dropped side.
+      * Indexed access list.at(xs, i) walks the list with the
+      * serialised nil-tag sentinel; a negative or out-of-range
+      * index rejects (the trapping expect Some). quantity_of is the
+      * first-policy, first-name lookup, absent counts as 0.
       *
-      * Validator parameters (payment-multi-validator.ak 13):
-      * service_policy_id and account_policy_id have no validator-
-      * parameter construct; relocation to the datum would put the
-      * trust anchors in attacker-reachable data, so the disclosed-
-      * placeholder spelling applies (CBL-30(3), the CU-084/CU-086
-      * convention): WS-SERVICE-HASH keys the service reference-
-      * input reads (the CU-064 WS-ORACLE-REF-HASH role) and
-      * WS-ACCOUNT-HASH is declared for provenance — its single
-      * source use is the dropped subscriber-token leg, so it is
-      * not consumed in the procedure. The source's own_policy is
-      * twofold here: the compiler-bound CURRENT-POLICY-ID keys
-      * every (policy, name) probe (the CU-092/CU-020 idiom; the
-      * minted token's policy id IS this script's own hash), and
-      * WS-OWN-HASH stands in for the same hash as the at-script
-      * address key (a minting entry carries no self-hash binding;
-      * the CU-007/CU-064 convention) — unresolved, the probes
-      * read 0 or fail closed and the Init arm and every non-minting invocation reject (the Terminate arm is exact as shipped) (the
-      * CU-023/CU-040 posture).
+      * Mint. InitSubscripton (validation.ak:96-211): the subscriber
+      * input holds the account-policy user token (the subscriber
+      * reference name with the CIP-68 prefix 000643b0 swapped for
+      * 000de140); the service reference input's inline ServiceDatum
+      * is active and its value holds the service-policy reference
+      * token named by the output datum; the payment output sits at
+      * Script(own policy) (payment credential only) with an inline
+      * Payment datum; the raw validity upper bound is finite and
+      * the datum start is not before it; end - start =
+      * num_intervals * interval_length, original end = end, the
+      * installments are the schedule ending at end in steps of
+      * interval_length each paying the fee (utils.ak:21-35, the
+      * foldr evaluated exactly including its restart at -1); the
+      * output value has exactly the entries ada, own policy and
+      * (unless the fee is ada) the fee policy: the fee policy holds
+      * one token, the fee asset, with exactly num_intervals * fee,
+      * the own policy exactly one subscription, ada unconstrained;
+      * the mint under the own policy is exactly one subscription at
+      * +1. TerminateSubscription (:214-220): the mint under the own
+      * policy is exactly one subscription at -1.
       *
-      * Expressibility basis (CBL-25; the CU-007 probe idiom): the
-      * shipped V3 ScriptContext probe CALL registry (src/cps/
-      * transform.ml dispatch table, cited at the authoring tree
-      * HEAD 0851e64b7) is the expressible side; every source leg
-      * with a probe spelling is translated (CBL-28(a)):
-      * count-tx-outputs-at-script
-      * (transform.ml 3082-3097), read-output-datum-field-int
-      * (3273-3297), read-reference-input-datum-field-bytes/int/
-      * data (3299-3378), data-constr-tag (2893-2910) for the
-      * is_active boolean (the CU-016 seal-tag idiom), tx-valid-to
-      * (2733-2757) for the source's tx_time_upperbound
-      * (validation.ak 24-27; the CU-089 probe basis),
-      * sum-output-value-at-script (3233-3271) for the payment-
-      * output value legs, value-of-mint-asset (2715-2731) and the
-      * INSPECT TALLYING mint census (the CU-092 idiom) for the
-      * mint legs. TIME-RANGE (TxInfo field 7) is the time probe's
-      * bound source; MINT-VALUE (field 4) is the census operand.
+      * Spend. The datum is required (:54). A Penalty datum rejects
+      * Extend and Unsubscribe. Extend (:223-312), MerchantWithdraw
+      * Payment and Penalty (:315-480), Unsubscribe free exit and
+      * penalty exit (:483-604) and SubscriberWithdraw (:607-686)
+      * follow the source legs exactly; see the paragraph comments.
       *
-      * Recorded surface limits (CBL-26/CBL-28; unit limitations,
-      * not silenced):
-      *   - Init arm, subscriber token (validation.ak 130-139):
-      *     the subscriber's user token name is the CIP-68 prefix
-      *     swap of the datum's subscriber_reference_tokenname —
-      *     runtime bytestring surgery with no locked spelling
-      *     (above). The leg gates the mint authorization, so the
-      *     Init arm FAILS CLOSED after the expressible prefix
-      *     (rung b; the CU-064/CU-117 shape): accepting without
-      *     it would authorize minting a subscription for an
-      *     unverified party.
-      *   - Init arm, installment schedule (payment-multi-
-      *     validator/utils.ak 21-35): the installments fold needs
-      *     list traversal and length; no list intrinsic exists
-      *     (CBL-25). Accepting without it would authorize
-      *     arbitrary future claimables; covered by the same
-      *     rung-b reject.
-      *   - Init arm, service token membership (validation.ak
-      *     141-146): quantity_of over the reference input's value
-      *     has no probe (no reference-input value reader in the
-      *     registry); covered by the same rung-b reject.
-      *   - Init arm, output-value enumeration (validation.ak
-      *     167-197): the source's fold also pins the output
-      *     value's asset set (fee policy + own token + ada,
-      *     nothing else); the amount legs are expressed below,
-      *     the enumeration half has no spelling (the CU-116
-      *     banner finding) and is covered by the rung-b reject.
-      *   - Time tick: tx-valid-to returns the normalized finite
-      *     upper bound (closed u, open u - 1; the CU-089 basis)
-      *     while the source's tx_time_upperbound takes the raw
-      *     Finite bound (validation.ak 24-27): exact on closed
-      *     bounds, one tick weaker on open upper bounds; infinite
-      *     bounds reject in both (the probe's runtime error is
-      *     the source's expect Finite).
-      *   - Byte widths: datum byte fields are read into the
-      *     canonical PIC X(28) policy / X(32) name widths (the
-      *     CU-092/CU-010 convention); longer runtime bytes are
-      *     outside the declared widths (recorded, CBL-22).
-      *   - The Init redeemer's selection indexes are bound and
-      *     documented only; the consuming probes are address-
-      *     keyed stand-ins (the CU-061 bind pattern), and the
-      *     count == 1 output census is stronger than the source's
-      *     indexed selection where a second script output exists
-      *     (the CU-064/CU-007 stronger corner).
-      *   - The Aiken test module (lib/payment-subscription/
-      *     tests/) is test harness, not on-chain policy; not
-      *     translated.
-      *
-      * Net acceptance relation (CBL-28): with the placeholders
-      * resolved at deployment, the Terminate arm is exact — the
-      * mint census plus the -1 quantity-and-name probe reproduce
-      * validation.ak 218-219 decision for decision (exactly one
-      * entry under the policy, named "subscription", amount -1);
-      * the Init arm is strictly stronger than the source — it
-      * runs the expressible prefix (output census, service datum
-      * reads, is_active, time fence, span and fee arithmetic,
-      * mint census and +1 quantity) and then rejects every
-      * initial mint, where the source accepts well-formed ones;
-      * spending invocations reject at the boundary decode (the
-      * dropped alternative above). The artifact never accepts a
-      * transaction the source would reject. As shipped
-      * (placeholders unfilled) the Init arm and every non-minting
-      * invocation reject (fail-closed); the Terminate arm
-      * consumes no placeholder and remains exact.
-      *
-
-       SCRIPT-PURPOSE. MINTING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 SERVICE-POLICY USAGE DATA.
+       05 ACCOUNT-POLICY USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Validator parameter service_policy_id (payment-multi-
-      *    validator.ak 13): the service validator's script hash,
-      *    keying the service reference-input reads. Disclosed
-      *    placeholder (CBL-30(3); the CU-064 spelling).
-       01 WS-PARAMETERS.
-          05 WS-SERVICE-HASH    PIC X(28) VALUE SPACES.
-      *    Validator parameter account_policy_id (line 13):
-      *    declared for provenance; its single source use is the
-      *    dropped subscriber-token leg (see banner).
-          05 WS-ACCOUNT-HASH    PIC X(28) VALUE SPACES.
-      *    This validator's own script hash as the at-script
-      *    address key (the CU-007/CU-064 convention); the
-      *    (policy, name) probes use the compiler-bound
-      *    CURRENT-POLICY-ID instead.
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
-      *    The source's payment_tokenname constant (validation.ak
-      *    22): exactly these 12 ASCII bytes.
-       01 WS-PAYMENT-TOKEN.
-          05 WS-PAYMENT-TN      PIC X(12) VALUE "subscription".
-      *    Output census and mint census counters.
-       01 WS-COUNTERS.
-          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-ASSET-COUNT     PIC 9(2) VALUE 0.
-      *    ServiceDatum reads (fields 0-2, 6-8; types.ak 94-104).
-       01 WS-SERVICE-READS.
-          05 WS-FEE-POLICY      PIC X(28).
-          05 WS-FEE-NAME        PIC X(32).
-          05 WS-SERVICE-FEE     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-INTERVAL-LENGTH PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NUM-INTERVALS   PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-ACTIVE-DATA     USAGE DATA.
-          05 WS-ACTIVE-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    PaymentDatum reads (fields 2-4; types.ak 37-44).
-       01 WS-PAYMENT-READS.
-          05 WS-PAY-START       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAY-END         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAY-ORIG-END    PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Validity-range probe (validation.ak 24-27, 150).
-       01 WS-RANGE-PROBE.
-          05 WS-NOW-UPPER       PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Value probes (validation.ak 173-179, 199; 218).
-       01 WS-VALUE-PROBES.
-          05 WS-FEE-HELD        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-TOKEN-HELD      PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Span and fee arithmetic (utils.ak 17-19; validation.ak
-      *    175).
-       01 WS-ARITH.
-          05 WS-EXPECTED-SPAN   PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-ACTUAL-SPAN     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-FEE-TOTAL       PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Per-arm bind targets (FC05 pattern); the Init
-      *    redeemer's selection indexes document the shape only
-      *    (banner; the CU-061 bind pattern).
-       01 WS-BIND-INIT.
-          05 INIT-SVC-REF-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 INIT-SUB-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 INIT-PAY-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TOP.
+          05 WS-SI               USAGE DATA.
+          05 WS-SI-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RED-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY-LIST       USAGE DATA.
+          05 WS-SP               PIC X(28) VALUE SPACES.
+          05 WS-AP               PIC X(28) VALUE SPACES.
+          05 WS-OWN              PIC X(28) VALUE SPACES.
+          05 WS-PAY-TN           PIC X(12) USAGE BYTE-STRING
+                                 VALUE x"737562736372697074696f6e".
+          05 WS-USER-PFX         PIC X(4) USAGE BYTE-STRING
+                                 VALUE x"000de140".
+          05 WS-EMPTY-B          PIC X(1) VALUE x"".
+          05 WS-MAYBE            USAGE DATA.
+          05 WS-MAYBE-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PDD              USAGE DATA.
+      *
+      *    Redeemer indexes and arguments.
+       01 WS-RED.
+          05 WS-R0               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R1               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R2               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R3               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R4               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RD0              USAGE DATA.
+          05 WS-RD1              USAGE DATA.
+          05 WS-RD2              USAGE DATA.
+          05 WS-RD3              USAGE DATA.
+          05 WS-RD4              USAGE DATA.
+          05 WS-RFIELDS          USAGE DATA.
+          05 WS-RREBUILT         USAGE DATA.
+      *
+      *    list.at.
+       01 WS-NTH.
+          05 WS-N-SRC            USAGE DATA.
+          05 WS-N-IDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-CUR            USAGE DATA.
+          05 WS-N-OUT            USAGE DATA.
+          05 WS-N-K              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-SER            PIC X(2).
+          05 WS-N-B0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-T1               USAGE DATA.
+          05 WS-T2               USAGE DATA.
+          05 WS-T3               USAGE DATA.
+          05 WS-I-IDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    quantity_of.
+       01 WS-QTY.
+          05 WS-Q-MAP            USAGE DATA
+                                 MAP-OF BYTESTRING TO DATA.
+          05 WS-Q-TOKS           USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-Q-POL            PIC X(28) VALUE SPACES.
+          05 WS-Q-NAME           PIC X(64) VALUE SPACES.
+          05 WS-Q-RES            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q-SEEN           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q-NSEEN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QP-KEY           PIC X(28) VALUE SPACES.
+          05 WS-QP-VAL           USAGE DATA.
+          05 WS-QT-KEY           PIC X(64) VALUE SPACES.
+          05 WS-QT-VAL           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NAME-TMP         PIC X(64) VALUE SPACES.
+      *
+      *    Value shape (the entry census).
+       01 WS-SHAPE.
+          05 WS-SH-MAP           USAGE DATA
+                                 MAP-OF BYTESTRING TO DATA.
+          05 WS-SH-TOKS          USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-SH-FEEPOL        PIC X(28) VALUE SPACES.
+          05 WS-SH-FEEAST        PIC X(64) VALUE SPACES.
+          05 WS-SH-EXACT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SH-NEED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SH-GOOD          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SH-BAD           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SH-COUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SH-KEY           PIC X(28) VALUE SPACES.
+          05 WS-SH-VAL           USAGE DATA.
+          05 WS-SHT-KEY          PIC X(64) VALUE SPACES.
+          05 WS-SHT-VAL          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Minted census under the own policy.
+       01 WS-MINTED.
+          05 WS-M-MAP            USAGE DATA
+                                 MAP-OF BYTESTRING TO DATA.
+          05 WS-M-TOKS           USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-M-SEEN           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-M-COUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-M-KEY            PIC X(28) VALUE SPACES.
+          05 WS-M-VAL            USAGE DATA.
+          05 WS-MT-KEY           PIC X(64) VALUE SPACES.
+          05 WS-MT-VAL           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-M-WANT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-M-OK             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Inline datum payload and datum decode result.
+       01 WS-DEC.
+          05 WS-IO-DAT           USAGE DATA.
+          05 WS-IO-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-X-KIND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-X-SVC            PIC X(64) VALUE SPACES.
+          05 WS-X-SUB            PIC X(64) VALUE SPACES.
+          05 WS-X-START          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-X-END            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-X-ORIG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-X-INST           USAGE DATA.
+          05 WS-X-ILEN           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D-INNER          USAGE DATA.
+          05 WS-D-F0             USAGE DATA.
+          05 WS-D-F1             USAGE DATA.
+          05 WS-D-F2             USAGE DATA.
+          05 WS-D-F3             USAGE DATA.
+          05 WS-D-F4             USAGE DATA.
+          05 WS-D-F5             USAGE DATA.
+          05 WS-D-F6             USAGE DATA.
+          05 WS-D-F7             USAGE DATA.
+          05 WS-D-F8             USAGE DATA.
+          05 WS-D-FIELDS         USAGE DATA.
+          05 WS-D-REBUILT        USAGE DATA.
+          05 WS-D-WRAP           USAGE DATA.
+          05 WS-D-WRAPPED        USAGE DATA.
+          05 WS-D-IL             USAGE DATA.
+          05 WS-D-IE             USAGE DATA.
+          05 WS-D-IA             USAGE DATA.
+          05 WS-D-IB             USAGE DATA.
+          05 WS-D-INT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D-SER            PIC X(2).
+          05 WS-D-B0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D-DONE           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Old and new payment datums.
+       01 WS-DATUMS.
+          05 WS-O-KIND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-SVC            PIC X(64) VALUE SPACES.
+          05 WS-O-SUB            PIC X(64) VALUE SPACES.
+          05 WS-O-START          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-END            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-ORIG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-INST           USAGE DATA.
+          05 WS-O-ILEN           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-SVC            PIC X(64) VALUE SPACES.
+          05 WS-W-SUB            PIC X(64) VALUE SPACES.
+      *
+      *    Service datum.
+       01 WS-SVCD.
+          05 WS-SV-FEEPOL        PIC X(28) VALUE SPACES.
+          05 WS-SV-FEEAST        PIC X(64) VALUE SPACES.
+          05 WS-SV-FEE           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SV-PENPOL        PIC X(28) VALUE SPACES.
+          05 WS-SV-PENAST        PIC X(64) VALUE SPACES.
+          05 WS-SV-PENFEE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SV-IL            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SV-NUM           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SV-ACTIVE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SV-TAGB          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Validity bounds, schedule fold, withdrawal sums.
+       01 WS-WORK.
+          05 WS-VALIDITY         USAGE DATA.
+          05 WS-V-BOUND          USAGE DATA.
+          05 WS-V-EXT            USAGE DATA.
+          05 WS-V-TAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-V-TIME           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-LIST           USAGE DATA.
+          05 WS-F-N              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-SKIP           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-INIT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-ACC            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-DONE           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-WANT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-AT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-AMT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOW              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GAIN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QA               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QB               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEWEND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WANT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUM              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K                PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIM              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OLD-EL           USAGE DATA.
+          05 WS-OWN-CRED         USAGE DATA.
+          05 WS-OWN-FIELDS       USAGE DATA.
+          05 WS-SCRIPT-CRED      USAGE DATA.
+          05 WS-HASH-DATA        USAGE DATA.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (probe-read)
+             03 TX-INPUTS      USAGE DATA. *> inputs
+             03 TX-REF-INPUTS  USAGE DATA. *> reference inputs
+             03 TX-OUTPUTS     USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-      *    TxInfo mint (position 4) — a Plutus Value: a map from
-      *    policy id to the per-asset token map of that policy
-      *    (validation.ak 199, 218).
              03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 TX-VALIDITY    USAGE DATA. *> validity range
              03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
@@ -271,187 +307,1081 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *    The redeemer (MintPayment) drives the two mint arms.
           02 REDEEMER          USAGE DATA.
-      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
-      * this group is the one purpose declaration (LD-C3) and
-      * binds the policy's own currency symbol as
-      * CURRENT-POLICY-ID — the source's own_policy
-      * (payment-multi-validator.ak 14, 31; the CU-092 idiom).
-          02 MINTING-INFO      USAGE DATA TAG MINTING.
-             03 POLICY-SYMBOL  USAGE DATA.
+      *    Opaque ScriptInfo: the constructor tag selects the arm.
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-PAYMENT-MINT.
-      *
-      *    Mint redeemer dispatch (payment-multi-validator.ak
-      *    24-45); other shapes are policy failures.
-      *
-           EVALUATE MATCHING REDEEMER
-              WHEN CONSTR 0 (INIT-SVC-REF-IDX, INIT-SUB-IDX,
-                             INIT-PAY-OUT-IDX)
-                 PERFORM VALIDATE-INITIAL-SUBSCRIPTION
-              WHEN CONSTR 1 ()
-                 PERFORM VALIDATE-TERMINATE-SUBSCRIPTION
-              WHEN OTHER
-                 REJECT BECAUSE "UNRECOGNISED PAYMENT MINT REDEEMER"
+       VALIDATE-PAYMENT.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY-LIST
+           CALL "data-as-bytestring" USING SERVICE-POLICY
+               RETURNING WS-SP
+           CALL "data-as-bytestring" USING ACCOUNT-POLICY
+               RETURNING WS-AP
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM MINT-ARM
+               WHEN 1
+                   PERFORM SPEND-ARM
+               WHEN OTHER
+                   REJECT BECAUSE "PURPOSE NOT MINTING OR SPENDING"
            END-EVALUATE
-      *
            ACCEPT.
       *
-       VALIDATE-INITIAL-SUBSCRIPTION.
-      *
-      *    validate_initial_subscription (validation.ak 96-211),
-      *    in source order. The payment output is located by its
-      *    script address: exactly one output at this script's
-      *    credential (payment_at_correct_address, validation.ak
-      *    148-149, plus the indexed-output selection stand-in).
-      *
-           CALL "count-tx-outputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-           IF WS-OUT-COUNT IS NOT EQUAL TO 1
-               REJECT BECAUSE "PAYMENT OUTPUT NOT AT SCRIPT ADDRESS"
+      *---------------------------------------------------------------
+      * list.at and quantity_of helpers
+      *---------------------------------------------------------------
+       NTH-ITEM.
+      *    WS-N-OUT = list item at WS-N-IDX of WS-N-SRC; a negative
+      *    or out-of-range index rejects (expect Some(list.at)).
+           IF WS-N-IDX IS LESS THAN 0
+               REJECT BECAUSE "LIST INDEX NEGATIVE"
            END-IF
+           MOVE WS-N-SRC TO WS-N-CUR
+           MOVE 0 TO WS-N-K
+           PERFORM UNTIL WS-N-K IS GREATER THAN WS-N-IDX
+               MOVE FUNCTION SERIALISE-DATA(WS-N-CUR) TO WS-N-SER
+               COMPUTE WS-N-B0 = FUNCTION INDEX-BYTES(WS-N-SER, 0)
+               IF WS-N-B0 IS EQUAL TO 128
+                   REJECT BECAUSE "LIST INDEX OUT OF RANGE"
+               END-IF
+               MOVE FUNCTION HEAD-LIST(WS-N-CUR) TO WS-N-OUT
+               MOVE FUNCTION TAIL-LIST(WS-N-CUR) TO WS-N-CUR
+               ADD 1 TO WS-N-K
+           END-PERFORM.
       *
-      *    The payment output's inline PaymentDatum fields 2-4
-      *    (validation.ak 112-118; the probe fails closed on a
-      *    missing output or a non-inline datum).
+       QTY-OF.
+      *    quantity_of(WS-Q-MAP, WS-Q-POL, WS-Q-NAME) -> WS-Q-RES:
+      *    first policy entry, first token name, 0 when absent.
+           MOVE 0 TO WS-Q-RES
+           MOVE 0 TO WS-Q-SEEN
+           PERFORM VARYING WS-QP-KEY, WS-QP-VAL IN WS-Q-MAP
+               IF WS-QP-KEY IS EQUAL TO WS-Q-POL
+                   IF WS-Q-SEEN IS EQUAL TO 0
+                       MOVE 1 TO WS-Q-SEEN
+                       MOVE WS-QP-VAL TO WS-Q-TOKS
+                       MOVE 0 TO WS-Q-NSEEN
+                       PERFORM VARYING WS-QT-KEY, WS-QT-VAL
+                               IN WS-Q-TOKS
+                           IF WS-QT-KEY IS EQUAL TO WS-Q-NAME
+                               IF WS-Q-NSEEN IS EQUAL TO 0
+                                   MOVE 1 TO WS-Q-NSEEN
+                                   MOVE WS-QT-VAL TO WS-Q-RES
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM.
       *
-           CALL "read-output-datum-field-int"
-              USING WS-OWN-HASH 2 RETURNING WS-PAY-START
-           CALL "read-output-datum-field-int"
-              USING WS-OWN-HASH 3 RETURNING WS-PAY-END
-           CALL "read-output-datum-field-int"
-              USING WS-OWN-HASH 4 RETURNING WS-PAY-ORIG-END
+       USER-NAME.
+      *    convert_ref_tn_to_user: the 4-byte reference prefix is
+      *    replaced by the user prefix 000de140.
+           MOVE FUNCTION APPEND-BYTESTRING(WS-USER-PFX,
+                 FUNCTION SLICE-BYTES(4, 64, WS-NAME-TMP))
+               TO WS-Q-NAME.
       *
-      *    The service reference input's inline ServiceDatum
-      *    (validation.ak 120-128; the address-keyed reference
-      *    read, the CU-064 convention).
+       INPUT-QTY.
+      *    quantity_of of the value of the input at WS-I-IDX.
+           MOVE TX-INPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 1
+               RETURNING WS-T1
+           CALL "data-constr-field-data" USING WS-T1 1
+               RETURNING WS-Q-MAP
+           PERFORM QTY-OF.
       *
-           CALL "read-reference-input-datum-field-bytes"
-              USING WS-SERVICE-HASH 0 RETURNING WS-FEE-POLICY
-           CALL "read-reference-input-datum-field-bytes"
-              USING WS-SERVICE-HASH 1 RETURNING WS-FEE-NAME
-           CALL "read-reference-input-datum-field-int"
-              USING WS-SERVICE-HASH 2 RETURNING WS-SERVICE-FEE
-           CALL "read-reference-input-datum-field-int"
-              USING WS-SERVICE-HASH 6 RETURNING WS-INTERVAL-LENGTH
-           CALL "read-reference-input-datum-field-int"
-              USING WS-SERVICE-HASH 7 RETURNING WS-NUM-INTERVALS
+       REF-QTY.
+           MOVE TX-REF-INPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 1
+               RETURNING WS-T1
+           CALL "data-constr-field-data" USING WS-T1 1
+               RETURNING WS-Q-MAP
+           PERFORM QTY-OF.
       *
-      *    is_active (validation.ak 163, 205): a boolean Data —
-      *    Constr 1 is true (the CU-016 seal-tag idiom).
+       OUT-QTY.
+           MOVE TX-OUTPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 1
+               RETURNING WS-Q-MAP
+           PERFORM QTY-OF.
       *
-           CALL "read-reference-input-datum-field-data"
-              USING WS-SERVICE-HASH 8 RETURNING WS-ACTIVE-DATA
-           CALL "data-constr-tag"
-              USING WS-ACTIVE-DATA RETURNING WS-ACTIVE-TAG
-           IF WS-ACTIVE-TAG IS NOT EQUAL TO 1
+       INPUT-IS-OWN.
+      *    The input at WS-I-IDX carries the spending reference.
+           MOVE TX-INPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 0
+               RETURNING WS-T1
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-T2
+           CALL "data-equals" USING WS-T1 WS-T2 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "INPUT IS NOT THE SPENT REFERENCE"
+           END-IF.
+      *
+       INPUT-SCRIPT-HASH.
+      *    expect Script(own_policy) = payment credential of the
+      *    input at WS-I-IDX; WS-OWN = that hash.
+           MOVE TX-INPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 1
+               RETURNING WS-T1
+           CALL "data-constr-field-data" USING WS-T1 0
+               RETURNING WS-T2
+           CALL "data-constr-field-data" USING WS-T2 0
+               RETURNING WS-OWN-CRED
+           CALL "data-constr-tag" USING WS-OWN-CRED
+               RETURNING WS-V-TAG
+           IF WS-V-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT INPUT NOT AT A SCRIPT"
+           END-IF
+           CALL "data-constr-field-bytes" USING WS-OWN-CRED 0
+               RETURNING WS-OWN.
+      *
+       OUT-AT-SCRIPT.
+      *    The output at WS-I-IDX is at Script(WS-OWN): the payment
+      *    credential only, a staking part is free.
+           MOVE TX-OUTPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 0
+               RETURNING WS-T1
+           CALL "data-constr-field-data" USING WS-T1 0
+               RETURNING WS-T2
+           MOVE FUNCTION LIST-DATA(FUNCTION B-DATA(WS-OWN))
+               TO WS-OWN-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-OWN-FIELDS)
+               TO WS-SCRIPT-CRED
+           CALL "data-equals" USING WS-T2 WS-SCRIPT-CRED
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT NOT AT THE PAYMENT SCRIPT"
+           END-IF.
+      *
+       INLINE-OF-OUTPUT.
+      *    WS-IO-DAT = inline datum payload of the output in
+      *    WS-N-OUT (datum: InlineDatum(d)).
+           CALL "data-constr-field-data" USING WS-N-OUT 2
+               RETURNING WS-T3
+           CALL "data-constr-tag" USING WS-T3 RETURNING WS-IO-TAG
+           IF WS-IO-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "INLINE DATUM REQUIRED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-T3 0
+               RETURNING WS-IO-DAT.
+      *
+       OUTPUT-PAY-DATUM.
+      *    Decode the inline payment datum of the output at
+      *    WS-I-IDX into WS-X-*.
+           MOVE TX-OUTPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           PERFORM INLINE-OF-OUTPUT
+           MOVE WS-IO-DAT TO WS-PDD
+           PERFORM DECODE-PAY-DATUM.
+      *
+      *---------------------------------------------------------------
+      * Strict datum decode
+      *---------------------------------------------------------------
+       DECODE-PAY-DATUM.
+      *    WS-PDD -> WS-X-KIND (0 Payment, 1 Penalty), names, and for
+      *    Payment the schedule fields and the installment list.
+           CALL "data-constr-tag" USING WS-PDD RETURNING WS-X-KIND
+           CALL "data-constr-field-data" USING WS-PDD 0
+               RETURNING WS-D-INNER
+           MOVE FUNCTION LIST-DATA(WS-D-INNER) TO WS-D-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-X-KIND, WS-D-FIELDS)
+               TO WS-D-REBUILT
+           CALL "data-equals" USING WS-PDD WS-D-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT DATUM WRAPPER SHAPE WRONG"
+           END-IF
+           EVALUATE WS-X-KIND
+               WHEN 0
+                   PERFORM DECODE-PAYMENT
+               WHEN 1
+                   PERFORM DECODE-PENALTY
+               WHEN OTHER
+                   REJECT BECAUSE "PAYMENT DATUM TAG UNKNOWN"
+           END-EVALUATE.
+      *
+       DECODE-PENALTY.
+           CALL "data-constr-field-data" USING WS-D-INNER 0
+               RETURNING WS-D-F0
+           CALL "data-constr-field-data" USING WS-D-INNER 1
+               RETURNING WS-D-F1
+           MOVE FUNCTION LIST-DATA(WS-D-F0, WS-D-F1) TO WS-D-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-D-FIELDS) TO WS-D-REBUILT
+           CALL "data-equals" USING WS-D-INNER WS-D-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PENALTY DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-D-F0
+               RETURNING WS-X-SVC
+           CALL "data-as-bytestring" USING WS-D-F1
+               RETURNING WS-X-SUB.
+      *
+       DECODE-PAYMENT.
+           CALL "data-constr-field-data" USING WS-D-INNER 0
+               RETURNING WS-D-F0
+           CALL "data-constr-field-data" USING WS-D-INNER 1
+               RETURNING WS-D-F1
+           CALL "data-constr-field-data" USING WS-D-INNER 2
+               RETURNING WS-D-F2
+           CALL "data-constr-field-data" USING WS-D-INNER 3
+               RETURNING WS-D-F3
+           CALL "data-constr-field-data" USING WS-D-INNER 4
+               RETURNING WS-D-F4
+           CALL "data-constr-field-data" USING WS-D-INNER 5
+               RETURNING WS-D-F5
+           MOVE FUNCTION LIST-DATA(WS-D-F0, WS-D-F1, WS-D-F2,
+                 WS-D-F3, WS-D-F4, WS-D-F5) TO WS-D-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-D-FIELDS) TO WS-D-REBUILT
+           CALL "data-equals" USING WS-D-INNER WS-D-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-D-F0
+               RETURNING WS-X-SVC
+           CALL "data-as-bytestring" USING WS-D-F1
+               RETURNING WS-X-SUB
+           CALL "data-as-integer" USING WS-D-F2 RETURNING WS-X-START
+           CALL "data-as-integer" USING WS-D-F3 RETURNING WS-X-END
+           CALL "data-as-integer" USING WS-D-F4 RETURNING WS-X-ORIG
+           MOVE WS-D-F5 TO WS-X-INST
+      *    Every installment is Constr 0 [int, int].
+           MOVE WS-X-INST TO WS-D-IL
+           MOVE 0 TO WS-X-ILEN
+           MOVE 0 TO WS-D-DONE
+           PERFORM UNTIL WS-D-DONE IS EQUAL TO 1
+               MOVE FUNCTION SERIALISE-DATA(WS-D-IL) TO WS-D-SER
+               COMPUTE WS-D-B0 = FUNCTION INDEX-BYTES(WS-D-SER, 0)
+               IF WS-D-B0 IS EQUAL TO 128
+                   MOVE 1 TO WS-D-DONE
+               ELSE
+                   MOVE FUNCTION HEAD-LIST(WS-D-IL) TO WS-D-IE
+                   MOVE FUNCTION TAIL-LIST(WS-D-IL) TO WS-D-IL
+                   CALL "data-constr-field-data" USING WS-D-IE 0
+                       RETURNING WS-D-IA
+                   CALL "data-constr-field-data" USING WS-D-IE 1
+                       RETURNING WS-D-IB
+                   MOVE FUNCTION LIST-DATA(WS-D-IA, WS-D-IB)
+                       TO WS-D-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-D-FIELDS)
+                       TO WS-D-REBUILT
+                   CALL "data-equals" USING WS-D-IE WS-D-REBUILT
+                       RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "INSTALLMENT SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-integer" USING WS-D-IA
+                       RETURNING WS-D-INT
+                   CALL "data-as-integer" USING WS-D-IB
+                       RETURNING WS-D-INT
+                   ADD 1 TO WS-X-ILEN
+               END-IF
+           END-PERFORM.
+      *
+       KEEP-OLD-DATUM.
+           MOVE WS-X-KIND TO WS-O-KIND
+           MOVE WS-X-SVC TO WS-O-SVC
+           MOVE WS-X-SUB TO WS-O-SUB
+           IF WS-X-KIND IS EQUAL TO 0
+               MOVE WS-X-START TO WS-O-START
+               MOVE WS-X-END TO WS-O-END
+               MOVE WS-X-ORIG TO WS-O-ORIG
+               MOVE WS-X-INST TO WS-O-INST
+               MOVE WS-X-ILEN TO WS-O-ILEN
+           END-IF.
+      *
+       SERVICE-DATUM.
+      *    The inline ServiceDatum of the reference input at
+      *    WS-I-IDX, a strict nine-field cast.
+           MOVE TX-REF-INPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 1
+               RETURNING WS-T1
+           MOVE WS-T1 TO WS-N-OUT
+           PERFORM INLINE-OF-OUTPUT
+           MOVE WS-IO-DAT TO WS-D-INNER
+           CALL "data-constr-field-data" USING WS-D-INNER 0
+               RETURNING WS-D-F0
+           CALL "data-constr-field-data" USING WS-D-INNER 1
+               RETURNING WS-D-F1
+           CALL "data-constr-field-data" USING WS-D-INNER 2
+               RETURNING WS-D-F2
+           CALL "data-constr-field-data" USING WS-D-INNER 3
+               RETURNING WS-D-F3
+           CALL "data-constr-field-data" USING WS-D-INNER 4
+               RETURNING WS-D-F4
+           CALL "data-constr-field-data" USING WS-D-INNER 5
+               RETURNING WS-D-F5
+           CALL "data-constr-field-data" USING WS-D-INNER 6
+               RETURNING WS-D-F6
+           CALL "data-constr-field-data" USING WS-D-INNER 7
+               RETURNING WS-D-F7
+           CALL "data-constr-field-data" USING WS-D-INNER 8
+               RETURNING WS-D-F8
+           MOVE FUNCTION LIST-DATA(WS-D-F0, WS-D-F1, WS-D-F2,
+                 WS-D-F3, WS-D-F4, WS-D-F5, WS-D-F6, WS-D-F7,
+                 WS-D-F8) TO WS-D-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-D-FIELDS) TO WS-D-REBUILT
+           CALL "data-equals" USING WS-D-INNER WS-D-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-D-F0
+               RETURNING WS-SV-FEEPOL
+           CALL "data-as-bytestring" USING WS-D-F1
+               RETURNING WS-SV-FEEAST
+           CALL "data-as-integer" USING WS-D-F2 RETURNING WS-SV-FEE
+           CALL "data-as-bytestring" USING WS-D-F3
+               RETURNING WS-SV-PENPOL
+           CALL "data-as-bytestring" USING WS-D-F4
+               RETURNING WS-SV-PENAST
+           CALL "data-as-integer" USING WS-D-F5 RETURNING WS-SV-PENFEE
+           CALL "data-as-integer" USING WS-D-F6 RETURNING WS-SV-IL
+           CALL "data-as-integer" USING WS-D-F7 RETURNING WS-SV-NUM
+      *    is_active: Bool = Constr 0 [] | Constr 1 [].
+           CALL "data-constr-tag" USING WS-D-F8 RETURNING WS-SV-TAGB
+           IF WS-SV-TAGB IS GREATER THAN 1
+               REJECT BECAUSE "SERVICE ACTIVE FLAG NOT A BOOL"
+           END-IF
+           MOVE FUNCTION CONSTR-DATA(WS-SV-TAGB, WS-EMPTY-LIST)
+               TO WS-D-REBUILT
+           CALL "data-equals" USING WS-D-F8 WS-D-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE ACTIVE FLAG SHAPE WRONG"
+           END-IF
+           MOVE WS-SV-TAGB TO WS-SV-ACTIVE.
+      *
+      *---------------------------------------------------------------
+      * Validity bounds (raw, closure unread)
+      *---------------------------------------------------------------
+       UPPER-TIME.
+      *    tx_time_upperbound: the raw upper bound must be Finite.
+           CALL "data-constr-field-data" USING TX-VALIDITY 1
+               RETURNING WS-V-BOUND
+           PERFORM BOUND-TIME.
+      *
+       LOWER-TIME.
+           CALL "data-constr-field-data" USING TX-VALIDITY 0
+               RETURNING WS-V-BOUND
+           PERFORM BOUND-TIME.
+      *
+       BOUND-TIME.
+           CALL "data-constr-field-data" USING WS-V-BOUND 0
+               RETURNING WS-V-EXT
+           CALL "data-constr-tag" USING WS-V-EXT RETURNING WS-V-TAG
+           IF WS-V-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "VALIDITY BOUND NOT FINITE"
+           END-IF
+           CALL "data-constr-field-int" USING WS-V-EXT 0
+               RETURNING WS-V-TIME.
+      *
+      *---------------------------------------------------------------
+      * Value shape, minted census, schedule fold
+      *---------------------------------------------------------------
+       OUT-SHAPE.
+      *    The entry count of the output value at WS-I-IDX when every
+      *    entry is allowed, else -1 (validation.ak:50-93, 167-197,
+      *    whose foldr latches -1 on the first bad entry). Inputs:
+      *    WS-SH-FEEPOL/FEEAST, WS-OWN, WS-SH-EXACT, WS-SH-NEED.
+           MOVE TX-OUTPUTS TO WS-N-SRC
+           MOVE WS-I-IDX TO WS-N-IDX
+           PERFORM NTH-ITEM
+           CALL "data-constr-field-data" USING WS-N-OUT 1
+               RETURNING WS-SH-MAP
+           MOVE 0 TO WS-SH-GOOD
+           MOVE 0 TO WS-SH-BAD
+           PERFORM VARYING WS-SH-KEY, WS-SH-VAL IN WS-SH-MAP
+               MOVE WS-SH-VAL TO WS-SH-TOKS
+               MOVE 0 TO WS-SH-COUNT
+               PERFORM VARYING WS-SHT-KEY, WS-SHT-VAL IN WS-SH-TOKS
+                   ADD 1 TO WS-SH-COUNT
+               END-PERFORM
+               IF WS-SH-KEY IS EQUAL TO WS-SH-FEEPOL
+                   IF WS-SH-COUNT IS EQUAL TO 1
+                       PERFORM VARYING WS-SHT-KEY, WS-SHT-VAL
+                               IN WS-SH-TOKS
+                           IF WS-SHT-KEY IS EQUAL TO WS-SH-FEEAST
+                               IF WS-SH-EXACT IS EQUAL TO 0
+                                   ADD 1 TO WS-SH-GOOD
+                               ELSE
+                                   IF WS-SHT-VAL IS EQUAL TO
+                                           WS-SH-NEED
+                                       ADD 1 TO WS-SH-GOOD
+                                   ELSE
+                                       ADD 1 TO WS-SH-BAD
+                                   END-IF
+                               END-IF
+                           ELSE
+                               ADD 1 TO WS-SH-BAD
+                           END-IF
+                       END-PERFORM
+                   ELSE
+                       ADD 1 TO WS-SH-BAD
+                   END-IF
+               ELSE
+                   IF WS-SH-KEY IS EQUAL TO WS-OWN
+                       IF WS-SH-COUNT IS EQUAL TO 1
+                           PERFORM VARYING WS-SHT-KEY, WS-SHT-VAL
+                                   IN WS-SH-TOKS
+                               IF WS-SHT-KEY IS EQUAL TO WS-PAY-TN
+                                   IF WS-SHT-VAL IS EQUAL TO 1
+                                       ADD 1 TO WS-SH-GOOD
+                                   ELSE
+                                       ADD 1 TO WS-SH-BAD
+                                   END-IF
+                               ELSE
+                                   ADD 1 TO WS-SH-BAD
+                               END-IF
+                           END-PERFORM
+                       ELSE
+                           ADD 1 TO WS-SH-BAD
+                       END-IF
+                   ELSE
+                       IF WS-SH-KEY IS EQUAL TO WS-EMPTY-B
+                           ADD 1 TO WS-SH-GOOD
+                       ELSE
+                           ADD 1 TO WS-SH-BAD
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-SH-BAD IS GREATER THAN 0
+               MOVE -1 TO WS-SH-GOOD
+           END-IF.
+      *
+       CHECK-OUT-SHAPE.
+      *    OUT-SHAPE must equal the entry count of a correct payment
+      *    value: ada and the own policy, plus the fee policy unless
+      *    the fee is ada.
+           PERFORM OUT-SHAPE
+           MOVE 3 TO WS-WANT
+           IF WS-SH-FEEPOL IS EQUAL TO WS-EMPTY-B
+               MOVE 2 TO WS-WANT
+           END-IF
+           IF WS-SH-GOOD IS NOT EQUAL TO WS-WANT
+               REJECT BECAUSE "PAYMENT OUTPUT VALUE SHAPE WRONG"
+           END-IF.
+      *
+       MINTED-ONLY.
+      *    dict.to_pairs(tokens(mint, own)) == [Pair(WS-PAY-TN,
+      *    WS-M-WANT)]: the first own-policy entry holds exactly one
+      *    token, the subscription token, at the wanted quantity.
+           MOVE MINT-VALUE TO WS-M-MAP
+           MOVE 0 TO WS-M-SEEN
+           MOVE 0 TO WS-M-COUNT
+           MOVE 0 TO WS-M-OK
+           PERFORM VARYING WS-M-KEY, WS-M-VAL IN WS-M-MAP
+               IF WS-M-KEY IS EQUAL TO WS-OWN
+                   IF WS-M-SEEN IS EQUAL TO 0
+                       MOVE 1 TO WS-M-SEEN
+                       MOVE WS-M-VAL TO WS-M-TOKS
+                       PERFORM VARYING WS-MT-KEY, WS-MT-VAL
+                               IN WS-M-TOKS
+                           ADD 1 TO WS-M-COUNT
+                           IF WS-MT-KEY IS EQUAL TO WS-PAY-TN
+                               IF WS-MT-VAL IS EQUAL TO WS-M-WANT
+                                   MOVE 1 TO WS-M-OK
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-M-COUNT IS NOT EQUAL TO 1
+               MOVE 0 TO WS-M-OK
+           END-IF
+           IF WS-M-OK IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINT UNDER THE OWN POLICY WRONG"
+           END-IF.
+      *
+       MINT-QTY-OWN.
+      *    quantity_of(mint, own, subscription) -> WS-Q-RES.
+           MOVE MINT-VALUE TO WS-Q-MAP
+           MOVE WS-OWN TO WS-Q-POL
+           MOVE WS-PAY-TN TO WS-Q-NAME
+           PERFORM QTY-OF.
+      *
+       SCHEDULE-FOLD.
+      *    Aiken foldr over the installments, exactly (utils.ak:
+      *    21-35, 81-95), from the last element down to index
+      *    WS-F-SKIP: an element that claims the running value for
+      *    the fee leaves value - interval, any other element
+      *    latches -1. Inputs WS-F-LIST, WS-F-N, WS-F-SKIP,
+      *    WS-F-INIT, WS-SV-IL, WS-SV-FEE; result WS-F-ACC.
+           MOVE WS-F-INIT TO WS-F-ACC
+           MOVE 0 TO WS-F-DONE
+           PERFORM UNTIL WS-F-DONE IS NOT LESS THAN WS-F-N
+               COMPUTE WS-F-WANT = WS-F-N - 1 - WS-F-DONE
+               IF WS-F-WANT IS NOT LESS THAN WS-F-SKIP
+                   MOVE WS-F-LIST TO WS-N-SRC
+                   MOVE WS-F-WANT TO WS-N-IDX
+                   PERFORM NTH-ITEM
+                   CALL "data-constr-field-int" USING WS-N-OUT 0
+                       RETURNING WS-F-AT
+                   CALL "data-constr-field-int" USING WS-N-OUT 1
+                       RETURNING WS-F-AMT
+                   IF WS-F-AT IS EQUAL TO WS-F-ACC
+                       IF WS-F-AMT IS EQUAL TO WS-SV-FEE
+                           COMPUTE WS-F-ACC = WS-F-ACC - WS-SV-IL
+                       ELSE
+                           MOVE -1 TO WS-F-ACC
+                       END-IF
+                   ELSE
+                       MOVE -1 TO WS-F-ACC
+                   END-IF
+               END-IF
+               ADD 1 TO WS-F-DONE
+           END-PERFORM.
+      *
+      *---------------------------------------------------------------
+      * Minting arm
+      *---------------------------------------------------------------
+       MINT-ARM.
+           CALL "data-constr-field-bytes" USING WS-SI 0
+               RETURNING WS-OWN
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-RED-TAG
+           EVALUATE WS-RED-TAG
+               WHEN 0
+                   PERFORM INIT-SUBSCRIPTION
+               WHEN 1
+                   PERFORM TERMINATE-SUBSCRIPTION
+               WHEN OTHER
+                   REJECT BECAUSE "MINT REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       TERMINATE-SUBSCRIPTION.
+      *    TerminateSubscription is Constr 1 [] (validation.ak:
+      *    214-220): one subscription token burned.
+           MOVE FUNCTION CONSTR-DATA(1, WS-EMPTY-LIST) TO WS-RREBUILT
+           CALL "data-equals" USING REDEEMER WS-RREBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "TERMINATE REDEEMER SHAPE WRONG"
+           END-IF
+           MOVE -1 TO WS-M-WANT
+           PERFORM MINTED-ONLY.
+      *
+       INIT-SUBSCRIPTION.
+      *    InitSubscripton = Constr 0 [svc_idx, sub_idx, out_idx].
+           CALL "data-constr-field-data" USING REDEEMER 0
+               RETURNING WS-RD0
+           CALL "data-constr-field-data" USING REDEEMER 1
+               RETURNING WS-RD1
+           CALL "data-constr-field-data" USING REDEEMER 2
+               RETURNING WS-RD2
+           MOVE FUNCTION LIST-DATA(WS-RD0, WS-RD1, WS-RD2)
+               TO WS-RFIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-RFIELDS) TO WS-RREBUILT
+           CALL "data-equals" USING REDEEMER WS-RREBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "INIT REDEEMER SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-RD0 RETURNING WS-R0
+           CALL "data-as-integer" USING WS-RD1 RETURNING WS-R1
+           CALL "data-as-integer" USING WS-RD2 RETURNING WS-R2
+      *
+      *    The payment output's inline datum must be Payment.
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM OUTPUT-PAY-DATUM
+           IF WS-X-KIND IS NOT EQUAL TO 0
+               REJECT BECAUSE "PAYMENT OUTPUT DATUM IS A PENALTY"
+           END-IF
+           PERFORM KEEP-OLD-DATUM
+      *    Service reference input: active, correct token.
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM SERVICE-DATUM
+           PERFORM UPPER-TIME
+           MOVE WS-V-TIME TO WS-NOW
+      *    Subscriber holds the user token.
+           MOVE WS-O-SUB TO WS-NAME-TMP
+           PERFORM USER-NAME
+           MOVE WS-AP TO WS-Q-POL
+           MOVE WS-R1 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SUBSCRIBER USER TOKEN MISSING"
+           END-IF
+      *    Service reference token.
+           MOVE WS-SP TO WS-Q-POL
+           MOVE WS-O-SVC TO WS-Q-NAME
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM REF-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE REFERENCE TOKEN MISSING"
+           END-IF
+           IF WS-SV-ACTIVE IS NOT EQUAL TO 1
                REJECT BECAUSE "SERVICE IS NOT ACTIVE"
            END-IF
-      *
-      *    start_correct (utils.ak 17): the subscription must not
-      *    start before the tx's upper time bound (the source's
-      *    current_time_estimate, validation.ak 150).
-      *
-           CALL "tx-valid-to" RETURNING WS-NOW-UPPER
-           IF WS-PAY-START IS LESS THAN WS-NOW-UPPER
-               REJECT BECAUSE "SUBSCRIPTION STARTS BEFORE TIME BOUND"
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM OUT-AT-SCRIPT
+           IF WS-O-START IS LESS THAN WS-NOW
+               REJECT BECAUSE "START BEFORE THE VALIDITY UPPER BOUND"
            END-IF
-      *
-      *    end_correct (utils.ak 18-19): the span equals
-      *    num_intervals * interval_length.
-      *
-           COMPUTE WS-EXPECTED-SPAN =
-                   WS-NUM-INTERVALS * WS-INTERVAL-LENGTH
-           COMPUTE WS-ACTUAL-SPAN =
-                   WS-PAY-END - WS-PAY-START
-           IF WS-ACTUAL-SPAN IS NOT EQUAL TO WS-EXPECTED-SPAN
-               REJECT BECAUSE "SUBSCRIPTION SPAN MISMATCHES SERVICE"
+           COMPUTE WS-QA = WS-O-END - WS-O-START
+           COMPUTE WS-QB = WS-SV-NUM * WS-SV-IL
+           IF WS-QA IS NOT EQUAL TO WS-QB
+               REJECT BECAUSE "SUBSCRIPTION LENGTH WRONG"
            END-IF
-      *
-      *    original_end_correct (utils.ak 20).
-      *
-           IF WS-PAY-ORIG-END IS NOT EQUAL TO WS-PAY-END
-               REJECT BECAUSE "ORIGINAL SUBSCRIPTION END MISMATCH"
+           IF WS-O-ORIG IS NOT EQUAL TO WS-O-END
+               REJECT BECAUSE "ORIGINAL END DIFFERS FROM THE END"
            END-IF
-      *
-      *    The service-fee amount in the payment output equals
-      *    num_intervals * service_fee (validation.ak 173-176);
-      *    the census above makes the aggregate the single
-      *    output's amount. An ada service fee reads lovelace via
-      *    the empty-policy bytes (the CU-040/CU-007 idiom;
-      *    validation.ak 191-197's ada branch).
-      *
-           COMPUTE WS-FEE-TOTAL =
-                   WS-NUM-INTERVALS * WS-SERVICE-FEE
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-FEE-POLICY
-                 WS-FEE-NAME RETURNING WS-FEE-HELD
-           IF WS-FEE-HELD IS NOT EQUAL TO WS-FEE-TOTAL
-               REJECT BECAUSE "PAYMENT OUTPUT FEE AMOUNT MISMATCH"
+           MOVE WS-O-INST TO WS-F-LIST
+           MOVE WS-O-ILEN TO WS-F-N
+           MOVE 0 TO WS-F-SKIP
+           MOVE WS-O-END TO WS-F-INIT
+           PERFORM SCHEDULE-FOLD
+           IF WS-F-ACC IS NOT EQUAL TO WS-O-START
+               REJECT BECAUSE "INSTALLMENT SCHEDULE WRONG"
            END-IF
+      *    Exact output value shape: fee policy one fee-asset token
+      *    of exactly num_intervals * fee.
+           MOVE WS-SV-FEEPOL TO WS-SH-FEEPOL
+           MOVE WS-SV-FEEAST TO WS-SH-FEEAST
+           MOVE 1 TO WS-SH-EXACT
+           COMPUTE WS-SH-NEED = WS-SV-NUM * WS-SV-FEE
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM CHECK-OUT-SHAPE
+      *    Exactly one subscription token minted.
+           MOVE 1 TO WS-M-WANT
+           PERFORM MINTED-ONLY.
       *
-      *    The payment output carries exactly one subscription
-      *    token under the own policy (validation.ak 177-179).
-      *
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH CURRENT-POLICY-ID
-                 WS-PAYMENT-TN RETURNING WS-TOKEN-HELD
-           IF WS-TOKEN-HELD IS NOT EQUAL TO 1
-               REJECT BECAUSE
-                   "OUTPUT MUST HOLD ONE SUBSCRIPTION TOKEN"
+      *---------------------------------------------------------------
+      * Spending arm
+      *---------------------------------------------------------------
+       SPEND-ARM.
+      *    The datum is required and strictly cast.
+           CALL "data-constr-field-data" USING WS-SI 1
+               RETURNING WS-MAYBE
+           CALL "data-constr-tag" USING WS-MAYBE
+               RETURNING WS-MAYBE-TAG
+           IF WS-MAYBE-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PAYMENT DATUM REQUIRED"
            END-IF
+           CALL "data-constr-field-data" USING WS-MAYBE 0
+               RETURNING WS-PDD
+           PERFORM DECODE-PAY-DATUM
+           PERFORM KEEP-OLD-DATUM
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-RED-TAG
+           EVALUATE WS-RED-TAG
+               WHEN 0
+                   PERFORM EXTEND-SUBSCRIPTION
+               WHEN 1
+                   PERFORM MERCHANT-WITHDRAW
+               WHEN 2
+                   PERFORM UNSUBSCRIBE
+               WHEN 3
+                   PERFORM SUBSCRIBER-WITHDRAW
+               WHEN OTHER
+                   REJECT BECAUSE "SPEND REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
       *
-      *    The mint under this policy carries exactly one entry
-      *    (validation.ak 199), named "subscription" at +1
-      *    (validation.ak 199-200; the CU-092 census idiom).
+       READ-REDEEMER-3.
+           CALL "data-constr-field-data" USING REDEEMER 0
+               RETURNING WS-RD0
+           CALL "data-constr-field-data" USING REDEEMER 1
+               RETURNING WS-RD1
+           CALL "data-constr-field-data" USING REDEEMER 2
+               RETURNING WS-RD2
+           MOVE FUNCTION LIST-DATA(WS-RD0, WS-RD1, WS-RD2)
+               TO WS-RFIELDS
+           PERFORM CHECK-REDEEMER-SHAPE
+           CALL "data-as-integer" USING WS-RD0 RETURNING WS-R0
+           CALL "data-as-integer" USING WS-RD1 RETURNING WS-R1
+           CALL "data-as-integer" USING WS-RD2 RETURNING WS-R2.
       *
-           MOVE ZERO TO WS-ASSET-COUNT
-           INSPECT MINT-VALUE
-               TALLYING WS-ASSET-COUNT FOR ANY ASSET
-               OF CURRENT-POLICY-ID
-           IF WS-ASSET-COUNT IS NOT EQUAL TO 1
-               REJECT BECAUSE "INITIAL MINT MUST CARRY ONE ENTRY"
+       READ-REDEEMER-4.
+           CALL "data-constr-field-data" USING REDEEMER 0
+               RETURNING WS-RD0
+           CALL "data-constr-field-data" USING REDEEMER 1
+               RETURNING WS-RD1
+           CALL "data-constr-field-data" USING REDEEMER 2
+               RETURNING WS-RD2
+           CALL "data-constr-field-data" USING REDEEMER 3
+               RETURNING WS-RD3
+           MOVE FUNCTION LIST-DATA(WS-RD0, WS-RD1, WS-RD2, WS-RD3)
+               TO WS-RFIELDS
+           PERFORM CHECK-REDEEMER-SHAPE
+           CALL "data-as-integer" USING WS-RD0 RETURNING WS-R0
+           CALL "data-as-integer" USING WS-RD1 RETURNING WS-R1
+           CALL "data-as-integer" USING WS-RD2 RETURNING WS-R2
+           CALL "data-as-integer" USING WS-RD3 RETURNING WS-R3.
+      *
+       READ-REDEEMER-5.
+           CALL "data-constr-field-data" USING REDEEMER 0
+               RETURNING WS-RD0
+           CALL "data-constr-field-data" USING REDEEMER 1
+               RETURNING WS-RD1
+           CALL "data-constr-field-data" USING REDEEMER 2
+               RETURNING WS-RD2
+           CALL "data-constr-field-data" USING REDEEMER 3
+               RETURNING WS-RD3
+           CALL "data-constr-field-data" USING REDEEMER 4
+               RETURNING WS-RD4
+           MOVE FUNCTION LIST-DATA(WS-RD0, WS-RD1, WS-RD2, WS-RD3,
+                 WS-RD4) TO WS-RFIELDS
+           PERFORM CHECK-REDEEMER-SHAPE
+           CALL "data-as-integer" USING WS-RD0 RETURNING WS-R0
+           CALL "data-as-integer" USING WS-RD1 RETURNING WS-R1
+           CALL "data-as-integer" USING WS-RD2 RETURNING WS-R2
+           CALL "data-as-integer" USING WS-RD3 RETURNING WS-R3
+           CALL "data-as-integer" USING WS-RD4 RETURNING WS-R4.
+      *
+       CHECK-REDEEMER-SHAPE.
+      *    The redeemer is exactly Constr tag [fields] (strict cast).
+           MOVE FUNCTION CONSTR-DATA(WS-RED-TAG, WS-RFIELDS)
+               TO WS-RREBUILT
+           CALL "data-equals" USING REDEEMER WS-RREBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "SPEND REDEEMER SHAPE WRONG"
+           END-IF.
+      *
+       NEW-PAYMENT-OUTPUT.
+      *    The new payment datum at output WS-I-IDX, which must be a
+      *    Payment (WS-X-*).
+           PERFORM OUTPUT-PAY-DATUM
+           IF WS-X-KIND IS NOT EQUAL TO 0
+               REJECT BECAUSE "NEW PAYMENT DATUM IS A PENALTY"
+           END-IF.
+      *
+       EXTEND-SUBSCRIPTION.
+      *    validate_extend_subscription (validation.ak:223-312).
+           PERFORM READ-REDEEMER-4
+           IF WS-O-KIND IS NOT EQUAL TO 0
+               REJECT BECAUSE "A PENALTY DATUM CANNOT BE EXTENDED"
            END-IF
-           CALL "value-of-mint-asset"
-              USING CURRENT-POLICY-ID WS-PAYMENT-TN
-                 RETURNING WS-MINT-QTY
-           IF WS-MINT-QTY IS NOT EQUAL TO 1
-               REJECT BECAUSE "INITIAL MINT MUST CREATE ONE TOKEN"
+           MOVE WS-R1 TO WS-I-IDX
+           PERFORM INPUT-IS-OWN
+           PERFORM INPUT-SCRIPT-HASH
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM SERVICE-DATUM
+           MOVE WS-SP TO WS-Q-POL
+           MOVE WS-O-SVC TO WS-Q-NAME
+           PERFORM REF-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE REFERENCE TOKEN MISSING"
            END-IF
-      *
-      *    Gated legs with no locked spelling (banner): the
-      *    subscriber's CIP-68 user token at the redeemer-named
-      *    input (validation.ak 130-139), the service token in
-      *    the reference input's value (validation.ak 141-146),
-      *    and the installment schedule fold (utils.ak 21-35).
-      *    They gate the mint authorization and the subscription
-      *    content, so the arm fails closed (CBL-28 rung b).
-      *
-           REJECT BECAUSE
-               "INITIAL SUBSCRIPTION CANNOT BE FULLY VERIFIED".
-      *
-       VALIDATE-TERMINATE-SUBSCRIPTION.
-      *
-      *    validate_terminate_subscription (validation.ak 214-220):
-      *    exactly one entry under this policy, the "subscription"
-      *    token at -1 — decision for decision.
-      *
-           MOVE ZERO TO WS-ASSET-COUNT
-           INSPECT MINT-VALUE
-               TALLYING WS-ASSET-COUNT FOR ANY ASSET
-               OF CURRENT-POLICY-ID
-           IF WS-ASSET-COUNT IS NOT EQUAL TO 1
-               REJECT BECAUSE
-                   "TERMINATION MUST BURN EXACTLY ONE ENTRY"
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM NEW-PAYMENT-OUTPUT
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM OUT-AT-SCRIPT
+           IF WS-SV-ACTIVE IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE IS NOT ACTIVE"
            END-IF
-           CALL "value-of-mint-asset"
-              USING CURRENT-POLICY-ID WS-PAYMENT-TN
-                 RETURNING WS-MINT-QTY
-           IF WS-MINT-QTY IS NOT EQUAL TO -1
-               REJECT BECAUSE
-                   "TERMINATION MUST BURN ONE SUBSCRIPTION"
+           MOVE WS-SV-FEEPOL TO WS-SH-FEEPOL
+           MOVE WS-SV-FEEAST TO WS-SH-FEEAST
+           MOVE 0 TO WS-SH-EXACT
+           MOVE 0 TO WS-SH-NEED
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM CHECK-OUT-SHAPE
+      *    Fee-asset gain over the input.
+           MOVE WS-SV-FEEPOL TO WS-Q-POL
+           MOVE WS-SV-FEEAST TO WS-Q-NAME
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM OUT-QTY
+           MOVE WS-Q-RES TO WS-QA
+           MOVE WS-SV-FEEPOL TO WS-Q-POL
+           MOVE WS-SV-FEEAST TO WS-Q-NAME
+           MOVE WS-R1 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           COMPUTE WS-GAIN = WS-QA - WS-Q-RES
+           COMPUTE WS-NEWEND = WS-O-END + WS-R3 * WS-SV-IL
+           IF WS-GAIN IS NOT GREATER THAN 0
+               REJECT BECAUSE "FEE GAIN MUST BE POSITIVE"
+           END-IF
+           IF WS-R3 IS NOT GREATER THAN 0
+               REJECT BECAUSE "ADDITIONAL INTERVALS MUST BE POSITIVE"
+           END-IF
+           IF WS-X-SVC IS NOT EQUAL TO WS-O-SVC
+               REJECT BECAUSE "SERVICE REFERENCE NAME CHANGED"
+           END-IF
+           IF WS-X-SUB IS NOT EQUAL TO WS-O-SUB
+               REJECT BECAUSE "SUBSCRIBER REFERENCE NAME CHANGED"
+           END-IF
+           IF WS-X-START IS NOT EQUAL TO WS-O-START
+               REJECT BECAUSE "START CHANGED"
+           END-IF
+           IF WS-X-END IS NOT EQUAL TO WS-NEWEND
+               REJECT BECAUSE "NEW END WRONG"
+           END-IF
+           IF WS-X-ORIG IS NOT EQUAL TO WS-O-ORIG
+               REJECT BECAUSE "ORIGINAL END CHANGED"
+           END-IF
+           COMPUTE WS-QB = WS-R3 * WS-SV-FEE
+           IF WS-GAIN IS LESS THAN WS-QB
+               REJECT BECAUSE "FEE GAIN BELOW THE REQUIRED AMOUNT"
+           END-IF
+           MOVE WS-X-INST TO WS-F-LIST
+           MOVE WS-X-ILEN TO WS-F-N
+           MOVE WS-O-ILEN TO WS-F-SKIP
+           MOVE WS-NEWEND TO WS-F-INIT
+           PERFORM SCHEDULE-FOLD
+           IF WS-F-ACC IS NOT EQUAL TO WS-O-END
+               REJECT BECAUSE "NEW INSTALLMENT SCHEDULE WRONG"
+           END-IF.
+      *
+       MERCHANT-WITHDRAW.
+      *    validate_merchant_withdraw (validation.ak:315-480).
+           PERFORM READ-REDEEMER-5
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-IS-OWN
+           PERFORM INPUT-SCRIPT-HASH
+           MOVE WS-OWN TO WS-Q-POL
+           MOVE WS-PAY-TN TO WS-Q-NAME
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT INPUT LACKS THE PAYMENT TOKEN"
+           END-IF
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM SERVICE-DATUM
+           IF WS-SV-ACTIVE IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE IS NOT ACTIVE"
+           END-IF
+      *    Service token and the service-owner (merchant) token.
+           MOVE WS-SP TO WS-Q-POL
+           MOVE WS-O-SVC TO WS-Q-NAME
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM REF-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE REFERENCE TOKEN MISSING"
+           END-IF
+           MOVE WS-O-SVC TO WS-NAME-TMP
+           PERFORM USER-NAME
+           MOVE WS-SP TO WS-Q-POL
+           MOVE WS-R1 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "MERCHANT OWNER TOKEN MISSING"
+           END-IF
+      *    Penalty datum: the payment token is burnt.
+           IF WS-O-KIND IS EQUAL TO 1
+               PERFORM MINT-QTY-OWN
+               IF WS-Q-RES IS NOT EQUAL TO -1
+                   REJECT BECAUSE "PAYMENT TOKEN MUST BE BURNED"
+               END-IF
+           ELSE
+               PERFORM MERCHANT-PAYMENT-LEG
+           END-IF.
+      *
+       MERCHANT-PAYMENT-LEG.
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM NEW-PAYMENT-OUTPUT
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM OUT-AT-SCRIPT
+           MOVE WS-SV-FEEPOL TO WS-Q-POL
+           MOVE WS-SV-FEEAST TO WS-Q-NAME
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           MOVE WS-Q-RES TO WS-QA
+           MOVE WS-SV-FEEPOL TO WS-SH-FEEPOL
+           MOVE WS-SV-FEEAST TO WS-SH-FEEAST
+           MOVE 0 TO WS-SH-EXACT
+           MOVE 0 TO WS-SH-NEED
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM CHECK-OUT-SHAPE
+           MOVE WS-SV-FEEPOL TO WS-Q-POL
+           MOVE WS-SV-FEEAST TO WS-Q-NAME
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM OUT-QTY
+           COMPUTE WS-GAIN = WS-QA - WS-Q-RES
+           IF WS-R4 IS NOT GREATER THAN 0
+               REJECT BECAUSE "WITHDRAWN COUNT MUST BE POSITIVE"
+           END-IF
+           IF WS-X-SVC IS NOT EQUAL TO WS-O-SVC
+               REJECT BECAUSE "SERVICE REFERENCE NAME CHANGED"
+           END-IF
+           IF WS-X-SUB IS NOT EQUAL TO WS-O-SUB
+               REJECT BECAUSE "SUBSCRIBER REFERENCE NAME CHANGED"
+           END-IF
+           IF WS-X-START IS NOT EQUAL TO WS-O-START
+               REJECT BECAUSE "START CHANGED"
+           END-IF
+           IF WS-X-END IS NOT EQUAL TO WS-O-END
+               REJECT BECAUSE "END CHANGED"
+           END-IF
+           IF WS-X-ORIG IS NOT EQUAL TO WS-O-ORIG
+               REJECT BECAUSE "ORIGINAL END CHANGED"
+           END-IF
+      *    New installments == list.drop(old, withdrawn).
+           COMPUTE WS-WANT = WS-O-ILEN - WS-R4
+           IF WS-WANT IS LESS THAN 0
+               MOVE 0 TO WS-WANT
+           END-IF
+           IF WS-X-ILEN IS NOT EQUAL TO WS-WANT
+               REJECT BECAUSE "NEW INSTALLMENTS NOT THE DROPPED LIST"
+           END-IF
+           MOVE 0 TO WS-K
+           PERFORM UNTIL WS-K IS NOT LESS THAN WS-X-ILEN
+               MOVE WS-X-INST TO WS-N-SRC
+               MOVE WS-K TO WS-N-IDX
+               PERFORM NTH-ITEM
+               MOVE WS-N-OUT TO WS-OLD-EL
+               MOVE WS-O-INST TO WS-N-SRC
+               COMPUTE WS-N-IDX = WS-K + WS-R4
+               PERFORM NTH-ITEM
+               CALL "data-equals" USING WS-OLD-EL WS-N-OUT
+                   RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "NEW INSTALLMENTS NOT THE DROPPED LIST"
+               END-IF
+               ADD 1 TO WS-K
+           END-PERFORM
+      *    Every withdrawn installment is claimable strictly before
+      *    the raw lower bound; the fee decrease is at most their sum.
+           PERFORM LOWER-TIME
+           MOVE WS-V-TIME TO WS-NOW
+           MOVE 0 TO WS-SUM
+           MOVE 0 TO WS-K
+           PERFORM UNTIL WS-K IS NOT LESS THAN WS-O-ILEN
+                      OR WS-K IS NOT LESS THAN WS-R4
+               MOVE WS-O-INST TO WS-N-SRC
+               MOVE WS-K TO WS-N-IDX
+               PERFORM NTH-ITEM
+               CALL "data-constr-field-int" USING WS-N-OUT 0
+                   RETURNING WS-F-AT
+               CALL "data-constr-field-int" USING WS-N-OUT 1
+                   RETURNING WS-F-AMT
+               IF WS-F-AT IS NOT LESS THAN WS-NOW
+                   REJECT BECAUSE "INSTALLMENT NOT YET CLAIMABLE"
+               END-IF
+               ADD WS-F-AMT TO WS-SUM
+               ADD 1 TO WS-K
+           END-PERFORM
+           IF WS-GAIN IS GREATER THAN WS-SUM
+               REJECT BECAUSE "FEE DECREASE EXCEEDS THE WITHDRAWN SUM"
+           END-IF.
+      *
+       UNSUBSCRIBE.
+      *    validate_unsubscribe (validation.ak:483-604).
+           PERFORM READ-REDEEMER-4
+           IF WS-O-KIND IS NOT EQUAL TO 0
+               REJECT BECAUSE "A PENALTY DATUM CANNOT UNSUBSCRIBE"
+           END-IF
+           MOVE WS-O-SUB TO WS-NAME-TMP
+           PERFORM USER-NAME
+           MOVE WS-AP TO WS-Q-POL
+           MOVE WS-R1 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SUBSCRIBER USER TOKEN MISSING"
+           END-IF
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-IS-OWN
+           PERFORM INPUT-SCRIPT-HASH
+           MOVE WS-OWN TO WS-Q-POL
+           MOVE WS-PAY-TN TO WS-Q-NAME
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT INPUT LACKS THE PAYMENT TOKEN"
+           END-IF
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM SERVICE-DATUM
+           MOVE WS-SP TO WS-Q-POL
+           MOVE WS-O-SVC TO WS-Q-NAME
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM REF-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE REFERENCE TOKEN MISSING"
+           END-IF
+           PERFORM LOWER-TIME
+           MOVE WS-V-TIME TO WS-NOW
+           MOVE 0 TO WS-QA
+           IF WS-O-ORIG IS NOT GREATER THAN WS-NOW
+               MOVE 1 TO WS-QA
+           END-IF
+           IF WS-SV-ACTIVE IS NOT EQUAL TO 1
+               MOVE 1 TO WS-QA
+           END-IF
+      *    Free exit: the payment token is the only own mint
+      *    entry, burned.
+           IF WS-QA IS EQUAL TO 1
+               MOVE -1 TO WS-M-WANT
+               PERFORM MINTED-ONLY
+           ELSE
+               PERFORM UNSUBSCRIBE-PENALTY-LEG
+           END-IF.
+      *
+       UNSUBSCRIBE-PENALTY-LEG.
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM OUTPUT-PAY-DATUM
+           IF WS-X-KIND IS NOT EQUAL TO 1
+               REJECT BECAUSE "PENALTY OUTPUT DATUM IS A PAYMENT"
+           END-IF
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM OUT-AT-SCRIPT
+           IF WS-X-SVC IS NOT EQUAL TO WS-O-SVC
+               REJECT BECAUSE "PENALTY SERVICE NAME WRONG"
+           END-IF
+           IF WS-X-SUB IS NOT EQUAL TO WS-O-SUB
+               REJECT BECAUSE "PENALTY SUBSCRIBER NAME WRONG"
+           END-IF
+           MOVE WS-SV-PENPOL TO WS-Q-POL
+           MOVE WS-SV-PENAST TO WS-Q-NAME
+           MOVE WS-R3 TO WS-I-IDX
+           PERFORM OUT-QTY
+           IF WS-Q-RES IS LESS THAN WS-SV-PENFEE
+               REJECT BECAUSE "PENALTY FEE NOT PAID"
+           END-IF.
+      *
+       SUBSCRIBER-WITHDRAW.
+      *    validate_subscriber_withdraw (validation.ak:607-686):
+      *    either datum form names the service and subscriber
+      *    reference tokens.
+           PERFORM READ-REDEEMER-3
+           MOVE WS-O-SUB TO WS-NAME-TMP
+           PERFORM USER-NAME
+           MOVE WS-AP TO WS-Q-POL
+           MOVE WS-R1 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SUBSCRIBER USER TOKEN MISSING"
+           END-IF
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-IS-OWN
+           PERFORM INPUT-SCRIPT-HASH
+           MOVE WS-OWN TO WS-Q-POL
+           MOVE WS-PAY-TN TO WS-Q-NAME
+           MOVE WS-R2 TO WS-I-IDX
+           PERFORM INPUT-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT INPUT LACKS THE PAYMENT TOKEN"
+           END-IF
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM SERVICE-DATUM
+           MOVE WS-SP TO WS-Q-POL
+           MOVE WS-O-SVC TO WS-Q-NAME
+           MOVE WS-R0 TO WS-I-IDX
+           PERFORM REF-QTY
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE REFERENCE TOKEN MISSING"
+           END-IF
+           IF WS-SV-ACTIVE IS EQUAL TO 1
+               REJECT BECAUSE "SERVICE IS STILL ACTIVE"
+           END-IF
+           PERFORM MINT-QTY-OWN
+           IF WS-Q-RES IS NOT EQUAL TO -1
+               REJECT BECAUSE "PAYMENT TOKEN MUST BE BURNED"
            END-IF.
       *
        END CONTRACT CU-062-PAYMENT-SUBSCRIPTION.

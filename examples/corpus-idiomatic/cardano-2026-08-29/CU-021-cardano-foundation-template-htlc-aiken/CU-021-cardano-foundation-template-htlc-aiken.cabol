@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-021-cabol
+      * lane: w3e-cu-021-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-021-HTLC.
-       AUTHOR. "W1-CU-0021-CABOL".
+       AUTHOR. "W3E-CU-0021-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Aiken HTLC
@@ -22,7 +22,10 @@
       *   Constr 0 GUESS (field 0 answer, byte array): anyone who
       *     reveals a preimage whose SHA-256 digest equals the
       *     committed secret may claim the funds; no signature and no
-      *     time constraint (htlc.ak 26-29).
+      *     time constraint (htlc.ak 26-29). The answer binds to
+      *     USAGE DATA, so preimages of any length flow (the source
+      *     ByteArray is unbounded); data-as-bytestring faults a
+      *     non-bytes answer, matching the source strict decode.
       *   Constr 1 WITHDRAW (no fields): the owner reclaims after
       *     expiry; the validity range must start strictly after the
       *     expiration and the owner must have signed (htlc.ak 30-36;
@@ -31,24 +34,26 @@
       *     STRICT effective lower bound, spelled IS AFTER per
       *     STYLE-GUIDE CBL-27, matching CU-005 and CU-041).
       *
-      * Parameter relocation (STYLE-GUIDE CBL-30): the source carries
-      * secret, expiration, and owner as validator parameters (one
-      * compiled script per HTLC instance); the locked surface has no
-      * validator-parameter construct, so they relocate to the
-      * spending datum in source order. Instance/trust-model change:
-      * one script address can now host many HTLC instances and the
-      * commitment digest is visible in the spending datum; the
-      * preimage itself still never appears on-chain pre-reveal.
+      * Validator parameters (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1):
+      * the source carries secret, expiration, and owner as validator
+      * parameters (one compiled script per HTLC instance); they are
+      * declared here in source order and supplied at compile time
+      * from the deployment sidecar CU-021-*.params.json (Plutus Data
+      * CBOR per entry). The spending datum is NOT read — the source
+      * ignores _datum (htlc.ak 19) — so datum-less spends validate
+      * exactly like datum-carrying ones, and a carried datum of ANY
+      * shape flows (the group carries no TAG, so no Constr-tag gate
+      * is emitted; I(0) and Constr 5 [] validate exactly like
+      * Constr 0 datums). Non-spending purposes reject
+      * at the tagged LINKAGE boundary (SPENDING-INFO TAG 1), the
+      * locked surface's spelling of the source else(_) fail arm.
       *
-      * Recorded surface limits (unit limitations, not silenced): the
-      * redeemer GUESS answer binds to PIC X(32) (FC05/FC06 bind
-      * convention; the locked surface has no variable-length
-      * byte-array leaf), where the source accepts arbitrary-length
-      * byte arrays; a claim whose preimage length differs from
-      * 32 bytes is rejected here but accepted by the source when it
-      * hashes to the secret. Non-spending purposes reject at the
-      * tagged LINKAGE boundary (SPENDING-INFO TAG 1), the locked
-      * surface's spelling of the source else(_) fail arm.
+      * Exact-shape gates: EVALUATE MATCHING binds Constr fields
+      * positionally but does not count them, so each arm rebuilds
+      * its redeemer (LIST-DATA + CONSTR-DATA, the CU-005 idiom) and
+      * demands whole-Data equality — this restates the source strict
+      * redeemer decode (extra fields, wrong field types, and unknown
+      * tags reject).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -56,11 +61,19 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 SECRET     USAGE DATA.
+       05 EXPIRATION USAGE DATA.
+       05 OWNER      USAGE DATA.
        WORKING-STORAGE SECTION.
        01 WS-HASH PIC X(32) VALUE SPACES.
-      *    Per-arm bind targets (FC05 pattern).
-       01 WS-BIND-GUESS.
-          05 RL-ANSWER          PIC X(32).
+       01 WS-ANSWER USAGE DATA.
+       01 WS-ANSWER-B PIC X(64) VALUE SPACES.
+       01 WS-FLAG PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-FIELDS USAGE DATA.
+       01 WS-REBUILT USAGE DATA.
+       01 WS-EXP USAGE POSIX-TIME.
+       01 WS-OWNER-B PIC X(28).
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -85,52 +98,66 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The datum
+      * is declared OPTIONAL with no TAG and never read: the source
+      * ignores it, so datum-less spends validate exactly like
+      * datum-carrying ones of any shape (htlc.ak 19).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe HtlcDatum = Nothing | Just; the payload carries the
-      * relocated validator parameters (secret, expiration, owner)
-      * in source order.
-             03 HTLC-DATUM     USAGE DATA TAG 0 OPTIONAL.
-                04 SECRET-DIGEST
-                   PIC X(32) USAGE BYTE-STRING.
-                04 EXPIRATION USAGE POSIX-TIME.
-                04 OWNER-PKH  PIC X(28) USAGE PAYMENT-KEY-HASH.
+             03 HTLC-DATUM     USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-HTLC.
       *
-      *    1. A spending datum is required: it carries the relocated
-      *       validator parameters (Aiken validator htlc(secret,
-      *       expiration, owner); the source ignores _datum).
-      *    2. GUESS (Constr 0): SHA-256(answer) = secret; no
-      *       signature and no time constraint (htlc.ak 29).
-      *    3. WITHDRAW (Constr 1): the validity range must start
-      *       strictly after expiration (vodka valid_after, STRICT,
-      *       CBL-27) and the owner must have signed (htlc.ak 33-36).
+      *    GUESS (Constr 0): SHA-256(answer) = secret; no signature
+      *    and no time constraint (htlc.ak 26-29). WITHDRAW
+      *    (Constr 1): validity starts strictly after expiration and
+      *    the owner signed (htlc.ak 30-36).
       *
-           IF HTLC-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 (RL-ANSWER)
-                       CALL "sha256" USING RL-ANSWER RETURNING WS-HASH
-                       IF WS-HASH IS NOT EQUAL TO SECRET-DIGEST
-                               OF HTLC-DATUM
-                           REJECT BECAUSE
-                               "PREIMAGE DOES NOT HASH TO COMMITMENT"
-                       END-IF
-                   WHEN CONSTR 1 ()
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS AFTER EXPIRATION OF HTLC-DATUM
-                       VALIDATE SIGNATURE OF OWNER-PKH OF HTLC-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                   WHEN OTHER
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-ANSWER)
+                   MOVE FUNCTION LIST-DATA(WS-ANSWER) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
                        REJECT BECAUSE
-                           "HTLC REDEEMER NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-           END-IF.
+                           "GUESS REDEEMER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-bytestring" USING WS-ANSWER
+                       RETURNING WS-ANSWER-B
+                   CALL "sha256" USING WS-ANSWER-B
+                       RETURNING WS-HASH
+                   CALL "data-equals"
+                       USING WS-HASH SECRET RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                           "PREIMAGE DOES NOT HASH TO COMMITMENT"
+                   END-IF
+               WHEN CONSTR 1 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                           "WITHDRAW REDEEMER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-integer" USING EXPIRATION
+                       RETURNING WS-EXP
+                   VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                       IS AFTER WS-EXP
+                   CALL "data-as-bytestring" USING OWNER
+                       RETURNING WS-OWNER-B
+                   VALIDATE SIGNATURE OF WS-OWNER-B
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN OTHER
+                   REJECT BECAUSE
+                       "HTLC REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
        END CONTRACT CU-021-HTLC.

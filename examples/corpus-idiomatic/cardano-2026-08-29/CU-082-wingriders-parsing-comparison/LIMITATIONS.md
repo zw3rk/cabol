@@ -6,26 +6,11 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Request walk (pool.ak:60-93) rejects at dispatch — artifact is total (reject) on every invocation; net relation stronger than the source (CBL-28(b), CU-128 ApplyPool-arm posture). — R5 waiver CAP-02: list traversal over the redeemer-embedded request list is control-flow (CBL-25), not a value probe; no CALL spelling can express a walk, so the gap carries an explicit structured waiver in B.CAP_WAIVERS (checker CR-013 + DEBT.md) instead of a probe program.
-- Request-input selection by runtime redeemer indices (pool.ak:62-69) inexpressible: index probes take compile-time literals (transform.ml:2683-2716), no list traversal (CBL-25)
-- tail_list output pairing and zip fail-on-short (pool.ak:70-71, utils.ak:80-91) inexpressible
-- Request-datum decode inline-or-witness-dict (pool.ak:222-238) inexpressible: probes read the FIRST input at a hash, INLINE only, no dict access
-- Oil/flat-assets accounting (utils.ak:15-63) inexpressible; request_oil_ada + agent_fee_ada = 4_000_000 / 2_000_000 (constants.ak:2-5) recorded, not declared (feeds only inexpressible legs)
-- Compensation-address leg output.address == beneficiary (pool.ak:165-167) inexpressible
-- Deadline leg validity END strictly before deadline (pool.ak:169, README.md:70) inexpressible; CBL-27 upper-bound mirror pinned STRICTLY BEFORE for any future spelling
-- Request-hash equality of input payment credential (pool.ak:137,171) inexpressible per input
-- A/B policy-id/asset-name identity equalities (pool.ak:172-179) inexpressible
-- Compensation-datum leg: enforced_script_output_datum_hash vs NoDatum (pool.ak:139-146,180) inexpressible — no output-datum-hash probe
-- Action gate (pool.ak:148-163, 201-220): ExtractTreasury treasury-holder check and AddStakingRewards ADA-pool + reward-token quantity-1-in-both-values legs inexpressible
-- Duplicate-index guard (utils.ak:119-133) and at-least-one-request guard (pool.ak:88-93) inexpressible (no list length intrinsic, CBL-25)
-- Share-class sha3_256 derivation (utils.ak:150-171) not restated — pure, all consumers inexpressible, no acceptance effect
-- PoolConfig parameters (types.ak:6-15) recorded, not relocated or instantiated (CBL-30(3) alternative, CU-048/CU-128 precedent)
-- Hash-witnessed pool datum rejects (INLINE-only OPTIONAL decode) where the source's Option<Data> resolves witness datums — fail-closed decode deviation (CU-110/CU-128 shape)
-- AssetName leaves opaque USAGE DATA: non-ByteArray data passes decode where the source's PoolDatum downcast rejects (weaker decode corner)
-- trace @"Pool run" (pool.ak:26) dropped (no acceptance effect, no corpus precedent renders traces); else(_) { fail } (pool.ak:34-36) maps to the surface's rejection path
-- WS probe receivers are S9(18) COMP-5 (CBL-22): POSIX bounds beyond 18 digits are out-of-spec for the surface
-
-Lane uncertainties for the reviewer: Parse check NOT run — the work order forbids running the parser/compiler; the controller verifies. The locked forms (TAG/OPTIONAL/OCCURS DYNAMIC/USAGE INTEGER/BYTE-STRING) mirror accepted CU-110/CU-128 spellings and per A6 are expected to be rejected by today's pre-lock route (accepted-pending-route). License recorded verbatim as Apache-2.0 per the work order (W7 user-ruling promotion); I did not independently verify upstream licensing. Exact-width decode of PIC X(n) USAGE BYTE-STRING is taken from CU-110's recorded banner claim, not from executing the compiler. The pascard sibling cell took documented fail-open under PAS-19(c); cabol's CBL-28(b) ladder forces fail-closed here (accepting would authorize unverified pool spends, pool.ak:89) — controller should reconcile the unit-level posture story.
+- Wave 3e-1 (FAITHFUL, ADDENDUM 16): the retired reject-all form is replaced by the whole `pool.spend` evolve settlement (pool.ak:19-94) on the original wire shape. PoolConfig (types.ak) enters as three CBL-41 SCRIPT-PARAMETERS (REWARD-POLICY, ENFORCED-HASH, TREASURY-HASH) from CU-082-*.params.json; validity_policy_id reaches only the unused flt_shares quantity and is not declared. The Aiken lib sources (utils, types, constants) are not in the fetched snapshot; they are read through the sibling ports' citations.
+- Strict decodes: PoolDatum Constr 0 [request_hash, a_policy, a_name, b_policy, b_name] and PoolRedeemer Constr 0 [indices] are rebuilt whole (wrong tag or arity rejects; non-bytes fields fault); RequestDatum Constr 0 [beneficiary, owner, deadline, a/b policy and name, action] with a per-constructor strict RequestAction (Swap direction must be Constr 0/1 []). The pool datum is required; a datum-less spend rejects.
+- Settlement: finite lower AND upper validity bounds (closure ignored, upper read raw); at least one request; no repeated index (quadratic pair scan); the k-th index selects input position i (negative or out-of-range rejects) paired with the (k+1)-th output after the first (a missing output rejects, surplus outputs are free); per request the nine conjuncts (beneficiary address, strict deadline, request-script Script credential equals request_hash, A/B asset identities, compensation datum DatumHash(enforced) for a script beneficiary else NoDatum, action gate) and the oil checks (input >= 4000000 lovelace when A is ada, exactly 4000000 otherwise; compensation >= / exactly 2000000). The request datum is read from the input's own datum, inline or by hash through the witness datums (no datum or an unresolved hash rejects).
+- Action gate: ExtractTreasury needs a script beneficiary equal to TREASURY-HASH; AddStakingRewards needs an ADA pool and exactly one (REWARD-POLICY, share asset name) token in both the request input and the compensation; the share asset name is sha3_256 of the four concatenated sha3_256 digests (SHA3-256 / APPEND-BYTESTRING).
+- Net acceptance relation: FAITHFUL. The 74-row wire battery (19 accepts, 54 rejects, 1 wrong-purpose reject; approved pluc, default and -O1) matches the original verdict on every row; zero gap rows. The CAP-02 capability waiver bound to the retired gap row is removed.
 
 ## pascard
 

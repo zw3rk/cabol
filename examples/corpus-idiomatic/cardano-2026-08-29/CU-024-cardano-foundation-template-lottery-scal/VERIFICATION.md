@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-024-cardano-foundation-template-lottery-scal --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.cabol | Contract: CU-024-LOTTERY | Author: W2-CU-024-CABOL
+- mechanical state: 76-row wire battery PASS (20 accept/accept, 56 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-024-LOTTERY compiles clean at default and -O1
 
 ## cardalog
 

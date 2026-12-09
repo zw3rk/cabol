@@ -8,81 +8,58 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-030-cabol
+      * lane: w3e-cu-030-cabol
       * reviewer: queued (a senior review is pending; self-accept barred)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-030-SIMPLE-TRANSFER.
-       AUTHOR. "W1-CU-0030-CABOL".
+       AUTHOR. "W3E-CU-0030-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Scalus
       * simple-transfer template (SimpleTransferValidator.scala,
       * spending validator): an escrow UTxO that the owner funds by
       * deposit and the named recipient drains by withdraw. The
-      * datum Parties is Constr 0 with two payment-key hashes,
-      * owner then recipient (SimpleTransferValidator.scala 12-16);
-      * the redeemer Action is Constr 0 Deposit(amount) or Constr 1
-      * Withdraw(amount), each carrying a Value (lines 19-21). The
-      * spend entry (lines 42-99) requires the spending datum
-      * (getOrFail "Datum not found", line 48), enumerates the
-      * script credential's own inputs and outputs (lines 50-53),
-      * and requires exactly one own input and at most one own
-      * output up front to eliminate double satisfaction (lines
-      * 56-61). Deposit (lines 64-78): the owner must have signed,
-      * the amount must be positive, and there must be exactly one
-      * own output whose value equals the contract balance plus the
-      * amount, carrying the unchanged output datum. Withdraw
-      * (lines 79-98): the recipient must have signed and the
-      * amount must be positive; a withdraw equal to the balance
-      * must leave no own output, a smaller withdraw must leave
-      * exactly one own output carrying balance minus the amount
-      * with the unchanged output datum, and anything larger fails
-      * ("Withdraw exceeds balance").
+      * datum Parties is Constr 0 [owner, recipient] (12-16); the
+      * redeemer Action is Constr 0 Deposit(amount) or Constr 1
+      * Withdraw(amount), each carrying a Value (19-21).
       *
-      * Locked-surface mapping. The datum decodes through the
-      * tagged LINKAGE boundary (SPENDING-INFO TAG 1; OPTIONAL
-      * TAG 0 payload with typed PAYMENT-KEY-HASH fields): datum
-      * absence rejects in the ELSE branch (source line 48);
-      * malformed datum or redeemer shapes reject at the boundary
-      * decode or in WHEN OTHER. The redeemer dispatches via
-      * EVALUATE MATCHING with per-arm bind targets (FC05
-      * pattern), and each arm runs its expressible legs in source
-      * order: VALIDATE SIGNATURE (lines 65, 80) and the positivity
-      * guard (lines 66, 81), spelled IS LESS THAN OR EQUAL TO 0
-      * (the grammar has no sign condition).
+      * Wave 3e-1 faithful rewrite (ADDENDUM 13(3)/16), on the
+      * original wire shape: the spend entry (42-99) requires the
+      * spending datum (getOrFail "Datum not found", 48) decoded as
+      * Parties (exact two-field shape), finds the own input by the
+      * spent out-ref (50), and takes its address credential and
+      * value (51, 54). It requires exactly one input at that
+      * credential (52, 57) and at most one output at it (53,
+      * 58-61): the double-satisfaction guards, by whole-credential
+      * Data equality (the staking part of the address is ignored,
+      * as address.credential does).
       *
-      * Capability gaps and fail-closed posture (CBL-26, CBL-28(b)).
-      * Each arm's continuation legs are inexpressible on this
-      * surface. Own-input and own-output enumeration by script
-      * credential (lines 50-53) needs TxInfo inputs/outputs
-      * introspection the locked boundary does not construct (the
-      * positions stay FILLER; there is no TxOut, address or Value
-      * typed view), so the one-own-input and own-output count
-      * requirements (lines 56-61, 68-71, 84, 87-90) cannot be
-      * stated; value conservation (output value = balance plus or
-      * minus amount, lines 73-76, 91-95) needs whole-Value
-      * equality and arithmetic (CBL-25); output-datum preservation
-      * (lines 77-78, 96-97) needs output introspection plus
-      * whole-Data equality; and the full/partial/exceeds-balance
-      * case split (lines 82-98) compares the amount against the
-      * balance, which is itself unbindable. Accepting without
-      * these legs would authorize spending the contract UTxO with
-      * no verified continuation, so each arm ends in a fail-closed
-      * REJECT after its expressible legs.
-      * Net acceptance relation (CBL-28): reject-all - the
-      * artifact accepts no invocation; the source accepts
-      * well-formed deposits and partial or full withdrawals.
-      * Strictly stronger (accepts nothing); no source acceptance
-      * is preserved.
+      * Deposit (64-78): the owner signed, the amount is positive,
+      * exactly one contract output holds balance + amount (per
+      * asset) and carries the spent datum inline. Withdraw (79-98):
+      * the recipient signed and the amount is positive; a withdraw
+      * equal to the balance leaves no contract output; otherwise
+      * the balance must cover the amount and exactly one contract
+      * output holds balance - amount and carries the spent datum
+      * inline; anything larger fails ("Withdraw exceeds balance").
       *
-      * Recorded surface limits (not silenced). The redeemer
-      * amount is a Value (a multi-asset map) in the source; it
-      * binds to PIC S9(18) USAGE COMP-5 (FC05 bind convention;
-      * lovelace-quantity reading), so a map-valued redeemer
-      * amount rejects at the bind where the source accepts it.
-      * TxInfo field 7 keeps the locked anchor's typed TIME-RANGE
-      * view, but no policy references it (the source performs no
-      * time check).
+      * Value algebra (Scalus Value +, -, ===, isPositive) is
+      * stated per asset over the Data maps (policy -> token name ->
+      * quantity): quantity lookup treats an absent policy or name
+      * as zero, so "Out = Bal + S * Amt" is checked on every entry
+      * of the three values (the union of assets), which is the
+      * algebra of canonical ledger values (sorted, no duplicate
+      * policies or names, no zero entries). isPositive is a
+      * non-empty map whose every quantity is above zero. Covers
+      * (balance holds at least the amount in every asset of the
+      * amount) is the (balance - withdraw).isPositive leg given
+      * balance differs from the withdraw.
+      *
+      * The datum, redeemer and the spent and continuing outputs
+      * decode strictly; non-spending purposes reject at the
+      * tagged LINKAGE boundary (SPENDING-INFO TAG SPENDING; the
+      * object implements only spend, 42). Source messages are not
+      * carried.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -91,28 +68,84 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    Per-arm redeemer bind targets (FC05 pattern); the
-      *    source amount is a Value, see banner surface limits.
-       01 WS-BIND-DEPOSIT.
-          05 DEPOSIT-AMOUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-BIND-WITHDRAW.
-          05 WITHDRAW-AMOUNT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Parties and Action decode.
+       01 WS-DECODE.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F0              USAGE DATA.
+          05 WS-F1              USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-OWNER-B         PIC X(32) VALUE SPACES.
+          05 WS-ACTION          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WHO             USAGE DATA.
+          05 WS-SIGNED          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Scan state.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-CRED      USAGE DATA.
+      *    Own input and the two census counts.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-INPUT-COUNT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTPUT-COUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-VALUE      USAGE DATA.
+          05 WS-DATUM-SAME      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-DATUM       USAGE DATA.
+          05 WS-INLINE          USAGE DATA.
+      *    The three values of one algebra check, the sign, the
+      *    verdict and the per-entry scratch.
+       01 WS-ALGEBRA.
+          05 WS-BAL             USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-AMT             USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-VA              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-VB              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-VC              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-SIGN            USAGE INTEGER VALUE 0.
+          05 WS-BAD             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P               USAGE DATA.
+          05 WS-PT              USAGE DATA.
+          05 WS-TOKS            USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-N               USAGE DATA.
+          05 WS-Q               USAGE INTEGER VALUE 0.
+          05 WS-QA              USAGE INTEGER VALUE 0.
+          05 WS-QB              USAGE INTEGER VALUE 0.
+          05 WS-QC              USAGE INTEGER VALUE 0.
+          05 WS-POLICIES        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-asset quantity lookup scratch.
+       01 WS-LOOKUP.
+          05 WS-LV              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-LP              USAGE DATA.
+          05 WS-LPT             USAGE DATA.
+          05 WS-LTOKS           USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-LN              USAGE DATA.
+          05 WS-LQ              USAGE INTEGER VALUE 0.
+          05 WS-QR              USAGE INTEGER VALUE 0.
+          05 WS-QWANT-P         USAGE DATA.
+          05 WS-QWANT-N         USAGE DATA.
+          05 WS-PSEEN           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NSEEN           PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (own-input; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (own-output; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> validity range
+             03 TX-SIGNERS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -120,62 +153,370 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
       * Redeemer Action = Constr 0 Deposit(Value) | Constr 1
-      *    Withdraw(Value)
+      *    Withdraw(Value), decoded strictly below.
           02 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
-      *    source resolves ownRef to locate the contract UTxO
-      *    (line 50), which this boundary cannot introspect.
+      *    datum is the Parties record, decoded strictly below.
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe Parties = Nothing | Just; the payload is the source
-      *    Parties datum (owner, recipient) in source order.
-             03 PARTIES-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                04 OWNER-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 RECIPIENT-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+             03 PARTIES-DATUM  USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-TRANSFER.
+           PERFORM DECODE-PARTIES
+           PERFORM DECODE-ACTION
+           PERFORM FIND-OWN-INPUT
+           PERFORM COUNT-INPUTS-AT-CREDENTIAL
+           IF WS-INPUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTRACT SHOULD HAVE ONE OWN INPUT"
+           END-IF
+           PERFORM SCAN-OUTPUTS-AT-CREDENTIAL
+           IF WS-OUTPUT-COUNT IS GREATER THAN 1
+               REJECT BECAUSE "CONTRACT SHOULD HAVE AT MOST ONE OUTPUT"
+           END-IF
+           EVALUATE WS-ACTION
+               WHEN 0
+                   PERFORM DEPOSIT-ARM
+               WHEN OTHER
+                   PERFORM WITHDRAW-ARM
+           END-EVALUATE
+           ACCEPT.
       *
-      *    1. A spending datum is required; it must decode as the
-      *       Parties pair (source getOrFail, line 48).
-      *    2. Deposit (Constr 0): the owner must have signed and
-      *       the amount must be positive (lines 65-66); the
-      *       continuation legs fail closed (see banner).
-      *    3. Withdraw (Constr 1): the recipient must have signed
-      *       and the amount must be positive (lines 80-81); the
-      *       continuation legs fail closed (see banner).
-      *
-           IF PARTIES-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 (DEPOSIT-AMOUNT)
-                       VALIDATE SIGNATURE OF OWNER-PKH
-                           OF PARTIES-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                       IF DEPOSIT-AMOUNT IS LESS THAN OR EQUAL TO 0
-                           REJECT BECAUSE "NEGATIVE DEPOSIT AMOUNT"
-                       END-IF
-                       REJECT BECAUSE
-                           "DEPOSIT CONTINUATION CANNOT BE VERIFIED"
-                   WHEN CONSTR 1 (WITHDRAW-AMOUNT)
-                       VALIDATE SIGNATURE OF RECIPIENT-PKH
-                           OF PARTIES-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                       IF WITHDRAW-AMOUNT IS LESS THAN OR EQUAL TO 0
-                           REJECT BECAUSE "NEGATIVE WITHDRAW AMOUNT"
-                       END-IF
-                       REJECT BECAUSE
-                           "WITHDRAW CONTINUATION CANNOT BE VERIFIED"
-                   WHEN OTHER
-                       REJECT BECAUSE
-                           "TRANSFER ACTION NOT RECOGNISED"
-               END-EVALUATE
-           ELSE
+       DECODE-PARTIES.
+      *    getOrFail "Datum not found" (48) then to[Parties] (49):
+      *    exactly Constr 0 [owner, recipient], both bytes.
+           IF PARTIES-DATUM IS OMITTED
                REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF
+           CALL "data-constr-tag" USING PARTIES-DATUM
+               RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PARTIES DATUM TAG WRONG"
+           END-IF
+           CALL "data-constr-field-data" USING PARTIES-DATUM 0
+               RETURNING WS-F0
+           CALL "data-constr-field-data" USING PARTIES-DATUM 1
+               RETURNING WS-F1
+           MOVE FUNCTION LIST-DATA(WS-F0, WS-F1) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING PARTIES-DATUM WS-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PARTIES DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-F0
+               RETURNING WS-OWNER-B
+           CALL "data-as-bytestring" USING WS-F1
+               RETURNING WS-OWNER-B.
+      *
+       DECODE-ACTION.
+      *    redeemer.to[Action] (63): Constr 0 [Value] Deposit or
+      *    Constr 1 [Value] Withdraw, exactly one field.
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-ACTION
+           IF WS-ACTION IS GREATER THAN 1
+               REJECT BECAUSE "TRANSFER ACTION NOT RECOGNISED"
+           END-IF
+           IF WS-ACTION IS LESS THAN 0
+               REJECT BECAUSE "TRANSFER ACTION NOT RECOGNISED"
+           END-IF
+           CALL "data-constr-field-data" USING REDEEMER 0
+               RETURNING WS-F0
+           MOVE FUNCTION LIST-DATA(WS-F0) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-ACTION, WS-FIELDS)
+               TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACTION REDEEMER SHAPE WRONG"
+           END-IF
+           MOVE WS-F0 TO WS-AMT.
+      *
+       FIND-OWN-INPUT.
+      *    findOwnInputOrFail (50): the input named by the spent
+      *    out-ref; its address credential and value are the
+      *    contract credential and balance (51, 54).
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+                   CALL "data-constr-field-bytes"
+                       USING WS-IN-REF 0 RETURNING WS-IN-TXID
+                   CALL "data-constr-field-int"
+                       USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+                   IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                       IF FUNCTION EQUALS-BYTES(
+                              WS-IN-TXID, TX-ID OF SPENDING-REF)
+                           MOVE 1 TO WS-FOUND
+                           CALL "data-constr-field-data"
+                               USING TX-INPUTS(WS-IDX) 1
+                                  RETURNING WS-ENTRY-OUT
+                           CALL "data-constr-field-data"
+                               USING WS-ENTRY-OUT 0
+                                  RETURNING WS-ENTRY-ADDR
+                           CALL "data-constr-field-data"
+                               USING WS-ENTRY-ADDR 0
+                                  RETURNING WS-OWN-CRED
+                           CALL "data-constr-field-data"
+                               USING WS-ENTRY-OUT 1
+                                  RETURNING WS-BAL
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "TX INPUT NOT FOUND"
            END-IF.
+      *
+       COUNT-INPUTS-AT-CREDENTIAL.
+      *    findOwnInputsByCredential (52): inputs whose address
+      *    credential equals the contract credential.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals" USING WS-ENTRY-CRED WS-OWN-CRED
+                   RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-INPUT-COUNT
+               END-IF
+           END-PERFORM.
+      *
+       SCAN-OUTPUTS-AT-CREDENTIAL.
+      *    findOwnOutputsByCredential (53): outputs at the
+      *    credential; the continuing output's value and inline
+      *    datum are kept (the last, which is the only one when the
+      *    count is at most one).
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals" USING WS-ENTRY-CRED WS-OWN-CRED
+                   RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-OUTPUT-COUNT
+                   MOVE 0 TO WS-DATUM-SAME
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 1
+                          RETURNING WS-CONT-VALUE
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 2
+                          RETURNING WS-OUT-DATUM
+                   CALL "data-constr-tag" USING WS-OUT-DATUM
+                       RETURNING WS-TAG
+                   IF WS-TAG IS EQUAL TO 2
+                       CALL "data-constr-field-data"
+                           USING WS-OUT-DATUM 0
+                              RETURNING WS-INLINE
+                       CALL "data-equals"
+                           USING WS-INLINE PARTIES-DATUM
+                              RETURNING WS-DATUM-SAME
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-SIGNED.
+      *    tx.isSignedBy(key) (65, 80): the key bytes (WS-WHO) are
+      *    among the signatories.
+           MOVE 0 TO WS-SIGNED
+           COMPUTE WS-LEN = LENGTH OF TX-SIGNERS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-equals"
+                   USING TX-SIGNERS(WS-IDX) WS-WHO RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED
+               END-IF
+           END-PERFORM.
+      *
+       DEPOSIT-ARM.
+      *    Deposit (64-78).
+           CALL "data-constr-field-data" USING PARTIES-DATUM 0
+               RETURNING WS-WHO
+           PERFORM CHECK-SIGNED
+           IF WS-SIGNED IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEPOSIT MUST BE SIGNED BY OWNER"
+           END-IF
+           MOVE WS-AMT TO WS-VA
+           PERFORM CHECK-POSITIVE
+           IF WS-BAD IS NOT EQUAL TO 0
+               REJECT BECAUSE "NEGATIVE AMOUNT"
+           END-IF
+           IF WS-OUTPUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTRACT SHOULD HAVE ONE OWN OUTPUT"
+           END-IF
+           MOVE WS-CONT-VALUE TO WS-VA
+           MOVE WS-BAL TO WS-VB
+           MOVE WS-AMT TO WS-VC
+           MOVE 1 TO WS-SIGN
+           PERFORM CHECK-BALANCED
+           IF WS-BAD IS NOT EQUAL TO 0
+               REJECT BECAUSE "CONTRACT HAS RECEIVED INCORRECT AMOUNT"
+           END-IF
+           IF WS-DATUM-SAME IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT DATUM CHANGED"
+           END-IF.
+      *
+       WITHDRAW-ARM.
+      *    Withdraw (79-98).
+           CALL "data-constr-field-data" USING PARTIES-DATUM 1
+               RETURNING WS-WHO
+           PERFORM CHECK-SIGNED
+           IF WS-SIGNED IS NOT EQUAL TO 1
+               REJECT BECAUSE "WITHDRAW MUST BE SIGNED BY RECIPIENT"
+           END-IF
+           MOVE WS-AMT TO WS-VA
+           PERFORM CHECK-POSITIVE
+           IF WS-BAD IS NOT EQUAL TO 0
+               REJECT BECAUSE "NEGATIVE AMOUNT"
+           END-IF
+      *    withdraw === balance: Amt = Bal + 0 * Amt on every asset.
+           MOVE WS-AMT TO WS-VA
+           MOVE WS-BAL TO WS-VB
+           MOVE WS-AMT TO WS-VC
+           MOVE 0 TO WS-SIGN
+           PERFORM CHECK-BALANCED
+      *    withdraw all (BAD = 0): no contract output may remain;
+      *    otherwise (balance - withdraw).isPositive, i.e. the
+      *    balance covers the amount in every asset of the amount.
+           IF WS-BAD IS EQUAL TO 0
+               IF WS-OUTPUT-COUNT IS NOT EQUAL TO 0
+                   REJECT BECAUSE "CONTRACT OWN OUTPUT IS NOT EMPTY"
+               END-IF
+           ELSE
+               MOVE WS-BAL TO WS-VB
+               MOVE WS-AMT TO WS-VC
+               PERFORM CHECK-COVERS
+               IF WS-BAD IS NOT EQUAL TO 0
+                   REJECT BECAUSE "WITHDRAW EXCEEDS BALANCE"
+               END-IF
+               IF WS-OUTPUT-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "CONTRACT SHOULD HAVE ONE OUTPUT"
+               END-IF
+               MOVE WS-CONT-VALUE TO WS-VA
+               MOVE WS-BAL TO WS-VB
+               MOVE WS-AMT TO WS-VC
+               MOVE -1 TO WS-SIGN
+               PERFORM CHECK-BALANCED
+               IF WS-BAD IS NOT EQUAL TO 0
+                   REJECT BECAUSE "CONTRACT BALANCE IS INCORRECT"
+               END-IF
+               IF WS-DATUM-SAME IS NOT EQUAL TO 1
+                   REJECT BECAUSE "OUTPUT DATUM CHANGED"
+               END-IF
+           END-IF.
+      *
+       CHECK-POSITIVE.
+      *    Value.isPositive of WS-VA: a non-empty map whose every
+      *    quantity is above zero. WS-BAD is 0 when positive.
+           MOVE 0 TO WS-BAD
+           MOVE 0 TO WS-POLICIES
+           PERFORM VARYING WS-P, WS-PT IN WS-VA
+               ADD 1 TO WS-POLICIES
+               MOVE WS-PT TO WS-TOKS
+               PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                   IF WS-Q IS NOT GREATER THAN 0
+                       MOVE 1 TO WS-BAD
+                   END-IF
+               END-PERFORM
+           END-PERFORM
+           IF WS-POLICIES IS EQUAL TO 0
+               MOVE 1 TO WS-BAD
+           END-IF.
+      *
+       CHECK-COVERS.
+      *    Every (policy, name, quantity) of WS-VC is covered by
+      *    WS-VB. WS-BAD is 0 when it is.
+           MOVE 0 TO WS-BAD
+           PERFORM VARYING WS-P, WS-PT IN WS-VC
+               MOVE WS-PT TO WS-TOKS
+               PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                   MOVE WS-VB TO WS-LV
+                   MOVE WS-P TO WS-QWANT-P
+                   MOVE WS-N TO WS-QWANT-N
+                   PERFORM LOOKUP-QUANTITY
+                   IF WS-QR IS LESS THAN WS-Q
+                       MOVE 1 TO WS-BAD
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
+      *
+       CHECK-BALANCED.
+      *    WS-VA = WS-VB + WS-SIGN * WS-VC on every entry of the
+      *    three values (absent = 0). WS-BAD is 0 when it holds.
+           MOVE 0 TO WS-BAD
+           PERFORM VARYING WS-P, WS-PT IN WS-VA
+               MOVE WS-PT TO WS-TOKS
+               PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                   PERFORM CHECK-ENTRY
+               END-PERFORM
+           END-PERFORM
+           PERFORM VARYING WS-P, WS-PT IN WS-VB
+               MOVE WS-PT TO WS-TOKS
+               PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                   PERFORM CHECK-ENTRY
+               END-PERFORM
+           END-PERFORM
+           PERFORM VARYING WS-P, WS-PT IN WS-VC
+               MOVE WS-PT TO WS-TOKS
+               PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                   PERFORM CHECK-ENTRY
+               END-PERFORM
+           END-PERFORM.
+      *
+       CHECK-ENTRY.
+           MOVE WS-P TO WS-QWANT-P
+           MOVE WS-N TO WS-QWANT-N
+           MOVE WS-VA TO WS-LV
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-QR TO WS-QA
+           MOVE WS-VB TO WS-LV
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-QR TO WS-QB
+           MOVE WS-VC TO WS-LV
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-QR TO WS-QC
+           IF WS-QA IS NOT EQUAL TO WS-QB + WS-SIGN * WS-QC
+               MOVE 1 TO WS-BAD
+           END-IF.
+      *
+       LOOKUP-QUANTITY.
+      *    Quantity of (WS-QWANT-P, WS-QWANT-N) in WS-LV; absent
+      *    policy or name reads 0.
+           MOVE 0 TO WS-QR
+           MOVE 0 TO WS-PSEEN
+           PERFORM VARYING WS-LP, WS-LPT IN WS-LV
+               IF WS-PSEEN IS EQUAL TO 0
+                   CALL "data-equals"
+                       USING WS-LP WS-QWANT-P RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-PSEEN
+                       MOVE WS-LPT TO WS-LTOKS
+                       MOVE 0 TO WS-NSEEN
+                       PERFORM VARYING WS-LN, WS-LQ IN WS-LTOKS
+                           IF WS-NSEEN IS EQUAL TO 0
+                               CALL "data-equals"
+                                   USING WS-LN WS-QWANT-N
+                                   RETURNING WS-EQ
+                               IF WS-EQ IS EQUAL TO 1
+                                   MOVE 1 TO WS-NSEEN
+                                   MOVE WS-LQ TO WS-QR
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
        END CONTRACT CU-030-SIMPLE-TRANSFER.

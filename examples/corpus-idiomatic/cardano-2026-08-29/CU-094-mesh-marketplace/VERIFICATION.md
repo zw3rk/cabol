@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-094-mesh-marketplace --levels default,O1` (approved pluc; validator parameters from CU-094-mesh-marketplace.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.cabol | Contract: CU-094-MESH-MARKETPLACE | Author: W2-CU-094-CABOL
+- mechanical state: 31-row wire battery PASS (12 accept/accept, 19 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-094-MESH-MARKETPLACE compiles clean at default and -O1
 
 ## cardalog
 

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-038-cardano-foundation-template-upgradable-p` (approved pluc, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.cabol | Contract: CU-038-UPGRADABLE-PROXY | Author: W1-CU-0038-CABOL
+- mechanical state: 32-row wire battery PASS (6 accept/accept, 26 reject/reject, 0 gap) at default and -O1
+- diagnostic: contract CU-038-UPGRADABLE-PROXY compiles clean at default and -O1; failures: 0
 
 ## cardalog
 

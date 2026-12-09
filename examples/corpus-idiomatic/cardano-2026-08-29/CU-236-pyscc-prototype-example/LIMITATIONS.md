@@ -6,15 +6,9 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Redeemer leg: artifact accepts any Data redeemer; source annotates CancelRedeemer = Constr 0 [] — if pyscc runtime-enforces the annotation on the unread redeemer, the artifact is weaker exactly on malformed-redeemer inputs (disclosed in banner).
-- Datum field typed PIC X(28) USAGE PAYMENT-KEY-HASH vs source plain bytes (real_sc.py:6): decode-level strengthening only; a non-28-byte datum rejects in both (source via any() = False), no acceptance divergence.
-- Context wire: artifact declares the V3 16-field TxInfo (target ABI, LD-C3); pyscc's Python model is the pre-V3 11-field TxInfo (prelude.py:177-188); only the consumed signatories field is typed, other positions opaque FILLER.
-- Validity-range TxInfo position declared FILLER (source has no time policy), deviating from LOCK's typed TIME-RANGE slot — CBL-09 'type the fields you use', CU-083 accepted precedent.
-- Missing datum rejects via the IS NOT OMITTED guard where the source would fail the datum decode — both reject; net acceptance relation (CBL-28, in banner): neither weaker nor stronger on the signer policy; redeemer leg weaker iff pyscc enforces the annotated constructor.
-- No expressibility gaps hit (CBL-26 none beyond the disclosed redeemer leg): the entire policy is expressible with locked forms.
-- Header token lines 6 and 12 exceed 72 columns (sha256/reviewer values, 87/76 chars) — byte-width-identical to accepted W7 sibling CU-083 lines 6/12; the A1 one-line-per-token rule takes precedence.
-
-Lane uncertainties for the reviewer: License recorded exactly as given (`unknown`); CU-236 is a W7 user-ruling makeup promotion whose corpus license record is empty — disclosed, not invented or upgraded. Whether pyscc's runtime enforces the annotated CancelRedeemer constructor on an unread redeemer is not determinable from the pinned file; the pinned checkout's prelude/compiler were consulted read-only for grounding only (PubKeyHash.value bytes, prelude.py:14-15; signatories List[PubKeyHash], prelude.py:185; pre-V3 11-field TxInfo, prelude.py:177-188; Spending purpose, prelude.py:150-151). pyscc models pre-V3 ledger types; the artifact binds the V3 wire per the locked surface — signer-membership policy is model-independent. Reviewer left `queued` (senior review pending; no self-accept). Parser/compile not run: forbidden to this lane, controller verifies (per style-guide A6 the locked forms are expected to be rejected by today's pre-lock route).
+- FAITHFUL (Wave 3e-1 re-expression, ADDENDUM 13(3)): the typed PAYMENT-KEY-HASH datum decode and VALIDATE SIGNATURE form are replaced by a tag-blind opaque-Data signatory scan that matches the source's raw bytes equality. The battery has 16 original-shaped rows (8 original accepts, 8 original rejects, 0 gap rows) with expect_cabol == expect_original on every row at default and -O1 (approved pluc).
+- The source (real_sc.py:13-14) reads datum.pubkeyhash positionally and never reads the redeemer: the datum constructor tag and trailing fields are not checked (rows datum-constr-1 and two-field accept), the key is raw bytes at any width compared with each signatory (32-byte key accepts), and the redeemer is any shape (integer 0 and Constr 1 accept). A bare-bytes datum, missing datum, integer key, no matching signatory and every non-Spending purpose reject (the tagged SPENDING-INFO boundary).
+- Disclosed: the pinned pyscc toolchain cannot compile real_sc.py, so no executed-original verdicts exist; expect_original values follow the source text (real_sc.py:4-14) as in the sibling batteries. Equality is on whole Data (bytes iff equal Data), so an integer key rejects instead of raising.
 
 ## pascard
 

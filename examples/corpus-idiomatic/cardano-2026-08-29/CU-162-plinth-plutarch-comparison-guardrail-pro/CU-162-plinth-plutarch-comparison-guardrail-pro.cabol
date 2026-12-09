@@ -8,128 +8,44 @@
       * purpose: proposing
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-29
-      * lane: w5-cu-0162-cabol
+      * lane: w3e-cu-162-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
-      *
-      * CABOL implementation of the Plinth-Plutarch comparison
-      * constitution guardrail validator (mkConstitutionValidator,
-      * ConstitutionSorted.hs 272-276, proposing purpose): the
-      * validator takes the guardrail config as its first Data
-      * argument (273-275) and acts only on ProposingScript
-      * contexts (247-248; every other script info errors, 266).
-      * From the proposal procedure it reads the governance
-      * action (249), decodes it as a raw constr (250-252), and
-      * dispatches on the action tag (pcond 253-265): tag 0
-      * (ParameterChange) runs the sorted rule join over the
-      * changed params carried at action field 1 (256-261); tag
-      * 2 (TreasuryWithdrawals) passes unconditionally (263);
-      * any other tag errors (265; the repo's neg12 test names
-      * that class, test/Constitution/Test/ConstitutionSorted.hs
-      * 213).
-      *
-      * The rule join (prunRules 197-232) is a sorted merge of
-      * config entries (paramId, ParamValue) against the changed
-      * params: equal ids validate the new value against the
-      * entry's predicates and advance both sides; a changed id
-      * above the config's skips a config entry (222-225); a
-      * changed id below the config's fails (a change no config
-      * entry covers, 225); changes remaining at config
-      * exhaustion fail (231) and changes exhausted pass (228).
-      * Value validation (pvalidateParamValue 156-187):
-      * ParamInteger checks every (PredKey, [Integer]) entry
-      * (MinValue <=, MaxValue >=, NotEqual !=;
-      * pintPredAllExpected 50-66); ParamRational reads the new
-      * value as [num, den] (163-165) and compares by cross-
-      * multiplication (103-121); ParamList recurses pairwise
-      * over equal lengths (169-186); ParamAny passes (187).
-      *
-      * Variant record: the repo's Plinth twin
-      * src/Constitution/Contracts/ConstitutionSortedPlinth.hs
-      * (same commit) is the unselected variant; this artifact
-      * translates only the row-pinned Plutarch source. Config
-      * wire shapes are pinned by the sibling types module
-      * src/Constitution/Types/ConstitutionConfig.hs (same repo
-      * and commit, read this session, sha256 77615f26..., so
-      * outside the row-pinned hash): PredKey
-      * MinValue/MaxValue/NotEqual = tags 0/1/2
-      * (makeIsDataIndexed 27-29); ParamValue ParamInteger/
-      * ParamRational/ParamList/ParamAny = tags 0/1/2/3
-      * (42-48); ConfigEntry = a two-field (paramId, value)
-      * record (158-164). The repo's own test builders pin the
-      * context payload shapes (test/Constitution/Test/
-      * ConstitutionSorted.hs 33-43, same repo and commit, read
-      * this session: ProposalProcedure deposit returnAddr
-      * govAction; ParameterChange Nothing changedParams Nothing;
-      * pos5 = TreasuryWithdrawals Map.empty Nothing, the
-      * always-accepted arm, 108-110).
-      *
-      * Wire shapes. ScriptContext = Constr 0 [TxInfo, Redeemer,
-      * ScriptInfo]; ProposingScript = Constr 5 [ProposalIndex,
-      * ProposalProcedure] (PHASE8 wire facts).
-      * ProposalProcedure = Constr 0 [deposit, returnAddr,
-      * governanceAction]. GovernanceAction ParameterChange =
-      * Constr 0 [Maybe previousGovActionId, changedParams,
-      * Maybe guardrail scriptHash] - the source reads the
-      * changed params at field 1 through pasConstr + head/tail
-      * (250-261) - and TreasuryWithdrawals = Constr 2 [Map
-      * Credential Lovelace, Maybe scriptHash]. The source reads
-      * no TxInfo field: the whole transaction record is carried
-      * opaque, as is the unused redeemer position.
-      *
-      * Expressed policy, in source order: only proposing
-      * contexts decode (the TAG 5 LINKAGE boundary; non-
-      * proposing purposes reject there, realizing the source's
-      * `_ -> perror` 266); the governance action's constructor
-      * tag is dispatched (EVALUATE MATCHING, the FC05 shape):
-      * tag 2 accepts unconditionally - the source's own
-      * pconstant True (263; test pos5) - and every other tag
-      * rejects (265).
-      *
-      * Keyed fail-closed leg (CBL-28(b)): the tag-0
-      * ParameterChange arm. Its guardrail join has no spelling
-      * on this surface: the changed params are a Data map read
-      * by pasMap + punsafeCoerce (260) and no map read or
-      * lookup primitive exists (the CU-137/CU-143 map gap);
-      * the join is a pfix merge over two dynamic lists and
-      * neither a list length nor a user-defined recursion
-      * exists (CBL-25). The config side is the validator's
-      * first Data argument (273-275): the locked one-argument
-      * USING boundary carries no second parameter (LD-C3, LOCK
-      * 45); datum relocation is unavailable because a
-      * ProposingScript carries no script datum (PHASE8 wire
-      * facts); and no placeholder has an expressible consumer
-      * (the CU-143/CU-145/CU-063 law) - the config has no
-      * carrier. The int/rat predicate loops and their cross-
-      * multiplied comparisons (50-66, 103-121) live inside that
-      * join, so no COMPUTE is emitted - a dead arithmetic would
-      * misstate the policy as enforced (the CU-164 law).
-      * Accepting a ParameterChange would authorize unverified
-      * protocol-parameter changes - the exact transition the
-      * source's join prevents - so every ParameterChange
-      * proposal rejects, including proposals the source
-      * accepts.
-      *
-      * Net acceptance relation (CBL-28): the artifact is
-      * decision-exact on every leg it expresses (the tag-2
-      * accept, the other-tag and non-proposing rejects) and
-      * fails closed on the one gapped leg, so it is strictly
-      * stronger than the source: it accepts exactly the
-      * TreasuryWithdrawals proposals the source accepts and
-      * rejects every ParameterChange proposal, including the
-      * compliant ones the source conditionally accepts. No
-      * input is accepted that the source would reject.
-      *
-      * Locked-form artifact: accepted-pending-route per A6 -
-      * today's check route still rejects the locked fixture
-      * surface (style guide read-first item 1, HARNESS.md
-      * baseline 2026-09-22); per the work order this lane ran
-      * no builds, parsers, or compilers - the controller
-      * verifies.
-      *
        IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-162-CONSTITUTION.
-       AUTHOR. "W5-CU-0162-CABOL".
+       CONTRACT-ID. CU-162-GUARDRAIL.
+       AUTHOR. "W3E-CU-0162-CABOL".
        DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Plutarch constitution guardrail
+      * (ConstitutionSorted.hs, mkConstitutionValidator 272-276),
+      * a PROPOSING script applied to its configuration (a Data
+      * list of ConfigEntry = Constr 0 [paramId, ParamValue]).
+      *
+      * The action is read from the ScriptInfo proposal procedure
+      * (field 2 of ProposalProcedure, 248-250), never from the tx
+      * proposals. Constructor 2 (TreasuryWithdrawals) accepts
+      * outright (263); constructor 0 (ParameterChange) runs the
+      * sorted merge-join prunRules (197-232) of the changed
+      * parameters (field 1, a map of Integer to Data) against the
+      * configuration: equal ids validate the value and advance
+      * both sides, a changed id above the config id skips the
+      * config entry, a changed id below it or an exhausted config
+      * with a parameter left rejects; once the changed parameters
+      * end the join accepts whatever config remains. Every other
+      * constructor and every other purpose rejects (265-266). The
+      * redeemer is never read.
+      *
+      * pvalidateParamValue (156-187): ParamInteger (Min, Max,
+      * NotEqual over every expected value of every predicate
+      * entry, 50-87), ParamRational (cross-multiplication with the
+      * head and head-of-tail of the actual list, 103-121,
+      * 163-165), ParamList (equal length plus elementwise
+      * validation, 167-186) and ParamAny.
+      *
+      * Disclosed bound: ParamList recurses without bound in the
+      * source; CABOL paragraphs are expanded inline, so the
+      * nesting is unrolled to four levels (the configured value
+      * plus three nested list levels, VALID-L0 to VALID-L3). A
+      * ParamList nested deeper rejects where the source recurses.
       *
        SCRIPT-PURPOSE. PROPOSING.
        ENVIRONMENT DIVISION.
@@ -137,28 +53,74 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 CONFIG USAGE DATA.
        WORKING-STORAGE SECTION.
-      *
-      *    Per-arm bind targets (FC05 pattern; the CU-086
-      *    spelling). ParameterChange = Constr 0 [Maybe previous
-      *    gov action id, changed-params map, Maybe guardrail
-      *    script hash]; the binds state the arm's wire shape
-      *    and arity and are deliberately unconsumed - their
-      *    consuming leg is the gapped join (banner).
-       01 WS-GOVERNANCE-BINDS.
-          05 WS-GOV-PREV       USAGE DATA.
-          05 WS-CHANGED        USAGE DATA.
-          05 WS-POLICY-HASH    USAGE DATA.
-      *
-      *    TreasuryWithdrawals = Constr 2 [Map Credential
-      *    Lovelace, Maybe script hash]; the source passes this
-      *    arm unconditionally (263) and ignores the payload.
-          05 WS-TREASURY-MAP   USAGE DATA.
-          05 WS-TREASURY-HASH  USAGE DATA.
+       01 WS-JOIN.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROC            USAGE DATA.
+          05 WS-ACTION          USAGE DATA.
+          05 WS-ATAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CHANGED         USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-CK              USAGE DATA.
+          05 WS-CV              USAGE DATA.
+          05 WS-KEY             USAGE INTEGER VALUE 0.
+          05 WS-EID             USAGE INTEGER VALUE 0.
+          05 WS-CFG             USAGE DATA.
+          05 WS-CENT            USAGE DATA.
+          05 WS-CE              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-JD              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY-LIST      USAGE DATA.
+       01 WS-VALID.
+          05 WS-BAD             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOOP            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PV0            USAGE DATA.
+          05 WS-ACT0           USAGE DATA.
+          05 WS-PV1            USAGE DATA.
+          05 WS-ACT1           USAGE DATA.
+          05 WS-PV2            USAGE DATA.
+          05 WS-ACT2           USAGE DATA.
+          05 WS-PV3            USAGE DATA.
+          05 WS-ACT3           USAGE DATA.
+          05 WS-PR0            USAGE DATA.
+          05 WS-AR0            USAGE DATA.
+          05 WS-PE0            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AE0            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LD0            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PR1            USAGE DATA.
+          05 WS-AR1            USAGE DATA.
+          05 WS-PE1            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AE1            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LD1            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PR2            USAGE DATA.
+          05 WS-AR2            USAGE DATA.
+          05 WS-PE2            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AE2            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LD2            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-LEAF.
+          05 WS-PREDS           USAGE DATA.
+          05 WS-LACT            USAGE DATA.
+          05 WS-A               USAGE INTEGER VALUE 0.
+          05 WS-NUM             USAGE INTEGER VALUE 0.
+          05 WS-DEN             USAGE INTEGER VALUE 0.
+          05 WS-LREST           USAGE DATA.
+          05 WS-PR              USAGE DATA.
+          05 WS-PEND            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PENT            USAGE DATA.
+          05 WS-PKEY            USAGE DATA.
+          05 WS-KTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-XS              USAGE DATA.
+          05 WS-XEND            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-X               USAGE DATA.
+          05 WS-XV              USAGE INTEGER VALUE 0.
+          05 WS-XN              USAGE INTEGER VALUE 0.
+          05 WS-XD              USAGE INTEGER VALUE 0.
+          05 WS-L               USAGE INTEGER VALUE 0.
+          05 WS-R               USAGE INTEGER VALUE 0.
       *
        LINKAGE SECTION.
-      *
-      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
              03 FILLER         USAGE DATA. *> inputs
@@ -178,58 +140,353 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      *
-      * ProposingScript = Constr 5 [ProposalIndex,
-      * ProposalProcedure] (PHASE8 wire facts); the source
-      * ignores the proposal index (the `PProposingScript _ pp`
-      * pattern, ConstitutionSorted.hs 248).
-          02 PROPOSING-INFO    USAGE DATA TAG PROPOSING.
-             03 FILLER         USAGE DATA. *> proposal index
-             03 PROPOSAL       USAGE DATA TAG 0.
-                04 FILLER      USAGE DATA. *> deposit (lovelace)
-                04 FILLER      USAGE DATA. *> return address
-                04 GOV-ACTION  USAGE DATA. *> dispatched by tag
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-PROPOSAL.
-      *
-      *    Expressed policy, in source order (see banner): the
-      *    proposing-purpose boundary is the TAG 5 LINKAGE
-      *    decode; the governance action's constructor tag is
-      *    dispatched; the TreasuryWithdrawals arm accepts as
-      *    the source's own pconstant True does; every other
-      *    action tag rejects.
-      *
-           EVALUATE MATCHING GOV-ACTION
-              WHEN CONSTR 0 (WS-GOV-PREV, WS-CHANGED, WS-POLICY-HASH)
-      *    ParameterChange (ConstitutionSorted.hs 255-262). The
-      *    guardrail join (prunRules 197-232 over
-      *    pvalidateParamValue 156-187) has no spelling on this
-      *    surface (banner): the changed params are a Data map
-      *    read at 260 with no map primitive (the CU-137/CU-143
-      *    map gap), the join is pfix recursion over two dynamic
-      *    lists (no list length or recursion, CBL-25), and the
-      *    config argument has no carrier on the one-parameter
-      *    locked boundary (LD-C3). Keyed fail-closed leg
-      *    (CBL-28(b)): accepting would authorize unverified
-      *    protocol-parameter changes, so every ParameterChange
-      *    proposal rejects, including proposals the source
-      *    accepts.
-                  REJECT BECAUSE
-                      "GUARDRAIL PARAMETER CHECK NOT EXPRESSIBLE"
-              WHEN CONSTR 2 (WS-TREASURY-MAP, WS-TREASURY-HASH)
-      *    TreasuryWithdrawals (ConstitutionSorted.hs 263): the
-      *    source's own pconstant True - the arm accepts
-      *    unconditionally; the binds state the arm's wire
-      *    shape and are deliberately unconsumed.
-                  ACCEPT
-              WHEN OTHER
-      *    Every other governance action tag errors in the
-      *    source (the pcond fall-through, 265; the repo's
-      *    neg12 test names the class,
-      *    Test/ConstitutionSorted.hs 213).
-                  REJECT BECAUSE
-                      "GOVERNANCE ACTION NOT RECOGNISED"
+       VALIDATE-GUARDRAIL.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           IF WS-SI-TAG IS NOT EQUAL TO 5
+               REJECT BECAUSE "NOT A PROPOSING SCRIPT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-SI 1 RETURNING WS-PROC
+           CALL "data-constr-field-data"
+               USING WS-PROC 2 RETURNING WS-ACTION
+           CALL "data-constr-tag" USING WS-ACTION RETURNING WS-ATAG
+           EVALUATE WS-ATAG
+               WHEN 2
+                   ACCEPT
+               WHEN 0
+                   PERFORM MERGE-JOIN
+                   ACCEPT
+               WHEN OTHER
+                   REJECT BECAUSE "ACTION NOT ALLOWED"
            END-EVALUATE.
       *
-       END CONTRACT CU-162-CONSTITUTION.
+       MERGE-JOIN.
+           CALL "data-constr-field-data"
+               USING WS-ACTION 1 RETURNING WS-CHANGED
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY-LIST
+           MOVE CONFIG TO WS-CFG
+           PERFORM VARYING WS-CK, WS-CV IN WS-CHANGED
+               CALL "data-as-integer"
+                   USING WS-CK RETURNING WS-KEY
+               MOVE 0 TO WS-JD
+               PERFORM UNTIL WS-JD = 1
+                   CALL "data-equals"
+                       USING WS-CFG WS-EMPTY-LIST RETURNING WS-CE
+                   IF WS-CE IS EQUAL TO 1
+                       REJECT BECAUSE "CHANGED PARAMETER NOT CONFIGURED"
+                   END-IF
+                   MOVE FUNCTION HEAD-LIST(WS-CFG) TO WS-CENT
+                   CALL "data-constr-field-int"
+                       USING WS-CENT 0 RETURNING WS-EID
+                   IF WS-KEY IS EQUAL TO WS-EID
+                       CALL "data-constr-field-data"
+                           USING WS-CENT 1 RETURNING WS-PV0
+                       MOVE WS-CV TO WS-ACT0
+                       MOVE 0 TO WS-BAD
+                       PERFORM VALID-L0
+                       IF WS-BAD IS NOT EQUAL TO 0
+                           REJECT BECAUSE "PARAMETER VALUE NOT ALLOWED"
+                       END-IF
+                       MOVE FUNCTION TAIL-LIST(WS-CFG) TO WS-CFG
+                       MOVE 1 TO WS-JD
+                   ELSE
+                       IF WS-KEY IS GREATER THAN WS-EID
+                           MOVE FUNCTION TAIL-LIST(WS-CFG) TO WS-CFG
+                       ELSE
+                           REJECT BECAUSE "PARAMETER ID NOT SANCTIONED"
+                       END-IF
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
+      *
+       VALID-L0.
+           CALL "data-constr-tag" USING WS-PV0 RETURNING WS-PTAG
+           EVALUATE WS-PTAG
+               WHEN 3
+                   MOVE 0 TO WS-NOOP
+               WHEN 0
+                   CALL "data-constr-field-data"
+                       USING WS-PV0 0 RETURNING WS-PREDS
+                   MOVE WS-ACT0 TO WS-LACT
+                   PERFORM INT-LEAF
+               WHEN 1
+                   CALL "data-constr-field-data"
+                       USING WS-PV0 0 RETURNING WS-PREDS
+                   MOVE WS-ACT0 TO WS-LACT
+                   PERFORM RAT-LEAF
+               WHEN 2
+                   CALL "data-constr-field-data"
+                       USING WS-PV0 0 RETURNING WS-PR0
+                   MOVE WS-ACT0 TO WS-AR0
+                   MOVE 0 TO WS-LD0
+                   PERFORM UNTIL WS-LD0 = 1
+                       CALL "data-equals"
+                           USING WS-PR0 WS-EMPTY-LIST
+                           RETURNING WS-PE0
+                       CALL "data-equals"
+                           USING WS-AR0 WS-EMPTY-LIST
+                           RETURNING WS-AE0
+                       IF WS-PE0 IS EQUAL TO 1
+                           IF WS-AE0 IS NOT EQUAL TO 1
+                               MOVE 1 TO WS-BAD
+                           END-IF
+                           MOVE 1 TO WS-LD0
+                       ELSE
+                           IF WS-AE0 IS EQUAL TO 1
+                               MOVE 1 TO WS-BAD
+                               MOVE 1 TO WS-LD0
+                           ELSE
+                               MOVE FUNCTION HEAD-LIST(WS-PR0)
+                                   TO WS-PV1
+                               MOVE FUNCTION HEAD-LIST(WS-AR0)
+                                   TO WS-ACT1
+                               PERFORM VALID-L1
+                               MOVE FUNCTION TAIL-LIST(WS-PR0)
+                                   TO WS-PR0
+                               MOVE FUNCTION TAIL-LIST(WS-AR0)
+                                   TO WS-AR0
+                           END-IF
+                       END-IF
+                   END-PERFORM
+               WHEN OTHER
+                   MOVE 1 TO WS-BAD
+           END-EVALUATE.
+      *
+       VALID-L1.
+           CALL "data-constr-tag" USING WS-PV1 RETURNING WS-PTAG
+           EVALUATE WS-PTAG
+               WHEN 3
+                   MOVE 0 TO WS-NOOP
+               WHEN 0
+                   CALL "data-constr-field-data"
+                       USING WS-PV1 0 RETURNING WS-PREDS
+                   MOVE WS-ACT1 TO WS-LACT
+                   PERFORM INT-LEAF
+               WHEN 1
+                   CALL "data-constr-field-data"
+                       USING WS-PV1 0 RETURNING WS-PREDS
+                   MOVE WS-ACT1 TO WS-LACT
+                   PERFORM RAT-LEAF
+               WHEN 2
+                   CALL "data-constr-field-data"
+                       USING WS-PV1 0 RETURNING WS-PR1
+                   MOVE WS-ACT1 TO WS-AR1
+                   MOVE 0 TO WS-LD1
+                   PERFORM UNTIL WS-LD1 = 1
+                       CALL "data-equals"
+                           USING WS-PR1 WS-EMPTY-LIST
+                           RETURNING WS-PE1
+                       CALL "data-equals"
+                           USING WS-AR1 WS-EMPTY-LIST
+                           RETURNING WS-AE1
+                       IF WS-PE1 IS EQUAL TO 1
+                           IF WS-AE1 IS NOT EQUAL TO 1
+                               MOVE 1 TO WS-BAD
+                           END-IF
+                           MOVE 1 TO WS-LD1
+                       ELSE
+                           IF WS-AE1 IS EQUAL TO 1
+                               MOVE 1 TO WS-BAD
+                               MOVE 1 TO WS-LD1
+                           ELSE
+                               MOVE FUNCTION HEAD-LIST(WS-PR1)
+                                   TO WS-PV2
+                               MOVE FUNCTION HEAD-LIST(WS-AR1)
+                                   TO WS-ACT2
+                               PERFORM VALID-L2
+                               MOVE FUNCTION TAIL-LIST(WS-PR1)
+                                   TO WS-PR1
+                               MOVE FUNCTION TAIL-LIST(WS-AR1)
+                                   TO WS-AR1
+                           END-IF
+                       END-IF
+                   END-PERFORM
+               WHEN OTHER
+                   MOVE 1 TO WS-BAD
+           END-EVALUATE.
+      *
+       VALID-L2.
+           CALL "data-constr-tag" USING WS-PV2 RETURNING WS-PTAG
+           EVALUATE WS-PTAG
+               WHEN 3
+                   MOVE 0 TO WS-NOOP
+               WHEN 0
+                   CALL "data-constr-field-data"
+                       USING WS-PV2 0 RETURNING WS-PREDS
+                   MOVE WS-ACT2 TO WS-LACT
+                   PERFORM INT-LEAF
+               WHEN 1
+                   CALL "data-constr-field-data"
+                       USING WS-PV2 0 RETURNING WS-PREDS
+                   MOVE WS-ACT2 TO WS-LACT
+                   PERFORM RAT-LEAF
+               WHEN 2
+                   CALL "data-constr-field-data"
+                       USING WS-PV2 0 RETURNING WS-PR2
+                   MOVE WS-ACT2 TO WS-AR2
+                   MOVE 0 TO WS-LD2
+                   PERFORM UNTIL WS-LD2 = 1
+                       CALL "data-equals"
+                           USING WS-PR2 WS-EMPTY-LIST
+                           RETURNING WS-PE2
+                       CALL "data-equals"
+                           USING WS-AR2 WS-EMPTY-LIST
+                           RETURNING WS-AE2
+                       IF WS-PE2 IS EQUAL TO 1
+                           IF WS-AE2 IS NOT EQUAL TO 1
+                               MOVE 1 TO WS-BAD
+                           END-IF
+                           MOVE 1 TO WS-LD2
+                       ELSE
+                           IF WS-AE2 IS EQUAL TO 1
+                               MOVE 1 TO WS-BAD
+                               MOVE 1 TO WS-LD2
+                           ELSE
+                               MOVE FUNCTION HEAD-LIST(WS-PR2)
+                                   TO WS-PV3
+                               MOVE FUNCTION HEAD-LIST(WS-AR2)
+                                   TO WS-ACT3
+                               PERFORM VALID-L3
+                               MOVE FUNCTION TAIL-LIST(WS-PR2)
+                                   TO WS-PR2
+                               MOVE FUNCTION TAIL-LIST(WS-AR2)
+                                   TO WS-AR2
+                           END-IF
+                       END-IF
+                   END-PERFORM
+               WHEN OTHER
+                   MOVE 1 TO WS-BAD
+           END-EVALUATE.
+      *
+       VALID-L3.
+           CALL "data-constr-tag" USING WS-PV3 RETURNING WS-PTAG
+           EVALUATE WS-PTAG
+               WHEN 3
+                   MOVE 0 TO WS-NOOP
+               WHEN 0
+                   CALL "data-constr-field-data"
+                       USING WS-PV3 0 RETURNING WS-PREDS
+                   MOVE WS-ACT3 TO WS-LACT
+                   PERFORM INT-LEAF
+               WHEN 1
+                   CALL "data-constr-field-data"
+                       USING WS-PV3 0 RETURNING WS-PREDS
+                   MOVE WS-ACT3 TO WS-LACT
+                   PERFORM RAT-LEAF
+               WHEN 2
+                   MOVE 1 TO WS-BAD
+               WHEN OTHER
+                   MOVE 1 TO WS-BAD
+           END-EVALUATE.
+      *
+       INT-LEAF.
+      *    pvalidateIntPreds / pintPredAllExpected (50-87): every
+      *    expected value of every entry against the actual
+      *    integer; a key outside Min/Max/NotEqual traps (BAD).
+           CALL "data-as-integer" USING WS-LACT RETURNING WS-A
+           MOVE WS-PREDS TO WS-PR
+           MOVE 0 TO WS-PEND
+           PERFORM UNTIL WS-PEND = 1
+               CALL "data-equals"
+                   USING WS-PR WS-EMPTY-LIST RETURNING WS-PEND
+               IF WS-PEND IS NOT EQUAL TO 1
+                   MOVE FUNCTION HEAD-LIST(WS-PR) TO WS-PENT
+                   CALL "data-constr-field-data"
+                       USING WS-PENT 0 RETURNING WS-PKEY
+                   CALL "data-constr-tag"
+                       USING WS-PKEY RETURNING WS-KTAG
+                   CALL "data-constr-field-data"
+                       USING WS-PENT 1 RETURNING WS-XS
+                   MOVE 0 TO WS-XEND
+                   PERFORM UNTIL WS-XEND = 1
+                       CALL "data-equals"
+                           USING WS-XS WS-EMPTY-LIST RETURNING WS-XEND
+                       IF WS-XEND IS NOT EQUAL TO 1
+                           MOVE FUNCTION HEAD-LIST(WS-XS) TO WS-X
+                           CALL "data-as-integer"
+                               USING WS-X RETURNING WS-XV
+                           EVALUATE WS-KTAG
+                               WHEN 0
+                                   IF WS-XV IS GREATER THAN WS-A
+                                       MOVE 1 TO WS-BAD
+                                   END-IF
+                               WHEN 1
+                                   IF WS-XV IS LESS THAN WS-A
+                                       MOVE 1 TO WS-BAD
+                                   END-IF
+                               WHEN 2
+                                   IF WS-XV IS EQUAL TO WS-A
+                                       MOVE 1 TO WS-BAD
+                                   END-IF
+                               WHEN OTHER
+                                   MOVE 1 TO WS-BAD
+                           END-EVALUATE
+                           MOVE FUNCTION TAIL-LIST(WS-XS) TO WS-XS
+                       END-IF
+                   END-PERFORM
+                   MOVE FUNCTION TAIL-LIST(WS-PR) TO WS-PR
+               END-IF
+           END-PERFORM.
+      *
+       RAT-LEAF.
+      *    pvalidateRatPreds / pratPredAllExpected (103-121): the
+      *    actual is the list [num, den] (head and head of tail,
+      *    163-165); each expected pair is cross-multiplied.
+           MOVE FUNCTION HEAD-LIST(WS-LACT) TO WS-X
+           CALL "data-as-integer" USING WS-X RETURNING WS-NUM
+           MOVE FUNCTION TAIL-LIST(WS-LACT) TO WS-LREST
+           MOVE FUNCTION HEAD-LIST(WS-LREST) TO WS-X
+           CALL "data-as-integer" USING WS-X RETURNING WS-DEN
+           MOVE WS-PREDS TO WS-PR
+           MOVE 0 TO WS-PEND
+           PERFORM UNTIL WS-PEND = 1
+               CALL "data-equals"
+                   USING WS-PR WS-EMPTY-LIST RETURNING WS-PEND
+               IF WS-PEND IS NOT EQUAL TO 1
+                   MOVE FUNCTION HEAD-LIST(WS-PR) TO WS-PENT
+                   CALL "data-constr-field-data"
+                       USING WS-PENT 0 RETURNING WS-PKEY
+                   CALL "data-constr-tag"
+                       USING WS-PKEY RETURNING WS-KTAG
+                   CALL "data-constr-field-data"
+                       USING WS-PENT 1 RETURNING WS-XS
+                   MOVE 0 TO WS-XEND
+                   PERFORM UNTIL WS-XEND = 1
+                       CALL "data-equals"
+                           USING WS-XS WS-EMPTY-LIST RETURNING WS-XEND
+                       IF WS-XEND IS NOT EQUAL TO 1
+                           MOVE FUNCTION HEAD-LIST(WS-XS) TO WS-X
+                           CALL "data-constr-field-int"
+                               USING WS-X 0 RETURNING WS-XN
+                           CALL "data-constr-field-int"
+                               USING WS-X 1 RETURNING WS-XD
+                           COMPUTE WS-L = WS-XN * WS-DEN
+                           COMPUTE WS-R = WS-NUM * WS-XD
+                           EVALUATE WS-KTAG
+                               WHEN 0
+                                   IF WS-L IS GREATER THAN WS-R
+                                       MOVE 1 TO WS-BAD
+                                   END-IF
+                               WHEN 1
+                                   IF WS-L IS LESS THAN WS-R
+                                       MOVE 1 TO WS-BAD
+                                   END-IF
+                               WHEN 2
+                                   IF WS-L IS EQUAL TO WS-R
+                                       MOVE 1 TO WS-BAD
+                                   END-IF
+                               WHEN OTHER
+                                   MOVE 1 TO WS-BAD
+                           END-EVALUATE
+                           MOVE FUNCTION TAIL-LIST(WS-XS) TO WS-XS
+                       END-IF
+                   END-PERFORM
+                   MOVE FUNCTION TAIL-LIST(WS-PR) TO WS-PR
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT CU-162-GUARDRAIL.

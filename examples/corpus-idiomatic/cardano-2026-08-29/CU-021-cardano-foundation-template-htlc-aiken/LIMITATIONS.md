@@ -16,15 +16,14 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- CBL-30 parameter relocation: secret/expiration/owner move from validator parameters to the spending datum — instance/trust-model change (one script address hosts many instances; the commitment digest becomes datum-visible where the source compiled it into a per-instance script).
-- Datum now REQUIRED: the source ignored _datum, so a datum-absent spending tx the source would judge on redeemer alone rejects here with 'SPENDING DATUM IS REQUIRED'.
-- GUESS answer binds PIC X(32) (FC05/FC06 bind convention; no variable-length byte-array leaf exists on the locked surface, CBL-25/CBL-26): preimages of length != 32 bytes reject though the source accepts any byte array hashing to the secret.
-- Net acceptance relation (CBL-28): neither weaker nor stronger on well-formed spending instances with 32-byte commitment and 32-byte preimage (predicates coincide, including the STRICT valid_after); stronger (rejects) on datum-absent/malformed attempts and on non-32-byte preimages.
+- Wave 3e-1 (FAITHFUL, ADDENDUM 16): secret/expiration/owner are CBL-41 SCRIPT-PARAMETERS in source order, supplied at compile time from the deployment sidecar `CU-021-cardano-foundation-template-htlc-aiken.params.json` (SUB-PARAM-1; Plutus Data CBOR per entry) — instance configuration stays at script configuration exactly like the source, which compiles one script per HTLC instance (htlc.ak:8-10,17). The Wave 3a CBL-30 datum relocation (params in the spending datum, datum REQUIRED) is retired.
+- The source ignores its datum (`_datum: Option<Data>`, htlc.ak:19): the spending datum is declared `USAGE DATA TAG 0 OPTIONAL` and never read, so datum-less spends and datums of any shape (bytes, integer, `Constr 5 []`) keep the source's accepting verdicts; the former datum-absent tightening is gone.
+- GUESS answer binds to USAGE DATA (any length) with `data-as-bytestring` + `sha256` + `data-equals` against the instance secret: the 19-byte battery preimage and the 64-byte `long-guess` row both flow (the source ByteArray is unbounded). A non-bytes answer faults the unwrap, matching the source strict decode.
+- Exact-shape gates (CU-005 rebuild idiom): each arm rebuilds its redeemer (`LIST-DATA` + `CONSTR-DATA`) and demands whole-Data equality, restating Aiken's strict redeemer decode — extra fields, wrong field types, unknown tags, and fields on the nullary WITHDRAW reject.
+- WITHDRAW requires the strict `valid_after` fence (`VALIDATE TIME-RANGE ... IS AFTER`, CBL-27, vodka 0.1.23) over the Integer expiration param (via `data-as-integer`) and the owner signature (`VALIDATE SIGNATURE` over the owner bytes via `data-as-bytestring`); no signature or time constraint on GUESS (htlc.ak:29).
+- Net acceptance relation: FAITHFUL. The 28-row battery (13 accepts, 15 rejects, approved pluc, default and -O1) matches the original verdict on every row. Non-spending purposes reject at the tagged-LINKAGE boundary (SPENDING-INFO TAG 1), the source else(_) fail arm (htlc.ak:40-42).
 - valid_before is imported but unused in the source; no policy content to translate (noted, not a gap).
-- Non-spending purposes reject at the tagged-LINKAGE boundary (SPENDING-INFO TAG 1) — the locked surface's spelling of the source's else(_) fail arm; equivalent behavior, no construct invented.
-- Parser not run (ask forbids): conformance to the locked surface is by construction from LOCK/FC00-FC07 forms plus static text checks; the controller verifies and the artifact is accepted-pending-route per A6.
-
-Lane uncertainties for the reviewer: Parse-pending: the ask forbids running the parser, so locked-surface forms (USAGE DATA TAG, POSIX-TIME-RANGE, OPTIONAL, EVALUATE MATCHING, REJECT BECAUSE) are verified by static checks only; per the style guide's A6 caveat they are expected to be rejected by today's pre-lock route, and the controller verifies. Datum field types for relocated params (BYTE-STRING/POSIX-TIME/PAYMENT-KEY-HASH) follow LOCK/CU-041 typed-usage conventions, the closest surface spellings of ByteArray/Int/VerificationKeyHash. Aiken constructor tags assumed to follow declaration order (GUESS=0, WITHDRAW=1). This is the first cabol parameter relocation in this repo family; relocation (not the TO_BE_FILLED_BY_COMPILER placeholder alternative) was chosen because the policy predicate is fully expressible over the datum — reviewer may wish to confirm. Reviewer token left 'queued' per A11/A12.
+- Aiken constructor tags follow declaration order (GUESS=0, WITHDRAW=1).
 
 ## cardalog
 

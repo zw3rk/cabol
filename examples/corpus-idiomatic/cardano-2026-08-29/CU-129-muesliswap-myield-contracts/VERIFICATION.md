@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.cabol | Contract: CU-129-MUESLISWAP-MYIELD-MINTING | Author: W7-CU-0129-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-129-muesliswap-myield-contracts --workdir <workdir>` (default -O3 and -O1; approved pluc)
+- exit: 0 (`rows: 42 failures: 0`)
+- mechanical state: 21-row original-wire battery PASS (8 accept/accept, 13 reject/reject, 0 disclosed gap) at default and -O1, expect_cabol == expect_original on every row
+- diagnostic: contract CU-129-MUESLISWAP-MYIELD-MINTING compiles clean at default and -O1
 
 ## pascard
 

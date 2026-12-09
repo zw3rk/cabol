@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.cabol | Contract: CU-033-STORAGE | Author: W2-CU-033-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-033-cardano-foundation-template-storage-aike`
+- exit: 0 (rows: 22 failures: 0 = 11 battery rows x default -O3 and -O1, approved pluc)
+- mechanical state: compiled clean; 11 rows, 0 ACCEPT / 11 REJECT, expect_cabol == expect_original on every row, 0 gap rows
+- note: no accept row exists (source accepts nothing), so the ledger class stays RECORDED GAP by the >=1-accept rule
 
 ## cardalog
 

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-227-scalus-starter-hello-cardano --levels default,O1` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.cabol | Contract: CU-227-SCALUS-HELLO-CARDANO | Author: W3-CU-0227-CABOL
+- mechanical state: 26-row wire battery PASS (11 accept/accept, 15 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-227-SCALUS-HELLO-CARDANO compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

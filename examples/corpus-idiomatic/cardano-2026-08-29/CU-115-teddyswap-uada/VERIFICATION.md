@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-115-teddyswap-uada --workdir <workdir>` (approved pluc; `--params` from CU-115-teddyswap-uada.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.cabol | Contract: CU-115-TEDDYSWAP-UADA | Author: W7-CU-0115-CABOL
+- mechanical state: 86-row wire battery PASS (30 accept/accept, 53 reject/reject, 3 purpose reject/reject, 0 gap) at default and -O1, 172 runs, 0 failures
+- diagnostic: contract CU-115-TEDDYSWAP-UADA compiles clean at default and -O1
 
 ## pascard
 

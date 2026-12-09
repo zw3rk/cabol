@@ -8,94 +8,54 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-026-cabol
+      * lane: w3e-cu-026-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-026-PAYMENT-SPLITTER.
-       AUTHOR. "W1-CU-0026-CABOL".
-       DATE-WRITTEN. "2026-09-22".
+       AUTHOR. "W3E-CU-0026-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
       * CABOL implementation of the Cardano Foundation Scalus
       * payment-splitter template (PaymentSplitterValidator.scala,
-      * NaivePaymentSplitterValidator.spend; the file's naive
-      * full-validation variant, not the referenced
-      * OptimizedPaymentSplitterValidator). A pooled set of
-      * contract UTxOs is split equally among a fixed payee list;
-      * one payee funds and submits the payout transaction and
-      * receives their change back alongside their equal share.
+      * NaivePaymentSplitterValidator.spend, 39-127; the file's naive
+      * full-validation variant). A pooled set of contract UTxOs is
+      * split equally among a fixed payee list; one payee funds and
+      * submits the payout transaction and receives their change
+      * back alongside their equal share. The payee list is the
+      * validator parameter payeesData (List[ByteString] of key
+      * hashes, 47-49): one script per splitter group, declared as
+      * the CBL-41 SCRIPT-PARAMETERS entry PAYEES and supplied at
+      * compile time from the sidecar CU-026-*.params.json.
       *
-      * Source policy (the spend entry accepts iff ALL legs hold):
-      *   1. Own input found: the spending input (ownRef) is
-      *      located among tx.inputs (51-52) and its credential is
-      *      the contract credential other contract inputs must
-      *      match.
-      *   2. Input classification (56-73): every input is either
-      *      a payee input — at most one, the fee payer ("Already
-      *      found a fee payer") — or a contract input, which must
-      *      carry lovelace only ("Contract input must contain
-      *      only ADA"); any other input fails ("Input not from
-      *      the contract or payer").
-      *   3. Fee payer present (75-77): "Fee payer not found in
-      *      inputs".
+      * Source policy (the spend entry accepts iff ALL legs hold;
+      * the datum Option[Data] and the redeemer are never read):
+      *   1. Own input found by the spending out-ref (51-52); its
+      *      credential is the contract credential.
+      *   2. Input classification (56-73): every input is a payee
+      *      input (a key credential in the payee list) - at most
+      *      one, the fee payer - or a contract input (same
+      *      credential as the own input) carrying lovelace ONLY
+      *      (no native-token entry at all, even at quantity 0);
+      *      any other input fails.
+      *   3. A fee payer is present (75-77).
       *   4. Output scan (79-92): every output pays a public-key
-      *      credential ("Output to script is not allowed") and
-      *      lovelace is summed per receiving credential.
-      *   5. Per-payee legs (94-107): every paid credential is in
-      *      the payee list ("Output must be to a payee"); the
-      *      fee payer's total is the change-carrying output; all
-      *      other payees receive the identical amount ("Payee
-      *      must receive exact split").
+      *      credential, and lovelace is summed per receiving
+      *      credential (first-occurrence order).
+      *   5. Per-payee legs (94-107): every paid credential is a
+      *      payee; the fee payer's total is the change-carrying
+      *      output; every other paid payee receives the identical
+      *      amount.
       *   6. Complete payout (109): the number of distinct paid
-      *      payees equals payees.length ("Not all payees were
-      *      paid").
-      *   7. Remainder arithmetic (110-126): with more than one
-      *      payee, contract inputs cover nPayed x split with a
-      *      leftover reminder of 0 or more but less than nPayed
-      *      lovelace ("value to be payed to payees is too low").
-      *
-      * The datum (Option[Data]) and redeemer (Data) are declared
-      * by the source but never consulted; both Nothing and Some
-      * datums are accepted, so neither gates this artifact.
-      *
-      * Capability gaps on the locked surface (per CBL-26, not
-      * silenced). The whole acceptance condition is inexpressible:
-      *   - Input introspection: findOwnInputOrFail's own-input
-      *     lookup, the payee/contract credential classification,
-      *     and the ADA-only value test have no attested construct
-      *     (inputs remain opaque Data; no Address, credential or
-      *     value typing; CBL-25 whole-record introspection gap).
-      *   - Output introspection: scanning tx.outputs, reading
-      *     each output address credential, and the per-payee
-      *     lovelace sums have no locked construct.
-      *   - Value arithmetic: the equal-split comparison, the fee
-      *     payer change carry, and the reminder bounds have no
-      *     value algebra on the locked surface.
-      *   - Payee census: payees.length has no list-length
-      *     intrinsic (CBL-25); OCCURS DYNAMIC is a declared
-      *     shape, not a runtime count.
-      *   - The payees are a validator parameter (payeesData,
-      *     List[ByteString] of key hashes; each splitter group
-      *     instantiates its own script). The locked entry consumes
-      *     one raw ScriptContext argument (LD-C3) and has no
-      *     validator-parameter construct, so the payee list
-      *     relocates into the spending datum (CBL-30(3) default;
-      *     CU-025 precedent) — an instance/trust-model change:
-      *     payee selection moves to output-datum configuration.
-      *     The artifact never consults it (see posture). The
-      *     source's datum payload is untyped Data, so the typed
-      *     PAYEE shape is the relocation's imposed reading
-      *     (disclosed deviation).
-      *
-      * Posture (CBL-28(b), fail-closed): with every leg of the
-      * source's acceptance condition inexpressible, any accept
-      * path would authorize moving the pooled funds under no
-      * verification, so the artifact rejects every spend. Net
-      * acceptance relation: strictly STRONGER than the source —
-      * it accepts nothing where the source conditionally accepts
-      * compliant equal-split payouts, and accepts no input the
-      * source would reject. No signer or time gate is fabricated:
-      * the source requires no signature and no deadline.
-      * Non-spending purposes reject at the TAG 1 boundary (LD-C3).
+      *      payees equals the payee list length.
+      *   7. Remainder (110-126): with a split (more than the payer
+      *      paid), the payer must have been paid, and contract
+      *      inputs minus (output total - payer total + split) lies
+      *      in [0, nPayed).
+      * Other purposes reject (the Validator default handlers).
+      * The payee list is walked with HEAD-LIST / TAIL-LIST; the
+      * per-credential sums are re-derived by nested walks over the
+      * outputs (no mutable map), preserving every output (no
+      * collapse of byte-identical outputs).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -103,21 +63,78 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 PAYEES USAGE DATA.
+       WORKING-STORAGE SECTION.
+       01 WS-EMPTY-B            PIC X(1) VALUE x"".
+       01 WS-EMPTY-D            USAGE DATA.
+       01 WS-EMPTY-LIST         USAGE DATA.
+       01 WS-LIST.
+          05 WS-REST            USAGE DATA.
+          05 WS-HEAD            USAGE DATA.
+          05 WS-DONE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-PAYEES        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PAYEE-TEST.
+          05 WS-CRED            USAGE DATA.
+          05 WS-CTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CHASH           USAGE DATA.
+          05 WS-IS-PAYEE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P-REST          USAGE DATA.
+          05 WS-P-HEAD          USAGE DATA.
+          05 WS-P-DONE          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P-EQ            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-PAYER-FOUND     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYER-CRED      USAGE DATA.
+          05 WS-SUM-INPUTS      USAGE INTEGER.
+       01 WS-WALK.
+          05 WS-I               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ILEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OLEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-VALUE     USAGE DATA.
+       01 WS-VALUE.
+          05 WS-V               USAGE DATA.
+          05 WS-V-INNER         USAGE DATA.
+          05 WS-V-D             USAGE DATA.
+          05 WS-V-HAS           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-V-CNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOVE            USAGE INTEGER.
+       01 WS-OUTPUTS.
+          05 WS-SUM-OUT         USAGE INTEGER.
+          05 WS-CRED-I          USAGE DATA.
+          05 WS-CRED-J          USAGE DATA.
+          05 WS-FIRST           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOTAL           USAGE INTEGER.
+          05 WS-N-PAID          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SPLIT-SET       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SPLIT           USAGE INTEGER.
+          05 WS-PAYER-SUM-SET   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYER-SUM       USAGE INTEGER.
+          05 WS-EQ-SUM          USAGE INTEGER.
+          05 WS-REMINDER        USAGE INTEGER.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (own-input; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -125,31 +142,294 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
+      * The redeemer is never read (42).
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * datum is never read (41).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe Data = Nothing | Just; the payload carries the
-      * relocated payees parameter (see banner): a list of payee
-      * key hashes, any number of them.
-             03 SPLIT-DATUM    USAGE DATA TAG 0 OPTIONAL.
-                04 PAYEE
-                   PIC X(28) USAGE PAYMENT-KEY-HASH
-                   OCCURS DYNAMIC.
+             03 SPLIT-DATUM    USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-SPLIT.
+           MOVE FUNCTION B-DATA(WS-EMPTY-B) TO WS-EMPTY-D
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY-LIST
+           PERFORM COUNT-PAYEES
+           PERFORM FIND-OWN-INPUT
+           PERFORM CLASSIFY-INPUTS
+           PERFORM SCAN-OUTPUTS
+           PERFORM SPLIT-PER-PAYEE
+           IF WS-N-PAYEES IS NOT EQUAL TO WS-N-PAID
+               REJECT BECAUSE "NOT ALL PAYEES WERE PAID"
+           END-IF
+           IF WS-SPLIT-SET IS EQUAL TO 1
+               IF WS-PAYER-SUM-SET IS NOT EQUAL TO 1
+                   REJECT BECAUSE "NO CHANGE OUTPUT"
+               END-IF
+               COMPUTE WS-EQ-SUM =
+                   WS-SUM-OUT - WS-PAYER-SUM + WS-SPLIT
+               COMPUTE WS-REMINDER = WS-SUM-INPUTS - WS-EQ-SUM
+               IF WS-REMINDER IS LESS THAN 0
+                   REJECT BECAUSE
+                       "VALUE TO BE PAYED TO PAYEES IS TOO LOW"
+               END-IF
+               IF WS-REMINDER IS NOT LESS THAN WS-N-PAID
+                   REJECT BECAUSE
+                       "VALUE TO BE PAYED TO PAYEES IS TOO LOW"
+               END-IF
+           END-IF
+           ACCEPT.
       *
-      *    The source's seven acceptance legs (banner 1-7) all
-      *    need transaction input/output and value introspection
-      *    with no locked-surface construct (banner; CBL-25).
-      *    The datum and redeemer are unconsulted in the source,
-      *    so nothing else may be gated either. Fail closed
-      *    (CBL-28(b)): every spend of the splitter UTxOs
-      *    rejects.
+       COUNT-PAYEES.
+      *    payees.length (109): the payee list is walked once.
+           MOVE PAYEES TO WS-REST
+           MOVE 0 TO WS-N-PAYEES
+           MOVE 0 TO WS-DONE
+           PERFORM UNTIL WS-DONE = 1
+               CALL "data-equals"
+                   USING WS-REST WS-EMPTY-LIST RETURNING WS-DONE
+               IF WS-DONE IS NOT EQUAL TO 1
+                   MOVE FUNCTION TAIL-LIST(WS-REST) TO WS-REST
+                   ADD 1 TO WS-N-PAYEES
+               END-IF
+           END-PERFORM.
       *
-           REJECT BECAUSE
-               "SPLIT POLICY NOT EXPRESSIBLE ON LOCKED SURFACE".
+       IS-PAYEE-CRED.
+      *    payees.contains(Credential) for WS-CRED: a key credential
+      *    whose hash is in the payee list.
+           MOVE 0 TO WS-IS-PAYEE
+           CALL "data-constr-tag"
+               USING WS-CRED RETURNING WS-CTAG
+           IF WS-CTAG IS EQUAL TO 0
+               CALL "data-constr-field-data"
+                   USING WS-CRED 0 RETURNING WS-CHASH
+               MOVE PAYEES TO WS-P-REST
+               MOVE 0 TO WS-P-DONE
+               PERFORM UNTIL WS-P-DONE = 1
+                   CALL "data-equals"
+                       USING WS-P-REST WS-EMPTY-LIST
+                          RETURNING WS-P-DONE
+                   IF WS-P-DONE IS NOT EQUAL TO 1
+                       MOVE FUNCTION HEAD-LIST(WS-P-REST)
+                           TO WS-P-HEAD
+                       MOVE FUNCTION TAIL-LIST(WS-P-REST)
+                           TO WS-P-REST
+                       CALL "data-equals"
+                           USING WS-P-HEAD WS-CHASH
+                              RETURNING WS-P-EQ
+                       IF WS-P-EQ IS EQUAL TO 1
+                           MOVE 1 TO WS-IS-PAYEE
+                       END-IF
+                   END-IF
+               END-PERFORM
+           END-IF.
+      *
+       LOVELACE-OF.
+      *    getLovelace of WS-V -> WS-LOVE (0 if absent).
+           MOVE 0 TO WS-LOVE
+           CALL "map-contains-key"
+               USING WS-V WS-EMPTY-D RETURNING WS-V-HAS
+           IF WS-V-HAS IS EQUAL TO 1
+               CALL "map-value-of-key"
+                   USING WS-V WS-EMPTY-D RETURNING WS-V-INNER
+               CALL "map-contains-key"
+                   USING WS-V-INNER WS-EMPTY-D RETURNING WS-V-HAS
+               IF WS-V-HAS IS EQUAL TO 1
+                   CALL "map-value-of-key"
+                       USING WS-V-INNER WS-EMPTY-D
+                          RETURNING WS-V-D
+                   CALL "data-as-integer"
+                       USING WS-V-D RETURNING WS-LOVE
+               END-IF
+           END-IF.
+      *
+       REQUIRE-ADA-ONLY.
+      *    value.withoutLovelace.isZero (67-70): no entry other than
+      *    the lovelace policy, even a zero-quantity token entry.
+           CALL "map-entry-count"
+               USING WS-V RETURNING WS-V-CNT
+           CALL "map-contains-key"
+               USING WS-V WS-EMPTY-D RETURNING WS-V-HAS
+           IF WS-V-HAS IS EQUAL TO 1
+               SUBTRACT 1 FROM WS-V-CNT
+           END-IF
+           IF WS-V-CNT IS GREATER THAN 0
+               REJECT BECAUSE "CONTRACT INPUT MUST CONTAIN ONLY ADA"
+           END-IF.
+      *
+       FIND-OWN-INPUT.
+      *    findOwnInputOrFail (51-52).
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-ILEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-ILEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-I) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-I) 1
+                              RETURNING WS-ENTRY-OUT
+                       CALL "data-constr-field-data"
+                           USING WS-ENTRY-OUT 0
+                              RETURNING WS-ENTRY-ADDR
+                       CALL "data-constr-field-data"
+                           USING WS-ENTRY-ADDR 0
+                              RETURNING WS-OWN-CRED
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF.
+      *
+       CLASSIFY-INPUTS.
+      *    Fold over tx.inputs (56-73) and the fee-payer check
+      *    (75-77).
+           MOVE 0 TO WS-PAYER-FOUND
+           MOVE 0 TO WS-SUM-INPUTS
+           COMPUTE WS-ILEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-ILEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-I) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 1 RETURNING WS-V
+               PERFORM IS-PAYEE-CRED
+               IF WS-IS-PAYEE IS EQUAL TO 1
+                   IF WS-PAYER-FOUND IS EQUAL TO 1
+                       REJECT BECAUSE "ALREADY FOUND A FEE PAYER"
+                   END-IF
+                   MOVE 1 TO WS-PAYER-FOUND
+                   MOVE WS-CRED TO WS-PAYER-CRED
+               ELSE
+                   CALL "data-equals"
+                       USING WS-CRED WS-OWN-CRED RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       PERFORM REQUIRE-ADA-ONLY
+                       PERFORM LOVELACE-OF
+                       ADD WS-LOVE TO WS-SUM-INPUTS
+                   ELSE
+                       REJECT BECAUSE
+                           "INPUT NOT FROM THE CONTRACT OR PAYER"
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-PAYER-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "FEE PAYER NOT FOUND IN INPUTS"
+           END-IF.
+      *
+       SCAN-OUTPUTS.
+      *    Every output pays a public-key credential (79-92); the
+      *    total of all output lovelace is sumOutput.
+           MOVE 0 TO WS-SUM-OUT
+           COMPUTE WS-OLEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-OLEN
+               PERFORM LOAD-OUTPUT-I
+               CALL "data-constr-tag"
+                   USING WS-CRED-I RETURNING WS-CTAG
+               IF WS-CTAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "OUTPUT TO SCRIPT IS NOT ALLOWED"
+               END-IF
+               PERFORM LOVELACE-OF
+               ADD WS-LOVE TO WS-SUM-OUT
+           END-PERFORM.
+      *
+       LOAD-OUTPUT-I.
+      *    Credential of output WS-I into WS-CRED-I; its value into
+      *    WS-V.
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-I) 0 RETURNING WS-ENTRY-ADDR
+           CALL "data-constr-field-data"
+               USING WS-ENTRY-ADDR 0 RETURNING WS-CRED-I
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-I) 1 RETURNING WS-V.
+      *
+       SPLIT-PER-PAYEE.
+      *    Per distinct paid credential (first-occurrence order, the
+      *    AssocMap of 79-92): payee check, payer change, equal split
+      *    (94-107).
+           MOVE 0 TO WS-N-PAID
+           MOVE 0 TO WS-SPLIT-SET
+           MOVE 0 TO WS-PAYER-SUM-SET
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-OLEN
+               PERFORM LOAD-OUTPUT-I
+               PERFORM CHECK-FIRST-OCCURRENCE
+               IF WS-FIRST IS EQUAL TO 1
+                   PERFORM TOTAL-FOR-CRED
+                   MOVE WS-CRED-I TO WS-CRED
+                   PERFORM IS-PAYEE-CRED
+                   IF WS-IS-PAYEE IS NOT EQUAL TO 1
+                       REJECT BECAUSE "OUTPUT MUST BE TO A PAYEE"
+                   END-IF
+                   CALL "data-equals"
+                       USING WS-CRED-I WS-PAYER-CRED
+                          RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE WS-TOTAL TO WS-PAYER-SUM
+                       MOVE 1 TO WS-PAYER-SUM-SET
+                   ELSE
+                       IF WS-SPLIT-SET IS EQUAL TO 0
+                           MOVE WS-TOTAL TO WS-SPLIT
+                           MOVE 1 TO WS-SPLIT-SET
+                       ELSE
+                           IF WS-SPLIT IS NOT EQUAL TO WS-TOTAL
+                               REJECT BECAUSE
+                                   "PAYEE MUST RECEIVE EXACT SPLIT"
+                           END-IF
+                       END-IF
+                   END-IF
+                   ADD 1 TO WS-N-PAID
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-FIRST-OCCURRENCE.
+      *    WS-FIRST = 1 when no earlier output (index < WS-I) pays
+      *    the credential WS-CRED-I.
+           MOVE 1 TO WS-FIRST
+           PERFORM VARYING WS-J FROM 1 BY 1
+               UNTIL WS-J >= WS-I
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-J) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-CRED-J
+               CALL "data-equals"
+                   USING WS-CRED-J WS-CRED-I RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 0 TO WS-FIRST
+               END-IF
+           END-PERFORM.
+      *
+       TOTAL-FOR-CRED.
+      *    Lovelace summed over every output paying WS-CRED-I.
+           MOVE 0 TO WS-TOTAL
+           PERFORM VARYING WS-J FROM 1 BY 1
+               UNTIL WS-J > WS-OLEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-J) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-CRED-J
+               CALL "data-equals"
+                   USING WS-CRED-J WS-CRED-I RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-J) 1 RETURNING WS-V
+                   PERFORM LOVELACE-OF
+                   ADD WS-LOVE TO WS-TOTAL
+               END-IF
+           END-PERFORM.
        END CONTRACT CU-026-PAYMENT-SPLITTER.

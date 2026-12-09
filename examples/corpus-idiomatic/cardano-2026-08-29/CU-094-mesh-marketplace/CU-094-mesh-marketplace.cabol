@@ -8,80 +8,63 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-094-cabol
+      * lane: w3e-cu-094-cabol
       * reviewer: queued
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-094-MESH-MARKETPLACE.
-       AUTHOR. "W2-CU-094-CABOL".
-       DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the MeshJS mesh marketplace
       * validator (validators/marketplace.ak, validator
       * marketplace(owner: Address, fee_percentage_basis_point:
-      * Int), spend purpose): a fixed-price listing escrow. The
-      * listing datum carries the seller address, the price in
-      * lovelace, and the sale asset's policy id and token name.
+      * Int), spend purpose): a fixed-price listing escrow. Wave
+      * 3e-1 re-expression of the whole validator on the original
+      * wire shape (the retired fail-closed Buy form is gone).
       *
-      * Datum MarketplaceDatum (Constr 0, four positional fields):
-      *   0 seller    Address; the Close leg needs its payment
-      *               key hash
-      *   1 price     lovelace price (Int)
-      *   2 policy    sale asset policy id (ByteArray, carried
-      *               only; unused by the on-chain policy)
-      *   3 tokenName sale asset name (ByteArray, carried only;
-      *               unused by the on-chain policy)
+      * Validator parameters (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1):
+      * owner (an Address) and fee_percentage_basis_point (an Int)
+      * are declared in source order and supplied at compile time
+      * from the sidecar CU-094-*.params.json (Plutus Data CBOR per
+      * entry); they are deployment configuration, never source
+      * literals.
       *
-      * Redeemer: Buy = Constr 0 [] | Close = Constr 1 [].
+      * Datum Option<MarketplaceDatum>: Some carries MarketplaceDatum
+      * = Constr 0 [seller Address, price Int, policy ByteArray,
+      * tokenName ByteArray] (9-16). Aiken decodes the whole datum on
+      * `expect Some(datum)` (30), so it decodes strictly here: exact
+      * arity 4 (the whole Data is rebuilt with LIST-DATA +
+      * CONSTR-DATA, the CU-005 idiom, and compared), an integer
+      * price, byte-string policy and token name, and a well-formed
+      * seller Address (payment credential Constr 0|1 [bytes], stake
+      * option None or Some(Inline cred | Pointer of three
+      * integers)); a malformed datum rejects on either leg. The
+      * redeemer is Buy = Constr 0 [] | Close = Constr 1 [] (18-21),
+      * rebuilt and compared the same way, so an unknown tag or
+      * extra fields reject.
       *
-      * Source policy, Buy: the spending input is located by its
-      * output reference (expect Some(own_input) = find_input;
-      * on-chain always present); exactly one input may come from
-      * the script's own address (inputs_at == [_]); the outputs
-      * to the seller must total at least price plus the
-      * purchased input's lovelace (get_all_value_to(datum.seller)
-      * |> value_geq(from_lovelace(price + lovelace_of(own
-      * value)))); and the outputs to the owner parameter must
-      * total at least price * fee_percentage_basis_point /
-      * 10000. All three conditions must hold.
-      * Source policy, Close: the seller address's payment key
-      * hash (address_pub_key; expect makes a script payment
-      * credential reject) must have signed
-      * (key_signed(tx.extra_signatories, pub_key)).
+      * Buy (32-52): the spent input is located by its out-ref
+      * (find_input; none rejects); exactly one input sits at the
+      * own FULL address (inputs_at, 35-39; a sibling input at the
+      * same script credential with another stake part is another
+      * address); the lovelace of the outputs at the seller's FULL
+      * address (get_all_value_to, value_geq, 41-45) is at least
+      * price + the own input's lovelace; and the lovelace of the
+      * outputs at the owner parameter's full address is at least
+      * price * fee_percentage_basis_point / 10000 (46-50). The
+      * three legs must all hold; a seller equal to the owner is
+      * checked against each sum separately. Close (53-56): the
+      * seller address's payment credential must be a key
+      * (address_pub_key; a script credential rejects) and that key
+      * must have signed. Non-spending purposes reject at the tagged
+      * LINKAGE boundary (SPENDING-INFO TAG 1), the else(_) fail arm
+      * (60-62).
       *
-      * Capability gaps on the locked surface (per CBL-26). The
-      * translated subset keeps: spending datum required, redeemer
-      * dispatch, and the seller-signed Close leg.
-      *   - The Buy legs need the resolved own input: finding the
-      *     spending input by outref (find_input), its lovelace,
-      *     and the exactly-one count at the resolved own address
-      *     (inputs_at) have no spelling — the shipped at-script
-      *     and at-address sums and counts key by other names, and
-      *     whole-address equality ships via data-equals (r6) — so
-      *     the proceeds legs cannot be restated (CBL-25; r7 probe
-      *     CAP-06 CALL "count-tx-inputs-at-own-address").
-      *   - The validator parameters owner (Address) and
-      *     fee_percentage_basis_point (Int) ARE expressible via
-      *     the CBL-41 SCRIPT-PARAMETERS SECTION (supplied with
-      *     cabol compile --params; read as Data for data-equals
-      *     and the address-keyed sums/counts, as Integer via
-      *     data-as-integer) — but they stay unrendered: their sole
-      *     consumer, the fee leg, sits inside the fail-closed Buy
-      *     path blocked by the own-input gap above, so declaring
-      *     them would add dead parameters (r7; the older "not
-      *     declared anywhere (CBL-30(3) deviation)" line is
-      *     corrected).
-      *   - Posture (CBL-28): the Buy leg cannot be expressed and
-      *     accepting it would authorize an unverified sale, so
-      *     Buy fails closed. Net acceptance relation: strictly
-      *     stronger than the source. Every transaction accepted
-      *     here (a VerificationKey-seller listing closed by the
-      *     seller's signature) is accepted by the source, while
-      *     every Buy, and every script-payment-credential-seller
-      *     listing (which the source's Buy path tolerates but
-      *     which decodes only as VerificationKey here), rejects.
-      *     The source's else(_) { fail } fallback for
-      *     non-spending purposes is expressed by the TAG 1
-      *     purpose declaration itself.
+      * Library reads (vodka_* are not vendored in the pinned
+      * snapshot): get_all_value_to sums the lovelace of the outputs
+      * whose Address equals the target; value_geq against a
+      * lovelace-only value compares the lovelace entry.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-094-MESH-MARKETPLACE.
+       AUTHOR. "W3E-CU-094-CABOL".
+       DATE-WRITTEN. "2026-09-24".
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -89,84 +72,382 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 OWNER  USAGE DATA.
+       05 FEE-BP USAGE DATA.
+       WORKING-STORAGE SECTION.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Strict-decode scratch.
+       01 WS-SHAPE.
+          05 WS-F-SELLER        USAGE DATA.
+          05 WS-F-PRICE         USAGE DATA.
+          05 WS-F-POLICY        USAGE DATA.
+          05 WS-F-NAME          USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BYTES           PIC X(64) VALUE SPACES.
+          05 WS-INT             USAGE INTEGER.
+      *    Address shape check scratch.
+       01 WS-ADDR-CHK.
+          05 WS-A-CRED          USAGE DATA.
+          05 WS-A-STAKE         USAGE DATA.
+          05 WS-A-STAKE-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-A-SC            USAGE DATA.
+          05 WS-A-SC-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-A-SC-CRED       USAGE DATA.
+          05 WS-A-P1            USAGE DATA.
+          05 WS-A-P2            USAGE DATA.
+          05 WS-A-P3            USAGE DATA.
+          05 WS-C-IN            USAGE DATA.
+          05 WS-C-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-HASH          USAGE DATA.
+      *    Decoded datum.
+       01 WS-DATUM.
+          05 WS-PRICE           USAGE INTEGER.
+          05 WS-SELLER-CRED     USAGE DATA.
+          05 WS-SELLER-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-KEY      PIC X(28).
+      *    Own input and census.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OWN-LOVELACE    USAGE INTEGER.
+          05 WS-OWN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Table walk scratch.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-LOVE      USAGE INTEGER.
+      *    Payment legs.
+       01 WS-PAY.
+          05 WS-SELLER-PAID     USAGE INTEGER.
+          05 WS-OWNER-PAID      USAGE INTEGER.
+          05 WS-DUE-SELLER      USAGE INTEGER.
+          05 WS-DUE-FEE         USAGE INTEGER.
+          05 WS-BP              USAGE INTEGER.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          05 TX-INFO           USAGE DATA TAG 0.
-             10 FILLER         USAGE DATA. *> inputs (own-input; gap)
-             10 FILLER         USAGE DATA. *> reference inputs
-             10 FILLER         USAGE DATA. *> outputs (payment; gap)
-             10 FILLER         USAGE DATA. *> fee
-             10 FILLER         USAGE DATA. *> mint
-             10 FILLER         USAGE DATA. *> certificates
-             10 FILLER         USAGE DATA. *> withdrawals
-             10 FILLER         USAGE DATA. *> validity range (unused)
-             10 SIGNATORY
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             10 FILLER         USAGE DATA. *> redeemers
-             10 FILLER         USAGE DATA. *> datums
-             10 FILLER         USAGE DATA. *> transaction ID
-             10 FILLER         USAGE DATA. *> votes
-             10 FILLER         USAGE DATA. *> proposals
-             10 FILLER         USAGE DATA. *> treasury amount
-             10 FILLER         USAGE DATA. *> treasury donation
-          05 REDEEMER          USAGE DATA.
-      * Buy = Constr 0 [] | Close = Constr 1 []
-      * SpendingScript = Constr 1 [TxOutRef, Maybe MarketplaceDatum]
-          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             10 SPENDING-REF   USAGE DATA TAG 0.
-                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                15 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just MarketplaceDatum (Constr 0)
-             10 MARKETPLACE-DATUM  USAGE DATA TAG 0 OPTIONAL.
-      * Address = Constr 0 [PaymentCredential, Maybe StakingCredential]
-      * only the VerificationKey payment credential decodes here
-      * (the Script alternative, Constr 1, rejects at decode,
-      * where the source's address_pub_key expect fails)
-                15 SELLER             USAGE DATA TAG 0.
-                 20 SELLER-CREDENTIAL USAGE DATA TAG 0.
-                   25 SELLER-PKH
-                         PIC X(28) USAGE PAYMENT-KEY-HASH.
-      * stake credential unused — any Maybe shape accepted
-                 20 SELLER-STAKE    USAGE DATA.
-                15 PRICE              USAGE INTEGER.
-                15 SALE-POLICY        USAGE DATA. *> policy id (unused)
-                15 TOKEN-NAME         USAGE DATA. *> asset name (unused)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum].
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 LISTING-DATUM  USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-MARKETPLACE.
+           IF LISTING-DATUM IS OMITTED
+               REJECT BECAUSE "DATUM REQUIRED"
+           END-IF
+           PERFORM DECODE-DATUM
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-REDEEMER-SHAPE-BUY
+                   PERFORM CHECK-BUY
+               WHEN CONSTR 1 ()
+                   PERFORM CHECK-REDEEMER-SHAPE-CLOSE
+                   PERFORM CHECK-CLOSE
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    A spending datum is required; the redeemer then picks
-      *    the action (Aiken: fn spend(datum, redeemer, ...)).
-      *
-           IF MARKETPLACE-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                  WHEN CONSTR 0 ()
-      *    Buy. Source locates the spending input, requires
-      *    exactly one script-address input, proceeds to the
-      *    seller of at least price plus the purchased input's
-      *    lovelace, and a fee to the owner parameter of at least
-      *    price * fee_percentage_basis_point / 10000. The
-      *    resolved own input is the gap (see banner); the owner
-      *    and fee parameters are expressible (CBL-41) but stay
-      *    unrendered with their only consumer inside this
-      *    fail-closed leg. Accepting this leg unverified would
-      *    authorize an unverified sale, so Buy fails closed.
-                     REJECT BECAUSE
-                        "BUY PAYMENT VERIFICATION NOT EXPRESSIBLE"
-                  WHEN CONSTR 1 ()
-      *    Close. The seller payment key must have signed
-      *    (source: address_pub_key then key_signed over
-      *    tx.extra_signatories).
-                     VALIDATE SIGNATURE OF SELLER-PKH OF SELLER
-                         OF MARKETPLACE-DATUM
-                         USING TX-INFO OF SCRIPT-CONTEXT
-                  WHEN OTHER
-                     REJECT BECAUSE "UNRECOGNISED MARKETPLACE REDEEMER"
-               END-EVALUATE
-               ACCEPT
-           ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+       CHECK-REDEEMER-SHAPE-BUY.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "BUY REDEEMER SHAPE WRONG"
            END-IF.
+      *
+       CHECK-REDEEMER-SHAPE-CLOSE.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CLOSE REDEEMER SHAPE WRONG"
+           END-IF.
+      *
+       DECODE-DATUM.
+      *    Strict MarketplaceDatum decode (9-16, 30).
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 0 RETURNING WS-F-SELLER
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 1 RETURNING WS-F-PRICE
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 2 RETURNING WS-F-POLICY
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 3 RETURNING WS-F-NAME
+           MOVE FUNCTION LIST-DATA(WS-F-SELLER, WS-F-PRICE,
+               WS-F-POLICY, WS-F-NAME) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING LISTING-DATUM WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARKETPLACE DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-F-PRICE
+               RETURNING WS-PRICE
+           CALL "data-as-bytestring" USING WS-F-POLICY
+               RETURNING WS-BYTES
+           CALL "data-as-bytestring" USING WS-F-NAME
+               RETURNING WS-BYTES
+           PERFORM CHECK-SELLER-ADDRESS.
+      *
+       CHECK-SELLER-ADDRESS.
+      *    Address = Constr 0 [Credential, Option<StakeCredential>].
+           CALL "data-constr-field-data"
+               USING WS-F-SELLER 0 RETURNING WS-A-CRED
+           CALL "data-constr-field-data"
+               USING WS-F-SELLER 1 RETURNING WS-A-STAKE
+           MOVE FUNCTION LIST-DATA(WS-A-CRED, WS-A-STAKE)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-F-SELLER WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "SELLER ADDRESS SHAPE WRONG"
+           END-IF
+           MOVE WS-A-CRED TO WS-C-IN
+           PERFORM CHECK-CREDENTIAL
+           MOVE WS-C-TAG TO WS-SELLER-TAG
+           MOVE WS-A-CRED TO WS-SELLER-CRED
+           CALL "data-constr-tag"
+               USING WS-A-STAKE RETURNING WS-A-STAKE-TAG
+           EVALUATE WS-A-STAKE-TAG
+               WHEN 1
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-A-STAKE WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "STAKE OPTION SHAPE WRONG"
+                   END-IF
+               WHEN 0
+                   PERFORM CHECK-STAKE-SOME
+               WHEN OTHER
+                   REJECT BECAUSE "STAKE OPTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-STAKE-SOME.
+      *    Some(StakeCredential): Constr 0 [sc].
+           CALL "data-constr-field-data"
+               USING WS-A-STAKE 0 RETURNING WS-A-SC
+           MOVE FUNCTION LIST-DATA(WS-A-SC) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-A-STAKE WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "STAKE OPTION SHAPE WRONG"
+           END-IF
+           CALL "data-constr-tag"
+               USING WS-A-SC RETURNING WS-A-SC-TAG
+           EVALUATE WS-A-SC-TAG
+               WHEN 0
+      *            Inline Credential: Constr 0 [credential].
+                   CALL "data-constr-field-data"
+                       USING WS-A-SC 0 RETURNING WS-A-SC-CRED
+                   MOVE FUNCTION LIST-DATA(WS-A-SC-CRED)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-A-SC WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "STAKE CREDENTIAL SHAPE WRONG"
+                   END-IF
+                   MOVE WS-A-SC-CRED TO WS-C-IN
+                   PERFORM CHECK-CREDENTIAL
+               WHEN 1
+      *            Pointer: Constr 1 [slot, tx index, cert index].
+                   CALL "data-constr-field-data"
+                       USING WS-A-SC 0 RETURNING WS-A-P1
+                   CALL "data-constr-field-data"
+                       USING WS-A-SC 1 RETURNING WS-A-P2
+                   CALL "data-constr-field-data"
+                       USING WS-A-SC 2 RETURNING WS-A-P3
+                   MOVE FUNCTION LIST-DATA(WS-A-P1, WS-A-P2, WS-A-P3)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-A-SC WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "STAKE POINTER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-integer" USING WS-A-P1
+                       RETURNING WS-INT
+                   CALL "data-as-integer" USING WS-A-P2
+                       RETURNING WS-INT
+                   CALL "data-as-integer" USING WS-A-P3
+                       RETURNING WS-INT
+               WHEN OTHER
+                   REJECT BECAUSE "STAKE CREDENTIAL NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-CREDENTIAL.
+      *    Credential = Constr 0 [key hash] | Constr 1 [script hash];
+      *    WS-C-IN in, WS-C-TAG out.
+           CALL "data-constr-tag" USING WS-C-IN RETURNING WS-C-TAG
+           IF WS-C-TAG IS GREATER THAN 1
+               REJECT BECAUSE "CREDENTIAL NOT RECOGNISED"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-C-IN 0 RETURNING WS-C-HASH
+           MOVE FUNCTION LIST-DATA(WS-C-HASH) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-C-TAG, WS-FIELDS)
+               TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-C-IN WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CREDENTIAL SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-C-HASH
+               RETURNING WS-BYTES.
+      *
+       CHECK-CLOSE.
+      *    Close (53-56): address_pub_key(seller) must be a key
+      *    credential, and that key must have signed.
+           IF WS-SELLER-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "SELLER HAS NO PUBLIC KEY"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-SELLER-CRED 0 RETURNING WS-C-HASH
+           CALL "data-as-bytestring" USING WS-C-HASH
+               RETURNING WS-SELLER-KEY
+           VALIDATE SIGNATURE OF WS-SELLER-KEY
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       CHECK-BUY.
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-SINGLE-SCRIPT-INPUT
+           PERFORM SUM-PAYMENTS
+           COMPUTE WS-DUE-SELLER = WS-PRICE + WS-OWN-LOVELACE
+           IF WS-SELLER-PAID IS LESS THAN WS-DUE-SELLER
+               REJECT BECAUSE "SELLER NOT PAID"
+           END-IF
+           CALL "data-as-integer" USING FEE-BP RETURNING WS-BP
+           COMPUTE WS-DUE-FEE = WS-PRICE * WS-BP / 10000
+           IF WS-OWNER-PAID IS LESS THAN WS-DUE-FEE
+               REJECT BECAUSE "FEE NOT PAID"
+           END-IF.
+      *
+       FIND-OWN-INPUT.
+      *    find_input (33): the input whose out-ref equals the
+      *    spending ref; its address and lovelace anchor the legs.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       MOVE WS-IDX TO WS-OWN-IDX
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-OWN-LOVELACE.
+      *
+       CHECK-SINGLE-SCRIPT-INPUT.
+      *    inputs_at(tx.inputs, own_address) == [_] (35-39): exactly
+      *    one input at the own FULL address.
+           MOVE 0 TO WS-OWN-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-OWN-ADDRESS RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-OWN-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-OWN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MORE THAN ONE INPUT FROM THE SCRIPT"
+           END-IF.
+      *
+       SUM-PAYMENTS.
+      *    get_all_value_to (41-50): lovelace of the outputs at the
+      *    seller's full address and at the owner's full address.
+           MOVE 0 TO WS-SELLER-PAID
+           MOVE 0 TO WS-OWNER-PAID
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               COMPUTE WS-NTH = WS-IDX - 1
+               CALL "value-of-nth-output-asset"
+                   USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                      RETURNING WS-ENTRY-LOVE
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-F-SELLER RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD WS-ENTRY-LOVE TO WS-SELLER-PAID
+               END-IF
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR OWNER RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD WS-ENTRY-LOVE TO WS-OWNER-PAID
+               END-IF
+           END-PERFORM.
        END CONTRACT CU-094-MESH-MARKETPLACE.

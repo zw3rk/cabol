@@ -1,0 +1,12 @@
+{
+  "params": [
+    {
+      "name": "UTXO-REF",
+      "data": "d8799f5820eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00ff"
+    },
+    {
+      "name": "MANAGER",
+      "data": "581c31313131313131313131313131313131313131313131313131313131"
+    }
+  ]
+}

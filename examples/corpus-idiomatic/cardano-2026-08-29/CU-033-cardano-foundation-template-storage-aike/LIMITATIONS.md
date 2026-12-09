@@ -14,14 +14,12 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- else(_) reason literal 'Invalid purpose for storage validator' has no cabol carrier: non-spending purposes reject via the LINKAGE TAG 1 decode (compiler diagnostic); rejection behavior preserved, distinct message not.
-- Datum envelope Option<RegistryDatum> is not decoded (opaque USAGE DATA slot); source never reads it and every path fails, so the net acceptance relation is neither weaker nor stronger - both source and artifact reject every invocation.
-- RegistryDatum fields (snapshot_id, snapshot_type, commitment_hash, published_at; storage/types.ak:21-26) are banner-documented only; no locked cabol form exists for variable-length ByteArray or the Daily|Monthly enum without fabricating constraints.
-- No ACCEPT path exists - faithful to the source's unconditional fail (reject-all by design), not a posture compromise.
-- TxInfo kept opaque because the source types _tx: Data; no FC01-style deep decode of validity/signatories - mirrors source opacity rather than the FC01 profile.
-- Reason literal wrapped across two lines to keep the sentence within Area B (cols 12-72, LD-C1); the literal token itself is verbatim and unsplit.
-
-Lane uncertainties for the reviewer: The wrapped reason literal (REJECT BECAUSE on one line, the whole literal token on the next) uses the locked surface's precedented statement-wrapping (LOCK:48-51), but no canonical example places the literal itself on its own continuation line; the grammar rule `REJECT [BECAUSE <literal>]` (grammar spec :155) reads as allowing it. Opaque named children under a TAG 1 group are precedented by LOCK's opaque REDEEMER but not at level 03 under SPENDING-INFO. Parse was NOT run (lane forbidden; controller verifies); locked forms are expected to be rejected by the pre-lock route per A6. The unit directory already holds .abas/.clog/.karda/.pascard siblings from parallel lanes - untouched.
+- Wave 3e-1 (this lane): the source spend handler is a hard-coded fail (storage.ak:11-13) and else(_) fails every other purpose (storage.ak:15-17), so the original accepts nothing. The artifact rejects every invocation: its single statement is `REJECT BECAUSE "Storage UTxOs are immutable and cannot be spent"`; datum, redeemer, output reference and TxInfo are opaque `USAGE DATA` slots that are never read.
+- The 11-row original-shaped wire battery (RegistryDatum Daily/Monthly, byte-string datum, datum-less spend, integer redeemer, unsigned spend, plus minting/rewarding/certifying/voting/proposing purposes) has 0 accepts and 11 rejects with `expect_cabol == expect_original` on every row, at -O3 and -O1.
+- Disclosed: the ledger FAITHFUL rule requires at least one preserved ACCEPT row. The source accepts nothing, so no accept row can exist and the unit stays RECORDED GAP by rule even though the acceptance relation is identical (both accept nothing).
+- else(_) reason literal 'Invalid purpose for storage validator' has no cabol carrier: non-spending purposes reject via the LINKAGE TAG 1 decode; rejection behaviour preserved, the distinct message is not.
+- RegistryDatum (storage/types.ak:21-26) is never decoded; the source discards it and every path fails first.
+- Reason literal wrapped onto its own line to fit Area B (cols 12-72); the literal token is verbatim.
 
 ## cardalog
 

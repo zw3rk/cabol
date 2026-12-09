@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-130-spectrum-finance-cardano-dex` (approved pluc, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.cabol | Contract: CU-130-SPECTRUM-POOL | Author: W4-CU-0130-CABOL
+- mechanical state: 87-row wire battery PASS (35 accept/accept, 52 reject/reject, 0 gap) at default and -O1
+- diagnostic: contract CU-130-SPECTRUM-POOL compiles clean at default and -O1 (needs CALL "value-entry-count", Wave 3e-1 unlock); failures: 0
 
 ## pascard
 

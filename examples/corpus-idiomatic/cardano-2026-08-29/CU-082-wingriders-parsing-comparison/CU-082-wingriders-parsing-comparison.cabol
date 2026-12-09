@@ -8,158 +8,72 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
-      * lane: w7-cu-0082-cabol
+      * lane: w3e-cu-082-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-082-WINGRIDERS-POOL.
-       AUTHOR. "W7-CU-0082-CABOL".
-       DATE-WRITTEN. "2026-09-30".
+       AUTHOR. "W3E-CU-082-CABOL".
+       DATE-WRITTEN. "2026-09-24".
       *
-      * CABOL implementation of the WingRiders AMM pool spending
-      * validator (aiken/validators/pool.ak:19-37), the pool half
-      * of the parsing-education cross-language benchmark. One
-      * pool UTxO is spent under an Evolve redeemer carrying
-      * request_indices: List<Int> (types.ak:18-20); the validator
-      * walks the selected request inputs pairwise against the
-      * compensation outputs and admits the pool spend only when
-      * every request parses, is compensated and is authorized.
-      * The pool is parameterized by PoolConfig (types.ak:6-15:
-      * validity_policy_id, staking_rewards_policy_id,
-      * enforced_script_output_datum_hash,
-      * treasury_holder_script_hash). The companion request
-      * validator (aiken/validators/request.ak) is off the pinned
-      * path and is not this artifact's subject.
+      * CABOL implementation of the WingRiders parsing-comparison
+      * pool validator (aiken/validators/pool.ak, validator
+      * pool(config) spend). Wave 3e-1 re-expression of the whole
+      * evolve settlement on the original wire shape (the retired
+      * reject-all form is gone).
       *
-      * Expressed subset (CBL-26/CBL-28), in source order:
-      *   1. Datum required (pool.ak:27-28: expect Some + the
-      *      PoolDatum downcast): the LINKAGE OPTIONAL envelope
-      *      (Nothing = Constr 1, Just = Constr 0; LD-C3) with the
-      *      IS OMITTED guard. The decode covers the INLINE datum
-      *      only — a hash-witnessed pool datum rejects here
-      *      where the source's Option<Data> also resolves
-      *      witness datums (the CU-110/CU-128 recorded shape;
-      *      fail-closed). REQUEST-HASH / A-POLICY-ID /
-      *      B-POLICY-ID decode as exact 28-byte byte strings
-      *      (ScriptHash / PolicyId; the CU-110 width-disclosure
-      *      shape). The two AssetName leaves stay opaque USAGE
-      *      DATA — asset names are variable-length byte arrays,
-      *      and a fabricated width would mis-reject valid pools;
-      *      the weaker corner is that non-ByteArray data in a
-      *      name slot passes the decode where the source's
-      *      PoolDatum downcast rejects.
-      *   2. Redeemer shape (pool.ak:29-30: the PoolRedeemer
-      *      downcast + Evolve destructure): TAG 0 — the single
-      *      Aiken constructor — with REQUEST-INDICES USAGE
-      *      INTEGER OCCURS DYNAMIC, the locked self-delimiting
-      *      list spelling: one parent field, every element
-      *      checked as an integer, zero elements accepted
-      *      (LD-C3). Malformed redeemers reject at the decode —
-      *      the structural counterpart of the source's expect.
-      *   3. Finite validity range (pool.ak:57-58 +
-      *      utils.ak:135-148): the source extracts both Finite
-      *      bounds before the walk and fails otherwise; the
-      *      tx-valid-from / tx-valid-to probes reject at
-      *      evaluation on an infinite bound.
+      * The pool UTxO is spent by an evolve transaction that settles
+      * one or more request UTxOs (39-41). PoolDatum = Constr 0
+      * [request_hash, a_policy, a_name, b_policy, b_name]; the
+      * redeemer PoolRedeemer = Constr 0 [List<Int> request_indices]
+      * (types.ak 18-36). The datum is required and both decode
+      * strictly (the datum is rebuilt whole and compared; a wrong
+      * tag or arity rejects, a non-bytes field faults).
       *
-      * Posture (CBL-28(b), fail-closed): the request walk
-      * (pool.ak:60-93) is the validator's anti-theft core — the
-      * source's own comment names the duplicate-index theft it
-      * guards (pool.ak:89) — and no leg of it is expressible on
-      * this surface: no runtime-index input probe
-      * (value-of-input-asset N is a compile-time literal,
-      * transform.ml:2683-2716), no output pairing, no per-input
-      * datum or address read, no value arithmetic, and no list
-      * length or traversal (CBL-25). The walk therefore rejects
-      * at dispatch (REJECT BECAUSE, CBL-07) after the
-      * expressible legs above; the artifact is total (reject) on
-      * every spending invocation — the CU-128 ApplyPool-arm
-      * posture. The pascard sibling cell of this unit took the
-      * documented fail-open posture under its own PAS-19(c)
-      * ladder; the cross-language posture difference is
-      * disclosed here for controller reconciliation.
+      * Validator parameters (types.ak PoolConfig, CBL-41 SCRIPT-
+      * PARAMETERS from CU-082-*.params.json): the staking-rewards
+      * policy id, the enforced script-output datum hash and the
+      * treasury holder script hash. validity_policy_id reaches only
+      * the unused flt_shares quantity, so it is not declared.
       *
-      * Recorded gaps on the locked surface (CBL-26; every leg
-      * listed, never silenced):
-      *   - Request-input selection (pool.ak:62-69): list.at at
-      *     the redeemer's runtime indices, failing the lookup on
-      *     an out-of-range index. Inexpressible (literal-index
-      *     probes; no list traversal).
-      *   - Output pairing (pool.ak:70-71 + utils.ak:80-91):
-      *     tail_list drops the pool output; zip pairs each
-      *     request with a compensation output and FAILS when the
-      *     outputs run short — every request needs one.
-      *     Inexpressible.
-      *   - Request-datum decode (pool.ak:222-238): inline datum
-      *     OR a tx.datums witness-dict lookup by hash, then the
-      *     RequestDatum downcast. The probes read the FIRST
-      *     input at a script hash, INLINE only, and no dict
-      *     access exists. Inexpressible.
-      *   - Oil / flat-assets accounting (utils.ak:15-63 +
-      *     constants.ak:2-5): the request value is checked under
-      *     request_oil_ada + agent_fee_ada = 4_000_000 lovelace,
-      *     the compensation under 2_000_000; lovelace-minus-oil
-      *     arithmetic and quantity_of lookups, failing on a
-      *     shortfall. Inexpressible per request. The constants
-      *     are recorded, not declared — they feed only
-      *     inexpressible legs (the CU-110 convention).
-      *   - Compensation-address leg (pool.ak:165-167):
-      *     output.address == request_datum.beneficiary, the
-      *     beneficiary a full Address. Inexpressible.
-      *   - Deadline leg (pool.ak:169): the effective validity
-      *     END strictly before the request deadline (the repo's
-      *     own summary, README.md:70 "the upper range limit of
-      *     the transaction must be before the request
-      *     deadline"). The CBL-27 upper-bound mirror is pinned
-      *     STRICTLY BEFORE for any future spelling. Inexpressible
-      *     (the deadline lives in the per-request datum).
-      *   - Request-hash leg (pool.ak:137, 171): the request
-      *     input's payment-credential script hash equals the
-      *     pool datum's request_hash. Inexpressible per input.
-      *   - A/B identity legs (pool.ak:172-179): the request
-      *     datum's four policy-id / asset-name fields equal the
-      *     pool datum's. Inexpressible.
-      *   - Compensation-datum leg (pool.ak:139-146, 180): script
-      *     beneficiaries require the output datum to equal
-      *     DatumHash(config.enforced_script_output_datum_hash),
-      *     key beneficiaries NoDatum. No output-datum-hash probe
-      *     exists. Inexpressible.
-      *   - Action gate (pool.ak:148-163, 201-220):
-      *     ExtractTreasury only when the beneficiary's script
-      *     hash equals config.treasury_holder_script_hash;
-      *     AddStakingRewards only for an ADA pool
-      *     (ada_policy_id == a_policy_id — the empty policy,
-      *     assets.ak:19) whose reward token — policy
-      *     config.staking_rewards_policy_id, name the pool's
-      *     share asset name — has quantity exactly 1 in BOTH the
-      *     request and compensation values; every other
-      *     RequestAction is allowed. Inexpressible.
-      *   - Duplicate-index guard (utils.ak:119-133) and
-      *     at-least-one-request guard (pool.ak:88-93): need list
-      *     traversal and a list length intrinsic (CBL-25).
-      *     Inexpressible.
-      *   - Share-class derivation (utils.ak:150-171):
-      *     sha3_256(sha3_256(a) <> sha3_256(b)) over the four
-      *     datum fields — pure, never fails, and its only
-      *     consumers are the inexpressible value and reward
-      *     legs, so it is not restated (it has no acceptance
-      *     effect in the source either).
-      *   - Config parameters (types.ak:6-15): recorded, not
-      *     relocated or instantiated — no policy-id, datum-hash
-      *     or script-hash literal is fabricated; each feeds only
-      *     inexpressible legs (the CU-048/CU-128 precedent,
-      *     CBL-30(3) alternative).
-      *   - trace @"Pool run" (pool.ak:26) and the else(_) { fail
-      *     } arm (pool.ak:34-36): the trace has no acceptance
-      *     effect and no corpus precedent renders one; the else
-      *     arm is this surface's own rejection path.
-      *
-      * Net acceptance relation (CBL-28): total (reject) on every
-      * spending invocation — stronger than the source, which
-      * conditionally accepts well-formed evolutions. Malformed
-      * datums, non-Evolve redeemers and non-integer index lists
-      * reject at the decode, aligned with the source's expects;
-      * everything else rejects at the walk dispatch where the
-      * source would evaluate the request legs.
+      * The settlement accepts exactly when (pool.ak 42-94):
+      *   - the validity interval has a Finite lower AND a Finite
+      *     upper bound (utils.ak finite_tx_validity_range_
+      *     timestamps; closure ignored, the upper end read raw);
+      *   - no request index repeats (60) and at least one request
+      *     is processed (92);
+      *   - the k-th index i selects the transaction input at
+      *     position i (list.at; out of range or negative rejects),
+      *     paired with the (k+1)-th output after the first (the
+      *     first output is the pool, tail_list; surplus outputs
+      *     are free, a missing output rejects), and passes:
+      *       1. output address = request beneficiary (167);
+      *       2. validity end < deadline, strict (169);
+      *       3. the input payment credential is a Script credential
+      *          equal to the pool datum request_hash (171);
+      *       4-7. the request A/B policies and names equal the
+      *          pool's (173-179);
+      *       8. the output datum is DatumHash(enforced hash) when the
+      *          beneficiary is a script address, else NoDatum (181);
+      *       9. the action gate (148-163): ExtractTreasury needs a
+      *          script beneficiary equal to the treasury hash;
+      *          AddStakingRewards needs an ADA pool and exactly one
+      *          reward token (reward policy, share asset name) in
+      *          BOTH the request input and the compensation; every
+      *          other action passes.
+      *     The request datum is the input's own datum, inline or by
+      *     hash through the witness datums (222-238); no datum, an
+      *     unresolved hash and a datum that is not a RequestDatum
+      *     (strict decode, rebuilt whole per action) reject. The oil
+      *     checks of flat_assets_from_value fail the request too:
+      *     the input must hold >= 4000000 lovelace when A is ada
+      *     (exactly 4000000 otherwise) and the compensation
+      *     >= 2000000 (exactly 2000000 otherwise).
+      *   The share asset name is sha3_256 of the concatenated
+      *   sha3_256 of the four pool asset policy/name byte strings
+      *   (utils.ak share_class_asset_name). The Aiken lib sources
+      *   (utils, types, constants) are read through the sibling
+      *   ports' citations. Non-spending purposes reject at the
+      *   tagged LINKAGE boundary.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -167,97 +81,599 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 REWARD-POLICY   USAGE DATA.
+       05 ENFORCED-HASH   USAGE DATA.
+       05 TREASURY-HASH   USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Finite validity-range bounds (pool.ak:57-58 +
-      *    utils.ak:135-148). The probes reject at evaluation on
-      *    an infinite bound; the end bound's deadline consumer
-      *    (pool.ak:169) is the recorded gap (banner).
-       01 WS-VALIDITY.
-          05 WS-VALID-FROM     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-VALID-TO       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CONST.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+          05 WS-EMPTY-D         USAGE DATA.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F0              USAGE DATA.
+          05 WS-F1              USAGE DATA.
+          05 WS-F2              USAGE DATA.
+          05 WS-F3              USAGE DATA.
+          05 WS-F4              USAGE DATA.
+          05 WS-F5              USAGE DATA.
+          05 WS-F6              USAGE DATA.
+          05 WS-F7              USAGE DATA.
+          05 WS-SCRATCH-B       PIC X(64) USAGE BYTE-STRING.
+          05 WS-SCRATCH-I       USAGE INTEGER.
+       01 WS-POOL.
+          05 WS-RHASH           USAGE DATA.
+          05 WS-APOL            USAGE DATA.
+          05 WS-ANAME           USAGE DATA.
+          05 WS-BPOL            USAGE DATA.
+          05 WS-BNAME           USAGE DATA.
+          05 WS-AIS-ADA         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-REQ.
+          05 WS-RQ              USAGE DATA.
+          05 WS-RQ-BENEF        USAGE DATA.
+          05 WS-RQ-DEADLINE     USAGE INTEGER.
+          05 WS-RQ-APOL         USAGE DATA.
+          05 WS-RQ-ANAME        USAGE DATA.
+          05 WS-RQ-BPOL         USAGE DATA.
+          05 WS-RQ-BNAME        USAGE DATA.
+          05 WS-RQ-ACTION       USAGE DATA.
+          05 WS-ACT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-CRED          USAGE DATA.
+          05 WS-B-CRED-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-HASH          USAGE DATA.
+          05 WS-A0              USAGE DATA.
+          05 WS-A1              USAGE DATA.
+       01 WS-TX.
+          05 WS-NREQ            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX-J           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POS             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TXEND           USAGE INTEGER.
+          05 WS-BOUND           USAGE DATA.
+          05 WS-EXT             USAGE DATA.
+          05 WS-T-D             USAGE DATA.
+       01 WS-ENTRY.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-ADDR         USAGE DATA.
+          05 WS-IN-CRED         USAGE DATA.
+          05 WS-IN-CRED-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-HASH         USAGE DATA.
+          05 WS-IN-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-IN-DATUM        USAGE DATA.
+          05 WS-IN-DTAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-DH           USAGE DATA.
+          05 WS-OUT-ADDR        USAGE DATA.
+          05 WS-OUT-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-OUT-DATUM       USAGE DATA.
+          05 WS-DH-POL          USAGE DATA.
+          05 WS-DH-HASH         USAGE DATA.
+          05 WS-HASH-FOUND      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DATUM-VAL       USAGE DATA.
+       01 WS-QTY.
+          05 WS-QV              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-Q-POL           USAGE DATA.
+          05 WS-Q-NAME          USAGE DATA.
+          05 WS-Q-RES           USAGE INTEGER.
+          05 WS-VPOL            USAGE DATA.
+          05 WS-VTOKS           USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-VTOK            USAGE DATA.
+          05 WS-VQ              USAGE INTEGER.
+          05 WS-IN-LOV          USAGE INTEGER.
+          05 WS-OUT-LOV         USAGE INTEGER.
+          05 WS-WANT-DATUM      USAGE DATA.
+       01 WS-SHARE.
+          05 WS-SB1             PIC X(64) USAGE BYTE-STRING.
+          05 WS-SB2             PIC X(64) USAGE BYTE-STRING.
+          05 WS-H1              PIC X(32) USAGE BYTE-STRING.
+          05 WS-H2              PIC X(32) USAGE BYTE-STRING.
+          05 WS-H3              PIC X(32) USAGE BYTE-STRING.
+          05 WS-H4              PIC X(32) USAGE BYTE-STRING.
+          05 WS-HAB             PIC X(128) USAGE BYTE-STRING.
+          05 WS-SID             PIC X(32) USAGE BYTE-STRING.
+          05 WS-SID-D           USAGE DATA.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (request selection)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (compensations)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 FILLER         USAGE DATA. *> signatories; unused
+             03 VALIDITY       USAGE DATA. *> raw interval
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums (witness lookup)
+             03 TX-DATUMS      USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> transaction ID
              03 FILLER         USAGE DATA. *> votes
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    PoolRedeemer = Evolve { request_indices: List<Int> }
-      *    (types.ak:18-20) — a single constructor, Aiken tag 0;
-      *    TAG 0 here is the redeemer decode, not a purpose
-      *    declaration.
+      * PoolRedeemer = Constr 0 [request_indices]
           02 REDEEMER          USAGE DATA TAG 0.
-             03 REQUEST-INDICES
-                USAGE INTEGER
-                OCCURS DYNAMIC.
-      *
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
-      * on this group is the one purpose declaration (LD-C3; the
-      * banner token carries the purpose, CBL-04).
+             03 REQ-INDEX      USAGE DATA OCCURS DYNAMIC.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      *
-      *    PoolDatum (types.ak:23-36). OPTIONAL = Nothing | Just
-      *    (Constr 0) — the inline spending datum. REQUEST-HASH is
-      *    the stored request-validator ScriptHash; A/B policy ids
-      *    are PolicyIds (exact 28 bytes); the two AssetNames stay
-      *    opaque USAGE DATA (variable-length byte arrays, banner).
-             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
-                04 REQUEST-HASH PIC X(28) USAGE BYTE-STRING.
-                04 A-POLICY-ID  PIC X(28) USAGE BYTE-STRING.
-                04 A-ASSET-NAME USAGE DATA.
-                04 B-POLICY-ID  PIC X(28) USAGE BYTE-STRING.
-                04 B-ASSET-NAME USAGE DATA.
+             03 POOL-DATUM     USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-POOL-EVOLVE.
-      *
-      *    1. The spent datum carries the pool configuration
-      *       (pool.ak:27-28: expect Some + the PoolDatum
-      *       downcast; the OPTIONAL decode covers the INLINE
-      *       datum only — recorded deviation, banner).
-      *
-           IF SPENDING-DATUM IS OMITTED
-               REJECT BECAUSE "POOL DATUM IS REQUIRED"
+       VALIDATE-POOL.
+           IF POOL-DATUM IS OMITTED
+               REJECT BECAUSE "POOL DATUM NOT FOUND"
            END-IF
+           MOVE FUNCTION LIST-DATA(WS-EMPTY) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-constr-field-data"
+               USING WS-REBUILT 0 RETURNING WS-EMPTY-D
+           PERFORM DECODE-POOL-DATUM
+           PERFORM CHECK-REDEEMER-TAG
+           PERFORM READ-VALIDITY
+           COMPUTE WS-NREQ = LENGTH OF REQ-INDEX
+           IF WS-NREQ IS NOT GREATER THAN 0
+               REJECT BECAUSE "NO REQUEST PROCESSED"
+           END-IF
+           PERFORM CHECK-NO-DUPLICATES
+           COMPUTE WS-NIN = LENGTH OF TX-INPUTS
+           COMPUTE WS-NOUT = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-K FROM 1 BY 1
+               UNTIL WS-K > WS-NREQ
+               PERFORM SETTLE-REQUEST
+           END-PERFORM
+           ACCEPT.
       *
-      *    2. The validity range must be finite at both ends
-      *       (pool.ak:57-58 + utils.ak:135-148: both Finite
-      *       bounds are extracted before the walk; an infinite
-      *       bound fails). The end bound's deadline consumer is
-      *       the recorded gap (banner, Deadline leg).
+       DECODE-POOL-DATUM.
+      *    Strict PoolDatum decode (types.ak 23-36).
+           CALL "data-constr-field-data"
+               USING POOL-DATUM 0 RETURNING WS-RHASH
+           CALL "data-constr-field-data"
+               USING POOL-DATUM 1 RETURNING WS-APOL
+           CALL "data-constr-field-data"
+               USING POOL-DATUM 2 RETURNING WS-ANAME
+           CALL "data-constr-field-data"
+               USING POOL-DATUM 3 RETURNING WS-BPOL
+           CALL "data-constr-field-data"
+               USING POOL-DATUM 4 RETURNING WS-BNAME
+           MOVE FUNCTION LIST-DATA(WS-RHASH, WS-APOL, WS-ANAME,
+               WS-BPOL, WS-BNAME) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING POOL-DATUM WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-RHASH
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-APOL
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-ANAME
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-BPOL
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-BNAME
+               RETURNING WS-SCRATCH-B
+           CALL "data-equals"
+               USING WS-APOL WS-EMPTY-D RETURNING WS-AIS-ADA.
       *
-           CALL "tx-valid-from" RETURNING WS-VALID-FROM
-           CALL "tx-valid-to" RETURNING WS-VALID-TO
+       CHECK-REDEEMER-TAG.
+      *    PoolRedeemer = Constr 0 [indices] exactly: the tag and the
+      *    single-field arity are enforced by whole-Data equality of
+      *    the rebuilt redeemer (the tagged group alone does not
+      *    gate the constructor tag).
+           CALL "data-constr-field-data"
+               USING REDEEMER 0 RETURNING WS-F0
+           MOVE FUNCTION LIST-DATA(WS-F0) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL REDEEMER SHAPE WRONG"
+           END-IF.
       *
-      *    3. The request walk (pool.ak:60-93): select the request
-      *       inputs at the redeemer's indices, pair each with a
-      *       compensation output, decode the request datum and
-      *       gate on address, deadline, request hash, A/B
-      *       identity, compensation datum and the action rules.
-      *       No leg is expressible (banner, Recorded gaps) and
-      *       accepting without the walk would authorize
-      *       unverified pool spends — the theft the source
-      *       guards (pool.ak:89) — so the walk fails closed
-      *       (CBL-28(b)).
+       READ-VALIDITY.
+      *    finite_tx_validity_range_timestamps: both bounds Finite;
+      *    the upper time is read raw (closure ignored).
+           CALL "data-constr-field-data"
+               USING VALIDITY 0 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXT
+           EVALUATE MATCHING WS-EXT
+               WHEN CONSTR 1 (WS-T-D)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "NO FINITE VALIDITY LOWER BOUND"
+           END-EVALUATE
+           CALL "data-constr-field-data"
+               USING VALIDITY 1 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXT
+           EVALUATE MATCHING WS-EXT
+               WHEN CONSTR 1 (WS-T-D)
+                   CALL "data-as-integer" USING WS-T-D
+                       RETURNING WS-TXEND
+               WHEN OTHER
+                   REJECT BECAUSE "NO FINITE VALIDITY UPPER BOUND"
+           END-EVALUATE.
       *
-           REJECT BECAUSE "REQUEST WALK NOT EXPRESSIBLE".
+       CHECK-NO-DUPLICATES.
+      *    contains_duplicate (60): no index repeats.
+           PERFORM VARYING WS-K FROM 1 BY 1
+               UNTIL WS-K > WS-NREQ
+               PERFORM VARYING WS-J FROM 1 BY 1
+                   UNTIL WS-J > WS-NREQ
+                   IF WS-J IS GREATER THAN WS-K
+                       CALL "data-as-integer"
+                           USING REQ-INDEX(WS-K) RETURNING WS-IDX
+                       CALL "data-as-integer"
+                           USING REQ-INDEX(WS-J) RETURNING WS-IDX-J
+                       IF WS-IDX IS EQUAL TO WS-IDX-J
+                           REJECT BECAUSE "REQUEST INDEX DUPLICATED"
+                       END-IF
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
       *
+       QUANTITY-OF.
+      *    quantity_of(WS-QV, WS-Q-POL, WS-Q-NAME); 0 when absent.
+           MOVE 0 TO WS-Q-RES
+           PERFORM VARYING WS-VPOL, WS-VTOKS IN WS-QV
+               CALL "data-equals"
+                   USING WS-VPOL WS-Q-POL RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-VTOK, WS-VQ IN WS-VTOKS
+                       CALL "data-equals"
+                           USING WS-VTOK WS-Q-NAME RETURNING WS-FLAG
+                       IF WS-FLAG IS EQUAL TO 1
+                           ADD WS-VQ TO WS-Q-RES
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM.
+      *
+       SETTLE-REQUEST.
+      *    One request: WS-K is the 1-based position in the redeemer.
+           CALL "data-as-integer"
+               USING REQ-INDEX(WS-K) RETURNING WS-IDX
+           IF WS-IDX IS LESS THAN 0
+               REJECT BECAUSE "REQUEST INDEX NEGATIVE"
+           END-IF
+           COMPUTE WS-POS = WS-IDX + 1
+           IF WS-POS IS GREATER THAN WS-NIN
+               REJECT BECAUSE "REQUEST INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-J = WS-K + 1
+           IF WS-J IS GREATER THAN WS-NOUT
+               REJECT BECAUSE "COMPENSATION OUTPUT MISSING"
+           END-IF
+      *    The request input and its resolved output.
+           CALL "data-constr-field-data"
+               USING TX-INPUTS(WS-POS) 1 RETURNING WS-IN-OUT
+           CALL "data-constr-field-data"
+               USING WS-IN-OUT 0 RETURNING WS-IN-ADDR
+           CALL "data-constr-field-data"
+               USING WS-IN-OUT 1 RETURNING WS-IN-VALUE
+           CALL "data-constr-field-data"
+               USING WS-IN-OUT 2 RETURNING WS-IN-DATUM
+           PERFORM READ-REQUEST-DATUM
+           PERFORM DECODE-REQUEST
+      *    The compensation output.
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-J) 0 RETURNING WS-OUT-ADDR
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-J) 1 RETURNING WS-OUT-VALUE
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-J) 2 RETURNING WS-OUT-DATUM
+           PERFORM CHECK-OIL
+           PERFORM CHECK-CONJUNCTS.
+      *
+       READ-REQUEST-DATUM.
+      *    unsafe_request_datum (222-238): inline, or by hash through
+      *    the witness datums; no datum rejects.
+           CALL "data-constr-tag"
+               USING WS-IN-DATUM RETURNING WS-IN-DTAG
+           EVALUATE WS-IN-DTAG
+               WHEN 2
+                   CALL "data-constr-field-data"
+                       USING WS-IN-DATUM 0 RETURNING WS-RQ
+               WHEN 1
+                   CALL "data-constr-field-data"
+                       USING WS-IN-DATUM 0 RETURNING WS-IN-DH
+                   MOVE 0 TO WS-HASH-FOUND
+                   PERFORM VARYING WS-DH-HASH, WS-DATUM-VAL
+                           IN TX-DATUMS
+                       CALL "data-equals"
+                           USING WS-DH-HASH WS-IN-DH
+                              RETURNING WS-FLAG
+                       IF WS-FLAG IS EQUAL TO 1
+                           IF WS-HASH-FOUND IS EQUAL TO 0
+                               MOVE 1 TO WS-HASH-FOUND
+                               MOVE WS-DATUM-VAL TO WS-RQ
+                           END-IF
+                       END-IF
+                   END-PERFORM
+                   IF WS-HASH-FOUND IS NOT EQUAL TO 1
+                       REJECT BECAUSE "REQUEST DATUM HASH NOT FOUND"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "REQUEST INPUT HAS NO DATUM"
+           END-EVALUATE.
+      *
+       DECODE-REQUEST.
+      *    Strict RequestDatum decode (types.ak 70-89): Constr 0
+      *    [beneficiary, owner, deadline, a_pol, a_name, b_pol,
+      *    b_name, action]; the action by constructor.
+           CALL "data-constr-field-data" USING WS-RQ 0 RETURNING WS-F0
+           CALL "data-constr-field-data" USING WS-RQ 1 RETURNING WS-F1
+           CALL "data-constr-field-data" USING WS-RQ 2 RETURNING WS-F2
+           CALL "data-constr-field-data" USING WS-RQ 3 RETURNING WS-F3
+           CALL "data-constr-field-data" USING WS-RQ 4 RETURNING WS-F4
+           CALL "data-constr-field-data" USING WS-RQ 5 RETURNING WS-F5
+           CALL "data-constr-field-data" USING WS-RQ 6 RETURNING WS-F6
+           CALL "data-constr-field-data" USING WS-RQ 7 RETURNING WS-F7
+           MOVE FUNCTION LIST-DATA(WS-F0, WS-F1, WS-F2, WS-F3,
+               WS-F4, WS-F5, WS-F6, WS-F7) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-RQ WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REQUEST DATUM SHAPE WRONG"
+           END-IF
+           MOVE WS-F0 TO WS-RQ-BENEF
+           CALL "data-as-integer" USING WS-F2
+               RETURNING WS-RQ-DEADLINE
+           MOVE WS-F3 TO WS-RQ-APOL
+           MOVE WS-F4 TO WS-RQ-ANAME
+           MOVE WS-F5 TO WS-RQ-BPOL
+           MOVE WS-F6 TO WS-RQ-BNAME
+           CALL "data-as-bytestring" USING WS-F3
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F4
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F5
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F6
+               RETURNING WS-SCRATCH-B
+           MOVE WS-F7 TO WS-RQ-ACTION
+           PERFORM DECODE-ACTION
+      *    The beneficiary payment credential (Constr tag, hash).
+           CALL "data-constr-field-data"
+               USING WS-RQ-BENEF 0 RETURNING WS-B-CRED
+           CALL "data-constr-tag"
+               USING WS-B-CRED RETURNING WS-B-CRED-TAG
+           CALL "data-constr-field-data"
+               USING WS-B-CRED 0 RETURNING WS-B-HASH.
+      *
+       DECODE-ACTION.
+      *    RequestAction (types.ak 57-68), strict per constructor;
+      *    WS-ACT-TAG 0 Swap, 1 AddLiquidity, 2 WithdrawLiquidity,
+      *    3 ExtractTreasury, 4 AddStakingRewards.
+           EVALUATE MATCHING WS-RQ-ACTION
+               WHEN CONSTR 0 (WS-A0, WS-A1)
+                   MOVE FUNCTION LIST-DATA(WS-A0, WS-A1) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-ACTION-SHAPE
+                   CALL "data-as-integer" USING WS-A1
+                       RETURNING WS-SCRATCH-I
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-A0 WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                           TO WS-REBUILT
+                       CALL "data-equals"
+                           USING WS-A0 WS-REBUILT RETURNING WS-FLAG
+                       IF WS-FLAG IS NOT EQUAL TO 1
+                           REJECT BECAUSE "SWAP DIRECTION WRONG"
+                       END-IF
+                   END-IF
+                   MOVE 0 TO WS-ACT-TAG
+               WHEN CONSTR 1 (WS-A0)
+                   MOVE FUNCTION LIST-DATA(WS-A0) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-ACTION-SHAPE
+                   CALL "data-as-integer" USING WS-A0
+                       RETURNING WS-SCRATCH-I
+                   MOVE 1 TO WS-ACT-TAG
+               WHEN CONSTR 2 (WS-A0, WS-A1)
+                   MOVE FUNCTION LIST-DATA(WS-A0, WS-A1) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-ACTION-SHAPE
+                   CALL "data-as-integer" USING WS-A0
+                       RETURNING WS-SCRATCH-I
+                   CALL "data-as-integer" USING WS-A1
+                       RETURNING WS-SCRATCH-I
+                   MOVE 2 TO WS-ACT-TAG
+               WHEN CONSTR 3 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(3, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-ACTION-SHAPE
+                   MOVE 3 TO WS-ACT-TAG
+               WHEN CONSTR 4 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(4, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-ACTION-SHAPE
+                   MOVE 4 TO WS-ACT-TAG
+               WHEN OTHER
+                   REJECT BECAUSE "REQUEST ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-ACTION-SHAPE.
+           CALL "data-equals"
+               USING WS-RQ-ACTION WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REQUEST ACTION SHAPE WRONG"
+           END-IF.
+      *
+       CHECK-OIL.
+      *    flat_assets_from_value oil checks (utils.ak 36-63): the
+      *    request input keeps >= 4000000 lovelace when A is ada
+      *    (exactly 4000000 otherwise); the compensation >= 2000000
+      *    (exactly 2000000 otherwise).
+           MOVE WS-EMPTY-D TO WS-Q-POL
+           MOVE WS-EMPTY-D TO WS-Q-NAME
+           MOVE WS-IN-VALUE TO WS-QV
+           PERFORM QUANTITY-OF
+           MOVE WS-Q-RES TO WS-IN-LOV
+           MOVE WS-OUT-VALUE TO WS-QV
+           PERFORM QUANTITY-OF
+           MOVE WS-Q-RES TO WS-OUT-LOV
+           IF WS-AIS-ADA IS EQUAL TO 1
+               IF WS-IN-LOV IS LESS THAN 4000000
+                   REJECT BECAUSE "REQUEST INPUT OIL TOO LOW"
+               END-IF
+               IF WS-OUT-LOV IS LESS THAN 2000000
+                   REJECT BECAUSE "COMPENSATION OIL TOO LOW"
+               END-IF
+           ELSE
+               IF WS-IN-LOV IS NOT EQUAL TO 4000000
+                   REJECT BECAUSE "REQUEST INPUT OIL NOT EXACT"
+               END-IF
+               IF WS-OUT-LOV IS NOT EQUAL TO 2000000
+                   REJECT BECAUSE "COMPENSATION OIL NOT EXACT"
+               END-IF
+           END-IF.
+      *
+       CHECK-CONJUNCTS.
+      *    The nine conjuncts of pool.ak 165-184.
+      *    1. output address is the request beneficiary (167).
+           CALL "data-equals"
+               USING WS-OUT-ADDR WS-RQ-BENEF RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT NOT AT THE BENEFICIARY"
+           END-IF
+      *    2. validity end strictly before the deadline (169).
+           IF WS-TXEND IS NOT LESS THAN WS-RQ-DEADLINE
+               REJECT BECAUSE "REQUEST DEADLINE PASSED"
+           END-IF
+      *    3. input credential is the request script (171).
+           CALL "data-constr-field-data"
+               USING WS-IN-ADDR 0 RETURNING WS-IN-CRED
+           CALL "data-constr-tag"
+               USING WS-IN-CRED RETURNING WS-IN-CRED-TAG
+           IF WS-IN-CRED-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REQUEST INPUT NOT AT A SCRIPT ADDRESS"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-IN-CRED 0 RETURNING WS-IN-HASH
+           CALL "data-equals"
+               USING WS-IN-HASH WS-RHASH RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REQUEST INPUT NOT AT THE REQUEST HASH"
+           END-IF
+      *    4-7. the asset identities match the pool's (173-179).
+           CALL "data-equals"
+               USING WS-RQ-APOL WS-APOL RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "TOKEN A POLICY MISMATCH"
+           END-IF
+           CALL "data-equals"
+               USING WS-RQ-ANAME WS-ANAME RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "TOKEN A NAME MISMATCH"
+           END-IF
+           CALL "data-equals"
+               USING WS-RQ-BPOL WS-BPOL RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "TOKEN B POLICY MISMATCH"
+           END-IF
+           CALL "data-equals"
+               USING WS-RQ-BNAME WS-BNAME RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "TOKEN B NAME MISMATCH"
+           END-IF
+           PERFORM CHECK-DATUM-AND-ACTION.
+      *
+       CHECK-DATUM-AND-ACTION.
+      *    8. compensation datum (139-146, 181).
+           IF WS-B-CRED-TAG IS EQUAL TO 1
+               MOVE FUNCTION LIST-DATA(ENFORCED-HASH) TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                   TO WS-WANT-DATUM
+           ELSE
+               MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                   TO WS-WANT-DATUM
+           END-IF
+           CALL "data-equals"
+               USING WS-OUT-DATUM WS-WANT-DATUM RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "COMPENSATION DATUM WRONG"
+           END-IF
+      *    9. the action gate (148-163, 201-220).
+           IF WS-ACT-TAG IS EQUAL TO 3
+               IF WS-B-CRED-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "TREASURY BENEFICIARY NOT A SCRIPT"
+               END-IF
+               CALL "data-equals"
+                   USING WS-B-HASH TREASURY-HASH RETURNING WS-FLAG
+               IF WS-FLAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "TREASURY EXTRACTION NOT AUTHORISED"
+               END-IF
+           END-IF
+           IF WS-ACT-TAG IS EQUAL TO 4
+               PERFORM CHECK-STAKING-REWARDS
+           END-IF.
+      *
+       CHECK-STAKING-REWARDS.
+      *    is_authorized_to_add_staking_rewards (201-220): an ADA
+      *    pool and exactly one reward token (policy, share asset
+      *    name) in the request input and in the compensation.
+           IF WS-AIS-ADA IS NOT EQUAL TO 1
+               REJECT BECAUSE "STAKING REWARDS NEED AN ADA POOL"
+           END-IF
+           PERFORM BUILD-SHARE-ID
+           MOVE REWARD-POLICY TO WS-Q-POL
+           MOVE WS-SID-D TO WS-Q-NAME
+           MOVE WS-IN-VALUE TO WS-QV
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "REWARD TOKEN NOT IN THE REQUEST"
+           END-IF
+           MOVE WS-OUT-VALUE TO WS-QV
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS NOT EQUAL TO 1
+               REJECT BECAUSE "REWARD TOKEN NOT RETURNED"
+           END-IF.
+      *
+       BUILD-SHARE-ID.
+      *    share_class_asset_name (utils.ak 155-171): sha3_256 over
+      *    the four sha3_256 digests.
+           CALL "data-as-bytestring" USING WS-APOL
+               RETURNING WS-SB1
+           MOVE FUNCTION SHA3-256(WS-SB1) TO WS-H1
+           CALL "data-as-bytestring" USING WS-ANAME
+               RETURNING WS-SB1
+           MOVE FUNCTION SHA3-256(WS-SB1) TO WS-H2
+           CALL "data-as-bytestring" USING WS-BPOL
+               RETURNING WS-SB1
+           MOVE FUNCTION SHA3-256(WS-SB1) TO WS-H3
+           CALL "data-as-bytestring" USING WS-BNAME
+               RETURNING WS-SB1
+           MOVE FUNCTION SHA3-256(WS-SB1) TO WS-H4
+           MOVE FUNCTION APPEND-BYTESTRING(WS-H1, WS-H2) TO WS-SB2
+           MOVE FUNCTION APPEND-BYTESTRING(WS-SB2, WS-H3) TO WS-SB2
+           MOVE FUNCTION APPEND-BYTESTRING(WS-SB2, WS-H4) TO WS-HAB
+           MOVE FUNCTION SHA3-256(WS-HAB) TO WS-SID
+           MOVE FUNCTION LIST-DATA(WS-SID) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-constr-field-data"
+               USING WS-REBUILT 0 RETURNING WS-SID-D.
        END CONTRACT CU-082-WINGRIDERS-POOL.

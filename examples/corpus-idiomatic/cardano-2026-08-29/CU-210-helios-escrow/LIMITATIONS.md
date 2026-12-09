@@ -14,17 +14,12 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Cancel value legs "2"/"3"/"4"/"5"/"6" inexpressible (no input lookup by out-ref, no value_sent_to sum, no lovelace extraction, no multi-asset comparison; CBL-25) - every Cancel path fail-closes (CBL-28 rung b); arm strictly stronger than source.
-- Complete legs "9"/"10" inexpressible (input-value sum; exact treasury service-fee equality) - fail-closed after the expressed "7" signature and "8" release fences; arm strictly stronger.
-- Beta-tester token input scan (tx.inputs.any contains_policy) and therefore getServiceFeeAmnt unexpressed; the source's else-branch fee payout*(3/100)=0 is documented, not "fixed".
-- Recycle one tick weaker exactly at an open validity lower bound b == createdAt+31536000000 (tx-valid-from effective b+1 ms vs raw .start b); equal on closed bounds; both sides reject unbounded/malformed lower bounds (source errors evaluating .start, tx-valid-from errors) - net relation stated in banner per CBL-28.
-- Source's find("not found") abort on an absent referenced input has no diagnostic counterpart; the Cancel gap-reject subsumes it.
-- CANCEL-FEE-PCT and CANCEL/COMPLETE bind targets are declared positionally but unreferenced (their only uses are gap legs) - FC05 declared-bind precedent.
-- Helios trace() print labels "1".."12" preserved as comment markers only (no printing construct; CU-208 precedent).
-- paymentTokens datum field is FILLER (declared in source, never read by the policy).
-- WS-TREASURY-PKH is declared `PIC X(28) USAGE BYTE-STRING` (compile-examples 2026-10-15): the `USAGE PAYMENT-KEY-HASH` spelling expands the picture to X(56) at parse (Type_expansion), which cannot carry the source const TREASURY_PKH 28-byte literal (EscrowContract.hl:32-33); BYTE-STRING keeps X(28), the literal bytes and the VALIDATE SIGNATURE consumer unchanged.
+FAITHFUL (Wave 3e-1, lane w3e-cu-210-cabol): the Helios escrow main (EscrowContract.hl:67-133) is the validator itself, replacing the retired fail-closed value legs. 73-row original-shaped wire battery (the oracle-verified PasCard rows), 33 accept/accept, 40 reject/reject, 0 gap rows.
 
-Lane uncertainties for the reviewer: Parser/compiler not run (lane law; controller verifies) - locked-surface forms are expected to be rejected by today's pre-lock route (style guide A6). WS typed-constant composition (USAGE PAYMENT-KEY-HASH + VALUE x"..." in WORKING-STORAGE) has no single exemplar; it joins FC05:41-42 with LOCK:21. COMPUTE of a POSIX-TIME datum field into PIC S9(18) COMP-5 mirrors CU-039's accepted shape but widens the checker's admission burden. Helios IR semantics (contains/.start/find/div) were pinned from the corpus's own GH-0063 bundle because the repo pins no @hyperionbt/helios version (absent from package.json and yarn.lock - verified). The repo's output/datums/example-datum.json shows a stale 6-field datum; the pinned .hl declares 8 fields and the artifact follows the pinned source.
+- Exact: Helios Datum as a bare eight-item list read by position (key hashes eagerly); Redeemer Cancel = Constr 0 [TxId = Constr 0 [bytes], idx], Complete = Constr 1 [[TxOutId = [TxId, idx]]], Recycle = Constr 2; now = tx.time_range.start is the RAW lower-bound value (open or closed alike), an infinite lower bound rejects every arm.
+- Cancel: input find by out-ref, cancelWindowEnd > now, closed window [start, end], benefactor-signed refund (CALL "value-geq", every asset) plus max(2000000, lovelace * cancelFee / 100) to the beneficiary, beneficiary-signed refund only, unsigned refund before the window.
+- Complete: listed inputs (each counted once), per-asset payout cover via value-paid-to-pubkey, beta-tester policy on ANY input gives fee 0, 3000000 below payout/100 < 3000000, else payout * (3/100) = 0 (kept as written); the treasury receives exactly the fee (lovelace equal, no other nonzero quantity). Recycle: treasury signature and now > createdAt + 31536000000.
+- Disclosed: the source is a V2 script, so the V3 artifact needs a Spending ScriptInfo for the datum; a Helios TxId in the redeemer is read as its Constr 0 [bytes] wrapper. Datum and redeemer fields are read by position, a short list faults where a missing item is read, and no row asserts which fields Helios decodes eagerly. Duplicate Value-map keys and a duplicated out-ref among the inputs (ledger unreachable) are not instantiated. The default -O3 UPLC is large (about 600 KB text) and compiles in about two minutes on a loaded host.
 
 ## cardalog
 

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-123-plinth-template-auction` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.cabol | Contract: CU-123-PLINTH-AUCTION | Author: W2-CU-123-CABOL
+- mechanical state: 52-row wire battery PASS (17 accept/accept, 35 reject/reject, 0 disclosed), 104 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-123-PLINTH-AUCTION compiles clean at default and -O1 with the params sidecar applied
 
 ## cardalog
 

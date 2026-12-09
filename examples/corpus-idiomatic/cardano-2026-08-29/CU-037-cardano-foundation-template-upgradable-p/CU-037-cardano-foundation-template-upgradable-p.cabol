@@ -8,11 +8,11 @@
       * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-037-cabol
+      * lane: w3e-cu-037-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-037-UPGRADABLE-PROXY.
-       AUTHOR. "W1-CU-0037-CABOL".
+       AUTHOR. "W3E-CU-0037-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation upgradable
@@ -24,72 +24,175 @@
       * enforcement by including a withdrawal from the pointed
       * script, and UPDATE rotates the pointer/owner.
       *
-      * Datum (Constr 0, two positional fields):
-      *   0 script_pointer  script hash of the live logic script
-      *                     (named SCRIPT-POINTER here)
-      *   1 script_owner    payment-key hash of the proxy owner
-      *                     (named OWNER-PKH, CU-021 convention)
+      * Whole validator (Wave 3e-1): the mint handler (:38-148),
+      * the spend handler (:150-276) and the else(_) fail (:278)
+      * share one entry behind SCRIPT-PURPOSE. ANY; the opaque
+      * ScriptInfo constructor tag selects the arm (0 minting,
+      * 1 spending), any other purpose rejects.
       *
-      * Redeemers: spending ProxySpendRedeemer SPEND = Constr 0,
-      * UPDATE = Constr 1; minting ProxyMintRedeemer MINT = Constr 0,
-      * INIT = Constr 1 (Aiken declaration order).
+      * Script parameter (CBL-41 SCRIPT-PARAMETERS): the validator
+      * parameter utxo_ref (:37) is SEED-REF, an OutputReference
+      * Data (Constr 0 [tx id, index]) supplied at compile time
+      * from the sidecar CU-037-*.params.json. Its only use is the
+      * state token name sha3_256(tx id ++ int.to_string(index))
+      * (:55-61, :175-181): the decimal digits are built by a
+      * MOD/divide loop and CONS-BYTESTRING (an index below
+      * zero never occurs in a ledger OutputReference).
       *
-      * One LINKAGE boundary declares exactly one ScriptInfo
-      * constructor (LD-C3: SPENDING-INFO TAG 1 is the one purpose
-      * declaration), so the source's mint purpose cannot share this
-      * entry: INIT/MINT invocations reject at the boundary decode,
-      * the locked surface's spelling of the source else(_) fail.
-      * Recorded, not silenced: INIT's seed-consumption bootstrap
-      * (one state token minted to the script with the initial
-      * inline datum, owner-signed; proxy.ak 67-100) and MINT's
-      * guards (no second state token, withdrawal from the pointed
-      * logic; proxy.ak 105-146) have no expressible leg here.
+      * Datum ProxyDatum = Constr 0 [script_pointer, script_owner]
+      * (:27-30, two byte-string fields, exact shape). Redeemers:
+      * ProxyMintRedeemer MINT = Constr 0 | INIT = Constr 1
+      * (:22-25); ProxySpendRedeemer SPEND = Constr 0 | UPDATE =
+      * Constr 1 (:32-35); the arms select on the constructor tag
+      * as Aiken does, an unknown tag rejects. The spend handler
+      * reads no datum (:151).
       *
-      * Parameter (CBL-30, CBL-41): the validator parameter utxo_ref
-      * (the seed outref) is relocatable as a Data parameter — an
-      * outref is none of the FAM-2-barred identities — and its
-      * only use, the state-token name sha3_256(txid ++
-      * int.to_string(index)), is expressible: lane 53 r2 proves
-      * by execution the sha3_256 CALL (PK), the COMPUTE MOD/DIV
-      * decimal split (Q1/Q2), and the cons-bytestring digit
-      * prepend over an empty start (Q4R/Q5R). The INIT/UPDATE
-      * full-arm builds that would consume the name are deferred,
-      * so the parameter stays undeclared and both arms stay
-      * rung (b).
+      *   INIT (:67-100): some input is the seed; the outputs at
+      *     from_script(policy) (script credential, no staking
+      *     part) that also hold the policy number exactly one
+      *     (:70-79, :96); that output's datum is an inline
+      *     ProxyDatum (:81-84); exactly one token name is minted
+      *     under the policy (the quantity is not read, :91-95) and
+      *     it is the state token name (:97); the datum owner signs
+      *     (:98).
+      *   MINT (:105-146): the state token name is not among the
+      *     minted names (:140); the FIRST reference input at
+      *     from_script(policy) holding the state token (:114-133)
+      *     carries an inline ProxyDatum (:134-135) whose
+      *     script_pointer is a Script key of the withdrawals
+      *     (:137-144).
+      *   SPEND (:241-274): the spent input is at a Script
+      *     credential (:166) and does NOT hold the state token;
+      *     the first state-token reference input points at a
+      *     withdrawn script (:242-272).
+      *   UPDATE (:194-236): the spent input holds the state token;
+      *     the FIRST output at from_script(policy) holding the
+      *     state token (:195-212) carries an inline ProxyDatum,
+      *     the spent input's resolved datum is an inline
+      *     ProxyDatum (:222-226); the old owner signs and the new
+      *     owner either equals it or also signs (:228-235).
       *
-      * Net acceptance relation (CBL-28, lane 53 r2): strictly
-      * stronger than source on UPDATE (every owner-signed update
-      * rejects — the state-token, continuing-output, and
-      * new-owner opt-in legs have attested constructs, lane 53
-      * r2 idioms and sha3 probes, but the arm is unbuilt, so it
-      * stays rung b); stronger on SPEND (rejects all — the
-      * pointed-logic withdrawal delegation has an attested
-      * Script-credential membership spelling (split
-      * LIST-DATA/CONSTR-DATA MOVEs build the Script Credential
-      * Constr for count-tx-withdrawals-at-credential —
-      * demonstrated by the lane 53 r3 focused review's
-      * closed_docs credential probe), but the full delegation
-      * arm is unbuilt, so it stays rung b);
-      * total on the minting purposes (boundary decode).
+      * Wire notes. Lists (inputs, reference inputs, outputs) are
+      * walked as Data with the serialised nil-tag head/tail idiom;
+      * Values and the mint/withdrawal maps are walked as Data
+      * maps; first-match semantics (list.head of a filter,
+      * Map.lookup) are kept. Decoding is strict where the source
+      * reads lazily; ledger-built transactions never carry the
+      * malformed shapes.
       *
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 SEED-REF USAGE DATA.
+       WORKING-STORAGE SECTION.
+       01 WS-SI                  USAGE DATA.
+       01 WS-SI-TAG              PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-EQ                  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-POLICY-B            PIC X(28) VALUE SPACES.
+       01 WS-EMPTY-LIST          USAGE DATA.
+      *
+      *    State token name.
+       01 WS-STATE.
+          05 WS-SEED-TXID        PIC X(32) VALUE SPACES.
+          05 WS-SEED-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N                PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q                PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R                PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIGIT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEC-DONE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY            PIC X(1) VALUE x"".
+          05 WS-DEC              PIC X(12) VALUE SPACES.
+          05 WS-DEC-NEXT         PIC X(12) VALUE SPACES.
+          05 WS-PREIMAGE         PIC X(44) VALUE SPACES.
+          05 WS-STATE-NAME       PIC X(32) VALUE SPACES.
+      *
+      *    Generic list walk (serialised nil-tag sentinel).
+       01 WS-WALK.
+          05 WS-LIST             USAGE DATA.
+          05 WS-SER              PIC X(2).
+          05 WS-SER-B0           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONE             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ITEM             USAGE DATA.
+          05 WS-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Addresses and credentials built from the policy.
+       01 WS-ADDRS.
+          05 WS-CRED-FIELDS      USAGE DATA.
+          05 WS-SCRIPT-CRED      USAGE DATA.
+          05 WS-NONE-STAKE       USAGE DATA.
+          05 WS-ADDR-FIELDS      USAGE DATA.
+          05 WS-SCRIPT-ADDR      USAGE DATA.
+          05 WS-PTR-FIELDS       USAGE DATA.
+          05 WS-PTR-CRED         USAGE DATA.
+      *
+      *    Output / reference-input inspection.
+       01 WS-OUTPUT.
+          05 WS-OUT              USAGE DATA.
+          05 WS-OUT-ADDR         USAGE DATA.
+          05 WS-OUT-DATUM        USAGE DATA.
+          05 WS-OUT-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-VALUE        USAGE DATA
+                                 MAP-OF BYTESTRING TO DATA.
+          05 WS-AT-SCRIPT        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Value scans (first policy match only, Map.lookup).
+       01 WS-VSCAN.
+          05 WS-TOKENS           USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-POL-KEY          PIC X(28) VALUE SPACES.
+          05 WS-POL-VAL          USAGE DATA.
+          05 WS-TOK-KEY          PIC X(32) VALUE SPACES.
+          05 WS-TOK-VAL          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HOLDS-STATE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HOLDS-POLICY     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKEN-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FIRST-KEY        PIC X(32) VALUE SPACES.
+      *
+      *    ProxyDatum decode.
+       01 WS-PD.
+          05 WS-PD-DATA          USAGE DATA.
+          05 WS-PD-POINTER       USAGE DATA.
+          05 WS-PD-OWNER         USAGE DATA.
+          05 WS-PD-FIELDS        USAGE DATA.
+          05 WS-PD-REBUILT       USAGE DATA.
+          05 WS-PD-POINTER-B     PIC X(28) VALUE SPACES.
+          05 WS-PD-OWNER-B       PIC X(28) VALUE SPACES.
+          05 WS-OLD-OWNER-B      PIC X(28) VALUE SPACES.
+      *
+      *    INIT / MINT / SPEND / UPDATE scratch.
+       01 WS-ARM.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FIRST-OUT        USAGE DATA.
+          05 WS-W-KEY            USAGE DATA.
+          05 WS-W-VAL            USAGE DATA.
+          05 WS-WITHDRAWN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STATE-LOCKED     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ITEM-REF         USAGE DATA.
+          05 WS-OWN-OUT          USAGE DATA.
+          05 WS-OWN-ADDR         USAGE DATA.
+          05 WS-OWN-CRED         USAGE DATA.
+          05 WS-OWN-DATUM        USAGE DATA.
+          05 WS-CRED-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 TX-INPUTS      USAGE DATA. *> inputs
+             03 TX-REF-INPUTS  USAGE DATA. *> reference inputs
+             03 TX-OUTPUTS     USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (token scan; gap)
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
              03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawal scan; gap
-             03 FILLER         USAGE DATA. *> validity range; unused
+             03 TX-WITHDRAWALS USAGE DATA MAP-OF DATA TO DATA.
+             03 FILLER         USAGE DATA. *> validity range
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -101,60 +204,421 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just ProxyDatum (Constr 0, two fields)
-             03 PROXY-DATUM    USAGE DATA TAG 0 OPTIONAL.
-                04 SCRIPT-POINTER
-                   PIC X(28) USAGE BYTE-STRING.
-                04 OWNER-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *    Opaque ScriptInfo: the constructor tag selects the arm.
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-PROXY.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY-LIST
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM MINT-ARM
+               WHEN 1
+                   PERFORM SPEND-ARM
+               WHEN OTHER
+                   REJECT BECAUSE "PURPOSE NOT MINTING OR SPENDING"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    1. The spending datum is required: the state UTxO carries
-      *       the inline ProxyDatum and the source's UPDATE branch
-      *       itself expects it (proxy.ak 222-226).
-      *    2. SPEND (Constr 0): withdraw a regular (non-state)
-      *       UTxO. Source guards — the spent UTxO must NOT carry
-      *       the state token (proxy.ak 186-187) and a withdrawal
-      *       from the currently pointed logic script must be
-      *       included (proxy.ak 265-273) — need input-value and
-      *       withdrawal-map introspection with no attested locked
-      *       construct; the source sets no signer check on this
-      *       path to fall back on, so the arm fails closed
-      *       (CBL-28 rung b) instead of accepting unverified
-      *       withdrawals.
-      *    3. UPDATE (Constr 1, lane 53 fail-closed, CBL-28
-      *       rung b): the current owner must sign (proxy.ak 230),
-      *       and the remaining UPDATE legs — the spent UTxO carries
-      *       the state token, a continuing output holds it at the
-      *       script address with the rotated inline ProxyDatum, and
-      *       a new owner co-signs to opt in (proxy.ak 195-235) —
-      *       have attested constructs (lane 53 r2 output/value/
-      *       datum walks and sha3 name probes) but the arm is
-      *       unbuilt. Accepting on the owner signature alone would
-      *       authorize unverified pointer rotation, so the arm
-      *       rejects.
+      *---------------------------------------------------------------
+      * Shared helpers
+      *---------------------------------------------------------------
+       COMPUTE-STATE-NAME.
+      *    sha3_256(txid ++ int.to_string(index)) (:55-61).
+           CALL "data-constr-field-bytes" USING SEED-REF 0
+               RETURNING WS-SEED-TXID
+           CALL "data-constr-field-int" USING SEED-REF 1
+               RETURNING WS-SEED-IDX
+           MOVE WS-SEED-IDX TO WS-N
+           MOVE WS-EMPTY TO WS-DEC
+           MOVE 0 TO WS-DEC-DONE
+           PERFORM UNTIL WS-DEC-DONE IS EQUAL TO 1
+               COMPUTE WS-R = WS-N MOD 10
+               COMPUTE WS-Q = (WS-N - WS-R) / 10
+               COMPUTE WS-DIGIT = 48 + WS-R
+               CALL "cons-bytestring"
+                   USING WS-DIGIT WS-DEC RETURNING WS-DEC-NEXT
+               MOVE WS-DEC-NEXT TO WS-DEC
+               MOVE WS-Q TO WS-N
+               IF WS-N IS EQUAL TO 0
+                   MOVE 1 TO WS-DEC-DONE
+               END-IF
+           END-PERFORM
+           MOVE FUNCTION APPEND-BYTESTRING(WS-SEED-TXID, WS-DEC)
+               TO WS-PREIMAGE
+           CALL "sha3_256" USING WS-PREIMAGE RETURNING WS-STATE-NAME.
       *
-           IF PROXY-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-                       REJECT BECAUSE
-                           "SPEND DELEGATION CANNOT BE VERIFIED"
-                   WHEN CONSTR 1 ()
-                       REJECT BECAUSE
-                           "UPDATE CHECKS CANNOT BE VERIFIED"
-                   WHEN OTHER
-                       REJECT BECAUSE
-                           "PROXY REDEEMER NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
+       BUILD-SCRIPT-ADDRESS.
+      *    from_script(policy) = Address(Script(policy), None).
+           MOVE FUNCTION LIST-DATA(FUNCTION B-DATA(WS-POLICY-B))
+               TO WS-CRED-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-CRED-FIELDS)
+               TO WS-SCRIPT-CRED
+           MOVE FUNCTION CONSTR-DATA(1, WS-EMPTY-LIST)
+               TO WS-NONE-STAKE
+           MOVE FUNCTION LIST-DATA(WS-SCRIPT-CRED, WS-NONE-STAKE)
+               TO WS-ADDR-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-ADDR-FIELDS)
+               TO WS-SCRIPT-ADDR.
+      *
+       NEXT-ITEM.
+      *    Next element of WS-LIST in WS-ITEM, or WS-DONE = 1.
+           MOVE FUNCTION SERIALISE-DATA(WS-LIST) TO WS-SER
+           COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS EQUAL TO 128
+               MOVE 1 TO WS-DONE
            ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+               MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-ITEM
+               MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-LIST
            END-IF.
+      *
+       VALUE-HOLDS-STATE-TOKEN.
+      *    list.has(keys(tokens(WS-OUT-VALUE, policy)), state name):
+      *    the first policy entry only (dict.get).
+           MOVE 0 TO WS-SEEN
+           MOVE 0 TO WS-HOLDS-STATE
+           PERFORM VARYING WS-POL-KEY, WS-POL-VAL IN WS-OUT-VALUE
+               IF WS-POL-KEY IS EQUAL TO WS-POLICY-B
+                   IF WS-SEEN IS EQUAL TO 0
+                       MOVE 1 TO WS-SEEN
+                       MOVE WS-POL-VAL TO WS-TOKENS
+                       PERFORM VARYING WS-TOK-KEY, WS-TOK-VAL
+                               IN WS-TOKENS
+                           IF WS-TOK-KEY IS EQUAL TO WS-STATE-NAME
+                               MOVE 1 TO WS-HOLDS-STATE
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       VALUE-HOLDS-POLICY.
+      *    list.has(policies(WS-OUT-VALUE), policy).
+           MOVE 0 TO WS-HOLDS-POLICY
+           PERFORM VARYING WS-POL-KEY, WS-POL-VAL IN WS-OUT-VALUE
+               IF WS-POL-KEY IS EQUAL TO WS-POLICY-B
+                   MOVE 1 TO WS-HOLDS-POLICY
+               END-IF
+           END-PERFORM.
+      *
+       DECODE-PROXY-DATUM.
+      *    ProxyDatum = Constr 0 [pointer, owner]: exact shape
+      *    (rebuilt and compared), both fields byte strings.
+           CALL "data-constr-field-data" USING WS-PD-DATA 0
+               RETURNING WS-PD-POINTER
+           CALL "data-constr-field-data" USING WS-PD-DATA 1
+               RETURNING WS-PD-OWNER
+           MOVE FUNCTION LIST-DATA(WS-PD-POINTER, WS-PD-OWNER)
+               TO WS-PD-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-PD-FIELDS)
+               TO WS-PD-REBUILT
+           CALL "data-equals" USING WS-PD-DATA WS-PD-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PROXY DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-PD-POINTER
+               RETURNING WS-PD-POINTER-B
+           CALL "data-as-bytestring" USING WS-PD-OWNER
+               RETURNING WS-PD-OWNER-B.
+      *
+       DECODE-INLINE-DATUM.
+      *    WS-OUT-DATUM must be an inline OutputDatum (tag 2); its
+      *    payload is decoded as a ProxyDatum.
+           CALL "data-constr-tag" USING WS-OUT-DATUM
+               RETURNING WS-OUT-TAG
+           IF WS-OUT-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "INLINE DATUM REQUIRED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-OUT-DATUM 0
+               RETURNING WS-PD-DATA
+           PERFORM DECODE-PROXY-DATUM.
+      *
+       READ-POINTER-AND-CHECK-WITHDRAWAL.
+      *    The FIRST reference input at from_script(policy) holding
+      *    the state token (:114-133); its inline ProxyDatum's
+      *    script_pointer must be a withdrawn Script key (:137-144).
+           PERFORM BUILD-SCRIPT-ADDRESS
+           MOVE TX-REF-INPUTS TO WS-LIST
+           MOVE 0 TO WS-DONE
+           MOVE 0 TO WS-REF-FOUND
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               PERFORM NEXT-ITEM
+               IF WS-DONE IS NOT EQUAL TO 1
+                   CALL "data-constr-field-data" USING WS-ITEM 1
+                       RETURNING WS-OUT
+                   CALL "data-constr-field-data" USING WS-OUT 0
+                       RETURNING WS-OUT-ADDR
+                   CALL "data-equals" USING WS-OUT-ADDR WS-SCRIPT-ADDR
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       CALL "data-constr-field-data" USING WS-OUT 1
+                           RETURNING WS-OUT-VALUE
+                       PERFORM VALUE-HOLDS-STATE-TOKEN
+                       IF WS-HOLDS-STATE IS EQUAL TO 1
+                           MOVE 1 TO WS-REF-FOUND
+                           MOVE 1 TO WS-DONE
+                           CALL "data-constr-field-data"
+                               USING WS-OUT 2 RETURNING WS-OUT-DATUM
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-REF-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO STATE REFERENCE INPUT"
+           END-IF
+           PERFORM DECODE-INLINE-DATUM
+           MOVE FUNCTION LIST-DATA(FUNCTION B-DATA(WS-PD-POINTER-B))
+               TO WS-PTR-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-PTR-FIELDS) TO WS-PTR-CRED
+           MOVE 0 TO WS-WITHDRAWN
+           PERFORM VARYING WS-W-KEY, WS-W-VAL IN TX-WITHDRAWALS
+               CALL "data-equals" USING WS-W-KEY WS-PTR-CRED
+                   RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-WITHDRAWN
+               END-IF
+           END-PERFORM
+           IF WS-WITHDRAWN IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO WITHDRAWAL FROM THE POINTED SCRIPT"
+           END-IF.
+      *
+      *---------------------------------------------------------------
+      * Minting arm
+      *---------------------------------------------------------------
+       MINT-ARM.
+           CALL "data-constr-field-bytes" USING WS-SI 0
+               RETURNING WS-POLICY-B
+           PERFORM COMPUTE-STATE-NAME
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-RED-TAG
+           EVALUATE WS-RED-TAG
+               WHEN 1
+                   PERFORM INIT-MINT
+               WHEN 0
+                   PERFORM MINT-MINT
+               WHEN OTHER
+                   REJECT BECAUSE "PROXY MINT REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       MINT-CENSUS.
+      *    First own-policy mint entry: name count, first name.
+           MOVE 0 TO WS-SEEN
+           MOVE 0 TO WS-TOKEN-COUNT
+           MOVE 0 TO WS-HOLDS-STATE
+           PERFORM VARYING WS-POL-KEY, WS-POL-VAL IN MINT-VALUE
+               IF WS-POL-KEY IS EQUAL TO WS-POLICY-B
+                   IF WS-SEEN IS EQUAL TO 0
+                       MOVE 1 TO WS-SEEN
+                       MOVE WS-POL-VAL TO WS-TOKENS
+                       PERFORM VARYING WS-TOK-KEY, WS-TOK-VAL
+                               IN WS-TOKENS
+                           IF WS-TOKEN-COUNT IS EQUAL TO 0
+                               MOVE WS-TOK-KEY TO WS-FIRST-KEY
+                           END-IF
+                           ADD 1 TO WS-TOKEN-COUNT
+                           IF WS-TOK-KEY IS EQUAL TO WS-STATE-NAME
+                               MOVE 1 TO WS-HOLDS-STATE
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       INIT-MINT.
+      *    The seed is spent (:68-69).
+           MOVE TX-INPUTS TO WS-LIST
+           MOVE 0 TO WS-DONE
+           MOVE 0 TO WS-FOUND
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               PERFORM NEXT-ITEM
+               IF WS-DONE IS NOT EQUAL TO 1
+                   CALL "data-constr-field-data" USING WS-ITEM 0
+                       RETURNING WS-ITEM-REF
+                   CALL "data-equals" USING WS-ITEM-REF SEED-REF
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-FOUND
+                       MOVE 1 TO WS-DONE
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "SEED UTXO MUST BE CONSUMED"
+           END-IF
+      *
+      *    Outputs at from_script(policy) holding the policy
+      *    (:70-79): the first one is the state output, and there
+      *    must be exactly one.
+           PERFORM BUILD-SCRIPT-ADDRESS
+           MOVE TX-OUTPUTS TO WS-LIST
+           MOVE 0 TO WS-DONE
+           MOVE 0 TO WS-OUT-COUNT
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               PERFORM NEXT-ITEM
+               IF WS-DONE IS NOT EQUAL TO 1
+                   CALL "data-constr-field-data" USING WS-ITEM 0
+                       RETURNING WS-OUT-ADDR
+                   CALL "data-equals" USING WS-OUT-ADDR WS-SCRIPT-ADDR
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       CALL "data-constr-field-data" USING WS-ITEM 1
+                           RETURNING WS-OUT-VALUE
+                       PERFORM VALUE-HOLDS-POLICY
+                       IF WS-HOLDS-POLICY IS EQUAL TO 1
+                           IF WS-OUT-COUNT IS EQUAL TO 0
+                               MOVE WS-ITEM TO WS-FIRST-OUT
+                           END-IF
+                           ADD 1 TO WS-OUT-COUNT
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-OUT-COUNT IS EQUAL TO 0
+               REJECT BECAUSE "NO STATE OUTPUT AT THE SCRIPT"
+           END-IF
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MORE THAN ONE STATE OUTPUT"
+           END-IF
+      *
+      *    Inline ProxyDatum on the state output (:81-84).
+           CALL "data-constr-field-data" USING WS-FIRST-OUT 2
+               RETURNING WS-OUT-DATUM
+           PERFORM DECODE-INLINE-DATUM
+      *
+      *    Exactly one minted name under the policy, the state
+      *    token name (:86-97); the owner signs (:98).
+           PERFORM MINT-CENSUS
+           IF WS-TOKEN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST MINT EXACTLY ONE TOKEN NAME"
+           END-IF
+           IF WS-FIRST-KEY IS NOT EQUAL TO WS-STATE-NAME
+               REJECT BECAUSE "MINTED NAME IS NOT THE STATE TOKEN"
+           END-IF
+           VALIDATE SIGNATURE OF WS-PD-OWNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       MINT-MINT.
+      *    The state token must not be minted again (:140), and a
+      *    withdrawal from the pointed logic script is required.
+           PERFORM MINT-CENSUS
+           IF WS-HOLDS-STATE IS EQUAL TO 1
+               REJECT BECAUSE "STATE TOKEN CANNOT BE MINTED AGAIN"
+           END-IF
+           PERFORM READ-POINTER-AND-CHECK-WITHDRAWAL.
+      *
+      *---------------------------------------------------------------
+      * Spending arm
+      *---------------------------------------------------------------
+       SPEND-ARM.
+      *    The spent input, by the spending TxOutRef (find_input).
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-ITEM-REF
+           MOVE TX-INPUTS TO WS-LIST
+           MOVE 0 TO WS-DONE
+           MOVE 0 TO WS-FOUND
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               PERFORM NEXT-ITEM
+               IF WS-DONE IS NOT EQUAL TO 1
+                   CALL "data-constr-field-data" USING WS-ITEM 0
+                       RETURNING WS-OUT-ADDR
+                   CALL "data-equals" USING WS-OUT-ADDR WS-ITEM-REF
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       CALL "data-constr-field-data"
+                           USING WS-ITEM 1 RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                       MOVE 1 TO WS-DONE
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "SPENT INPUT NOT FOUND"
+           END-IF
+      *    expect Script(policy_id) = payment credential (:166).
+           CALL "data-constr-field-data" USING WS-OWN-OUT 0
+               RETURNING WS-OWN-ADDR
+           CALL "data-constr-field-data" USING WS-OWN-ADDR 0
+               RETURNING WS-OWN-CRED
+           CALL "data-constr-tag" USING WS-OWN-CRED
+               RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "SPENT INPUT NOT AT A SCRIPT"
+           END-IF
+           CALL "data-constr-field-bytes" USING WS-OWN-CRED 0
+               RETURNING WS-POLICY-B
+           PERFORM COMPUTE-STATE-NAME
+      *    state_token_still_locked is true when the input does NOT
+      *    hold the state token (:187-191).
+           CALL "data-constr-field-data" USING WS-OWN-OUT 1
+               RETURNING WS-OUT-VALUE
+           PERFORM VALUE-HOLDS-STATE-TOKEN
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-RED-TAG
+           EVALUATE WS-RED-TAG
+               WHEN 1
+                   PERFORM UPDATE-SPEND
+               WHEN 0
+                   PERFORM SPEND-SPEND
+               WHEN OTHER
+                   REJECT BECAUSE "PROXY SPEND REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       SPEND-SPEND.
+      *    A regular (non-state) UTxO: must not be the state UTxO,
+      *    and a withdrawal from the pointed script is required.
+           IF WS-HOLDS-STATE IS EQUAL TO 1
+               REJECT BECAUSE "SPEND CANNOT CONSUME THE STATE UTXO"
+           END-IF
+           PERFORM READ-POINTER-AND-CHECK-WITHDRAWAL.
+      *
+       UPDATE-SPEND.
+      *    The spent input must hold the state token (:229).
+           IF WS-HOLDS-STATE IS NOT EQUAL TO 1
+               REJECT BECAUSE "UPDATE NEEDS THE STATE UTXO"
+           END-IF
+      *    The spent input's inline ProxyDatum: the old owner
+      *    (:222-226).
+           CALL "data-constr-field-data" USING WS-OWN-OUT 2
+               RETURNING WS-OUT-DATUM
+           PERFORM DECODE-INLINE-DATUM
+           MOVE WS-PD-OWNER-B TO WS-OLD-OWNER-B
+      *    The FIRST output at from_script(policy) holding the
+      *    state token (:195-212).
+           PERFORM BUILD-SCRIPT-ADDRESS
+           MOVE TX-OUTPUTS TO WS-LIST
+           MOVE 0 TO WS-DONE
+           MOVE 0 TO WS-FOUND
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               PERFORM NEXT-ITEM
+               IF WS-DONE IS NOT EQUAL TO 1
+                   CALL "data-constr-field-data" USING WS-ITEM 0
+                       RETURNING WS-OUT-ADDR
+                   CALL "data-equals" USING WS-OUT-ADDR WS-SCRIPT-ADDR
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       CALL "data-constr-field-data" USING WS-ITEM 1
+                           RETURNING WS-OUT-VALUE
+                       PERFORM VALUE-HOLDS-STATE-TOKEN
+                       IF WS-HOLDS-STATE IS EQUAL TO 1
+                           MOVE 1 TO WS-FOUND
+                           MOVE 1 TO WS-DONE
+                           CALL "data-constr-field-data"
+                               USING WS-ITEM 2 RETURNING WS-OUT-DATUM
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO CONTINUING STATE OUTPUT"
+           END-IF
+           PERFORM DECODE-INLINE-DATUM
+      *    The old owner signs; a new owner must co-sign (:228-235).
+           VALIDATE SIGNATURE OF WS-OLD-OWNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           IF WS-PD-OWNER-B IS NOT EQUAL TO WS-OLD-OWNER-B
+               VALIDATE SIGNATURE OF WS-PD-OWNER-B
+                   USING TX-INFO OF SCRIPT-CONTEXT
+           END-IF.
+      *
        END CONTRACT CU-037-UPGRADABLE-PROXY.

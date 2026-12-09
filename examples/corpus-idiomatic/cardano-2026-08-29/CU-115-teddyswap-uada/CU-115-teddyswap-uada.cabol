@@ -8,581 +8,598 @@
       * purpose: minting/spending/rewarding
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
-      * lane: w7-cu-0115-cabol
+      * lane: w3e-cu-115-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-115-TEDDYSWAP-UADA.
-       AUTHOR. "W7-CU-0115-CABOL".
-       DATE-WRITTEN. "2026-09-30".
+       AUTHOR. "W3E-CU-0115-CABOL".
+       DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the TeddySwap uADA validator
-      * (uada/onchain/uada.py): a wrapped-ADA contract where ONE
-      * script hash plays three roles at once — minting policy of
-      * the uADA token, spending validator of staking positions,
-      * and staking credential of a withdrawal entry. The staking
-      * role carries the invariant: the transaction's net lovelace
-      * delta at the script's own credential must equal the minted
-      * uADA quantity (mint to wrap, burn to unwrap), and a
-      * percentage-or-minimum fee must reach the treasury output
-      * named in fee parameters read from an authorised reference
-      * input.
+      * (uada.py validator, 119-215): ONE OpShin validator, one
+      * parameter (parameter_auth_nft_policy_id), serving three
+      * ScriptInfo purposes; every other purpose, datum or redeemer
+      * combination reaches assert False (214-215). Wave 3e-1
+      * re-expression of the whole validator on the original wire
+      * shape (the retired reject-all form is gone).
       *
-      * Source shape (uada.py): datum Union[UAdaStakingPosition,
-      * Nothing]; redeemer Union[WithdrawUAdaStakingPosition
-      * (CONSTR 1 [unique_nft_input_index], 5-8), Nothing
-      * (CONSTR 6, opshin prelude 10), ContractInteractionRedeemer
-      * (CONSTR 2 [parameter_auth_nft_ref_utxo_index,
-      * treasury_payout_tx_out_index], 11-15)] (34). The validator
-      * (119-215) dispatches on the purpose:
-      *   - Minting (138-145): the staking credential must appear
-      *     in the withdrawals map (check_withdrawal_invoked
-      *     70-80); nothing further.
-      *   - Spending with a UAdaStakingPosition datum and a
-      *     Withdraw redeemer (147-162): the same withdrawal leg,
-      *     plus the datum's (policy_id, token_name) token must be
-      *     present in the spent input (159-162;
-      *     token_present_in_output util.py 158-167).
-      *   - Rewarding with a ContractInteractionRedeemer
-      *     (163-213): own hash = the staking credential's hash
-      *     (get_script_hash util.py 28-31); census of lovelace at
-      *     the own script credential across outputs (locked,
-      *     54-67) and inputs (unlocked, 37-51); the mint of
-      *     (own hash, b"uADA") (169-170) must equal
-      *     locked - unlocked with exactly one token under the
-      *     policy (check_mint_exactly_n_with_name util.py
-      *     137-145); fee parameters (UAdaFeeParams CONSTR 5,
-      *     18-31) are resolved from the reference input indexed
-      *     by the redeemer, gated by the parameter-auth NFT
-      *     (184-193; resolve_datum_unsafe opshin prelude 77-88);
-      *     and check_pays_fee_to_treasury (99-116) applies the
-      *     volume |expected_diff| against the withdrawal
-      *     (diff < 0, 194-203) or mint (else, 204-213) fee
-      *     policy — max(min_fee, ceil(percent * volume))
-      *     (compute_fee 83-96; ceil_fraction
-      *     opshin/std/fractions.py 247-248), and only when the
-      *     fee reaches 1 ADA (110): the indexed output must pay
-      *     the treasury address (112), carry the treasury
-      *     output-datum (113), and hold the fee in lovelace
-      *     (114-116).
-      * Any other purpose/datum/redeemer combination asserts
-      * False (214-215).
+      * The parameter is one CBL-41 SCRIPT-PARAMETERS entry
+      * (CU-115-*.params.json). SCRIPT-PURPOSE. ANY. leaves the
+      * ScriptInfo as Data: tag 0 Minting, 1 Spending, 2 Rewarding
+      * (the ledger V3 payload is the Credential itself), anything
+      * else rejects.
       *
-      * Purpose boundary (LD-C3; CBL-29): one LINKAGE boundary
-      * declares exactly one ScriptInfo constructor, and the
-      * rewarding branch is the declared subject — the row's
-      * strongest on-chain policy (the circulating-supply
-      * invariant and the treasury fee legs) and the branch whose
-      * identity is exactly expressible here: the payload itself
-      * carries the credential, so WS-OWN-HASH is compiler-derived
-      * from the boundary decode (the CU-060 REWARDING-INFO TAG 2
-      * shape). The dropped alternatives, recorded not rendered:
-      * the spending arm (147-162) cannot share this entry — its
-      * own-hash derivation reads the payment credential of the
-      * spent UTxO's address, which has no locked spelling (the
-      * CU-113 banner's spending-subject treatment); a spending
-      * invocation rejects at this boundary's decode. The minting
-      * arm (138-145) is a single auxiliary membership leg (the
-      * withdrawals-map check) whose identity would be expressible
-      * (CURRENT-POLICY-ID, the CU-113 idiom) but whose subject is
-      * likewise rejected at this decode; it is not rendered
-      * alongside. The else assert (214-215) is the same boundary
-      * story.
+      * OpShin reads datum, redeemer and fee-parameter fields
+      * positionally and lazily, and isinstance against a Union
+      * member tests only the constructor tag, so every datum and
+      * redeemer is read as raw Data with tag tests and positional
+      * field reads (extra fields are ignored; a missing or wrongly
+      * typed field that is read faults), and an unread malformed
+      * field is never inspected.
       *
-      * Identity unwrap (util.py 28-31): the V3 rewarding payload
-      * IS the credential (Constr 0|1 [28-byte hash]) — V2->V3
-      * translation: the StakingCredential wrapper was removed by
-      * the ledger. The V3 translation of "StakingHash(c) ->
-      * c.credential_hash" is one unwrap: the artifact extracts
-      * field 0 (the hash bytes) of the boundary payload and pins
-      * neither wire tag (plutus_v3.ml pins the ScriptInfo tags
-      * only — the CU-083 no-fabrication rule), so writing either
-      * tag would fabricate a wire constant. The source's
-      * StakingHash-vs-StakingPtr assert (30) has no V3 counterpart
-      * (the V3 Credential has no pointer arm). The credential's
-      * arm (payment-key Constr 0 / script Constr 1, the CU-117
-      * banner reading) is deliberately not pinned: the source
-      * accepts either (31) and the field-0 byte extraction is
-      * arm-agnostic.
+      * (1) Minting (138-145): the own ScriptCredential
+      *     (Constr 1 [policy]) is a key of the withdrawals map
+      *     (check_withdrawal_invoked, 70-80); a key credential with
+      *     the same hash is not equal.
+      * (2) Spending (147-162): own_script_hash is the payment-
+      *     credential hash of the input carrying the spent out-ref
+      *     (absent rejects); the datum must be a Just of constructor
+      *     tag 1 (fields policy_id, token_name), the redeemer
+      *     constructor tag 1 (field 0 the input index); the
+      *     withdrawal coupling holds and the resolved output of the
+      *     transaction input at the Python index (negative counts
+      *     from the end, out of range rejects) holds a quantity of
+      *     (policy_id, token_name) above zero.
+      * (3) Rewarding (163-213): redeemer tag 2 (fields 0 reference
+      *     input index, 1 payout output index). expected_diff =
+      *     lovelace locked in outputs at the own Script credential
+      *     minus lovelace of inputs at it (37-67; no deduplication,
+      *     a missing ada entry reads 0). mint[own][b"uADA"] must
+      *     equal expected_diff (the key must exist) and the own
+      *     policy holds exactly one token name. The reference input
+      *     at the (wrapped) index must hold a positive quantity of
+      *     (parameter_auth_nft_policy_id, b""); its datum, inline or
+      *     by hash through the witness datums (an absent hash or no
+      *     datum rejects), is UAdaFeeParams (fields 0 mint_fee_min,
+      *     1 mint_fee_percent, 2 withdrawal_fee_min, 3
+      *     withdrawal_fee_percent, 4 treasury_address, 5
+      *     treasury_out_datum). A net burn charges the withdrawal
+      *     fee on -expected_diff, otherwise the mint fee. compute_fee
+      *     (83-96): the min fee, or ceil(percent * volume) when
+      *     larger and the percent has constructor tag 1 (fields
+      *     numerator, denominator; ceil_fraction is (num + den -
+      *     sign(den)) // den with floor division, a zero denominator
+      *     faults; any other tag is Nothing). check_pays_fee_to_
+      *     treasury (99-116): a fee below 1000000 lovelace needs no
+      *     payout; otherwise the output at the (wrapped) payout index
+      *     must sit at the treasury address (whole Address), carry a
+      *     datum equal to treasury_out_datum and hold at least the
+      *     fee in lovelace.
       *
-      * Translated subset (CBL-28(a)), in source order:
-      *   - redeemer shape: ContractInteractionRedeemer = CONSTR 2
-      *     with both index fields bound (EVALUATE MATCHING, the
-      *     CU-083 scrutinee); any other redeemer rejects, the
-      *     source's isinstance guard (163-165).
-      *   - census (172-177): sum-output/input-value-at-script
-      *     with the own hash and the zero-length policy/name
-      *     keys (the CU-008 x"" spelling) — the probes match
-      *     ScriptCredential(payment) == hash and look up the
-      *     (b"", b"") lovelace entry, the exact census of
-      *     all_lovelace_locked/unlocked_from_script (37-67).
-      *   - mint quantity (179-181, util.py 144):
-      *     value-of-mint-asset(own hash, "uADA") must equal
-      *     locked - unlocked, negative on burn.
-      *   - fee parameters (184-193): the six UAdaFeeParams
-      *     fields are read from the inline datum at the
-      *     parameter-auth script's reference input
-      *     (read-reference-input-datum-field-int/data, the
-      *     CU-062 oracle-read idiom).
-      *   - fee arithmetic (83-96; fractions.py 247-248): the
-      *     percent datum dispatches on its tag (Fraction CONSTR 1
-      *     [numerator, denominator], opshin/std/fractions.py
-      *     30-33; Nothing CONSTR 6, opshin prelude 10);
-      *     fraction_fee = ceil((num * volume) / den) is spelled
-      *     as (num * volume + den - sign(den)) / den with the
-      *     sign folded by an IF (CU-010 division idiom).
-      *     Recorded deviation (CBL-26): COMPUTE / truncates
-      *     toward zero since 2436e9356 (DEF-A-01, after the
-      *     base pin), where the opshin // floors, so the
-      *     ceil_fraction transliteration can overshoot the
-      *     true ceil by 1 for negative numerators or negative
-      *     denominators; direction strictly fail-closed (fee
-      *     >= source fee: accepts a subset). A zero
-      *     denominator errors on the division in both.
-      *   - volume selection and fee-policy selection
-      *     (194-213): diff < 0 takes |diff| with the withdrawal
-      *     fee fields, else diff with the mint fee fields.
-      *   - the 1-ADA fee gate (110): below 1,000,000 lovelace
-      *     the payout legs are skipped entirely.
-      *   - payout address and datum legs (112-113):
-      *     data-equals on the whole Address and OutputDatum
-      *     payloads — structural equality, the source's ==.
-      *   - payout amount leg (114-116) and its positional
-      *     carrier: the indexed output is reached by the CU-060
-      *     counted head/tail walk with the serialised nil-tag
-      *     sentinel (empty list = serialised byte 0 == 128);
-      *     its lovelace is checked through
-      *     count-tx-outputs-at-address-with-lovelace-at-least
-      *     (see the payout-amount gap below).
+      * OpShin library semantics read outside the pinned snapshot
+      * (util.py, ext_fraction.py, OpShin 0.20.0 as pinned): a list
+      * subscript wraps a negative index by the list length,
+      * sign(x) is -1 below zero else 1, ceil_fraction as above.
       *
-      * Recorded gaps on the locked surface (CBL-26; unit
-      * limitations, never silenced):
-      *   - mint cardinality (util.py 145, len(mint[policy])==1):
-      *     no mint-map-size probe exists, so a second token
-      *     minted under the own policy passes here where the
-      *     source rejects (fail-open corner).
-      *   - mint key existence: the source's dict subscript
-      *     asserts the (policy, "uADA") entry is present
-      *     (util.py 144); value-of-mint-asset returns 0 for an
-      *     absent entry, so a transaction with expected_diff 0
-      *     and no mint entry accepts here and errors in the
-      *     source (fail-open corner).
-      *   - auth-NFT gate (187-189): no reference-input asset
-      *     probe exists, so token_present_in_output's
-      *     parameter-auth leg is not rendered; the fee parameters
-      *     are read from the FIRST reference input at the auth
-      *     script's address instead of the redeemer-indexed one.
-      *     parameter_auth_nft_ref_utxo_index is bound but its
-      *     positional use is dropped, and
-      *     parameter_auth_nft_policy_id has no remaining
-      *     consumer, so it is not relocated at all (the CU-060
-      *     pyth_id convention: no policy-id literal fabricated).
-      *     Addressing is by the auth script hash — a disclosed
-      *     parameter relocation (CBL-30(3)).
-      *   - hash-resolved fee datum: resolve_datum_unsafe also
-      *     resolves OutputDatumHash entries through
-      *     tx_info.datums (opshin prelude 80-82); the probe
-      *     requires an inline datum, so a hash-carried fee
-      *     parameter datum errors here where the source resolves
-      *     it (fail-closed narrowing).
-      *   - payout amount positionality (114-116): the probe
-      *     counts ANY output at the treasury address holding
-      *     the fee, so a transaction can satisfy the amount leg
-      *     with a treasury output other than the indexed payout
-      *     one (the address and datum legs stay positional —
-      *     fail-open corner on the amount leg only).
-      *   - negative payout index: Python subscript wraps
-      *     (txouts[-1] is the last output, 111); the artifact
-      *     rejects negative indices instead (fail-closed
-      *     deviation; the CU-083 negative-index treatment does
-      *     not carry over because that source used list.at).
-      *   - StakingHash/StakingPtr assert (util.py 30): no V3
-      *     counterpart — V2->V3 translation: the StakingCredential
-      *     wrapper was removed by the ledger (the V3 Credential
-      *     has no pointer arm); see the identity unwrap note.
-      *   - the spending arm's unique-NFT leg (159-162) and the
-      *     minting arm's withdrawals-map membership leg
-      *     (70-80) live in the dropped purpose subjects: total
-      *     (reject) on those subjects via the boundary decode.
-      *
-      * Placeholder posture (CBL-30(3)): WS-AUTH-SCRIPT-HASH takes
-      * the CU-084/CU-086 VALUE SPACES spelling — the compiler
-      * rejects a VALUE literal narrower than the PIC X(28)
-      * width, so deployment fills the parameter-auth validator's
-      * 28-byte hash. As shipped the fee-parameter probe errors
-      * and the entry rejects all transactions (fail closed; the
-      * CU-083 as-shipped posture). WS-UADA-NAME is a source
-      * constant, not a placeholder (uada.py:170 b"uADA").
-      *
-      * Net acceptance relation (CBL-28): on the rewarding
-      * subject the census arithmetic, the mint quantity, the
-      * redeemer shape, the fee selection, the address and
-      * datum equality legs, and the fee gate are exact; the
-      * fee arithmetic is exact for non-negative fractions;
-      * fail-closed overshoot otherwise (COMPUTE / truncates
-      * toward zero since 2436e9356, DEF-A-01 — the ceiling
-      * transliteration can overshoot the true ceil by 1 for
-      * negative numerators or denominators, raising the fee);
-      * the artifact is WEAKER on the recorded fail-open
-      * corners (mint cardinality, zero-diff missing mint entry,
-      * payout-amount positionality) and STRONGER on negative
-      * payout indices and hash-resolved fee datums; as shipped
-      * (unfilled auth placeholder) it accepts nothing. On the
-      * minting and spending subjects it is total (reject-all)
-      * where the source accepts conforming transactions.
-      *
-      * Flagged for review (unexercised compositions of attested
-      * forms): a redeemer-derived PERFORM bound
-      * (WS-PAYOUT-TARGET, the CU-083 flag list); data-equals on
-      * whole Address/OutputDatum payloads (CU-008 spelled
-      * datum fields); the x"" zero-length operands feeding the
-      * sum-*-at-script census (the CU-008 spelling on a new
-      * probe); nested IF inside the counted payout walk with
-      * REJECT inside both.
-      *
-      * Locked-form artifact: accepted-pending-route per A6 —
-      * today's check route still rejects the locked fixture
-      * surface (style guide read-first item 1, HARNESS.md
-      * baseline 2026-09-22); per the work order this lane ran no
-      * builds, parsers, or compilers — the controller verifies.
-      *
-       SCRIPT-PURPOSE. REWARDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 AUTH-NFT-POLICY USAGE DATA.
        WORKING-STORAGE SECTION.
-      *
-      *    Own identity: the staking credential's hash, bound
-      *    from the boundary payload in the procedure (util.py
-      *    28-31).
-       01 WS-OWN-IDENTITY.
-          05 WS-OWN-HASH        PIC X(28).
-      *
-      *    The uADA asset name: the source's b"uADA" constant
-      *    (uada.py:170). Not a placeholder.
-       01 WS-UADA-ASSET.
-          05 WS-UADA-NAME       PIC X(4) VALUE "uADA".
-      *
-      *    The zero-length policy and name bytestrings that key
-      *    lovelace in a value map (uada.py:50, 66 —
-      *    value.get(b"").get(b"", 0)); the CU-008 x"" spelling.
-       01 WS-ADA-KEY.
-          05 WS-ADA-POL         PIC X(1) VALUE x"".
-          05 WS-ADA-KEY-NAME    PIC X(1) VALUE x"".
-      *
-      *    Census and invariant terms (uada.py:172-181).
-       01 WS-CENSUS.
-          05 WS-LOCKED          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-UNLOCKED        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-EXPECTED-DIFF   PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-MINTED          PIC S9(18) USAGE COMP-5 VALUE 0.
-      *
-      *    The redeemer binds (ContractInteractionRedeemer,
-      *    uada.py:11-15), decoded in the procedure.
-       01 WS-REDEEMER-BINDS.
-          05 WS-AUTH-REF-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAYOUT-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
-      *
-      *    The parameter-auth validator's script hash: disclosed
-      *    placeholder (CBL-30(3), the CU-084/CU-086 spelling);
-      *    see banner. As shipped the entry rejects all.
-       01 WS-AUTH-VALIDATOR.
-          05 WS-AUTH-SCRIPT-HASH PIC X(28) VALUE SPACES.
-      *
-      *    The fee parameters (UAdaFeeParams CONSTR 5, uada.py:
-      *    18-31), read from the auth reference input's inline
-      *    datum. The percent fields stay Data until their
-      *    Fraction/Nothing tag is dispatched in the procedure.
-       01 WS-FEE-PARAMS.
-          05 WS-MINT-FEE-MIN    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-MINT-FEE-PCT    USAGE DATA.
-          05 WS-WITHDRAWAL-FEE-MIN PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-WITHDRAWAL-FEE-PCT USAGE DATA.
-          05 WS-TREASURY-ADDRESS USAGE DATA.
-          05 WS-TREASURY-OUT-DATUM USAGE DATA.
-      *
-      *    Fee computation scratch (compute_fee 83-96;
-      *    ceil_fraction fractions.py 247-248).
-       01 WS-FEE-CALC.
-          05 WS-EXPECTED-FEE    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-VOLUME          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-FEE-PCT         USAGE DATA.
-          05 WS-PCT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PCT-NUM         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PCT-DEN         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NUM-PRODUCT     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-CEIL-NUM        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-FRACTION-FEE    PIC S9(18) USAGE COMP-5 VALUE 0.
-      *
-      *    The payout walk (the CU-060 counted-loop idiom):
-      *    redeemer-derived target, serialised nil-tag sentinel,
-      *    head element and its extracted fields.
-       01 WS-PAYOUT-WALK.
-          05 WS-OUTS            USAGE DATA.
-          05 WS-PAYOUT-OUT      USAGE DATA.
-          05 WS-PAYOUT-ADDR     USAGE DATA.
-          05 WS-PAYOUT-DATUM    USAGE DATA.
-          05 WS-SER             PIC X(2).
-          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-STEP        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAYOUT-TARGET   PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAYOUT-FOUND    PIC S9(18) USAGE COMP-5 VALUE 0.
-      *
-      *    Verdict flags for the payout legs (the CU-008 result
-      *    spelling).
-       01 WS-VERDICTS.
-          05 WS-ADDR-EQ         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DATUM-EQ        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-TREASURY-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
-      *
+       01 WS-CONST.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+          05 WS-EMPTY-D         USAGE DATA.
+          05 WS-UADA            PIC X(4) VALUE x"75414441".
+          05 WS-UADA-D          USAGE DATA.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-OWN.
+          05 WS-OWN-H           USAGE DATA.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-REF             USAGE DATA.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-ADDR         USAGE DATA.
+          05 WS-IN-CRED         USAGE DATA.
+       01 WS-WALK.
+          05 WS-I               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX             USAGE INTEGER.
+          05 WS-WKEY            USAGE DATA.
+          05 WS-WVAL            USAGE DATA.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-DATUM           USAGE DATA.
+          05 WS-F0              USAGE DATA.
+          05 WS-F1              USAGE DATA.
+       01 WS-QTY.
+          05 WS-QV              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-Q-POL           USAGE DATA.
+          05 WS-Q-NAME          USAGE DATA.
+          05 WS-Q-RES           USAGE INTEGER.
+          05 WS-POL-SEEN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NAME-SEEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VPOL            USAGE DATA.
+          05 WS-VTOKS           USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-VTOK            USAGE DATA.
+          05 WS-VQ              USAGE INTEGER.
+       01 WS-REWARD.
+          05 WS-DIFF            USAGE INTEGER.
+          05 WS-LOCKED          USAGE INTEGER.
+          05 WS-UNLOCKED        USAGE INTEGER.
+          05 WS-SCRIPT-CRED     USAGE DATA.
+          05 WS-O-CRED          USAGE DATA.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-O-VALUE         USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-MPOL            USAGE DATA.
+          05 WS-MNAMES          USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-MTOK            USAGE DATA.
+          05 WS-MQ              USAGE INTEGER.
+          05 WS-N-NAMES         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINTED          USAGE INTEGER.
+          05 WS-MINT-SEEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UADA-SEEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-IDX         USAGE INTEGER.
+          05 WS-PAY-IDX         USAGE INTEGER.
+          05 WS-PARAMS          USAGE DATA.
+          05 WS-PDATUM          USAGE DATA.
+          05 WS-DH              USAGE DATA.
+          05 WS-DKEY            USAGE DATA.
+          05 WS-DVAL            USAGE DATA.
+          05 WS-TREASURY        USAGE DATA.
+          05 WS-TDATUM          USAGE DATA.
+       01 WS-FEE.
+          05 WS-VOLUME          USAGE INTEGER.
+          05 WS-MIN-FEE-D       USAGE DATA.
+          05 WS-MIN-FEE         USAGE INTEGER.
+          05 WS-PERCENT         USAGE DATA.
+          05 WS-FEE-V           USAGE INTEGER.
+          05 WS-NUM-D           USAGE DATA.
+          05 WS-DEN-D           USAGE DATA.
+          05 WS-NUM             USAGE INTEGER.
+          05 WS-DEN             USAGE INTEGER.
+          05 WS-SIGN            USAGE INTEGER.
+          05 WS-TA              USAGE INTEGER.
+          05 WS-TB              USAGE INTEGER.
+          05 WS-FRAC            USAGE INTEGER.
+       01 WS-PAYOUT.
+          05 WS-P-ADDR          USAGE DATA.
+          05 WS-P-DATUM         USAGE DATA.
       *
        LINKAGE SECTION.
-      *
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (census via probes)
-             03 FILLER         USAGE DATA. *> reference inputs (fee params via probe)
-             03 TX-OUTPUTS     USAGE DATA. *> outputs (payout walk)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 TX-REFS        USAGE DATA OCCURS DYNAMIC.
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 TX-MINT        USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals (checked only in dropped arms)
-             03 FILLER         USAGE DATA. *> validity range (unused)
-             03 FILLER         USAGE DATA. *> signatories (no signer policy)
+             03 TX-WDRL        USAGE DATA MAP-OF DATA TO DATA.
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
+             03 TX-DATUMS      USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> transaction ID
              03 FILLER         USAGE DATA. *> votes
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    The interaction redeemer (ContractInteractionRedeemer,
-      *    CONSTR 2), decoded by EVALUATE MATCHING in the
-      *    procedure — the source's isinstance guard (163-165).
           02 REDEEMER          USAGE DATA.
-      *
-      * RewardingScript = Constr 2 [Credential]; the tag on this
-      * group is the one purpose declaration (LD-C3) and the
-      * declared subject of this artifact (banner). The payload
-      * stays untagged Data: the source pins neither credential
-      * arm (banner).
-          02 REWARDING-INFO    USAGE DATA TAG REWARDING.
-             03 STAKING-CRED   USAGE DATA.
+      * Minting [policy] | Spending [TxOutRef, Maybe datum] |
+      * Rewarding [Credential].
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-UADA-WITHDRAWAL.
-      *
-      *    1. Identity (util.py 28-31): the V3 rewarding
-      *       payload IS the credential (Constr 0|1 [28-byte
-      *       hash]), so the own hash is the boundary payload's
-      *       field 0 — one unwrap. Neither arm is pinned; see
-      *       the banner identity note.
-      *
-           CALL "data-constr-field-bytes"
-              USING STAKING-CRED 0 RETURNING WS-OWN-HASH
-      *
-      *    2. The redeemer guard (163-165): the rewarding branch
-      *       runs only with ContractInteractionRedeemer (CONSTR
-      *       2, uada.py:11-15); both index fields are bound and
-      *       any other shape rejects.
-      *
-           EVALUATE MATCHING REDEEMER
-              WHEN CONSTR 2 (WS-AUTH-REF-IDX, WS-PAYOUT-IDX)
-      *
-      *    3. Census of lovelace at the own script credential
-      *       (172-177): locked across outputs (54-67), unlocked
-      *       across inputs (37-51), and the expected mint
-      *       difference. The probes key on ScriptCredential ==
-      *       payment credential and look up the (b"", b"")
-      *       lovelace entry — the source census exactly.
-      *
-                 CALL "sum-output-value-at-script"
-                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
-                       RETURNING WS-LOCKED
-                 CALL "sum-input-value-at-script"
-                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
-                       RETURNING WS-UNLOCKED
-                 COMPUTE WS-EXPECTED-DIFF =
-                    WS-LOCKED - WS-UNLOCKED
-      *>
-      *>    4. The circulating-supply invariant (179-181;
-      *>       util.py 144): the (own hash, b"uADA") mint must
-      *>       equal the net lovelace delta, negative on burn.
-      *>       The cardinality and key-existence legs of
-      *>       check_mint_exactly_n_with_name are the recorded
-      *>       gaps (banner).
-      *>
-                 CALL "value-of-mint-asset"
-                    USING WS-OWN-HASH WS-UADA-NAME
-                       RETURNING WS-MINTED
-                 IF WS-MINTED IS NOT EQUAL TO WS-EXPECTED-DIFF
-                     REJECT BECAUSE
-                        "UADA MINT DOES NOT MATCH NET LOVELACE DELTA"
-                 END-IF
-      *
-      *    5. Fee parameters (184-193): read from the inline
-      *       datum at the parameter-auth script's reference
-      *       input (UAdaFeeParams CONSTR 5, fields 0-5 of
-      *       uada.py:19-31). The auth-NFT gate and the
-      *       redeemer-indexed addressing are the recorded gaps
-      *       (banner); as shipped the placeholder hash errors
-      *       here and the entry rejects all (fail closed).
-      *
-                 CALL "read-reference-input-datum-field-int"
-                    USING WS-AUTH-SCRIPT-HASH 0 RETURNING WS-MINT-FEE-MIN
-                 CALL "read-reference-input-datum-field-data"
-                    USING WS-AUTH-SCRIPT-HASH 1 RETURNING WS-MINT-FEE-PCT
-                 CALL "read-reference-input-datum-field-int"
-                    USING WS-AUTH-SCRIPT-HASH 2
-                       RETURNING WS-WITHDRAWAL-FEE-MIN
-                 CALL "read-reference-input-datum-field-data"
-                    USING WS-AUTH-SCRIPT-HASH 3
-                       RETURNING WS-WITHDRAWAL-FEE-PCT
-                 CALL "read-reference-input-datum-field-data"
-                    USING WS-AUTH-SCRIPT-HASH 4 RETURNING WS-TREASURY-ADDRESS
-                 CALL "read-reference-input-datum-field-data"
-                    USING WS-AUTH-SCRIPT-HASH 5
-                       RETURNING WS-TREASURY-OUT-DATUM
-      *
-      *    6. Fee-policy selection (194-213): the volume is the
-      *       absolute difference; diff < 0 unwraps with the
-      *       withdrawal fee fields, minting with the mint fee
-      *       fields.
-      *
-                 IF WS-EXPECTED-DIFF IS LESS THAN 0
-                     COMPUTE WS-VOLUME = 0 - WS-EXPECTED-DIFF
-                     MOVE WS-WITHDRAWAL-FEE-MIN TO WS-EXPECTED-FEE
-                     MOVE WS-WITHDRAWAL-FEE-PCT TO WS-FEE-PCT
-                 ELSE
-                     COMPUTE WS-VOLUME = WS-EXPECTED-DIFF
-                     MOVE WS-MINT-FEE-MIN TO WS-EXPECTED-FEE
-                     MOVE WS-MINT-FEE-PCT TO WS-FEE-PCT
-                 END-IF
-      *
-      *    7. compute_fee (83-96): the percent is Union[Fraction
-      *       (CONSTR 1 [numerator, denominator]), Nothing
-      *       (CONSTR 6)]; Nothing leaves the minimum. The
-      *       Fraction arm takes
-      *       ceil((num * volume) / den), spelled as
-      *       (num * volume + den - sign(den)) / den with the
-      *       sign folded into the two arithmetic arms
-      *       (fractions.py 247-248; a zero denominator errors
-      *       on the division in both source and artifact, so
-      *       its arm's sign is immaterial).
-      *
-                 CALL "data-constr-tag"
-                    USING WS-FEE-PCT RETURNING WS-PCT-TAG
-                 IF WS-PCT-TAG IS EQUAL TO 1
-                     CALL "data-constr-field-int"
-                        USING WS-FEE-PCT 0 RETURNING WS-PCT-NUM
-                     CALL "data-constr-field-int"
-                        USING WS-FEE-PCT 1 RETURNING WS-PCT-DEN
-                     COMPUTE WS-NUM-PRODUCT = WS-PCT-NUM * WS-VOLUME
-                     IF WS-PCT-DEN IS GREATER THAN 0
-                         COMPUTE WS-CEIL-NUM =
-                            WS-NUM-PRODUCT + WS-PCT-DEN - 1
-                     ELSE
-                         COMPUTE WS-CEIL-NUM =
-                            WS-NUM-PRODUCT + WS-PCT-DEN + 1
-                     END-IF
-                     COMPUTE WS-FRACTION-FEE =
-                        WS-CEIL-NUM / WS-PCT-DEN
-                     IF WS-FRACTION-FEE IS GREATER THAN WS-EXPECTED-FEE
-                         MOVE WS-FRACTION-FEE TO WS-EXPECTED-FEE
-                     END-IF
-                 END-IF
-      *
-      *    8. The fee gate (110): below 1 ADA the payout legs
-      *       are skipped entirely — the source accepts without
-      *       them.
-      *
-                 IF WS-EXPECTED-FEE IS GREATER THAN OR EQUAL TO 1000000
-      *>
-      *>    9. The indexed payout output (111): reached by the
-      *>       counted head/tail walk with the serialised
-      *>       nil-tag sentinel (empty list = byte 0 == 128; the
-      *>       CU-060 idiom). Negative indices reject — the
-      *>       Python subscript would wrap to the end, the
-      *>       recorded fail-closed deviation (banner). A list
-      *>       shorter than the index leaves the walk unfound,
-      *>       the source's IndexError verdict.
-      *>
-                     IF WS-PAYOUT-IDX IS LESS THAN 0
-                         REJECT BECAUSE "TREASURY PAYOUT INDEX IS NEGATIVE"
-                     END-IF
-                     COMPUTE WS-PAYOUT-TARGET = WS-PAYOUT-IDX + 1
-                     MOVE TX-OUTPUTS TO WS-OUTS
-                     PERFORM VARYING WS-OUT-STEP FROM 1 BY 1
-                             UNTIL WS-OUT-STEP IS GREATER THAN
-                             WS-PAYOUT-TARGET
-                        MOVE FUNCTION SERIALISE-DATA(WS-OUTS)
-                           TO WS-SER
-                        COMPUTE WS-SER-B0 =
-                           FUNCTION INDEX-BYTES(WS-SER, 0)
-                        IF WS-SER-B0 IS NOT EQUAL TO 128
-                            IF WS-OUT-STEP IS EQUAL TO WS-PAYOUT-TARGET
-                                MOVE FUNCTION HEAD-LIST(WS-OUTS)
-                                   TO WS-PAYOUT-OUT
-                                MOVE 1 TO WS-PAYOUT-FOUND
-                            ELSE
-                                MOVE FUNCTION TAIL-LIST(WS-OUTS)
-                                   TO WS-OUTS
-                            END-IF
-                        END-IF
-                     END-PERFORM
-                     IF WS-PAYOUT-FOUND IS LESS THAN 1
-                         REJECT BECAUSE
-                            "NO OUTPUT AT THE TREASURY PAYOUT INDEX"
-                     END-IF
-      *
-      *    10. The payout address and datum legs (112-113):
-      *        structural equality on the whole Address and
-      *        OutputDatum payloads (data-equals; TxOut = Constr
-      *        0 [address, value, datum, referenceScript],
-      *        plutus_v3.ml 142-149).
-      *
-                     CALL "data-constr-field-data"
-                        USING WS-PAYOUT-OUT 0 RETURNING WS-PAYOUT-ADDR
-                     CALL "data-constr-field-data"
-                        USING WS-PAYOUT-OUT 2 RETURNING WS-PAYOUT-DATUM
-                     CALL "data-equals"
-                        USING WS-TREASURY-ADDRESS WS-PAYOUT-ADDR
-                           RETURNING WS-ADDR-EQ
-                     IF WS-ADDR-EQ IS NOT EQUAL TO 1
-                         REJECT BECAUSE "FEE NOT PAID TO TREASURY"
-                     END-IF
-                     CALL "data-equals"
-                        USING WS-TREASURY-OUT-DATUM WS-PAYOUT-DATUM
-                           RETURNING WS-DATUM-EQ
-                     IF WS-DATUM-EQ IS NOT EQUAL TO 1
-                         REJECT BECAUSE "PAYOUT DATUM IS INCORRECT"
-                     END-IF
-      *
-      *    11. The payout amount leg (114-116): some output at
-      *        the treasury address must hold at least the fee
-      *        in lovelace — the probe counts across all
-      *        outputs, the weakened positionality recorded in
-      *        the banner (the indexed output's own amount is
-      *        not separable without a value-map walk).
-      *
-                     CALL "count-tx-outputs-at-address-with-lovelace-at-least"
-                        USING WS-TREASURY-ADDRESS WS-EXPECTED-FEE
-                           RETURNING WS-TREASURY-COUNT
-                     IF WS-TREASURY-COUNT IS LESS THAN 1
-                         REJECT BECAUSE
-                            "NOT ENOUGH LOVELACE PAID TO TREASURY"
-                     END-IF
-                 END-IF
-              WHEN OTHER
-                 REJECT BECAUSE
-                    "REDEEMER IS NOT A CONTRACT INTERACTION"
+       VALIDATE-UADA.
+           MOVE FUNCTION LIST-DATA(WS-EMPTY) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-constr-field-data"
+               USING WS-REBUILT 0 RETURNING WS-EMPTY-D
+           MOVE FUNCTION LIST-DATA(WS-UADA) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-constr-field-data"
+               USING WS-REBUILT 0 RETURNING WS-UADA-D
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM VALIDATE-MINT
+               WHEN 1
+                   PERFORM VALIDATE-SPEND
+               WHEN 2
+                   PERFORM VALIDATE-REWARD
+               WHEN OTHER
+                   REJECT BECAUSE "INVALID PURPOSE"
            END-EVALUATE
-      *
-      *    12. All legs hold: the withdrawal is authorised.
-      *
            ACCEPT.
       *
+       BUILD-OWN-CRED.
+      *    ScriptCredential(own hash) = Constr 1 [hash].
+           MOVE FUNCTION LIST-DATA(WS-OWN-H) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-OWN-CRED.
+      *
+       CHECK-WITHDRAWN.
+      *    check_withdrawal_invoked (70-80).
+           PERFORM BUILD-OWN-CRED
+           MOVE 0 TO WS-FOUND
+           PERFORM VARYING WS-WKEY, WS-WVAL IN TX-WDRL
+               CALL "data-equals"
+                   USING WS-WKEY WS-OWN-CRED RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "STAKING CREDENTIAL MISSING IN WITHDRAWAL"
+           END-IF.
+      *
+       QUANTITY-OF.
+      *    value.get(policy, {}).get(name, 0): first matching policy,
+      *    first matching name; 0 when absent.
+           MOVE 0 TO WS-Q-RES
+           MOVE 0 TO WS-POL-SEEN
+           PERFORM VARYING WS-VPOL, WS-VTOKS IN WS-QV
+               CALL "data-equals"
+                   USING WS-VPOL WS-Q-POL RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   IF WS-POL-SEEN IS EQUAL TO 0
+                       MOVE 1 TO WS-POL-SEEN
+                       MOVE 0 TO WS-NAME-SEEN
+                       PERFORM VARYING WS-VTOK, WS-VQ IN WS-VTOKS
+                           CALL "data-equals"
+                               USING WS-VTOK WS-Q-NAME
+                                  RETURNING WS-FLAG
+                           IF WS-FLAG IS EQUAL TO 1
+                               IF WS-NAME-SEEN IS EQUAL TO 0
+                                   MOVE 1 TO WS-NAME-SEEN
+                                   MOVE WS-VQ TO WS-Q-RES
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       VALIDATE-MINT.
+      *    Minting (138-145): own hash = the policy id.
+           CALL "data-constr-field-data"
+               USING WS-SI 0 RETURNING WS-OWN-H
+           PERFORM CHECK-WITHDRAWN.
+      *
+       VALIDATE-SPEND.
+      *    Spending (147-162).
+           CALL "data-constr-field-data"
+               USING WS-SI 0 RETURNING WS-REF
+           CALL "data-constr-field-data"
+               USING WS-SI 1 RETURNING WS-MAYBE
+      *    own_script_hash: the spent input's payment credential hash.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-I) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF WS-REF RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   IF WS-FOUND IS EQUAL TO 0
+                       MOVE 1 TO WS-FOUND
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-I) 1 RETURNING WS-IN-OUT
+                       CALL "data-constr-field-data"
+                           USING WS-IN-OUT 0 RETURNING WS-IN-ADDR
+                       CALL "data-constr-field-data"
+                           USING WS-IN-ADDR 0 RETURNING WS-IN-CRED
+                       CALL "data-constr-field-data"
+                           USING WS-IN-CRED 0 RETURNING WS-OWN-H
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+      *    isinstance(datum, UAdaStakingPosition): a Just, tag 1.
+           CALL "data-constr-tag" USING WS-MAYBE RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "INVALID PURPOSE, DATUM OR REDEEMER"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-MAYBE 0 RETURNING WS-DATUM
+           CALL "data-constr-tag" USING WS-DATUM RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "INVALID PURPOSE, DATUM OR REDEEMER"
+           END-IF
+      *    isinstance(redeemer, WithdrawUAdaStakingPosition): tag 1.
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "INVALID PURPOSE, DATUM OR REDEEMER"
+           END-IF
+           PERFORM CHECK-WITHDRAWN
+      *    The input at the (Python) index holds the position NFT.
+           CALL "data-constr-field-int"
+               USING REDEEMER 0 RETURNING WS-IDX
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           IF WS-IDX IS LESS THAN 0
+               COMPUTE WS-IDX = WS-IDX + WS-LEN
+           END-IF
+           IF WS-IDX IS LESS THAN 0
+               REJECT BECAUSE "UNIQUE NFT INPUT INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-K = WS-IDX + 1
+           IF WS-K IS GREATER THAN WS-LEN
+               REJECT BECAUSE "UNIQUE NFT INPUT INDEX OUT OF RANGE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-INPUTS(WS-K) 1 RETURNING WS-IN-OUT
+           CALL "data-constr-field-data"
+               USING WS-DATUM 0 RETURNING WS-Q-POL
+           CALL "data-constr-field-data"
+               USING WS-DATUM 1 RETURNING WS-Q-NAME
+           CALL "data-constr-field-data"
+               USING WS-IN-OUT 1 RETURNING WS-QV
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS NOT GREATER THAN 0
+               REJECT BECAUSE "UNIQUE NFT NOT PRESENT IN SPENT INPUT"
+           END-IF.
+      *
+       VALIDATE-REWARD.
+      *    Rewarding (163-213): own hash = the rewarding credential.
+           CALL "data-constr-field-data"
+               USING WS-SI 0 RETURNING WS-IN-CRED
+           CALL "data-constr-field-data"
+               USING WS-IN-CRED 0 RETURNING WS-OWN-H
+           PERFORM BUILD-OWN-CRED
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "INVALID PURPOSE, DATUM OR REDEEMER"
+           END-IF
+           PERFORM COMPUTE-DIFF
+           PERFORM CHECK-MINTED
+           PERFORM READ-FEE-PARAMS
+           CALL "data-constr-field-data"
+               USING WS-PARAMS 4 RETURNING WS-TREASURY
+           CALL "data-constr-field-data"
+               USING WS-PARAMS 5 RETURNING WS-TDATUM
+           IF WS-DIFF IS LESS THAN 0
+               COMPUTE WS-VOLUME = 0 - WS-DIFF
+               CALL "data-constr-field-data"
+                   USING WS-PARAMS 2 RETURNING WS-MIN-FEE-D
+               CALL "data-constr-field-data"
+                   USING WS-PARAMS 3 RETURNING WS-PERCENT
+           ELSE
+               MOVE WS-DIFF TO WS-VOLUME
+               CALL "data-constr-field-data"
+                   USING WS-PARAMS 0 RETURNING WS-MIN-FEE-D
+               CALL "data-constr-field-data"
+                   USING WS-PARAMS 1 RETURNING WS-PERCENT
+           END-IF
+           CALL "data-as-integer" USING WS-MIN-FEE-D
+               RETURNING WS-MIN-FEE
+           PERFORM COMPUTE-FEE
+           PERFORM CHECK-PAYS-TREASURY.
+      *
+       COMPUTE-DIFF.
+      *    expected_diff = locked in outputs at the own Script
+      *    credential - unlocked from inputs at it (37-67).
+           MOVE 0 TO WS-LOCKED
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-I) 0 RETURNING WS-O-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-O-ADDR 0 RETURNING WS-O-CRED
+               CALL "data-equals"
+                   USING WS-O-CRED WS-OWN-CRED RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-I) 1 RETURNING WS-QV
+                   MOVE WS-EMPTY-D TO WS-Q-POL
+                   MOVE WS-EMPTY-D TO WS-Q-NAME
+                   PERFORM QUANTITY-OF
+                   ADD WS-Q-RES TO WS-LOCKED
+               END-IF
+           END-PERFORM
+           MOVE 0 TO WS-UNLOCKED
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-I) 1 RETURNING WS-IN-OUT
+               CALL "data-constr-field-data"
+                   USING WS-IN-OUT 0 RETURNING WS-O-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-O-ADDR 0 RETURNING WS-O-CRED
+               CALL "data-equals"
+                   USING WS-O-CRED WS-OWN-CRED RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING WS-IN-OUT 1 RETURNING WS-QV
+                   MOVE WS-EMPTY-D TO WS-Q-POL
+                   MOVE WS-EMPTY-D TO WS-Q-NAME
+                   PERFORM QUANTITY-OF
+                   ADD WS-Q-RES TO WS-UNLOCKED
+               END-IF
+           END-PERFORM
+           COMPUTE WS-DIFF = WS-LOCKED - WS-UNLOCKED.
+      *
+       CHECK-MINTED.
+      *    check_mint_exactly_n_with_name (util.py 144-145):
+      *    mint[own][b"uADA"] == N (the keys must exist) and the own
+      *    policy holds exactly one token name.
+           MOVE 0 TO WS-MINT-SEEN
+           MOVE 0 TO WS-UADA-SEEN
+           MOVE 0 TO WS-N-NAMES
+           MOVE 0 TO WS-MINTED
+           PERFORM VARYING WS-MPOL, WS-MNAMES IN TX-MINT
+               CALL "data-equals"
+                   USING WS-MPOL WS-OWN-H RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   IF WS-MINT-SEEN IS EQUAL TO 0
+                       MOVE 1 TO WS-MINT-SEEN
+                       PERFORM VARYING WS-MTOK, WS-MQ IN WS-MNAMES
+                           ADD 1 TO WS-N-NAMES
+                           CALL "data-equals"
+                               USING WS-MTOK WS-UADA-D
+                                  RETURNING WS-FLAG
+                           IF WS-FLAG IS EQUAL TO 1
+                               IF WS-UADA-SEEN IS EQUAL TO 0
+                                   MOVE 1 TO WS-UADA-SEEN
+                                   MOVE WS-MQ TO WS-MINTED
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-MINT-SEEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO OWN POLICY MINT ENTRY"
+           END-IF
+           IF WS-UADA-SEEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "UADA NOT MINTED UNDER THE OWN POLICY"
+           END-IF
+           IF WS-MINTED IS NOT EQUAL TO WS-DIFF
+               REJECT BECAUSE "MINTED UADA DIFFERS FROM THE LOCK DIFF"
+           END-IF
+           IF WS-N-NAMES IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE TOKEN NAME REQUIRED"
+           END-IF.
+      *
+       READ-FEE-PARAMS.
+      *    The reference input at the (Python) index holds the auth
+      *    NFT (184-189); its datum is UAdaFeeParams (190-193).
+           CALL "data-constr-field-int"
+               USING REDEEMER 0 RETURNING WS-REF-IDX
+           COMPUTE WS-LEN = LENGTH OF TX-REFS
+           IF WS-REF-IDX IS LESS THAN 0
+               COMPUTE WS-REF-IDX = WS-REF-IDX + WS-LEN
+           END-IF
+           IF WS-REF-IDX IS LESS THAN 0
+               REJECT BECAUSE "PARAMETER REFERENCE INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-K = WS-REF-IDX + 1
+           IF WS-K IS GREATER THAN WS-LEN
+               REJECT BECAUSE "PARAMETER REFERENCE INDEX OUT OF RANGE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-REFS(WS-K) 1 RETURNING WS-IN-OUT
+           CALL "data-constr-field-data"
+               USING WS-IN-OUT 1 RETURNING WS-QV
+           MOVE AUTH-NFT-POLICY TO WS-Q-POL
+           MOVE WS-EMPTY-D TO WS-Q-NAME
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS NOT GREATER THAN 0
+               REJECT BECAUSE "AUTH NFT NOT PRESENT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-IN-OUT 2 RETURNING WS-PDATUM
+           CALL "data-constr-tag" USING WS-PDATUM RETURNING WS-TAG
+           EVALUATE WS-TAG
+               WHEN 2
+                   CALL "data-constr-field-data"
+                       USING WS-PDATUM 0 RETURNING WS-PARAMS
+               WHEN 1
+                   CALL "data-constr-field-data"
+                       USING WS-PDATUM 0 RETURNING WS-DH
+                   MOVE 0 TO WS-FOUND
+                   PERFORM VARYING WS-DKEY, WS-DVAL IN TX-DATUMS
+                       CALL "data-equals"
+                           USING WS-DKEY WS-DH RETURNING WS-FLAG
+                       IF WS-FLAG IS EQUAL TO 1
+                           IF WS-FOUND IS EQUAL TO 0
+                               MOVE 1 TO WS-FOUND
+                               MOVE WS-DVAL TO WS-PARAMS
+                           END-IF
+                       END-IF
+                   END-PERFORM
+                   IF WS-FOUND IS NOT EQUAL TO 1
+                       REJECT BECAUSE "DATUM HASH HAS NO WITNESS"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "PARAMETER INPUT CARRIES NO DATUM"
+           END-EVALUATE.
+      *
+       COMPUTE-FEE.
+      *    compute_fee (83-96): WS-FEE-V = max(min fee, ceil(percent
+      *    * volume)) when the percent is a Fraction (tag 1).
+           MOVE WS-MIN-FEE TO WS-FEE-V
+           CALL "data-constr-tag"
+               USING WS-PERCENT RETURNING WS-TAG
+           IF WS-TAG IS EQUAL TO 1
+               CALL "data-constr-field-data"
+                   USING WS-PERCENT 0 RETURNING WS-NUM-D
+               CALL "data-constr-field-data"
+                   USING WS-PERCENT 1 RETURNING WS-DEN-D
+               CALL "data-as-integer" USING WS-NUM-D
+                   RETURNING WS-NUM
+               CALL "data-as-integer" USING WS-DEN-D
+                   RETURNING WS-DEN
+               MOVE 1 TO WS-SIGN
+               IF WS-DEN IS LESS THAN 0
+                   MOVE -1 TO WS-SIGN
+               END-IF
+               COMPUTE WS-TA = WS-NUM * WS-VOLUME + WS-DEN - WS-SIGN
+               MOVE FUNCTION DIVIDE-INTEGER(WS-TA, WS-DEN)
+                   TO WS-FRAC
+               IF WS-FRAC IS GREATER THAN WS-FEE-V
+                   MOVE WS-FRAC TO WS-FEE-V
+               END-IF
+           END-IF.
+      *
+       CHECK-PAYS-TREASURY.
+      *    check_pays_fee_to_treasury (99-116).
+           IF WS-FEE-V IS LESS THAN 1000000
+               CONTINUE
+           ELSE
+               PERFORM PAYOUT-CHECKS
+           END-IF.
+      *
+       PAYOUT-CHECKS.
+           CALL "data-constr-field-int"
+               USING REDEEMER 1 RETURNING WS-PAY-IDX
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           IF WS-PAY-IDX IS LESS THAN 0
+               COMPUTE WS-PAY-IDX = WS-PAY-IDX + WS-LEN
+           END-IF
+           IF WS-PAY-IDX IS LESS THAN 0
+               REJECT BECAUSE "PAYOUT INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-K = WS-PAY-IDX + 1
+           IF WS-K IS GREATER THAN WS-LEN
+               REJECT BECAUSE "PAYOUT INDEX OUT OF RANGE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-K) 0 RETURNING WS-P-ADDR
+           CALL "data-equals"
+               USING WS-TREASURY WS-P-ADDR RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "FEE NOT PAID TO TREASURY"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-K) 2 RETURNING WS-P-DATUM
+           CALL "data-equals"
+               USING WS-TDATUM WS-P-DATUM RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYOUT DATUM IS INCORRECT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-K) 1 RETURNING WS-QV
+           MOVE WS-EMPTY-D TO WS-Q-POL
+           MOVE WS-EMPTY-D TO WS-Q-NAME
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS LESS THAN WS-FEE-V
+               REJECT BECAUSE "NOT ENOUGH LOVELACE PAID TO TREASURY"
+           END-IF.
        END CONTRACT CU-115-TEDDYSWAP-UADA.

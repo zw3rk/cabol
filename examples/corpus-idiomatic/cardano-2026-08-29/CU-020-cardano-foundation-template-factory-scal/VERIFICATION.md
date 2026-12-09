@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.cabol | Contract: CU-020-FACTORY | Author: W3-CU-0020-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-020-cardano-foundation-template-factory-scal --workdir <workdir>` (compiles with `--params` from the unit sidecar at default -O3 and -O1; approved pluc)
+- exit: 0 (`rows: 60 failures: 0`)
+- mechanical state: 30-row original-wire battery PASS (10 accept/accept, 20 reject/reject, 0 disclosed gap) at default and -O1, expect_cabol == expect_original on every row
+- diagnostic: contract CU-020-FACTORY compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

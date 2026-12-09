@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-089-validity-range-handling --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol | Contract: CU-089-VALIDITY-RANGE | Author: W1-CU-0089-CABOL
+- mechanical state: 34-row wire battery PASS (23 accept/accept, 11 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-089-VALIDITY-RANGE compiles clean at default and -O1
 
 ## cardalog
 

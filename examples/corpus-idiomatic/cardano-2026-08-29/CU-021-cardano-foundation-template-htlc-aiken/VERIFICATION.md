@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-021-cardano-foundation-template-htlc-aiken --levels default,O1` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.cabol | Contract: CU-021-HTLC | Author: W1-CU-0021-CABOL
+- mechanical state: 28-row wire battery PASS (13 accept/accept, 15 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-021-HTLC compiles clean at default and -O1 with the params sidecar applied
 
 ## cardalog
 

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-018-cardano-foundation-template-escrow-scalu --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.cabol | Contract: CU-018-ESCROW | Author: W2-CU-018-CABOL
+- mechanical state: 44-row wire battery PASS at default and -O1 with dflt/O1 agreement (10 accept/accept-original, 34 reject-original, 0 gap)
+- diagnostic: contract CU-018-ESCROW compiles clean at default and -O1
 
 ## cardalog
 

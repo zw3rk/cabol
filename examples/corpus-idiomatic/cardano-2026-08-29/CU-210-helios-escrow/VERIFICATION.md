@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-210-helios-escrow --compile-timeout 1200` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.cabol | Contract: CU-210-HELIOS-ESCROW | Author: W2-CU-210-CABOL
+- mechanical state: 73-row wire battery PASS (33 accept/accept, 40 reject/reject, 0 disclosed) at default and -O1, 146 result rows, `failures: 0`
+- diagnostic: contract CU-210-HELIOS-ESCROW compiles clean at default and -O1 (no sidecar: the treasury key and beta-tester policy are source constants)
 
 ## cardalog
 

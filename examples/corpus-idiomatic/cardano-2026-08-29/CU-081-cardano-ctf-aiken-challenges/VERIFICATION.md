@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-081-cardano-ctf-aiken-challenges` (approved pluc, `--params` from the sidecar)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.cabol | Contract: CU-081-BANK | Author: W7-CU-0081-CABOL
+- mechanical state: 74-row wire battery PASS at default and -O1 (148 results, 0 failures, 0 disclosed gaps)
+- diagnostic: contract CU-081-CTF-BANK compiles clean at default and -O1
 
 ## pascard
 

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-008-cardano-foundation-template-bet-scalus` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol | Contract: CU-008-BET | Author: W2-CU-008-CABOL
+- mechanical state: 84-row wire battery PASS at default and -O1 (168 results, 0 failures, 0 disclosed gaps)
+- diagnostic: contract CU-008-BET compiles clean at default and -O1
 
 ## cardalog
 

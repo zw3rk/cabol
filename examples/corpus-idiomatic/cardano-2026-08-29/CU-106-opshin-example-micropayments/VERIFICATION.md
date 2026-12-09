@@ -14,10 +14,9 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.cabol | Contract: CU-106-MICROPAYMENTS | Author: W2-CU-106-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-106-opshin-example-micropayments`
+- exit: 0 (rows: 74 failures: 0 = 37 battery rows x default -O3 and -O1, approved pluc)
+- mechanical state: compiled clean; 37 rows (16 ACCEPT / 20 REJECT wire rows, 1 purpose row), expect_cabol == expect_original on every row, 0 gap rows
 
 ## cardalog
 

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.cabol | Contract: CU-095-MESH-NFT-MINTING-MACHINE | Author: W3-CU-0095-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-095-mesh-nft-minting-machine --workdir <dir>` (approved pluc, default and -O1; the runner passes the unit's `.params.json` sidecar via `--params`)
+- exit: 0 (`rows: 58 failures: 0`, 29 battery rows x 2 levels)
+- mechanical state: 29-row wire battery PASS (12 accept/accept, 17 reject/reject, 0 disclosed, 0 gap) at default and -O1
+- diagnostic: contract CU-095-MESH-NFT-MINTING-MACHINE compiles clean at default and -O1 (Wave 3e-1)
 
 ## pascard
 

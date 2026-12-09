@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-026-cardano-foundation-template-payment-spli --levels default,O1` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.cabol | Contract: CU-026-PAYMENT-SPLITTER | Author: W1-CU-0026-CABOL
+- mechanical state: 33-row wire battery PASS (12 accept/accept, 21 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-026-PAYMENT-SPLITTER compiles clean at default and -O1 with the params sidecar applied
 
 ## cardalog
 

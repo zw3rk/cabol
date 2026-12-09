@@ -8,81 +8,36 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
-      * lane: w4-cu-0141-cabol
-      * reviewer: queued (a senior review is pending; you never self-accept)
+      * lane: w3e-cu-141-cabol
+      * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-141-GUESSING-GAME.
-       AUTHOR. "W4-CU-0141-CABOL".
+       AUTHOR. "W3E-CU-0141-CABOL".
        DATE-WRITTEN. "2026-09-28".
       *
       * CABOL implementation of the plutus-apps use-case guessing
       * game, Alonzo edition (Game/Alonzo.hs): one spending
       * validator (mkValidator 120-121) whose entire policy is
-      * isGoodGuess (124-125) - the redeemer ClearString (the
-      * clear guess) must hash, under sha2_256, to the spending
-      * datum HashedString (the committed digest). There is no
+      * isGoodGuess (124-125): the redeemer ClearString (the clear
+      * guess) must hash, under sha2_256, to the spending datum
+      * HashedString (the committed digest). There is no
       * signature, time, or value leg: the validator ignores the
-      * ScriptContext (mkValidator _ hs cs _), and the lock
-      * endpoint's arbitrary value enters no check.
+      * ScriptContext (mkValidator _ hs cs _), and GameParam
+      * (73-75) only parameterizes the script address ("not used
+      * in the validation", 116-118), so it carries no policy and
+      * appears nowhere.
       *
       * Wire shapes: HashedString (82-83) and ClearString (87-88)
       * are newtypes over BuiltinByteString, so the spending datum
       * and the redeemer are raw byte strings, not constructors.
-      * Per the Phase 8 LD-C3 leaf rule ("V3 TxId is the byte
-      * string in TxOutRef; it is not another constructor ...
-      * TX-ID is a 32-byte leaf"), both bind as untagged
-      * PIC X(32) USAGE BYTE-STRING leaves, and the OPTIONAL
-      * clause alone carries the Maybe on the datum
-      * (Nothing | Just <32 digest bytes>).
+      * Both bind as untagged USAGE DATA (the datum OPTIONAL, which
+      * carries the Maybe alone) and are unwrapped with
+      * data-as-bytestring / compared by whole-Data equality, so
+      * guesses of ANY length flow (the source ByteArray is
+      * unbounded) and a non-bytes datum or redeemer faults or
+      * mismatches exactly like the source unsafe decode.
       *
-      * Surface compositions flagged for review (CU-149
-      * convention): (1) OPTIONAL on a typed byte-string leaf -
-      * LOCK and every prior artifact attach OPTIONAL to
-      * USAGE DATA; LD-C3 states OPTIONAL "is an independent
-      * CABOL data clause; it does not replace USAGE or TAG",
-      * which is the authority for the composition. (2) A typed
-      * leaf on the REDEEMER slot itself - LOCK and the corpus
-      * bind the redeemer opaque, which LD-C3 describes as
-      * accepting "any Data as the unused redeemer"; this
-      * redeemer is used (it is the guess), so the leaf typing is
-      * the only spelling that exposes its bytes to
-      * CALL "sha256" (FC06 canonically types redeemer fields
-      * pre-lock).
-      *
-      * Widths: the datum digest is always exactly 32 bytes
-      * (sha2_256 output; hashString 135-136), so PIC X(32) is
-      * decision-exact on the datum - a source HashedString of
-      * any other length can never equal a 32-byte digest and
-      * rejects in the source too. The guess binds at the nominal
-      * CU-021/CU-024 width PIC X(32): the locked surface has no
-      * variable-length byte-array leaf (CU-021/CU-050 recorded
-      * limit), so a guess whose length differs from 32 bytes
-      * rejects at the LINKAGE leaf where the source accepts any
-      * length that hashes to the digest.
-      *
-      * Parameter note (CBL-30): GameParam (payeePkh 73,
-      * startTime 75) parameterizes the compiled script address
-      * only - the source states it "is not used in the
-      * validation" (116-118) and mkValidator discards it. The
-      * locked surface has no validator-parameter construct; the
-      * parameter carries no policy, so no datum relocation is
-      * performed (relocating it would add a datum dependence the
-      * source lacks, CU-111 redeemer-ignored precedent); both
-      * fields are policy-dead and appear nowhere.
-      *
-      * The source builtin sha2_256 (125, 136) is pinned as
-      * CALL "sha256" (FC06:48; Phase 8 LD-C4 SHA-256 registry).
-      *
-      * Net acceptance relation (CBL-28): strictly stronger than
-      * the source, never weaker. With a well-formed spending
-      * datum present, the artifact accepts exactly the 32-byte
-      * guesses whose SHA-256 equals the committed 32-byte
-      * digest; the source additionally accepts guesses of other
-      * lengths that hash to the digest (the one recorded
-      * divergence above). A missing or malformed datum, a
-      * non-bytestring redeemer, and a non-bytestring datum
-      * payload reject in both (source FromData decode failure;
-      * LINKAGE atomic rejection, LD-C3).
+      * The source builtin sha2_256 (125, 136) is CALL "sha256".
       *
       * Off-chain scope note: the lock/guess endpoints (166-186),
       * the hashString/clearString packers (135-141), the UTxO
@@ -98,7 +53,10 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
+       01 WS-GUESS-B PIC X(64) VALUE SPACES.
        01 WS-GUESS-HASH PIC X(32) VALUE SPACES.
+       01 WS-DIGEST-B PIC X(64) VALUE SPACES.
+       01 WS-FLAG PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -120,20 +78,16 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * ClearString = the clear guess: a raw bytestring (not a
-      * constructor), so an untagged byte-string leaf (LD-C3).
-      * Nominal width; see the banner.
-          02 REDEEMER          PIC X(32) USAGE BYTE-STRING.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * ClearString = the clear guess: a raw bytestring.
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * datum payload is a raw digest, not a constructor, so no
+      * TAG is stated and OPTIONAL carries the Maybe alone.
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just HashedString; the payload is a
-      * raw 32-byte sha2_256 digest, not a constructor, so no TAG
-      * is stated (LD-C3 leaf rule) and OPTIONAL carries the
-      * Maybe alone.
-             03 SECRET-DIGEST  PIC X(32) USAGE BYTE-STRING OPTIONAL.
+             03 SECRET-DIGEST  USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-GUESS.
@@ -146,9 +100,20 @@
       *       value leg exists.
       *
            IF SECRET-DIGEST IS NOT OMITTED
-               CALL "sha256" USING REDEEMER RETURNING WS-GUESS-HASH
-               IF WS-GUESS-HASH IS NOT EQUAL TO
-                       SECRET-DIGEST OF SPENDING-INFO
+               CALL "data-as-bytestring" USING REDEEMER
+                   RETURNING WS-GUESS-B
+               CALL "sha256" USING WS-GUESS-B
+                   RETURNING WS-GUESS-HASH
+      *       The OPTIONAL group holds the Just cell of the
+      *       Maybe; its field 0 is the raw HashedString bytes
+      *       (any other shape faults, like the source decode).
+               CALL "data-constr-field-bytes"
+                   USING SECRET-DIGEST OF SPENDING-INFO 0
+                   RETURNING WS-DIGEST-B
+               CALL "data-equals"
+                   USING WS-GUESS-HASH WS-DIGEST-B
+                   RETURNING WS-FLAG
+               IF WS-FLAG IS NOT EQUAL TO 1
                    REJECT BECAUSE "GUESS DOES NOT HASH TO THE SECRET"
                END-IF
                ACCEPT

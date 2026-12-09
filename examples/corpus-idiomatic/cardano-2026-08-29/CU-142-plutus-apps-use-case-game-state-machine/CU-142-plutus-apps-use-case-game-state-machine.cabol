@@ -5,244 +5,148 @@
       * source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
       * source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
       * license: Apache-2.0
-      * purpose: spending
+      * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
-      * lane: w4-cu-0142-cabol
+      * lane: w3e-cu-142-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-142-GAME-STATE-MACHINE.
-       AUTHOR. "W4-CU-0142-CABOL".
+       AUTHOR. "W3E-CU-0142-CABOL".
        DATE-WRITTEN. "2026-09-28".
       *
       * CABOL implementation of the plutus-apps guessing game
-      * state machine (GameStateMachine.hs): "a guessing game
-      * that uses a state machine to keep track of the current
-      * secret word" and "a token to keep track of who is allowed
-      * to make a guess" (19-22). The on-chain subject is the
-      * state-machine validator (mkValidator 229-231 = the
-      * framework's SM.mkValidator over the game's transition,
-      * machine 223-227, built with NO thread token:
-      * mkStateMachine Nothing, 225). The spent input's value is
-      * the machine's state value (plutus-contract
-      * StateMachine/OnChain.hs 118, 122-126; with smThreadToken
-      * = Nothing the thread-token subtraction is empty, 73-75),
-      * the datum is the GameState and the redeemer the GameInput
-      * (ValidatorTypes instance, OnChain.hs 98-100). The module's
-      * forwarding minting policy (mintingPolicy 240-241) is
-      * framework boilerplate that only forwards to this validator
-      * ("this validator ran in the transaction"); every policy
-      * leg it gates is enforced inside this spending validation
-      * (the L9 mint equality below), so the artifact's purpose is
-      * spending (A9) and non-spending invocations reject at the
-      * TAG 1 boundary decode (LD-C3; no SCRIPT-PURPOSE on the
-      * locked tagged LINKAGE, CBL-04).
+      * state machine (GameStateMachine.hs) on its original wire
+      * shape: the state-machine validator (mkValidator 229-231 =
+      * SM.mkValidator over transition 191-219, no thread token,
+      * 225) and the forwarding minting policy (mintingPolicy
+      * 240-241). One entry point dispatches on the ScriptInfo.
       *
-      * Datums and redeemers (unstableMakeIsData declaration
-      * order, 268-273). Spending datum payload = GameState
-      * (156-165):
-      *   Constr 0 INITIALISED [mph, tn, secret]
-      *   Constr 1 LOCKED      [mph, tn, secret]
-      *   Constr 2 FINISHED    []
-      * where mph is the forwarding minting policy hash
-      * (forwardingMintingPolicyHash, 250), tn the token name
-      * ("guess" at lock, 251) and secret the sha2_256 digest of
-      * the locked word (HashedString 82-87, extracted at 249).
-      * Redeemer = GameInput (180-187):
-      *   Constr 0 MINT-TOKEN []
-      *   Constr 1 GUESS      [recipient Address, guess
-      *                        ClearString, nextSecret
-      *                        HashedString, takenOut Value]
-      * Addresses are full nested records (Constr 0 [credential,
-      * Maybe staking]; PubKeyCredential = Constr 0 [pkh],
-      * ScriptCredential = Constr 1 [sh]), bound opaque except in
-      * the GUESS token-delivery leg where the credential is
-      * dispatched (no address-typed field exists, CBL-25; the
-      * CU-135 opaque-Address note). HashedString/ClearString are
-      * byte strings; takenOut is a Value map.
+      * Spending datum = GameState (156-165): Constr 0 Initialised
+      * [mph, tn, secret] | Constr 1 Locked [mph, tn, secret] |
+      * Constr 2 Finished []. Redeemer = GameInput (180-184):
+      * Constr 0 MintToken [] | Constr 1 Guess [recipient Address,
+      * clear ClearString, next HashedString, takenOut Value].
+      * Every other (state, input) pair is Nothing (219) and
+      * rejects.
       *
-      * Game policy (transition 191-219). The GameParam parameter
-      * (payeePkh Address, startTime POSIXTime, 72-77) "is not
-      * used in the validation" - it parameterizes the deployed
-      * script address only (189-190), so it carries no policy
-      * leg and needs no relocation (CBL-30(3)). Only two (state,
-      * input) pairs step the machine; every other pair is
-      * Nothing (219) and rejects (OnChain.hs S6, 140):
-      *   (Initialised mph tn s, MintToken): mint exactly 1 of
-      *     (mph, tn) (199; token 152-153); continuation Locked
-      *     mph tn s with the unchanged value (200-205).
-      *   (Locked mph tn cur, Guess recipient guess next taken)
-      *     when sha2_256(guess) == cur (checkGuess 176-177):
-      *     deliver the token to the recipient (208), mint
-      *     exactly 0 of (mph, tn) (209), newValue = oldValue -
-      *     takenOut (210); Finished when the ada part of
-      *     newValue is zero (213-215, Ada.fromValue/toValue),
-      *     else Locked mph tn next (215) - with the framework's
-      *     S3 tail that a final state's whole value must be zero
-      *     (OnChain.hs 129-130).
-      * The framework's S1 extra check is the always-true default
-      * (OnChain.hs 94) and S2 is the Nothing thread-token
-      * pass-through (ThreadToken.hs 94-95); neither yields a leg.
+      *   (Initialised mph tn s, MintToken): mustMintCurrency mph
+      *     tn 1 (199) - the mint holds exactly 1 of (mph, tn) -
+      *     then the framework re-lock (OnChain.hs 132-139): the
+      *     outputs at the spent input's whole address cover the
+      *     spent Value per asset, and SOME output carries the
+      *     inline datum Locked mph tn s.
+      *   (Locked mph tn cur, Guess rcp clear next taken) when
+      *     sha2_256(clear) == cur (176-177): the token (mph, tn)
+      *     is paid to the recipient's whole address (208; the
+      *     zero mint of 209 is mempty, no leg). newValue =
+      *     oldValue - taken per asset over the union of both
+      *     Values (210). When the Ada of newValue is zero the
+      *     machine is Finished and the whole newValue must be
+      *     zero (S3 isZero, 213-215, OnChain.hs 129-130); else
+      *     the outputs at the spent address cover newValue and
+      *     some output carries Locked mph tn next inline.
+      *   Forwarding policy (240-241): some input sits at the
+      *     validator hash, the SCRIPT-PARAMETERS deployment value.
       *
-      * On-chain constraint semantics (plutus-tx-constraints
-      * OnChain/V2.hs): MustMintValue is an exact per-asset mint
-      * equality (105-107); MustPayToAddress is a valuePaidTo >=
-      * plus an inline-datum restatement check over the outputs
-      * (109-125, with the own-output form at 66-73).
+      * Disclosed: a Value with duplicate policy or token entries
+      * is read at its first entry per asset (a normalised Value
+      * has none); GameParam (72-77) is not read on chain
+      * (189-190); the off-chain endpoints, schema, GuessToken
+      * and covIdx are wallet plumbing with no on-chain form.
       *
-      * Expressibility basis (accepted CU-040 round-1 F-1
-      * ruling): the shipped V3 ScriptContext probe CALL table
-      * (src/cps/transform.ml dispatch table at the base pin) is
-      * the expressible catalogue; CALL "sha256" lowers to the
-      * sha2_256 builtin (cps_pp.ml 55, codegen_textual.ml 141) -
-      * exactly the source's sha2_256. Under CBL-28(a) every
-      * expressible leg is translated: censuses
-      * (count-tx-inputs/outputs-at-script), mint equality
-      * (value-of-mint-asset, the CU-020/CU-023 runtime-operand
-      * spelling), lovelace continuation (sum-input/output-
-      * value-at-script with the empty ADA literals, CU-040),
-      * token delivery (value-paid-to-pubkey, the CU-007/CU-008/
-      * CU-024 runtime-pkh spelling), and continuation-datum
-      * payload reads (read-output-datum-field-{bytes,data} with
-      * FUNCTION EQUALS-BYTES and data-equals, CU-040).
-      *
-      * Keyed fail-closed legs (CBL-28(b)), each keyed to its gap
-      * after the full expressible prefix:
-      *   MINT-TOKEN - (a) the continuation datum's GameState
-      *     tag: Initialised and Locked share the payload shape
-      *     (both [mph, tn, digest]), and no probe returns an
-      *     output's whole inline datum for data-constr-tag, so a
-      *     Constr-0 forgery of the Locked continuation would
-      *     pass the field reads and later re-open MintToken (a
-      *     second token mint); (b) the non-ada components of
-      *     oldValue: no probe enumerates a Value's asset map
-      *     (per-(policy, name) reads only; the CU-040 ADA-only
-      *     gap class).
-      *   GUESS - the Finished-vs-Locked branch selection turns
-      *     on the ada component of oldValue - takenOut
-      *     (213-215); takenOut is a redeemer-supplied Value no
-      *     probe can decompose (the CU-137 map-decomposition
-      *     gap), so neither the S3 whole-value-zero tail nor the
-      *     Locked branch's continuation legs can be selected.
-      *     The common prefix is enforced, then the arm fails
-      *     closed keyed to that gap.
-      *   Token delivery to ScriptCredential recipients: the pkh
-      *     probe matches PubKeyCredential only, so that sub-case
-      *     rejects (a recorded strengthening; the source pays
-      *     the token to any stated address, 208).
-      *
-      * Recorded strengthenings / narrowings (CBL-26, disclosed,
-      * none silent):
-      *   - The == 1 input census scopes the sum probes to a
-      *     single state UTxO where the source reads findOwnInput
-      *     per input (OnChain.hs 118; the CU-040 census note).
-      *   - read-output-datum-field-* reads the FIRST output at
-      *     the script; the source accepts the inline-datum
-      *     restatement at ANY output (V2.hs 122-124) and sums
-      *     valuePaidTo over the address.
-      *   - value-paid-to-pubkey matches the payment credential's
-      *     pkh and ignores the staking credential, where the
-      *     source's valuePaidTo matches the full address
-      *     (V2.hs 124).
-      *   - WS-OWN-HASH: a spending validator has no self-hash
-      *     binding; the CU-084/CU-040 disclosed-placeholder
-      *     spelling (CBL-30(3); VALUE SPACES defers
-      *     initialization because the compiler rejects a VALUE
-      *     literal narrower than the PIC width) defers to
-      *     deployment; if unresolved, the censuses read 0 and
-      *     every arm rejects (the CU-040 note).
-      *   - Off-chain scope: the contract/lock/guess endpoints
-      *     (145-146, 246-263), the schema and error types, and
-      *     covIdx (265-266, coverage instrumentation) are wallet
-      *     driver / tooling code with no on-chain form; dropped
-      *     per the campaign's on-chain subject rule, not
-      *     silenced.
-      *
-      * Surface compositions flagged for review: EVALUATE MATCHING
-      * nested inside WHEN branches and applied to WORKING-STORAGE
-      * bind targets (the CU-135 spelling), USAGE DATA bind
-      * targets for the arbitrary TokenName, Address and Value
-      * fields, and a nominal PIC X(64) width for the
-      * arbitrary-length guess (the bind unwrap keeps the full
-      * bytestring; the PIC selects the unwrap only - transform
-      * semantics at the base pin).
-      *
-      * Net acceptance relation (CBL-28): both arms enforce their
-      * full expressible prefix decision-for-decision and then
-      * reject on the keyed gaps, so the artifact accepts nothing
-      * where the source conditionally accepts - strictly
-      * stronger. Non-spending purposes reject at the TAG 1
-      * boundary (LD-C3).
-      *
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 VALIDATOR-HASH USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    WS-OWN-HASH is this validator's own script hash: the
-      *    deployer substitutes the 28-byte hash for the FC04-
-      *    style TO_BE_FILLED_BY_COMPILER placeholder at
-      *    deployment (CBL-30(3); banner note).
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
-      *    ADA operands for the value probes: empty bytestrings
-      *    select lovelace (CU-040/CU-135 idiom).
-       01 WS-ADA.
-          05 WS-ADA-POL         PIC X(1) VALUE x"".
-          05 WS-ADA-NAME        PIC X(1) VALUE x"".
-       01 WS-CENSUS.
-          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-VALUE.
-          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SHAPE.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-HASH-SCRATCH.
-          05 WS-HASH            PIC X(32) VALUE SPACES.
-      *    Per-arm bind targets (FC05 pattern). MPH/SECRET/
-      *    NEXT-SECRET are exact-width ids and digests (28/32
-      *    bytes, CBL-22); WS-TN, WS-RECIPIENT, WS-CRED,
-      *    WS-STAKING and WS-TAKEN-OUT bind opaque (arbitrary
-      *    bytes / nested records / Value maps; no address- or
-      *    value-typed field exists, CBL-25). The GUESS arm
-      *    binds WS-NEXT-SECRET and WS-TAKEN-OUT for the
-      *    redeemer's shape; the branch legs that would consume
-      *    them are the recorded GUESS gap (banner).
-       01 WS-BIND-STATE.
-          05 WS-MPH             PIC X(28).
-          05 WS-TN              USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+       01 WS-OWN.
+          05 WS-REF             USAGE DATA.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-STATE           USAGE DATA.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-I               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ILEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OLEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-ADDR         USAGE DATA.
+          05 WS-IN-CRED         USAGE DATA.
+          05 WS-OWN-ADDR        USAGE DATA.
+          05 WS-OLD             USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-SCRIPT-CRED     USAGE DATA.
+       01 WS-GAME.
+          05 WS-MPH-D           USAGE DATA.
+          05 WS-TN-D            USAGE DATA.
+          05 WS-S-D             USAGE DATA.
           05 WS-SECRET          PIC X(32).
-       01 WS-BIND-GUESS.
-          05 WS-RECIPIENT       USAGE DATA.
+          05 WS-RCP             USAGE DATA.
+          05 WS-GUESS-D         USAGE DATA.
           05 WS-GUESS           PIC X(64).
-          05 WS-NEXT-SECRET     PIC X(32).
-          05 WS-TAKEN-OUT       USAGE DATA.
-          05 WS-CRED            USAGE DATA.
-          05 WS-STAKING         USAGE DATA.
-          05 WS-RECIPIENT-PKH   PIC X(28).
-          05 WS-RECIPIENT-SH    PIC X(28).
-       01 WS-OUT-SCRATCH.
-          05 WS-OUT-MPH         PIC X(28) VALUE SPACES.
-          05 WS-OUT-TN          USAGE DATA.
-          05 WS-OUT-SECRET      PIC X(32) VALUE SPACES.
+          05 WS-HASH            PIC X(32).
+          05 WS-NEXT-D          USAGE DATA.
+          05 WS-NEXT-B          PIC X(32).
+          05 WS-TAKEN           USAGE DATA MAP-OF DATA TO DATA.
+       01 WS-ALGEBRA.
+          05 WS-MODE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-USE-TAKEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BAD             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P               USAGE DATA.
+          05 WS-PT              USAGE DATA.
+          05 WS-TOKS            USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-N               USAGE DATA.
+          05 WS-Q               USAGE INTEGER VALUE 0.
+          05 WS-QA              USAGE INTEGER VALUE 0.
+          05 WS-QT              USAGE INTEGER VALUE 0.
+          05 WS-NEED            USAGE INTEGER VALUE 0.
+          05 WS-NEW-ADA         USAGE INTEGER VALUE 0.
+          05 WS-SUMQ            USAGE INTEGER VALUE 0.
+          05 WS-TADDR           USAGE DATA.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-O-DATUM         USAGE DATA.
+          05 WS-INLINE          USAGE DATA.
+          05 WS-WANT-DATUM      USAGE DATA.
+          05 WS-LFOUND          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+          05 WS-EMPTY-D         USAGE DATA.
+       01 WS-LOOKUP.
+          05 WS-LV              USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-LP              USAGE DATA.
+          05 WS-LPT             USAGE DATA.
+          05 WS-LTOKS           USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-LN              USAGE DATA.
+          05 WS-LQ              USAGE INTEGER VALUE 0.
+          05 WS-QR              USAGE INTEGER VALUE 0.
+          05 WS-QWANT-P         USAGE DATA.
+          05 WS-QWANT-N         USAGE DATA.
+          05 WS-PSEEN           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NSEEN           PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (probe-read)
+             03 TX-MINT        USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range; unused
-             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -250,201 +154,309 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * GameInput = Constr 0 MintToken [] |
-      *             Constr 1 Guess [guessTokenTarget Address,
-      *                             theGuess ClearString,
-      *                             nextSecret HashedString,
-      *                             takenOut Value]
-      * (unstableMakeIsData order, 180-187).
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just GameState; the payload is
-      * itself a sum (Initialised | Locked | Finished), so no
-      * TAG is stated here and EVALUATE MATCHING dispatches the
-      * arm (CU-017/CU-135 spelling).
-             03 GAME-STATE     USAGE DATA OPTIONAL.
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-GAME-STATE-MACHINE.
+       VALIDATE-GAME.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           EVALUATE WS-SI-TAG
+               WHEN 1
+                   PERFORM VALIDATE-SPEND
+               WHEN 0
+                   PERFORM VALIDATE-FORWARD
+               WHEN OTHER
+                   REJECT BECAUSE "PURPOSE NOT SUPPORTED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    The machine state is required (the typed validator
-      *    decodes the spending datum before policy). The (state,
-      *    input) pair selects the transition; every pair the
-      *    source's transition function leaves undefined rejects
-      *    (OnChain.hs S6, 140).
-      *
-           IF GAME-STATE IS NOT OMITTED
-               EVALUATE MATCHING GAME-STATE
-                  WHEN CONSTR 0 (WS-MPH, WS-TN, WS-SECRET)
-      *    Initialised (157-158): only MintToken steps the
-      *    machine (198-205).
-                     EVALUATE MATCHING REDEEMER
-                        WHEN CONSTR 0 ()
-                           PERFORM VALIDATE-MINT-TOKEN
-                        WHEN CONSTR 1 (WS-RECIPIENT, WS-GUESS,
-                                WS-NEXT-SECRET, WS-TAKEN-OUT)
-                           REJECT BECAUSE
-                               "GUESS BEFORE LOCK NOT A TRANSITION"
-                        WHEN OTHER
-                           REJECT BECAUSE
-                               "UNRECOGNISED ACTION FROM INITIALISED"
-                     END-EVALUATE
-                  WHEN CONSTR 1 (WS-MPH, WS-TN, WS-SECRET)
-      *    Locked (159-161): only Guess steps the machine
-      *    (206-218).
-                     EVALUATE MATCHING REDEEMER
-                        WHEN CONSTR 0 ()
-                           REJECT BECAUSE
-                               "MINT AFTER LOCK NOT A TRANSITION"
-                        WHEN CONSTR 1 (WS-RECIPIENT, WS-GUESS,
-                                WS-NEXT-SECRET, WS-TAKEN-OUT)
-                           PERFORM VALIDATE-GUESS
-                        WHEN OTHER
-                           REJECT BECAUSE
-                               "UNRECOGNISED ACTION FROM LOCKED"
-                     END-EVALUATE
-                  WHEN CONSTR 2 ()
-      *    Finished (162-163): the final state (isFinal 226-227);
-      *    no input is a valid transition from it (219, S6).
-                     REJECT BECAUSE "GAME IS ALREADY FINISHED"
-                  WHEN OTHER
-                     REJECT BECAUSE "GAME STATE NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+       VALIDATE-FORWARD.
+      *    Forwarding policy (240-241): some input sits at the
+      *    validator hash (Credential Constr 1 [hash]).
+           MOVE FUNCTION LIST-DATA(VALIDATOR-HASH) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-SCRIPT-CRED
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-ILEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-ILEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-I) 1 RETURNING WS-IN-OUT
+               CALL "data-constr-field-data"
+                   USING WS-IN-OUT 0 RETURNING WS-IN-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-IN-ADDR 0 RETURNING WS-IN-CRED
+               CALL "data-equals"
+                   USING WS-IN-CRED WS-SCRIPT-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO INPUT AT THE VALIDATOR"
            END-IF.
       *
-       VALIDATE-MINT-TOKEN.
-      *
-      *    (Initialised mph tn s, MintToken), source 197-205. The
-      *    expressible prefix, each leg decision-exact:
-      *    1. Census: the state UTxO is the single input at this
-      *       script (OnChain.hs 118 reads findOwnInput's own
-      *       value; the == 1 census scopes the sum probes - a
-      *       recorded strengthening, CU-040 note).
-      *    2. L9 mint equality (V2.hs 105-107): the tx mints
-      *       exactly quantity 1 of the datum-bound (mph, tn)
-      *       (mustMintCurrency 199; token 152-153).
-      *    3. S5 continuation presence and payload (OnChain.hs
-      *       132-139): an output at the script restates Locked's
-      *       payload (mph, tn, s) as its inline datum.
-      *    4. La ada component (V2.hs 109-125): the outputs at
-      *       the script pay back at least the input's lovelace
-      *       (stateValue = oldValue unchanged, 200-205 with
-      *       OnChain.hs 125/134).
-      *    The arm then fails closed keyed to the two
-      *    inexpressible legs (banner): the continuation datum's
-      *    GameState tag and the non-ada components of oldValue.
-      *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-IN-COUNT
-           IF WS-IN-COUNT IS NOT EQUAL TO 1
+       VALIDATE-SPEND.
+      *    findOwnInput (OnChain.hs 117-118): the input named by
+      *    the ScriptInfo out-ref; its whole address and Value.
+           CALL "data-constr-field-data"
+               USING WS-SI 0 RETURNING WS-REF
+           CALL "data-constr-field-data"
+               USING WS-SI 1 RETURNING WS-MAYBE
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-ILEN = LENGTH OF TX-INPUTS
+           COMPUTE WS-OLEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-ILEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-I) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF WS-REF RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   IF WS-FOUND IS EQUAL TO 0
+                       MOVE 1 TO WS-FOUND
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-I) 1 RETURNING WS-IN-OUT
+                       CALL "data-constr-field-data"
+                           USING WS-IN-OUT 0 RETURNING WS-OWN-ADDR
+                       CALL "data-constr-field-data"
+                           USING WS-IN-OUT 1 RETURNING WS-OLD
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
                REJECT BECAUSE "STATE INPUT NOT FOUND"
            END-IF
-           CALL "value-of-mint-asset"
-              USING WS-MPH WS-TN RETURNING WS-MINT-QTY
-           IF WS-MINT-QTY IS NOT EQUAL TO 1
+      *    The typed validator decodes the datum: Just GameState.
+           CALL "data-constr-tag" USING WS-MAYBE RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-MAYBE 0 RETURNING WS-STATE
+           CALL "data-constr-tag" USING WS-STATE RETURNING WS-STAG
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-RTAG
+           EVALUATE WS-STAG
+               WHEN 0
+                   IF WS-RTAG IS NOT EQUAL TO 0
+                       REJECT BECAUSE
+                           "ONLY MINT-TOKEN STEPS INITIALISED"
+                   END-IF
+                   PERFORM MINT-TOKEN-ARM
+               WHEN 1
+                   IF WS-RTAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "ONLY GUESS STEPS LOCKED"
+                   END-IF
+                   PERFORM GUESS-ARM
+               WHEN OTHER
+                   REJECT BECAUSE "NO TRANSITION FROM THIS STATE"
+           END-EVALUATE.
+      *
+       READ-STATE.
+           CALL "data-constr-field-data"
+               USING WS-STATE 0 RETURNING WS-MPH-D
+           CALL "data-constr-field-data"
+               USING WS-STATE 1 RETURNING WS-TN-D
+           CALL "data-constr-field-data"
+               USING WS-STATE 2 RETURNING WS-S-D.
+      *
+       MINT-TOKEN-ARM.
+           PERFORM READ-STATE
+      *    mustMintCurrency mph tn 1 (199): exact per-asset mint.
+           MOVE TX-MINT TO WS-LV
+           MOVE WS-MPH-D TO WS-QWANT-P
+           MOVE WS-TN-D TO WS-QWANT-N
+           PERFORM LOOKUP-QUANTITY
+           IF WS-QR IS NOT EQUAL TO 1
                REJECT BECAUSE "MUST MINT EXACTLY ONE GUESS TOKEN"
            END-IF
-           CALL "count-tx-outputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-           IF WS-OUT-COUNT IS LESS THAN 1
-               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+      *    Value half: the outputs at the spent address cover the
+      *    spent Value (the state value is unchanged, 200-205).
+           MOVE 1 TO WS-MODE
+           MOVE 0 TO WS-USE-TAKEN
+           PERFORM SCAN-UNION
+           IF WS-BAD IS NOT EQUAL TO 0
+               REJECT BECAUSE "STATE VALUE NOT RE-LOCKED"
            END-IF
-           CALL "read-output-datum-field-bytes"
-              USING WS-OWN-HASH 0 RETURNING WS-OUT-MPH
-           IF NOT FUNCTION EQUALS-BYTES(
-                  WS-OUT-MPH, WS-MPH)
-               REJECT BECAUSE "CONTINUATION POLICY ID CHANGED"
-           END-IF
-           CALL "read-output-datum-field-data"
-              USING WS-OWN-HASH 1 RETURNING WS-OUT-TN
-           CALL "data-equals"
-              USING WS-OUT-TN WS-TN RETURNING WS-EQ
-           IF WS-EQ IS NOT EQUAL TO 1
-               REJECT BECAUSE "CONTINUATION TOKEN NAME CHANGED"
-           END-IF
-           CALL "read-output-datum-field-bytes"
-              USING WS-OWN-HASH 2 RETURNING WS-OUT-SECRET
-           IF NOT FUNCTION EQUALS-BYTES(
-                  WS-OUT-SECRET, WS-SECRET)
-               REJECT BECAUSE "CONTINUATION SECRET MUST NOT CHANGE"
-           END-IF
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                 RETURNING WS-IN-LOVELACE
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                 RETURNING WS-OUT-LOVELACE
-           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
-               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
-           END-IF
-           REJECT BECAUSE
-               "CONTINUATION TAG AND TOKEN VALUE NOT EXPRESSIBLE".
+      *    Datum half: some output carries Locked mph tn s inline.
+           MOVE WS-S-D TO WS-NEXT-D
+           PERFORM LOCKED-SOMEWHERE
+           IF WS-LFOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOCKED STATE DATUM NOT RESTATED"
+           END-IF.
       *
-       VALIDATE-GUESS.
-      *
-      *    (Locked mph tn cur, Guess recipient guess next taken),
-      *    source 206-218. The expressible common prefix of both
-      *    source branches, each leg decision-exact:
-      *    1. checkGuess (176-177): sha2_256 of the guess equals
-      *       the locked digest (CALL "sha256" lowers to the
-      *       sha2_256 builtin; exact 32-byte compare).
-      *    2. L9 mint equality (V2.hs 105-107): the tx mints
-      *       exactly quantity 0 of (mph, tn) (209).
-      *    3. La token delivery (V2.hs 109-125): value paid to
-      *       the redeemer's recipient includes the guess token
-      *       (mustPayToAddress 208; token 152-153). Expressed
-      *       for PubKeyCredential recipients via the pkh probe
-      *       (staking credential ignored - banner); Script-
-      *       Credential recipients fail closed keyed to the
-      *       runtime-address gap (the CU-135 note).
-      *    The arm then fails closed keyed to the branch
-      *    selection (banner): Finished-vs-Locked turns on the
-      *    ada component of oldValue - takenOut (213-215), and
-      *    takenOut is a redeemer-supplied Value no probe can
-      *    decompose; the branch-specific S3 whole-value-zero
-      *    tail (OnChain.hs 129-130) and the Locked branch's
-      *    continuation legs (OnChain.hs 132-139) ride on it.
-      *
+       GUESS-ARM.
+           PERFORM READ-STATE
+           CALL "data-constr-field-data"
+               USING REDEEMER 0 RETURNING WS-RCP
+           CALL "data-constr-field-data"
+               USING REDEEMER 1 RETURNING WS-GUESS-D
+           CALL "data-constr-field-data"
+               USING REDEEMER 2 RETURNING WS-NEXT-D
+           CALL "data-constr-field-data"
+               USING REDEEMER 3 RETURNING WS-TAKEN
+           CALL "data-as-bytestring"
+               USING WS-GUESS-D RETURNING WS-GUESS
+           CALL "data-as-bytestring"
+               USING WS-NEXT-D RETURNING WS-NEXT-B
+           CALL "data-as-bytestring"
+               USING WS-S-D RETURNING WS-SECRET
+      *    checkGuess (176-177).
            CALL "sha256" USING WS-GUESS RETURNING WS-HASH
-           IF NOT FUNCTION EQUALS-BYTES(
-                  WS-HASH, WS-SECRET)
+           IF NOT FUNCTION EQUALS-BYTES(WS-HASH, WS-SECRET)
                REJECT BECAUSE "GUESS IS NOT THE PREIMAGE"
            END-IF
-           CALL "value-of-mint-asset"
-              USING WS-MPH WS-TN RETURNING WS-MINT-QTY
-           IF WS-MINT-QTY IS NOT EQUAL TO 0
-               REJECT BECAUSE "GUESS STEP MUST NOT MINT THE TOKEN"
+      *    mustPayToAddress rcp (mph, tn) (208): the outputs at the
+      *    recipient's whole address hold at least one token.
+           MOVE WS-RCP TO WS-TADDR
+           MOVE WS-MPH-D TO WS-QWANT-P
+           MOVE WS-TN-D TO WS-QWANT-N
+           PERFORM SUM-AT-ADDR-OF-ASSET
+           IF WS-SUMQ IS LESS THAN 1
+               REJECT BECAUSE "GUESS TOKEN NOT DELIVERED"
            END-IF
-           EVALUATE MATCHING WS-RECIPIENT
-              WHEN CONSTR 0 (WS-CRED, WS-STAKING)
-                 EVALUATE MATCHING WS-CRED
-                    WHEN CONSTR 0 (WS-RECIPIENT-PKH)
-                       CALL "value-paid-to-pubkey"
-                          USING WS-RECIPIENT-PKH WS-MPH WS-TN
-                             RETURNING WS-PAID
-                       IF WS-PAID IS LESS THAN 1
-                           REJECT BECAUSE
-                               "GUESS TOKEN NOT DELIVERED"
-                       END-IF
-                    WHEN CONSTR 1 (WS-RECIPIENT-SH)
-                       REJECT BECAUSE
-                           "TOKEN TO SCRIPT ADDRESS NOT EXPRESSIBLE"
-                    WHEN OTHER
-                       REJECT BECAUSE
-                           "RECIPIENT CREDENTIAL SHAPE NOT RECOGNISED"
-                 END-EVALUATE
-              WHEN OTHER
-                 REJECT BECAUSE
-                     "RECIPIENT ADDRESS SHAPE NOT RECOGNISED"
-           END-EVALUATE
-           REJECT BECAUSE
-               "STATE BRANCH ON TAKEN-OUT NOT EXPRESSIBLE".
+      *    Finished-vs-Locked on the Ada of oldValue - takenOut
+      *    (213-215); the empty bytestring pair is lovelace.
+           MOVE FUNCTION LIST-DATA(WS-EMPTY) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-WANT-DATUM
+           CALL "data-constr-field-data"
+               USING WS-WANT-DATUM 0 RETURNING WS-EMPTY-D
+           MOVE WS-EMPTY-D TO WS-QWANT-P
+           MOVE WS-EMPTY-D TO WS-QWANT-N
+           MOVE WS-OLD TO WS-LV
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-QR TO WS-QA
+           MOVE WS-TAKEN TO WS-LV
+           PERFORM LOOKUP-QUANTITY
+           COMPUTE WS-NEW-ADA = WS-QA - WS-QR
+           MOVE 1 TO WS-USE-TAKEN
+           IF WS-NEW-ADA IS EQUAL TO 0
+               MOVE 0 TO WS-MODE
+               PERFORM SCAN-UNION
+               IF WS-BAD IS NOT EQUAL TO 0
+                   REJECT BECAUSE "FINISHED STATE VALUE NOT ZERO"
+               END-IF
+           ELSE
+               MOVE 1 TO WS-MODE
+               PERFORM SCAN-UNION
+               IF WS-BAD IS NOT EQUAL TO 0
+                   REJECT BECAUSE "REMAINING VALUE NOT RE-LOCKED"
+               END-IF
+               PERFORM LOCKED-SOMEWHERE
+               IF WS-LFOUND IS NOT EQUAL TO 1
+                   REJECT BECAUSE "LOCKED STATE DATUM NOT RESTATED"
+               END-IF
+           END-IF.
+      *
+       SCAN-UNION.
+      *    Walks every asset of oldValue, then (USE-TAKEN) every
+      *    asset of takenOut, so each asset of the union is seen.
+      *    MODE 0 requires oldValue - takenOut = 0 per asset; MODE
+      *    1 requires the outputs at the spent address to hold at
+      *    least oldValue - takenOut.
+           MOVE 0 TO WS-BAD
+           PERFORM VARYING WS-P, WS-PT IN WS-OLD
+               MOVE WS-PT TO WS-TOKS
+               PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                   PERFORM ASSET-ENTRY
+               END-PERFORM
+           END-PERFORM
+           IF WS-USE-TAKEN IS EQUAL TO 1
+               PERFORM VARYING WS-P, WS-PT IN WS-TAKEN
+                   MOVE WS-PT TO WS-TOKS
+                   PERFORM VARYING WS-N, WS-Q IN WS-TOKS
+                       PERFORM ASSET-ENTRY
+                   END-PERFORM
+               END-PERFORM
+           END-IF.
+      *
+       ASSET-ENTRY.
+           MOVE WS-P TO WS-QWANT-P
+           MOVE WS-N TO WS-QWANT-N
+           MOVE WS-OLD TO WS-LV
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-QR TO WS-QA
+           MOVE 0 TO WS-QT
+           IF WS-USE-TAKEN IS EQUAL TO 1
+               MOVE WS-TAKEN TO WS-LV
+               PERFORM LOOKUP-QUANTITY
+               MOVE WS-QR TO WS-QT
+           END-IF
+           COMPUTE WS-NEED = WS-QA - WS-QT
+           IF WS-MODE IS EQUAL TO 0
+               IF WS-NEED IS NOT EQUAL TO 0
+                   MOVE 1 TO WS-BAD
+               END-IF
+           ELSE
+               MOVE WS-OWN-ADDR TO WS-TADDR
+               PERFORM SUM-AT-ADDR-OF-ASSET
+               IF WS-SUMQ IS LESS THAN WS-NEED
+                   MOVE 1 TO WS-BAD
+               END-IF
+           END-IF.
+      *
+       SUM-AT-ADDR-OF-ASSET.
+      *    valuePaidTo: the (QWANT-P, QWANT-N) quantity summed over
+      *    every output whose whole address equals TADDR.
+           MOVE 0 TO WS-SUMQ
+           PERFORM VARYING WS-J FROM 1 BY 1 UNTIL WS-J > WS-OLEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-J) 0 RETURNING WS-O-ADDR
+               CALL "data-equals"
+                   USING WS-O-ADDR WS-TADDR RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-J) 1 RETURNING WS-LV
+                   PERFORM LOOKUP-QUANTITY
+                   COMPUTE WS-SUMQ = WS-SUMQ + WS-QR
+               END-IF
+           END-PERFORM.
+      *
+       LOCKED-SOMEWHERE.
+      *    Some output carries the inline datum Locked mph tn
+      *    NEXT-D (Constr 1 [mph, tn, secret]).
+           MOVE FUNCTION LIST-DATA(WS-MPH-D, WS-TN-D, WS-NEXT-D)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-WANT-DATUM
+           MOVE 0 TO WS-LFOUND
+           PERFORM VARYING WS-J FROM 1 BY 1 UNTIL WS-J > WS-OLEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-J) 2 RETURNING WS-O-DATUM
+               CALL "data-constr-tag"
+                   USING WS-O-DATUM RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 2
+                   CALL "data-constr-field-data"
+                       USING WS-O-DATUM 0 RETURNING WS-INLINE
+                   CALL "data-equals"
+                       USING WS-INLINE WS-WANT-DATUM RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-LFOUND
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       LOOKUP-QUANTITY.
+           MOVE 0 TO WS-QR
+           MOVE 0 TO WS-PSEEN
+           PERFORM VARYING WS-LP, WS-LPT IN WS-LV
+               IF WS-PSEEN IS EQUAL TO 0
+                   CALL "data-equals"
+                       USING WS-LP WS-QWANT-P RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-PSEEN
+                       MOVE WS-LPT TO WS-LTOKS
+                       MOVE 0 TO WS-NSEEN
+                       PERFORM VARYING WS-LN, WS-LQ IN WS-LTOKS
+                           IF WS-NSEEN IS EQUAL TO 0
+                               CALL "data-equals"
+                                   USING WS-LN WS-QWANT-N
+                                   RETURNING WS-EQ
+                               IF WS-EQ IS EQUAL TO 1
+                                   MOVE 1 TO WS-NSEEN
+                                   MOVE WS-LQ TO WS-QR
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-IF
+               END-IF
+           END-PERFORM.
       *
        END CONTRACT CU-142-GAME-STATE-MACHINE.

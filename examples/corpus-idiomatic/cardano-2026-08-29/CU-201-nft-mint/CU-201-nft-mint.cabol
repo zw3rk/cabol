@@ -8,13 +8,12 @@
       * purpose: minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cu-201-cabol
+      * lane: w3e-cu-201-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-201-NFT-MINT.
        AUTHOR. "PILOT-CU-0201-CABOL".
        DATE-WRITTEN. "2026-09-22".
-       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
       *
       * CABOL implementation of the Helios one-shot NFT minting
       * policy (nft/contracts/nft.hl, main/2). The policy authorises
@@ -23,8 +22,17 @@
       * the current minting policy hash (bound by the compiler as
       * CURRENT-POLICY-ID) and the empty token name (TN = "") — and
       * requires the transaction to consume one specific UTxO
-      * (TX_ID = #abc123 at index TX_IDX = 0), compiled into the
-      * policy via SELECT … UTXO-REFERENCE.
+      * (TX_ID = #abc123 at index TX_IDX = 0; nft.hl 7-10, 24-27).
+      *
+      * Authority UTxO (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1): the
+      * source's own 3-byte transaction-id literal and index are
+      * the single script parameter AUTHORITY-REF, the whole
+      * TxOutRef Data (Constr 0 [bytes, int]) supplied at compile
+      * time from the sidecar CU-201-*.params.json. It is compared
+      * to every input's TxOutRef by whole-Data equality, so a
+      * prefix, padded, or near-miss id, or a wrong index, never
+      * matches (the 3-byte id is not a PIC X(32) ledger id, which
+      * is why no UTXO-REFERENCE select can spell it).
       *
       * The source's single exact-value comparison is decomposed
       * into four guards whose conjunction is equivalent to it:
@@ -42,20 +50,20 @@
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
-       ON-CHAIN-IO SECTION.
-       REFERENCE-INPUT-CONTROL.
-      *    The single UTxO whose consumption authorises the mint
-      *    (Helios: outputId = TxOutputId::new(txId, TX_IDX)).
-           SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 AUTHORITY-REF USAGE DATA.
        WORKING-STORAGE SECTION.
        01 WS-NFT-MINT.
           05 WS-POLICY-COUNT       PIC 9(2) VALUE 0.
           05 WS-FOREIGN-COUNT      PIC 9(2) VALUE 0.
           05 WS-ASSET-COUNT        PIC 9(2) VALUE 0.
           05 WS-AUTH-COUNT         PIC 9(2) VALUE 0.
+          05 WS-IDX                PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN                PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FLAG               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF             USAGE DATA.
           05 WS-MINT-QTY           PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
@@ -63,8 +71,7 @@
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 TX-INPUTS      FIELD-INDEX INPUTS USAGE DATA
-                               OCCURS DYNAMIC. *> inputs
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC. *> inputs
              03 FILLER         USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
@@ -134,10 +141,19 @@
       *
       *    4. The authorising UTxO must be among the spent inputs
       *       (Helios: tx.inputs.any(input => input.output_id ==
-      *       outputId); the tally projects each input's TxOutRef
-      *       for the comparison).
-           INSPECT TX-INPUTS
-               TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+      *       outputId)): whole TxOutRef equality against the
+      *       parameter for each input.
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF AUTHORITY-REF RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   ADD 1 TO WS-AUTH-COUNT
+               END-IF
+           END-PERFORM.
            IF WS-AUTH-COUNT IS LESS THAN 1
               REJECT BECAUSE "AUTHORISING UTXO MUST BE SPENT"
            END-IF.

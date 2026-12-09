@@ -1,0 +1,16 @@
+{
+  "params": [
+    {
+      "name": "REWARD-POLICY",
+      "data": "581ce1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
+    },
+    {
+      "name": "ENFORCED-HASH",
+      "data": "5820d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+    },
+    {
+      "name": "TREASURY-HASH",
+      "data": "581c7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a"
+    }
+  ]
+}

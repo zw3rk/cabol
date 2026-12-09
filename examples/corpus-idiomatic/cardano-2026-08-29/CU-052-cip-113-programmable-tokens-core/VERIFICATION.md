@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-052-cip-113-programmable-tokens-core --compile-timeout 1200` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.cabol | Contract: CU-052-CIP-113-ISSUANCE-MINT | Author: W3-CU-0052-CABOL
+- mechanical state: 100-row wire battery PASS (24 accept/accept, 76 reject/reject, 0 disclosed) at default and -O1, 200 result rows, `failures: 0`
+- diagnostic: contract CU-052-CIP-113-ISSUANCE-MINT compiles at default and -O1 with the params sidecar (about 3 minutes at default on a loaded host)
 
 ## pascard
 

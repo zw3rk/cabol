@@ -17,25 +17,12 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Owner-signature gate key_signed(extra_signatories, owner) (factory.ak:62) not restated: owner is a validator parameter barred by FAM-2 (CBL-41 SCRIPT-PARAMETERS carries Data config only, never key/policy/script identity) and appears nowhere in the script context.
-- factory_marker_policy (PolicyId) parameter likewise barred from every carrier (source, sidecar, and context); the marker identity survives only in comments.
-- has_nft_strict marker-on-spent-output check (factory.ak:37-42): single-point value probe attested (value-of-nth-input-asset) but unusable without the barred marker policy.
-- Exactly-one continuing output at the factory address carrying the marker (outputs_at + outputs_with, factory.ak:46-49) not restated: needs the barred marker policy plus a full-address output walk.
-- only_minted_token qty-1 exactness (factory.ak:51-52): mint probes attested (value-of-mint-asset + count-mint-assets; the redeemer-supplied product policy/name are usable operands) but the arm is blocked elsewhere.
-- Continuing output's InlineDatum FactoryDatum decode attested (output-datum reads); the list.has(products, product_policy_id) update check (factory.ak:54-60) has an attested membership spelling (NULL-LIST/HEAD-LIST/TAIL-LIST plus data-equals walks, including late hits — demonstrated by the lane 53 r3 focused review's closed_docs probes, correcting the r2 "no construct" claim). The Update arm stays rung (b) on the FAM-2/CBL-41 validator-param identity bar.
-- Expressible subset was the redeemer-shape discipline only; lane 53 fail-closed the CreateProduct arm (CBL-28 rung b, `REJECT BECAUSE "CREATE-PRODUCT CHECKS CANNOT BE VERIFIED"`) instead of accepting on shape alone.
-- Net acceptance relation (CBL-28, lane 53): strictly STRONGER than the source — the artifact accepts no spends, so every source-valid product authorization rejects; lane vector CU-019.mismatch-tag0 (shapely redeemer, no signers/inputs/outputs/mint; source factory.ak:32-62 requires marker input, continuing output, mint, datum update, owner signature) now rejects.
-- product_policy_id typed PIC X(28) where the Aiken ByteArray is length-untyped (CU-005 banner convention); product_id bound opaque USAGE DATA (variable-length token name).
-- Spent-output datum declared opaque USAGE DATA OPTIONAL (FACTORY-DATUM) and no omitted-datum rejection added: the source never reads _datum_opt, so requiring it would strengthen the policy.
-- find_input(inputs, oref) (factory.ak:32) treated as structural - the CABOL spending entry binds the referenced output by construction - not restated as a check.
-- `else(_) { fail }` (factory.ak:65-67: non-Spending ScriptInfo rejects) ↔
-  atomic boundary rejection via `SPENDING-INFO USAGE DATA TAG 1` in the
-  artifact (line 94), per Phase 8 LD-C3: TAG 1 is the one purpose
-  declaration, and non-Spending purposes reject at the boundary.
-- TIME-RANGE and SIGNATORY typed slots carried per the locked boundary though this contract uses neither (LOCK/CU-041 boundary fidelity).
-- Parser/compile checks not run: lane law forbids running the compiler; the controller owns verification.
-
-Lane uncertainties for the reviewer: Vodka helper semantics (key_signed, has_nft_strict, outputs_at/outputs_with, only_minted_token) could not be read from the pinned snapshot: sidan-lab/vodka 0.1.23 is not vendored (factory/onchain/aiken holds only lib/types.ak per find), so behavior was inferred from call sites and the templates' own comments (factory.ak:10-15,34-62; product.ak; factory_marker.ak); helper strictness (e.g. sibling tokens under the same policy) is unverified. Aiken single-constructor record -> Constr 0 field-list encoding assumed, following CU-017's RecipientDeposit precedent. VALIDATE SIGNATURE was deliberately not emitted: with no declarable owner it would check an unbound value. The CreateProduct arm's terminal ACCEPT follows LOCK/CU-041 branch-terminal style. Parser not run (forbidden for this lane); locked forms expected to draw pre-lock-route rejections per style-guide A6.
+- Wave 3e-1 (this lane): FAITHFUL re-expression of the whole spend entry on the original wire shape; the retired reject-all gap form is gone. Owner and factory_marker_policy (factory.ak:21) are CBL-41 SCRIPT-PARAMETERS supplied from `CU-019-*.params.json` (Plutus Data CBOR; owner 0x07*28, marker policy 0x05*28 in the battery instance), not source literals.
+- Exact legs: find_input by out-ref (:32); has_nft_strict on the spent Value (:37-42, read as exactly one non-Ada policy, the marker policy, with exactly one name FACTORY_MARKER at quantity one); exactly one output at the full spent address with the marker at quantity one (:44-49, via `value-of-nth-output-asset`); the whole mint is one entry, the redeemer product token at +1 (:51-52, via a map walk); inline continuing datum `Constr 0 [products]` whose list holds the product policy (:54-60, HEAD-LIST/TAIL-LIST walk, no ordering or de-dup); owner signature (:62). The spent datum is never read (:23), so any datum or none validates. Non-spending purposes reject at the tagged LINKAGE boundary (:65-67).
+- Redeemer decode is strict (Constr 0 rebuilt from its two fields and compared whole): an extra or missing field, an integer redeemer or a wrong tag rejects.
+- 38-row original-shaped wire battery (9 accept, 27 reject wire rows plus minting and rewarding purpose rows), `expect_cabol == expect_original` on every row at -O3 and -O1; 0 gap rows.
+- Disclosed library reads (not in the source cache, the template's aiken.toml pins): has_nft_strict (aiken-lang stdlib v3.1.0), outputs_with and only_minted_token (sidan-lab vodka 0.1.23) are read as above, the same reading the sibling PasCard/AdaBasic/CardaLog batteries pin. Error strings are not carried (a CABOL REJECT carries its own text).
+- Not row-tested: wrong-typed redeemer fields (integer policy id or product id) reject through the mint comparison; list elements of the products list that are not byte strings never match.
 
 ## cardalog
 

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-118-smart-contracts-for-ai-inference-payments --compile-timeout 900` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.cabol | Contract: CU-118-AI-INFERENCE-PAYMENTS | Author: W7-CU-0118-CABOL
+- mechanical state: 95-row wire battery PASS (36 accept/accept, 57 reject/reject wire, 2 reject/reject purpose, 0 disclosed) at default and -O1, 190 result rows, `failures: 0`
+- diagnostic: contract CU-118-AI-INFERENCE-PAYMENTS compiles clean at default and -O1 (no sidecar: the validator takes no parameters)
 
 ## pascard
 

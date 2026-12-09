@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-116-muesliswap-on-chain-token-verification --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.cabol | Contract: CU-116-TOKEN-TRUST | Author: W3-CU-0116-CABOL
+- mechanical state: 39-row wire battery PASS (16 accept/accept, 23 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-116-TOKEN-TRUST compiles clean at default and -O1
 
 ## pascard
 

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-212-pebble-two-party-escrow` (approved pluc, `--params` from the sidecar)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.cabol | Contract: CU-212-PEBBLE-ESCROW | Author: W2-CU-212-CABOL
+- mechanical state: 41-row wire battery PASS at default and -O1 (82 results, 0 failures, 0 disclosed gaps)
+- diagnostic: contract CU-212-PEBBLE-ESCROW compiles clean at default and -O1
 
 ## cardalog
 

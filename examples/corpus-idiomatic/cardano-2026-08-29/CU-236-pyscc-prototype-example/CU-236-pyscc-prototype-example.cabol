@@ -8,87 +8,37 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
-      * lane: w7-cu-0236-cabol
+      * lane: w3e-cu-236-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-236-PYSCC-CANCEL.
-       AUTHOR. "W7-CU-0236-CABOL".
-       DATE-WRITTEN. "2026-09-30".
       *
       * CABOL implementation of the PySCC prototype example
-      * (examples/real_sc.py, validator). PySCC is OpShin's
-      * Python-to-Plutus compiler prototype; this example is its
-      * minimal "real" contract: a cancel-style spending
-      * validator whose entire policy is that the transaction is
-      * signed by the key whose hash the spending datum carries
-      * (validator, real_sc.py:13-14: any() over
-      * context.tx_info.signatories comparing each signatory's
-      * key-hash bytes against datum.pubkeyhash).
+      * (examples/real_sc.py, validator): a cancel-style spending
+      * validator whose entire policy is that the transaction has a
+      * signatory whose key-hash bytes equal the bytes carried in
+      * the datum (real_sc.py:14,
+      * any(datum.pubkeyhash == s.value for s in signatories)).
+      * Wave 3e-1 re-expression on the original wire shape.
       *
-      * Purpose (A9): spending — the validator carries the
-      * datum-bearing three-argument signature (datum, redeemer,
-      * context) of the opshin lineage, the one purpose whose
-      * script receives a datum (the pyscc prelude models a
-      * Spending purpose carrying the spent TxOutRef,
-      * prelude.py:150-151; ScriptPurpose union at
-      * prelude.py:162 assigns the pinned file's classes no
-      * explicit constructor index).
-      * Per CBL-04 the TAG 1 on SPENDING-INFO is the one purpose
-      * declaration on this surface; no SCRIPT-PURPOSE sentence
-      * accompanies the tagged LINKAGE.
+      * Wire shape. CancelDatum = Constr 0 [pubkeyhash bytes]
+      * (4-6), CancelRedeemer = Constr 0 [] (9-10). The source reads
+      * the datum positionally and the redeemer never (13-14), so:
+      * the datum constructor tag and any trailing fields are not
+      * checked (tag 1 and a second field accept), the key is the
+      * raw bytes at ANY width compared byte-for-byte with each
+      * signatory (a 32-byte key signed by the same 32 bytes
+      * accepts), and the redeemer is any shape (an integer or
+      * Constr 1 accepts). A bare-bytes or missing datum, an
+      * integer key and every non-Spending purpose reject (the
+      * tagged SPENDING-INFO boundary); no signatory equal to the
+      * key rejects. The signatory scan therefore walks the
+      * signatory list as opaque Data and compares whole Data
+      * (equal bytes iff equal Data), not the 28-byte typed
+      * VALIDATE SIGNATURE form, which would reject other widths.
       *
-      * Datum and redeemer shapes (the source CONSTR_IDs,
-      * real_sc.py:4-11):
-      *   CancelDatum    = Constr 0 [pubkeyhash]  (bytes)
-      *   CancelRedeemer = Constr 0 []
-      *
-      * Signer check (CBL-17, LD-C3): the source's any() scan
-      * over tx_info.signatories is exactly the membership test
-      * VALIDATE SIGNATURE OF ... USING TX-INFO OF SCRIPT-CONTEXT
-      * performs over the full 28-byte key hash; no hand-rolled
-      * scan is spelled.
-      *
-      * Typed identity (FAM-2): the source annotates the datum
-      * field as plain bytes (real_sc.py:6); the artifact states
-      * the ledger role with PIC X(28) USAGE PAYMENT-KEY-HASH.
-      * A datum whose field is not 28 bytes compares unequal to
-      * every signatory in the source (any() is False, the
-      * validator returns False) and fails the decode here —
-      * both reject, so no acceptance divergence.
-      *
-      * Context model: the pyscc prelude models the pre-V3
-      * opshin ledger types (an 11-field TxInfo, prelude.py:
-      * 177-188); the artifact binds the V3 wire this compiler
-      * targets (LD-C3 tagged LINKAGE, 16 TxInfo positions).
-      * The one field the policy consumes, signatories, exists
-      * in both models; every other TxInfo position stays an
-      * opaque FILLER here (CBL-09: type the fields you use).
-      *
-      * Redeemer: the validator never reads it. Per the locked
-      * boundary the artifact accepts any Data as the unused
-      * redeemer (LOCK:31, the FC01 profile). The source
-      * annotates CancelRedeemer = Constr 0 []; whether pyscc's
-      * runtime enforces an annotated constructor on an unread
-      * redeemer is not determinable from the pinned file, so
-      * this leg is disclosed, not silenced: if pyscc enforces
-      * it, the artifact is weaker exactly on malformed-redeemer
-      * inputs.
-      *
-      * Optional datum: the spending datum arrives in the V3
-      * Maybe envelope (SpendingScript = Constr 1 [TxOutRef,
-      * Maybe Datum]); IS NOT OMITTED guards the payload and a
-      * missing or malformed datum rejects before the body
-      * (LD-C3) — the source fails the datum decode
-      * equivalently.
-      *
-      * Net acceptance relation (CBL-28): on the signer policy
-      * the artifact is neither weaker nor stronger — it accepts
-      * exactly the transactions whose signatory list carries
-      * the datum's key hash, as the source does; a missing or
-      * malformed datum rejects in both; the redeemer leg is
-      * weaker if and only if pyscc runtime-enforces the
-      * annotated CancelRedeemer constructor (undetermined from
-      * the pinned file, disclosed above).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-236-PYSCC-CANCEL.
+       AUTHOR. "W3E-CU-0236-CABOL".
+       DATE-WRITTEN. "2026-09-30".
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -96,8 +46,15 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CHECK.
+          05 WS-KEY             USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
-
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
@@ -109,9 +66,7 @@
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 FILLER         USAGE DATA. *> validity range
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 SIGNATORY      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -119,35 +74,37 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-
-      *    The source redeemer is CancelRedeemer = Constr 0 []
-      *    (real_sc.py:9-10) and is never read by the validator
-      *    body; the boundary accepts any Data as the unused
-      *    redeemer (see the banner).
-          02 REDEEMER          USAGE DATA.
-
+      *    The redeemer is never read (real_sc.py 13-14).
+          02 FILLER            USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-
-      * OPTIONAL = Nothing | Just CancelDatum
-             03 CANCEL-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 PUBKEY-HASH PIC X(28) USAGE PAYMENT-KEY-HASH.
-
+             03 CANCEL-DATUM   USAGE DATA OPTIONAL.
+      *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       CANCEL.
-      *
-      *    The datum's key hash must be among the transaction
-      *    signatories (real_sc.py:14); VALIDATE SIGNATURE is
-      *    that membership test (CBL-17).
-      *
-           IF CANCEL-DATUM IS NOT OMITTED
-               VALIDATE SIGNATURE OF PUBKEY-HASH OF CANCEL-DATUM
-                   USING TX-INFO OF SCRIPT-CONTEXT
-               ACCEPT
-           ELSE
+       VALIDATE-CANCEL.
+           IF CANCEL-DATUM IS OMITTED
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-           END-IF.
+           END-IF
+      *>   datum.pubkeyhash: the first positional field, read as raw
+      *>   bytes (the constructor tag and trailing fields are not
+      *>   inspected, as in the source).
+           CALL "data-constr-field-data"
+               USING CANCEL-DATUM 0 RETURNING WS-KEY
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF SIGNATORY
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-equals"
+                   USING SIGNATORY(WS-IDX) WS-KEY RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO SIGNATORY MATCHES THE DATUM KEY"
+           END-IF
+           ACCEPT.
        END CONTRACT CU-236-PYSCC-CANCEL.

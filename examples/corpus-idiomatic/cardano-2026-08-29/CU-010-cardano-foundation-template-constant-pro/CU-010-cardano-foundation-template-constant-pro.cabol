@@ -8,248 +8,178 @@
       * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
-      * lane: w4-cu-0010-cabol
+      * lane: w3e-cu-010-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-010-CONSTANT-PRODUCT-AMM.
-       AUTHOR. "W4-CU-0010-CABOL".
+       CONTRACT-ID. CU-010-AMM.
+       AUTHOR. "W3E-CU-0010-CABOL".
        DATE-WRITTEN. "2026-09-28".
       *
       * CABOL implementation of the Cardano Foundation Scalus
-      * constant-product AMM template (AmmValidator.scala): a
-      * single script serving as both the pool spending validator
-      * and the LP minting policy — the LP token's policy id
-      * equals this script's hash (docstring 41-46). The pool
-      * datum AmmDatum (Constr 0, 22-27) carries the reserves
-      * r0, r1 and the LP supply lpSupply; the validator
-      * parameter AmmParams (14-20) names the two traded
-      * (PolicyId, TokenName) pairs and the fee fraction
-      * feeNumerator/feeDenominator. Redeemer AmmRedeemer
-      * (36-40, Scalus enum order):
-      *   Constr 0 Deposit(x0, x1)
-      *   Constr 1 Redeem(lp)
-      *   Constr 2 Swap(t0In, amountIn, minAmountOut)
+      * constant-product AMM (AmmValidator.scala): one
+      * DataParameterizedValidator acting as the pool spending
+      * validator (spend, 87-124) and the LP minting policy (mint,
+      * 66-86). Wave 3e-1 re-expression of both endpoints on the
+      * original wire shape (the retired spending-only form with six
+      * placeholders is gone).
       *
-      * Subject choice (CBL-29; the CU-020/CU-012 idiom): the
-      * source object carries the spend entry (87-124) — ALL
-      * invariant checks: the deposit/redeem/swap datum
-      * transitions (126-208) plus the reserve binding (116-123)
-      * — and the mint entry (66-86), whose single leg is the
-      * LP-delta check (81-85: the minted/burned quantity under
-      * the policy must equal the continuation datum's lpSupply
-      * delta). One LINKAGE boundary declares exactly one
-      * ScriptInfo constructor (LD-C3: SPENDING-INFO TAG 1 is
-      * the one purpose declaration; no SCRIPT-PURPOSE on the
-      * locked tagged LINKAGE, CBL-04), and the spending side is
-      * this row's strongest on-chain policy, so the minting
-      * endpoint cannot share this entry and is the dropped
-      * alternative: every minting invocation rejects at the
-      * boundary decode (total on the minting subject). Its leg
-      * is recorded here, not silenced. System consequence: no
-      * LP token can ever be minted or burned under this
-      * artifact alone, so the Deposit and Redeem flows (which
-      * mint/burn LP) cannot complete in any valid transaction;
-      * the Swap flow (no LP mint/burn) stays fully live.
+      * Validator parameter AmmParams (14-20; CBL-41 SCRIPT-
+      * PARAMETERS): the traded token pair (t0, t1) and the fee
+      * (feeNumerator, feeDenominator) are six Data entries in
+      * declaration order, supplied at compile time from the
+      * deployment sidecar CU-010-*.params.json (token policies and
+      * names as byte strings, fee terms as integers).
       *
-      * Parameters (CBL-30(3)): AmmParams has no locked
-      * construct, and datum relocation would change the policy
-      * (the datum shape is fixed at the three integer fields
-      * 22-27 and is rewritten by every continuation, while the
-      * token pair and fee are instance-fixed pool identity), so
-      * the six parameter values take the disclosed-placeholder
-      * spelling: VALUE SPACES defers byte initialization to
-      * deployment (the compiler rejects a VALUE literal
-      * narrower than the PIC width, CU-084 round-1 #151). The
-      * pool output is located by WS-POOL-HASH — the validator's
-      * own script hash, the source's poolAddress = the spent
-      * input's address (97-98, 101). The locked surface
-      * provides no own-script-hash binding on the spending
-      * subject (the CURRENT-SPENDING-UTXO binding belongs to
-      * the pre-lock SCRIPT-PURPOSE preamble; the CU-113
-      * banner), so it is a disclosed deployment placeholder
-      * like CU-020's WS-PRODUCT-HASH: unresolved, the
-      * pool-output census finds nothing and every invocation
-      * rejects (fail closed).
+      * Purpose: SCRIPT-PURPOSE ANY with the ScriptInfo read as Data
+      * (the CU-007 idiom): tag 1 = Spending [TxOutRef, Maybe datum]
+      * runs the spend endpoint, tag 0 = Minting [policy] runs the mint
+      * endpoint, every other purpose rejects (the source has no
+      * other handler).
       *
-      * Expressibility basis (CU-040 round-1 F-1): the shipped
-      * V3 ScriptContext probe CALL table (src/cps/transform.ml
-      * dispatch table at the base pin) — count-tx-outputs-at-
-      * script (the findPoolOutput census), read-output-datum-
-      * field-int (the continuation datum: first script-
-      * credential output at the hash, inline-datum assert,
-      * Constr field by integer-literal index; transform.ml
-      * 3273-3297), sum-output-value-at-script (the reserve
-      * census) and data-constr-tag (the Swap direction Boolean)
-      * — plus the shipped arithmetic. Every source leg with a
-      * shipped spelling is translated (CBL-28(a)).
+      * Spend (87-124): the redeemer decodes strictly as AmmRedeemer
+      * (Deposit Constr 0 [x0, x1], Redeem Constr 1 [lp], Swap Constr
+      * 2 [t0In, amountIn, minAmountOut]; extra fields, wrong field
+      * types and unknown tags reject). The own input is the input
+      * whose out-ref equals the spent out-ref (findOwnInputOrFail,
+      * 97), its resolved address is the pool address. The datum is
+      * required (getOrFail, 100) and decodes strictly as AmmDatum
+      * (Constr 0 [r0, r1, lpSupply]). Exactly one output must sit at
+      * the pool address (whole-address Data equality, findPoolOutput
+      * 57-63) with an inline AmmDatum (readPoolDatum, 51-55). The leg
+      * checks the datum transition by the original integer formulas
+      * (126-208; Scala BigInt `/` is truncating quotient):
+      *   Deposit: x0, x1 > 0; first deposit (lpSupply 0) mints
+      *     sqrt(x0*x1) -- Math.sqrt is read as the floor square root,
+      *     so the continuing lpSupply must satisfy lp*lp <= x0*x1 <
+      *     (lp+1)*(lp+1); later deposits need x0*r1 = x1*r0 and mint
+      *     min(x0*lpSupply/r0, x1*lpSupply/r1); minted > 0; the new
+      *     datum is (r0+x0, r1+x1, lpSupply+minted).
+      *   Redeem: 0 < lp <= lpSupply; the new datum is (r0 - lp*r0/
+      *     lpSupply, r1 - lp*r1/lpSupply, lpSupply - lp).
+      *   Swap: amountIn > 0; the constant-product output with the fee
+      *     (t0In selects the side); amountOut >= minAmountOut;
+      *     newR0*newR1 >= r0*r1; the new datum is (newR0, newR1,
+      *     lpSupply).
+      * Finally the continuing output must hold exactly r0 of token 0
+      * and r1 of token 1 (116-123, quantityOf).
       *
-      * Recorded gaps on the locked surface (CBL-26; unit
-      * limitations, never silenced):
-      *   - Initial LP mint (136: Math.sqrt(x0 * x1), the
-      *     Scalus Babylonian integer square root, vendored
-      *     scalus ea3f939bdc3b Math.scala:142-148): no sqrt
-      *     intrinsic in the locked catalogue (CBL-25: no
-      *     user-defined functions; loops bound to declared
-      *     literals/fields only), so the lpSupply == 0 branch
-      *     fails closed (CBL-28(b)) — an initial deposit
-      *     rejects here where the source mints isqrt(x0*x1).
-      *     Not restated.
-      *   - Minting subject (66-86): dropped per the subject
-      *     choice above; total (reject) on every minting
-      *     invocation via the boundary decode.
-      *   - Address matching: the probes census outputs by the
-      *     script payment credential; the source matches the
-      *     FULL pool address (findPoolOutput 57-63). An output
-      *     at the same script credential but carrying a
-      *     staking credential counts here where the source
-      *     excludes it (fail-open corner; the CU-113
-      *     disclosure).
-      *   - Continuation-datum decode strictness: the read
-      *     probes fetch three integer fields by index and fail
-      *     closed on a missing or non-inline datum, but record
-      *     arity beyond the three bound fields is not
-      *     re-asserted, so a four-field Constr 0 continuation
-      *     datum enters the checks where the source's AmmDatum
-      *     decoder rejects it.
-      *   - Whole-datum equality (151, 175, 207): no whole-
-      *     record structural equality on the locked surface
-      *     (CBL-25); the expected continuation datum is
-      *     checked field-by-field (r0, r1, lpSupply) —
-      *     exhaustive for the three-field record modulo the
-      *     arity corner above.
-      *   - The source's BigInt arithmetic is unbounded; the
-      *     surface money PIC is S9(18) COMP-5 (CBL-22), so
-      *     intermediate products (reserves times amounts) are
-      *     surface-bounded.
-      *   - Degenerate divisions: a zero reserve in the
-      *     proportional deposit branch (139-140) divides by
-      *     zero in BOTH the source and this artifact — the
-      *     transaction errors out either way; no separate
-      *     guard (parity, not policy).
+      * Mint (66-86): the pool input is the first input whose address
+      * credential is a script credential equal to the minted policy
+      * id (67-72); its inline AmmDatum and the unique continuing
+      * output's inline AmmDatum at the whole pool address are read;
+      * the LP delta (new lpSupply - old lpSupply) must equal the sum
+      * of the quantities minted under the policy (80-85).
       *
-      * Net acceptance relation (CBL-28): on the spending
-      * subject the artifact is exact on the inline-datum
-      * requirement (100, 51-54), the unique-continuation-
-      * output census (57-63), the three datum transitions —
-      * positivity (133, 164, 191), ratio (138), min-of-lp0/lp1
-      * (141), zero-LP (144), redeem bounds (164-165), pro-rata
-      * payouts (167-168), swap fee curve (193-201), slippage
-      * (203), invariant (204), unchanged LP on swap (206) —
-      * the reserve binding (116-123, exact given the census)
-      * and redeemer arm selection including the Boolean
-      * direction decode. Weaker than the source on the
-      * staking-credential and continuation-datum-arity corners
-      * above; total (reject) where the source conditionally
-      * accepts on the dropped minting subject; stronger on the
-      * initial-deposit branch (rejected here) and the
-      * unconfigured-fee corner (WS-FEE-DEN = 0 rejects all
-      * swaps here; the source fails such swaps by evaluation
-      * error or the invariant, accepting only degenerate
-      * zero-reserve pools). Under this artifact alone the pool
-      * cannot bootstrap: no LP token is ever minted, so the
-      * first Deposit cannot complete.
+      * Disclosed library readings (the Scalus library is not in the
+      * fetched file): Math.sqrt is the floor integer square root and
+      * quantityOf sums the matching policy/token entries of the
+      * Value.
       *
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 T0-POLICY       USAGE DATA.
+       05 T0-NAME         USAGE DATA.
+       05 T1-POLICY       USAGE DATA.
+       05 T1-NAME         USAGE DATA.
+       05 FEE-NUMERATOR   USAGE DATA.
+       05 FEE-DENOMINATOR USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    The pool's own script hash (the source derives it
-      *    from the spent input's address, 97-98, 101):
-      *    disclosed deployment placeholder (CBL-30(3); the
-      *    CU-020 WS-PRODUCT-HASH idiom). VALUE SPACES defers
-      *    initialization to deployment (the compiler rejects a
-      *    VALUE literal narrower than the PIC X(28) width,
-      *    CU-084 round-1 #151).
-       01 WS-POOL-IDENTITY.
-          05 WS-POOL-HASH      PIC X(28) VALUE SPACES.
-      *    AmmParams (14-20): the traded token pair identities
-      *    and the fee fraction. Disclosed placeholders
-      *    (CBL-30(3)); see banner. A policy id is 28 bytes, a
-      *    token name at most 32 (CBL-22; CU-113 idiom).
-       01 WS-AMM-PARAMS.
-          05 WS-T0-POLICY      PIC X(28) VALUE SPACES.
-          05 WS-T0-NAME        PIC X(32) VALUE SPACES.
-          05 WS-T1-POLICY      PIC X(28) VALUE SPACES.
-          05 WS-T1-NAME        PIC X(32) VALUE SPACES.
-          05 WS-FEE-NUM        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-FEE-DEN        PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    The continuation output's decoded datum (newDatum,
-      *    101-102) and the expected transition target
-      *    (146-150, 170-174, 206).
-       01 WS-CONTINUATION.
-          05 WS-NEW-R0         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NEW-R1         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NEW-LP         PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-EXPECTED.
-          05 WS-EXP-R0         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-EXP-R1         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-EXP-LP         PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Pool-output census (findPoolOutput, 57-63) and the
-      *    reserve census (116-123).
-       01 WS-POOL-LOCATE.
-          05 WS-OUT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-RESERVE-CHECK.
-          05 WS-T0-HELD        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-T1-HELD        PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Per-arm redeemer bind targets (FC05/CU-012 pattern).
-      *    Deposit (x0, x1); Redeem (lp); Swap (t0In, amountIn,
-      *    minAmountOut) — the direction Boolean binds as an
-      *    opaque Data leaf (no Boolean usage exists) and is
-      *    tag-probed below; SW-T0-TAG receives its Constr tag.
-       01 WS-BIND-DEPOSIT.
-          05 DP-X0             PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 DP-X1             PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-BIND-REDEEM.
-          05 RD-LP             PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-BIND-SWAP.
-          05 SW-T0-IN          USAGE DATA.
-          05 SW-AMT-IN         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 SW-MIN-OUT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 SW-T0-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Deposit scratch: ratio terms (138), lp0/lp1 (139-141)
-      *    and the minted minimum.
-       01 WS-DEPOSIT-MATH.
-          05 WS-DP-LHS         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DP-RHS         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DP-LP0         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DP-LP1         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DP-MINT        PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Redeem scratch: pro-rata numerators and payouts
-      *    (167-168).
-       01 WS-REDEEM-MATH.
-          05 WS-RD-NUM0        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-RD-OUT0        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-RD-NUM1        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-RD-OUT1        PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Swap scratch: fee-adjusted input (193), curve terms
-      *    (195-201), outputs and the invariant products
-      *    (204).
-       01 WS-SWAP-MATH.
-          05 WS-SW-DX          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-DENOM       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-NUM         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-NR0         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-NR1         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-KNEW        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SW-KOLD        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-DTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F0              USAGE DATA.
+          05 WS-F1              USAGE DATA.
+          05 WS-F2              USAGE DATA.
+       01 WS-DATUM.
+          05 WS-DD              USAGE DATA.
+          05 WS-OD              USAGE DATA.
+          05 WS-DR0             USAGE INTEGER.
+          05 WS-DR1             USAGE INTEGER.
+          05 WS-DLP             USAGE INTEGER.
+          05 WS-R0              USAGE INTEGER.
+          05 WS-R1              USAGE INTEGER.
+          05 WS-LP              USAGE INTEGER.
+          05 WS-N0              USAGE INTEGER.
+          05 WS-N1              USAGE INTEGER.
+          05 WS-NLP             USAGE INTEGER.
+       01 WS-OWN.
+          05 WS-REF             USAGE DATA.
+          05 WS-OWN-FOUND       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POOL-ADDR       USAGE DATA.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-ADDR         USAGE DATA.
+          05 WS-IN-CRED         USAGE DATA.
+          05 WS-WANT-CRED       USAGE DATA.
+          05 WS-POLICY          USAGE DATA.
+       01 WS-POOLOUT.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-O-VALUE         USAGE DATA MAP-OF DATA TO DATA.
+       01 WS-ACTION.
+          05 WS-X0-D            USAGE DATA.
+          05 WS-X1-D            USAGE DATA.
+          05 WS-X0              USAGE INTEGER.
+          05 WS-X1              USAGE INTEGER.
+          05 WS-AMT             USAGE INTEGER.
+          05 WS-MINAMT          USAGE INTEGER.
+          05 WS-T0IN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-MATH.
+          05 WS-FEE-N           USAGE INTEGER.
+          05 WS-FEE-D           USAGE INTEGER.
+          05 WS-MINTED          USAGE INTEGER.
+          05 WS-LP0             USAGE INTEGER.
+          05 WS-LP1             USAGE INTEGER.
+          05 WS-OUT0            USAGE INTEGER.
+          05 WS-OUT1            USAGE INTEGER.
+          05 WS-DX              USAGE INTEGER.
+          05 WS-OUT             USAGE INTEGER.
+          05 WS-PROD            USAGE INTEGER.
+          05 WS-SW0             USAGE INTEGER.
+          05 WS-SW1             USAGE INTEGER.
+          05 WS-TA              USAGE INTEGER.
+          05 WS-TB              USAGE INTEGER.
+       01 WS-QTY.
+          05 WS-Q-POL           USAGE DATA.
+          05 WS-Q-NAME          USAGE DATA.
+          05 WS-Q-RES           USAGE INTEGER.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-TQ              USAGE INTEGER.
+       01 WS-MINT.
+          05 WS-MPOL            USAGE DATA.
+          05 WS-MTOKS           USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-MINT-SUM        USAGE INTEGER.
+          05 WS-OLD-LP          USAGE INTEGER.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (boundary/probes)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (pool-output probes)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (dropped minting arm)
+             03 TX-MINT        USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range; unused
-             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -257,262 +187,404 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * AmmRedeemer = Constr 0 Deposit(x0, x1) |
-      *   Constr 1 Redeem(lp) |
-      *   Constr 2 Swap(t0In, amountIn, minAmountOut)
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe AmmDatum]
-          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just AmmDatum
-             03 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
-                04 R0          USAGE INTEGER.
-                04 R1          USAGE INTEGER.
-                04 LP-SUPPLY   USAGE INTEGER.
+      * ScriptInfo is opaque: Minting = Constr 0 [policy],
+      * Spending = Constr 1 [TxOutRef, Maybe datum].
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-POOL-SPEND.
-      *
-      *    1. The spent pool input must carry its inline datum
-      *       (100: d.getOrFail("Pool datum missing")).
-      *
-           IF POOL-DATUM IS OMITTED
-               REJECT BECAUSE "POOL DATUM MISSING"
-           END-IF
-      *
-      *    2. Exactly one continuation output at the pool script
-      *       (findPoolOutput 57-63: absent or ambiguous
-      *       fails).
-      *
-           CALL "count-tx-outputs-at-script"
-              USING WS-POOL-HASH RETURNING WS-OUT-COUNT
-           IF WS-OUT-COUNT IS LESS THAN 1
-               REJECT BECAUSE "NO POOL OUTPUT FOUND"
-           END-IF
-           IF WS-OUT-COUNT IS GREATER THAN 1
-               REJECT BECAUSE "MULTIPLE POOL OUTPUTS FOUND"
-           END-IF
-      *
-      *    3. The continuation datum's three integer fields
-      *       (readPoolDatum 51-54 via newDatum 101-102); the
-      *       probes fail closed on a non-inline datum.
-      *
-           CALL "read-output-datum-field-int"
-              USING WS-POOL-HASH 0 RETURNING WS-NEW-R0
-           CALL "read-output-datum-field-int"
-              USING WS-POOL-HASH 1 RETURNING WS-NEW-R1
-           CALL "read-output-datum-field-int"
-              USING WS-POOL-HASH 2 RETURNING WS-NEW-LP
-      *
-      *    4. Dispatch on the action (104-111), then bind the
-      *       new reserves to the tokens actually held
-      *       (116-123).
-      *
-           EVALUATE MATCHING REDEEMER
-               WHEN CONSTR 0 (DP-X0, DP-X1)
-                   PERFORM HANDLE-DEPOSIT
-               WHEN CONSTR 1 (RD-LP)
-                   PERFORM HANDLE-REDEEM
-               WHEN CONSTR 2 (SW-T0-IN, SW-AMT-IN, SW-MIN-OUT)
-                   PERFORM HANDLE-SWAP
+       VALIDATE-AMM.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM VALIDATE-MINT
+               WHEN 1
+                   PERFORM VALIDATE-SPEND
                WHEN OTHER
-                   REJECT BECAUSE "AMM ACTION NOT RECOGNISED"
+                   REJECT BECAUSE "AMM PURPOSE NOT RECOGNISED"
            END-EVALUATE
-           PERFORM CHECK-RESERVE-BINDING
            ACCEPT.
       *
+       DECODE-AMM-DATUM.
+      *    Strict AmmDatum decode: WS-DD = Constr 0 [r0, r1, lp];
+      *    result in WS-DR0 / WS-DR1 / WS-DLP.
+           CALL "data-constr-field-data" USING WS-DD 0 RETURNING WS-F0
+           CALL "data-constr-field-data" USING WS-DD 1 RETURNING WS-F1
+           CALL "data-constr-field-data" USING WS-DD 2 RETURNING WS-F2
+           MOVE FUNCTION LIST-DATA(WS-F0, WS-F1, WS-F2) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-DD WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "AMM DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-F0 RETURNING WS-DR0
+           CALL "data-as-integer" USING WS-F1 RETURNING WS-DR1
+           CALL "data-as-integer" USING WS-F2 RETURNING WS-DLP.
+      *
+       READ-POOL-DATUM.
+      *    readPoolDatum (51-55): the output datum WS-OD must be
+      *    OutputDatum Constr 2 [inline]; decode it as AmmDatum.
+           CALL "data-constr-tag" USING WS-OD RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "POOL OUTPUT MUST HAVE INLINE DATUM"
+           END-IF
+           CALL "data-constr-field-data" USING WS-OD 0 RETURNING WS-DD
+           PERFORM DECODE-AMM-DATUM.
+      *
+       FIND-POOL-OUTPUT.
+      *    findPoolOutput (57-63): exactly one output at WS-POOL-ADDR
+      *    (whole-address equality); leaves WS-OUT-IDX.
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-O-ADDR
+               CALL "data-equals"
+                   USING WS-O-ADDR WS-POOL-ADDR RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-OUT-IDX
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE POOL OUTPUT REQUIRED"
+           END-IF.
+      *
+       QUANTITY-OF.
+      *    Value.quantityOf(WS-Q-POL, WS-Q-NAME) over WS-O-VALUE.
+           MOVE 0 TO WS-Q-RES
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-O-VALUE
+               CALL "data-equals"
+                   USING WS-POL WS-Q-POL RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-TQ IN WS-POL-TOKENS
+                       CALL "data-equals"
+                           USING WS-TOK WS-Q-NAME RETURNING WS-FLAG
+                       IF WS-FLAG IS EQUAL TO 1
+                           ADD WS-TQ TO WS-Q-RES
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM.
+      *
+       VALIDATE-SPEND.
+      *    SpendingScript = Constr 1 [TxOutRef, Maybe datum].
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-REF
+           CALL "data-constr-field-data" USING WS-SI 1
+               RETURNING WS-MAYBE
+           PERFORM DECODE-ACTION
+      *    findOwnInputOrFail (97): the input with the spent out-ref.
+           MOVE 0 TO WS-OWN-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF WS-REF RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   IF WS-OWN-FOUND IS EQUAL TO 0
+                       MOVE 1 TO WS-OWN-FOUND
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                              RETURNING WS-IN-OUT
+                       CALL "data-constr-field-data"
+                           USING WS-IN-OUT 0 RETURNING WS-POOL-ADDR
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-OWN-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN POOL INPUT NOT FOUND"
+           END-IF
+      *    getOrFail datum (100) and the strict AmmDatum decode.
+           CALL "data-constr-tag" USING WS-MAYBE RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "POOL DATUM MISSING"
+           END-IF
+           CALL "data-constr-field-data" USING WS-MAYBE 0
+               RETURNING WS-DD
+           PERFORM DECODE-AMM-DATUM
+           MOVE WS-DR0 TO WS-R0
+           MOVE WS-DR1 TO WS-R1
+           MOVE WS-DLP TO WS-LP
+      *    findPoolOutput and the new datum (101-102).
+           PERFORM FIND-POOL-OUTPUT
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-OUT-IDX) 2 RETURNING WS-OD
+           PERFORM READ-POOL-DATUM
+           MOVE WS-DR0 TO WS-N0
+           MOVE WS-DR1 TO WS-N1
+           MOVE WS-DLP TO WS-NLP
+           EVALUATE WS-ACT-TAG
+               WHEN 0
+                   PERFORM HANDLE-DEPOSIT
+               WHEN 1
+                   PERFORM HANDLE-REDEEM
+               WHEN OTHER
+                   PERFORM HANDLE-SWAP
+           END-EVALUATE
+      *    Reserves bound to the held token quantities (116-123).
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-OUT-IDX) 1 RETURNING WS-O-VALUE
+           MOVE T0-POLICY TO WS-Q-POL
+           MOVE T0-NAME TO WS-Q-NAME
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS NOT EQUAL TO WS-N0
+               REJECT BECAUSE "POOL OUTPUT MUST HOLD R0 OF TOKEN0"
+           END-IF
+           MOVE T1-POLICY TO WS-Q-POL
+           MOVE T1-NAME TO WS-Q-NAME
+           PERFORM QUANTITY-OF
+           IF WS-Q-RES IS NOT EQUAL TO WS-N1
+               REJECT BECAUSE "POOL OUTPUT MUST HOLD R1 OF TOKEN1"
+           END-IF.
+      *
+       DECODE-ACTION.
+      *    Strict AmmRedeemer decode (36-39); WS-ACT-TAG is 0
+      *    Deposit, 1 Redeem, 2 Swap.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-X0-D, WS-X1-D)
+                   MOVE FUNCTION LIST-DATA(WS-X0-D, WS-X1-D)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-REDEEMER-SHAPE
+                   CALL "data-as-integer" USING WS-X0-D
+                       RETURNING WS-X0
+                   CALL "data-as-integer" USING WS-X1-D
+                       RETURNING WS-X1
+                   MOVE 0 TO WS-ACT-TAG
+               WHEN CONSTR 1 (WS-X0-D)
+                   MOVE FUNCTION LIST-DATA(WS-X0-D) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-REDEEMER-SHAPE
+                   CALL "data-as-integer" USING WS-X0-D
+                       RETURNING WS-X0
+                   MOVE 1 TO WS-ACT-TAG
+               WHEN CONSTR 2 (WS-F0, WS-X0-D, WS-X1-D)
+                   MOVE FUNCTION LIST-DATA(WS-F0, WS-X0-D, WS-X1-D)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-REDEEMER-SHAPE
+                   CALL "data-as-integer" USING WS-X0-D
+                       RETURNING WS-AMT
+                   CALL "data-as-integer" USING WS-X1-D
+                       RETURNING WS-MINAMT
+                   PERFORM DECODE-BOOL
+                   MOVE 2 TO WS-ACT-TAG
+               WHEN OTHER
+                   REJECT BECAUSE "AMM REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-REDEEMER-SHAPE.
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "AMM REDEEMER SHAPE WRONG"
+           END-IF.
+      *
+       DECODE-BOOL.
+      *    t0In: Boolean = Constr 0 [] (False) | Constr 1 [] (True).
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-F0 WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               MOVE 0 TO WS-T0IN
+           ELSE
+               MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-REBUILT
+               CALL "data-equals"
+                   USING WS-F0 WS-REBUILT RETURNING WS-FLAG
+               IF WS-FLAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "SWAP DIRECTION NOT A BOOLEAN"
+               END-IF
+               MOVE 1 TO WS-T0IN
+           END-IF.
+      *
        HANDLE-DEPOSIT.
-      *
-      *    handleDeposit (126-152).
-      *    1. Amounts positive (133).
-      *
-           IF DP-X0 IS NOT GREATER THAN 0 OR
-              DP-X1 IS NOT GREATER THAN 0
+      *    handleDeposit (126-150).
+           IF WS-X0 IS NOT GREATER THAN 0
                REJECT BECAUSE "DEPOSIT AMOUNTS MUST BE POSITIVE"
            END-IF
-      *
-      *    2. Initial-mint branch (135-136): lpMinted =
-      *       Math.sqrt(x0 * x1), the Scalus integer square
-      *       root — no locked spelling (banner gap 1); fail
-      *       closed rather than mint an unverified initial LP
-      *       quantity (CBL-28(b)).
-      *
-           IF LP-SUPPLY OF POOL-DATUM IS EQUAL TO ZERO
-               REJECT BECAUSE "INITIAL LP MINT NOT EXPRESSIBLE"
+           IF WS-X1 IS NOT GREATER THAN 0
+               REJECT BECAUSE "DEPOSIT AMOUNTS MUST BE POSITIVE"
            END-IF
-      *
-      *    3. Proportional branch (137-141): the deposit ratio
-      *       must hold (138); lpMinted = min of the two
-      *       pro-rata mints (139-141).
-      *
-           COMPUTE WS-DP-LHS = DP-X0 * R1 OF POOL-DATUM
-           COMPUTE WS-DP-RHS = DP-X1 * R0 OF POOL-DATUM
-           IF WS-DP-LHS IS NOT EQUAL TO WS-DP-RHS
-               REJECT BECAUSE "DEPOSIT TOKEN RATIO MISMATCH"
-           END-IF
-           COMPUTE WS-DP-LP0 = DP-X0 * LP-SUPPLY OF POOL-DATUM
-           COMPUTE WS-DP-LP0 = WS-DP-LP0 / R0 OF POOL-DATUM
-           COMPUTE WS-DP-LP1 = DP-X1 * LP-SUPPLY OF POOL-DATUM
-           COMPUTE WS-DP-LP1 = WS-DP-LP1 / R1 OF POOL-DATUM
-           IF WS-DP-LP0 IS LESS THAN WS-DP-LP1
-               MOVE WS-DP-LP0 TO WS-DP-MINT
+      *    x0 * x1; first deposit: Math.sqrt(x0 * x1) as the floor square
+      *    root; the new lpSupply is the minted amount, so it must
+      *    satisfy the two floor-sqrt bounds.
+           COMPUTE WS-PROD = WS-X0 * WS-X1
+           IF WS-LP IS EQUAL TO 0
+               MOVE WS-NLP TO WS-MINTED
+               COMPUTE WS-TA = WS-MINTED * WS-MINTED
+               IF WS-TA IS GREATER THAN WS-PROD
+                   REJECT BECAUSE "FIRST DEPOSIT LP NOT FLOOR SQRT"
+               END-IF
+               COMPUTE WS-TA = (WS-MINTED + 1) * (WS-MINTED + 1)
+               IF WS-TA IS NOT GREATER THAN WS-PROD
+                   REJECT BECAUSE "FIRST DEPOSIT LP NOT FLOOR SQRT"
+               END-IF
            ELSE
-               MOVE WS-DP-LP1 TO WS-DP-MINT
+               COMPUTE WS-TA = WS-X0 * WS-R1
+               COMPUTE WS-TB = WS-X1 * WS-R0
+               IF WS-TA IS NOT EQUAL TO WS-TB
+                   REJECT BECAUSE "DEPOSIT RATIO MISMATCH"
+               END-IF
+               COMPUTE WS-TA = WS-X0 * WS-LP
+               MOVE FUNCTION QUOTIENT-INTEGER(WS-TA, WS-R0)
+                   TO WS-LP0
+               COMPUTE WS-TA = WS-X1 * WS-LP
+               MOVE FUNCTION QUOTIENT-INTEGER(WS-TA, WS-R1)
+                   TO WS-LP1
+               IF WS-LP0 IS LESS THAN WS-LP1
+                   MOVE WS-LP0 TO WS-MINTED
+               ELSE
+                   MOVE WS-LP1 TO WS-MINTED
+               END-IF
            END-IF
-      *
-      *    4. Zero LP rejected (144).
-      *
-           IF WS-DP-MINT IS NOT GREATER THAN 0
-               REJECT BECAUSE "DEPOSIT MINTS ZERO LP"
+           IF WS-MINTED IS NOT GREATER THAN 0
+               REJECT BECAUSE "DEPOSIT ZERO LP MINTED"
            END-IF
-      *
-      *    5. Expected continuation datum (146-151).
-      *
-           COMPUTE WS-EXP-R0 = R0 OF POOL-DATUM + DP-X0
-           COMPUTE WS-EXP-R1 = R1 OF POOL-DATUM + DP-X1
-           COMPUTE WS-EXP-LP = LP-SUPPLY OF POOL-DATUM + WS-DP-MINT
-           IF WS-NEW-R0 IS NOT EQUAL TO WS-EXP-R0
+           COMPUTE WS-TA = WS-R0 + WS-X0
+           IF WS-N0 IS NOT EQUAL TO WS-TA
                REJECT BECAUSE "DEPOSIT OUTPUT DATUM MISMATCH"
            END-IF
-           IF WS-NEW-R1 IS NOT EQUAL TO WS-EXP-R1
+           COMPUTE WS-TA = WS-R1 + WS-X1
+           IF WS-N1 IS NOT EQUAL TO WS-TA
                REJECT BECAUSE "DEPOSIT OUTPUT DATUM MISMATCH"
            END-IF
-           IF WS-NEW-LP IS NOT EQUAL TO WS-EXP-LP
+           COMPUTE WS-TA = WS-LP + WS-MINTED
+           IF WS-NLP IS NOT EQUAL TO WS-TA
                REJECT BECAUSE "DEPOSIT OUTPUT DATUM MISMATCH"
            END-IF.
       *
        HANDLE-REDEEM.
-      *
-      *    handleRedeem (154-176).
-      *    1. LP amount positive and within supply (164-165).
-      *
-           IF RD-LP IS NOT GREATER THAN 0
+      *    handleRedeem (169-185); WS-X0 holds lp.
+           IF WS-X0 IS NOT GREATER THAN 0
                REJECT BECAUSE "REDEEM LP AMOUNT MUST BE POSITIVE"
            END-IF
-           IF RD-LP IS GREATER THAN LP-SUPPLY OF POOL-DATUM
-               REJECT BECAUSE "REDEEM LP EXCEEDS SUPPLY"
+           IF WS-X0 IS GREATER THAN WS-LP
+               REJECT BECAUSE "REDEEM LP AMOUNT EXCEEDS SUPPLY"
            END-IF
-      *
-      *    2. Pro-rata payouts (167-168).
-      *
-           COMPUTE WS-RD-NUM0 = RD-LP * R0 OF POOL-DATUM
-           COMPUTE WS-RD-OUT0 = WS-RD-NUM0 / LP-SUPPLY OF POOL-DATUM
-           COMPUTE WS-RD-NUM1 = RD-LP * R1 OF POOL-DATUM
-           COMPUTE WS-RD-OUT1 = WS-RD-NUM1 / LP-SUPPLY OF POOL-DATUM
-      *>
-      *>    3. Expected continuation datum (170-175).
-      *>
-           COMPUTE WS-EXP-R0 = R0 OF POOL-DATUM - WS-RD-OUT0
-           COMPUTE WS-EXP-R1 = R1 OF POOL-DATUM - WS-RD-OUT1
-           COMPUTE WS-EXP-LP = LP-SUPPLY OF POOL-DATUM - RD-LP
-           IF WS-NEW-R0 IS NOT EQUAL TO WS-EXP-R0
+           COMPUTE WS-TA = WS-X0 * WS-R0
+           MOVE FUNCTION QUOTIENT-INTEGER(WS-TA, WS-LP)
+               TO WS-OUT0
+           COMPUTE WS-TA = WS-X0 * WS-R1
+           MOVE FUNCTION QUOTIENT-INTEGER(WS-TA, WS-LP)
+               TO WS-OUT1
+           COMPUTE WS-TA = WS-R0 - WS-OUT0
+           IF WS-N0 IS NOT EQUAL TO WS-TA
                REJECT BECAUSE "REDEEM OUTPUT DATUM MISMATCH"
            END-IF
-           IF WS-NEW-R1 IS NOT EQUAL TO WS-EXP-R1
+           COMPUTE WS-TA = WS-R1 - WS-OUT1
+           IF WS-N1 IS NOT EQUAL TO WS-TA
                REJECT BECAUSE "REDEEM OUTPUT DATUM MISMATCH"
            END-IF
-           IF WS-NEW-LP IS NOT EQUAL TO WS-EXP-LP
+           COMPUTE WS-TA = WS-LP - WS-X0
+           IF WS-NLP IS NOT EQUAL TO WS-TA
                REJECT BECAUSE "REDEEM OUTPUT DATUM MISMATCH"
            END-IF.
       *
        HANDLE-SWAP.
-      *
-      *    handleSwap (178-208).
-      *    1. Deployment guard (banner; CBL-28(b)): a zero fee
-      *       denominator is unconfigured — the source fails
-      *       such swaps by evaluation error or the invariant.
-      *
-           IF WS-FEE-DEN IS EQUAL TO ZERO
-               REJECT BECAUSE "FEE DENOMINATOR NOT CONFIGURED"
+      *    handleSwap (187-208); WS-AMT amountIn, WS-MINAMT min out.
+           IF WS-AMT IS NOT GREATER THAN 0
+               REJECT BECAUSE "SWAP AMOUNT IN MUST BE POSITIVE"
            END-IF
-      *
-      *    2. amountIn positive (191).
-      *
-           IF SW-AMT-IN IS NOT GREATER THAN 0
-               REJECT BECAUSE "SWAP AMOUNT MUST BE POSITIVE"
-           END-IF
-      *
-      *    3. Direction t0In (39, 196): Boolean Data decodes as
-      *       Constr 0 false / Constr 1 true; any other tag
-      *       fails the source's Boolean decode.
-      *
-           CALL "data-constr-tag"
-              USING SW-T0-IN RETURNING SW-T0-TAG
-           IF SW-T0-TAG IS GREATER THAN 1
-               REJECT BECAUSE "SWAP DIRECTION MUST BE BOOLEAN"
-           END-IF
-      *
-      *    4. Fee curve (193-201): dxAdjusted = amountIn * feeN;
-      *       out = rOther * dxAdjusted /
-      *       (rIn * feeDenominator + dxAdjusted).
-      *
-           IF SW-T0-TAG IS EQUAL TO 1
-               COMPUTE WS-SW-DX = SW-AMT-IN * WS-FEE-NUM
-               COMPUTE WS-SW-DENOM = R0 OF POOL-DATUM * WS-FEE-DEN
-               COMPUTE WS-SW-DENOM = WS-SW-DENOM + WS-SW-DX
-               COMPUTE WS-SW-NUM = R1 OF POOL-DATUM * WS-SW-DX
-               COMPUTE WS-SW-OUT = WS-SW-NUM / WS-SW-DENOM
-               COMPUTE WS-SW-NR0 = R0 OF POOL-DATUM + SW-AMT-IN
-               COMPUTE WS-SW-NR1 = R1 OF POOL-DATUM - WS-SW-OUT
+           CALL "data-as-integer" USING FEE-NUMERATOR
+               RETURNING WS-FEE-N
+           CALL "data-as-integer" USING FEE-DENOMINATOR
+               RETURNING WS-FEE-D
+           COMPUTE WS-DX = WS-AMT * WS-FEE-N
+           IF WS-T0IN IS EQUAL TO 1
+               COMPUTE WS-TA = WS-R1 * WS-DX
+               COMPUTE WS-TB = WS-R0 * WS-FEE-D + WS-DX
+               MOVE FUNCTION QUOTIENT-INTEGER(WS-TA, WS-TB)
+                   TO WS-OUT
+               COMPUTE WS-SW0 = WS-R0 + WS-AMT
+               COMPUTE WS-SW1 = WS-R1 - WS-OUT
            ELSE
-               COMPUTE WS-SW-DX = SW-AMT-IN * WS-FEE-NUM
-               COMPUTE WS-SW-DENOM = R1 OF POOL-DATUM * WS-FEE-DEN
-               COMPUTE WS-SW-DENOM = WS-SW-DENOM + WS-SW-DX
-               COMPUTE WS-SW-NUM = R0 OF POOL-DATUM * WS-SW-DX
-               COMPUTE WS-SW-OUT = WS-SW-NUM / WS-SW-DENOM
-               COMPUTE WS-SW-NR0 = R0 OF POOL-DATUM - WS-SW-OUT
-               COMPUTE WS-SW-NR1 = R1 OF POOL-DATUM + SW-AMT-IN
+               COMPUTE WS-TA = WS-R0 * WS-DX
+               COMPUTE WS-TB = WS-R1 * WS-FEE-D + WS-DX
+               MOVE FUNCTION QUOTIENT-INTEGER(WS-TA, WS-TB)
+                   TO WS-OUT
+               COMPUTE WS-SW0 = WS-R0 - WS-OUT
+               COMPUTE WS-SW1 = WS-R1 + WS-AMT
            END-IF
-      *
-      *    5. Slippage (203) and the constant-product invariant
-      *       (204).
-      *
-           IF WS-SW-OUT IS LESS THAN SW-MIN-OUT
+           IF WS-OUT IS LESS THAN WS-MINAMT
                REJECT BECAUSE "SWAP SLIPPAGE EXCEEDED"
            END-IF
-           COMPUTE WS-SW-KNEW = WS-SW-NR0 * WS-SW-NR1
-           COMPUTE WS-SW-KOLD = R0 OF POOL-DATUM * R1 OF POOL-DATUM
-           IF WS-SW-KNEW IS LESS THAN WS-SW-KOLD
+           COMPUTE WS-TA = WS-SW0 * WS-SW1
+           COMPUTE WS-TB = WS-R0 * WS-R1
+           IF WS-TA IS LESS THAN WS-TB
                REJECT BECAUSE "SWAP INVARIANT VIOLATED"
            END-IF
-      *
-      *    6. Expected continuation datum (206-207): LP supply
-      *       unchanged.
-      *
-           COMPUTE WS-EXP-R0 = WS-SW-NR0
-           COMPUTE WS-EXP-R1 = WS-SW-NR1
-           COMPUTE WS-EXP-LP = LP-SUPPLY OF POOL-DATUM
-           IF WS-NEW-R0 IS NOT EQUAL TO WS-EXP-R0
+           IF WS-N0 IS NOT EQUAL TO WS-SW0
                REJECT BECAUSE "SWAP OUTPUT DATUM MISMATCH"
            END-IF
-           IF WS-NEW-R1 IS NOT EQUAL TO WS-EXP-R1
+           IF WS-N1 IS NOT EQUAL TO WS-SW1
                REJECT BECAUSE "SWAP OUTPUT DATUM MISMATCH"
            END-IF
-           IF WS-NEW-LP IS NOT EQUAL TO WS-EXP-LP
+           IF WS-NLP IS NOT EQUAL TO WS-LP
                REJECT BECAUSE "SWAP OUTPUT DATUM MISMATCH"
            END-IF.
       *
-       CHECK-RESERVE-BINDING.
-      *
-      *    spend 116-123: the continuation output's ACTUAL token
-      *    quantities must equal the declared new reserves
-      *    (ReserveT0/T1Mismatch, 210-211). The count-equals-1
-      *    census in VALIDATE-POOL-SPEND makes the script
-      *    census below exactly that one output's quantityOf.
-      *
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-T0-POLICY
-                 WS-T0-NAME RETURNING WS-T0-HELD
-           IF WS-T0-HELD IS NOT EQUAL TO WS-NEW-R0
-               REJECT BECAUSE "POOL OUTPUT MUST HOLD R0 OF TOKEN0"
+       VALIDATE-MINT.
+      *    Mint (66-86). Policy id = ScriptInfo field 0.
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-POLICY
+      *    Script credential of the policy id: Constr 1 [policyId].
+           MOVE FUNCTION LIST-DATA(WS-POLICY) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-WANT-CRED
+      *    First input whose address credential is that script.
+           MOVE 0 TO WS-OWN-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-OWN-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 1 RETURNING WS-IN-OUT
+                   CALL "data-constr-field-data"
+                       USING WS-IN-OUT 0 RETURNING WS-IN-ADDR
+                   CALL "data-constr-field-data"
+                       USING WS-IN-ADDR 0 RETURNING WS-IN-CRED
+                   CALL "data-equals"
+                       USING WS-IN-CRED WS-WANT-CRED
+                          RETURNING WS-FLAG
+                   IF WS-FLAG IS EQUAL TO 1
+                       MOVE 1 TO WS-OWN-FOUND
+                       MOVE WS-IN-ADDR TO WS-POOL-ADDR
+                       CALL "data-constr-field-data"
+                           USING WS-IN-OUT 2 RETURNING WS-OD
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-OWN-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINT NO POOL INPUT FOUND"
            END-IF
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-T1-POLICY
-                 WS-T1-NAME RETURNING WS-T1-HELD
-           IF WS-T1-HELD IS NOT EQUAL TO WS-NEW-R1
-               REJECT BECAUSE "POOL OUTPUT MUST HOLD R1 OF TOKEN1"
+           PERFORM READ-POOL-DATUM
+           MOVE WS-DLP TO WS-OLD-LP
+           PERFORM FIND-POOL-OUTPUT
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-OUT-IDX) 2 RETURNING WS-OD
+           PERFORM READ-POOL-DATUM
+      *    Sum of the quantities minted under the policy (80-85).
+           MOVE 0 TO WS-MINT-SUM
+           PERFORM VARYING WS-MPOL, WS-MTOKS IN TX-MINT
+               CALL "data-equals"
+                   USING WS-MPOL WS-POLICY RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-TQ IN WS-MTOKS
+                       ADD WS-TQ TO WS-MINT-SUM
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           COMPUTE WS-TA = WS-DLP - WS-OLD-LP
+           IF WS-MINT-SUM IS NOT EQUAL TO WS-TA
+               REJECT BECAUSE "MINT LP DELTA MISMATCH"
            END-IF.
-      *
-       END CONTRACT CU-010-CONSTANT-PRODUCT-AMM.
+       END CONTRACT CU-010-AMM.

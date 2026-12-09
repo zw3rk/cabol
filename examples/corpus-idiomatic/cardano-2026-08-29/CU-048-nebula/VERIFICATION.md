@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-048-nebula --levels default,O1` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.cabol | Contract: CU-048-NEBULA | Author: W3-CU-0048-CABOL
+- mechanical state: 34-row wire battery PASS (11 accept/accept, 23 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-048-NEBULA compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

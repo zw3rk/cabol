@@ -2850,6 +2850,175 @@ let value_paid_to_pubkey_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar outputs_l; TVar zero_v]))))))))
 
+(** [value-geq payee expecting] — multi-asset geq of paid value against
+    a datum Value (Wave 3e-1, CAP-07/CU-139). [payee] is the pubkey-hash
+    Data; [expecting] is the datum's Value Data (Map policy ->
+    Map name -> Integer). For every (policy, name, qty) entry of
+    [expecting], the outputs whose address carries a PubKeyCredential
+    equal to [payee] must hold at least qty of that asset (absent reads
+    0 via [value_of_asset_lookup]; lovelace rides the (empty, empty)
+    key). Returns 1 iff every entry passes, else 0 — never a bare
+    failure on value shapes (a non-Map [expecting] faults [PUnMapData],
+    a non-integer quantity faults [PUnIData]: fail-closed, matching the
+    source's Data decode). The per-entry output scan reuses the
+    [value_paid_to_pubkey_lookup] walker with the entry keys as its key
+    terms (bound per iteration outside the shared walk). *)
+let value_geq_lookup ctx ~payee_data_term ~expecting_data_term =
+  let payee_var   = fresh_var "vg_payee_b"   in
+  let exp_var     = fresh_var "vg_exp_d"     in
+  let exp_pairs   = fresh_var "vg_exp_p"     in
+  let entry_policy_var = fresh_var "vg_pol_b" in
+  let entry_name_var   = fresh_var "vg_name_b" in
+  let amt_var     = fresh_var "vg_amt"       in
+  let qty_var     = fresh_var "vg_qty"       in
+  let qty_d       = fresh_var "vg_qty_d"     in
+  let name_d      = fresh_var "vg_name_d"    in
+  let inner_d     = fresh_var "vg_inner_d"   in
+  let inner_pairs = fresh_var "vg_inner_p"   in
+  let policy_d    = fresh_var "vg_pol_d"     in
+  let head_pair   = fresh_var "vg_head"      in
+  let ihead_pair  = fresh_var "vg_ihead"     in
+  let tail_lst    = fresh_var "vg_tail"      in
+  let itail_lst   = fresh_var "vg_itail"     in
+  let is_empty    = fresh_var "vg_empty"     in
+  let iis_empty   = fresh_var "vg_iempty"    in
+  let geq_ok      = fresh_var "vg_geqok"     in
+  let inner_ok    = fresh_var "vg_innerok"   in
+  let inner_res   = fresh_var "vg_innerres"  in
+  let one_v       = fresh_var "vg_one"       in
+  let o_walker    = fresh_var "vg_owalker"   in
+  let o_self      = fresh_var "vg_oself"     in
+  let o_lst       = fresh_var "vg_olst"      in
+  let i_walker    = fresh_var "vg_iwalker"   in
+  let i_self      = fresh_var "vg_iself"     in
+  let i_lst       = fresh_var "vg_ilst"      in
+  let k_empty     = fresh_cont "vg_empk"     in
+  let k_iempty    = fresh_cont "vg_iempk"    in
+  let k_ge        = fresh_cont "vg_gek"      in
+  let k_inner     = fresh_cont "vg_innk"     in
+  let paid_sum =
+    value_paid_to_pubkey_lookup ctx
+      ~pkh_data_term:(TVar payee_var)
+      ~policy_data_term:(TVar entry_policy_var)
+      ~name_data_term:(TVar entry_name_var)
+  in
+  (* Inner walk over one policy's (name, qty) entries: 1 when every
+     entry's paid sum covers its quantity, else 0. The success value 1
+     is bound at each application site (the [zero_v] pattern of the
+     count walks); the fix term itself is built once. *)
+  let inner_body =
+    TLetCont (k_iempty, [iis_empty],
+      TIf (TVar iis_empty, TVar one_v,
+        bind_primop PHeadList [TVar i_lst] ihead_pair
+          (bind_primop PFstPair [TVar ihead_pair] name_d
+            (bind_primop PSndPair [TVar ihead_pair] qty_d
+              (bind_primop PUnIData [TVar qty_d] qty_var
+                (TLet (entry_policy_var, TVar policy_d,
+                  TLet (entry_name_var, TVar name_d,
+                    TLet (amt_var, paid_sum,
+                      TLetCont (k_ge, [geq_ok],
+                        TIf (TVar geq_ok,
+                          bind_primop PTailList [TVar i_lst] itail_lst
+                            (TApp (TVar i_self, [TVar itail_lst])),
+                          mk_value (VInt 0)),
+                        TPrimApp (PLte, [TVar qty_var; TVar amt_var], k_ge)))))))))),
+      TPrimApp (PNullList, [TVar i_lst], k_iempty))
+  in
+  let inner_fix =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar i_self;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar i_lst;
+          inner_body])])])
+  in
+  let outer_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar one_v,
+        bind_primop PHeadList [TVar o_lst] head_pair
+          (bind_primop PFstPair [TVar head_pair] policy_d
+            (bind_primop PSndPair [TVar head_pair] inner_d
+              (bind_primop PUnMapData [TVar inner_d] inner_pairs
+                (TLet (i_walker, inner_fix,
+                  TLet (inner_res,
+                    TApp (TVar i_walker, [TVar inner_pairs]),
+                    TLetCont (k_inner, [inner_ok],
+                      TIf (TVar inner_ok,
+                        bind_primop PTailList [TVar o_lst] tail_lst
+                          (TApp (TVar o_self, [TVar tail_lst])),
+                        mk_value (VInt 0)),
+                      TPrimApp (PEq, [TVar inner_res; TVar one_v],
+                        k_inner))))))))),
+      TPrimApp (PNullList, [TVar o_lst], k_empty))
+  in
+  let outer_fix =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar o_self;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar o_lst;
+          outer_body])])])
+  in
+  TLet (payee_var, payee_data_term,
+    TLet (exp_var, expecting_data_term,
+      bind_primop PUnMapData [TVar exp_var] exp_pairs
+        (TLet (one_v, mk_value (VInt 1),
+          TLet (o_walker, outer_fix,
+            TApp (TVar o_walker, [TVar exp_pairs]))))))
+
+(** [value-entry-count value] — Wave 3e-1 unlock (CU-130 pValueLength).
+    The total number of (policy, token) entries of a Value Data
+    (Map policy -> Map name -> Integer): the sum over every policy
+    entry of the length of its inner token map. A fix-point walk over
+    the outer pair list with a running sum; a non-Map operand (or a
+    non-Map inner value) faults [PUnMapData] — fail-closed. *)
+let value_entry_count_lookup ~value_data_term =
+  let value_var   = fresh_var "vec_val"      in
+  let outer_pairs = fresh_var "vec_outer"    in
+  let walker_fn   = fresh_var "vec_walker"   in
+  let self_var    = fresh_var "vec_self"     in
+  let lst_var     = fresh_var "vec_lst"      in
+  let acc_var     = fresh_var "vec_acc"      in
+  let zero_v      = fresh_var "vec_zero"     in
+  let is_empty    = fresh_var "vec_empty"    in
+  let head_pair   = fresh_var "vec_head"     in
+  let inner_d     = fresh_var "vec_inner_d"  in
+  let inner_pairs = fresh_var "vec_inner_p"  in
+  let n_var       = fresh_var "vec_n"        in
+  let new_acc     = fresh_var "vec_acc1"     in
+  let tail_lst    = fresh_var "vec_tail"     in
+  let k_empty     = fresh_cont "vec_empk"    in
+  let k_add       = fresh_cont "vec_addk"    in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var,
+        bind_primop PHeadList [TVar lst_var] head_pair
+          (bind_primop PSndPair [TVar head_pair] inner_d
+            (bind_primop PUnMapData [TVar inner_d] inner_pairs
+              (bind_primop PListLength [TVar inner_pairs] n_var
+                (TLetCont (k_add, [new_acc],
+                  bind_primop PTailList [TVar lst_var] tail_lst
+                    (TApp (TVar self_var,
+                           [TVar tail_lst; TVar new_acc])),
+                  TPrimApp (PAdd, [TVar acc_var; TVar n_var], k_add))))))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (value_var, value_data_term,
+    bind_primop PUnMapData [TVar value_var] outer_pairs
+      (TLet (walker_fn, fix_term,
+        TLet (zero_v, mk_value (VInt 0),
+          TApp (TVar walker_fn, [TVar outer_pairs; TVar zero_v])))))
+
 (** [?side] names the TxInfo list field the walk reads: the spending
     inputs (field 0, the historical default) or the reference inputs
     (field 1, the R4RI reference-input census probes). The walk shape is
@@ -3606,6 +3775,127 @@ let count_reference_inputs_lookup ctx =
 let count_reference_inputs_at_script_lookup ctx ~hash_data_term =
   count_inputs_at_script_lookup ctx ~hash_data_term
     ~side:Cabol_common.Plutus_v3.TxInfo.reference_inputs
+
+(** [count-tx-inputs-at-own-address] — the number of inputs at the
+    resolved own address (Wave 3e-1, CAP-06/CAP-08, CU-094/CU-234).
+    Phase 1 resolves the spending purpose's TxOutRef
+    (CURRENT-SPENDING-UTXO) to the own input's full address Data (the
+    [own_spending_credential_lookup] walk shape, binding the whole
+    address instead of the payment credential); phase 2 counts the
+    inputs whose address [PEqualsData]-matches it (whole-address
+    equality, no credential destructuring — the CU-005 continuation
+    idiom applied to the input side). The own input must be among
+    [txInfo.inputs] (fail-closed otherwise). The CALL wrapper rejects
+    non-spending purposes at compile time (no spending outref there).
+    Unbounded fix walks; a declared LINKAGE OCCURS bound is not
+    consulted. *)
+let count_inputs_at_own_address_lookup ctx =
+  let txinfo_var = find_txinfo_var ctx in
+  let inputs_d   = fresh_var "cio_ins_d"   in
+  let inputs_l   = fresh_var "cio_ins_l"   in
+  (* Phase 1: resolve the own address. *)
+  let self_var   = fresh_var "cio_self"    in
+  let lst_var    = fresh_var "cio_lst"     in
+  let spent_ref  = fresh_var "cio_ref"     in
+  let head_in    = fresh_var "cio_head"    in
+  let in_flds    = fresh_var "cio_iflds"   in
+  let out_ref    = fresh_var "cio_outref"  in
+  let ref_match  = fresh_var "cio_refmt"   in
+  let txout_d    = fresh_var "cio_txout"    in
+  let to_flds    = fresh_var "cio_toflds"  in
+  let addr_d     = fresh_var "cio_addr"    in
+  let tail_lst   = fresh_var "cio_tail"    in
+  let is_empty   = fresh_var "cio_empty"   in
+  let own_addr   = fresh_var "cio_own"     in
+  let k_empty    = fresh_cont "cio_empk"    in
+  let k_ref      = fresh_cont "cio_refk"    in
+  (* Phase 2: count address-equal inputs. *)
+  let cself_var  = fresh_var "cio_cself"   in
+  let clst_var   = fresh_var "cio_clst"    in
+  let acc_var    = fresh_var "cio_acc"     in
+  let zero_v     = fresh_var "cio_zero"    in
+  let one_v      = fresh_var "cio_one"     in
+  let chead_in   = fresh_var "cio_chead"   in
+  let cin_flds   = fresh_var "cio_ciflds"  in
+  let ctxout_d   = fresh_var "cio_ctxout"  in
+  let cto_flds   = fresh_var "cio_ctoflds" in
+  let caddr_d    = fresh_var "cio_caddr"   in
+  let addr_eq    = fresh_var "cio_addre"   in
+  let new_acc    = fresh_var "cio_acc1"    in
+  let ctail_lst  = fresh_var "cio_ctail"   in
+  let cis_empty  = fresh_var "cio_cempty"  in
+  let k_cempty   = fresh_cont "cio_cempk"   in
+  let k_add      = fresh_cont "cio_caddk"   in
+  let k_eq       = fresh_cont "cio_ceqk"    in
+  let count_fix =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar cself_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar clst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            TLetCont (k_cempty, [cis_empty],
+              TIf (TVar cis_empty, TVar acc_var,
+                bind_primop PHeadList [TVar clst_var] chead_in
+                  (unpack_constr_fields chead_in cin_flds
+                    (access_field_at cin_flds 1 ctxout_d
+                      (unpack_constr_fields ctxout_d cto_flds
+                        (access_field_at cto_flds
+                           Cabol_common.Plutus_v3.TxOut.address caddr_d
+                           (TLetCont (k_eq, [addr_eq],
+                              TIf (TVar addr_eq,
+                                TLet (one_v, mk_value (VInt 1),
+                                  TLetCont (k_add, [new_acc],
+                                    bind_primop PTailList [TVar clst_var] ctail_lst
+                                      (TApp (TVar cself_var, [TVar ctail_lst; TVar new_acc])),
+                                    TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))),
+                                bind_primop PTailList [TVar clst_var] ctail_lst
+                                  (TApp (TVar cself_var, [TVar ctail_lst; TVar acc_var]))),
+                              TPrimApp (PEqualsData,
+                                [TVar caddr_d; TVar own_addr], k_eq)))))))),
+              TPrimApp (PNullList, [TVar clst_var], k_cempty))])])])])
+  in
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let resolve_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+        mk_error
+          "count-tx-inputs-at-own-address: the spending input is not \
+           among txInfo.inputs (fail-closed)",
+        bind_primop PHeadList [TVar lst_var] head_in
+          (unpack_constr_fields head_in in_flds
+            (access_field_at in_flds 0 out_ref
+              (TLetCont (k_ref, [ref_match],
+                TIf (TVar ref_match,
+                  access_field_at in_flds 1 txout_d
+                    (unpack_constr_fields txout_d to_flds
+                      (access_field_at to_flds
+                         Cabol_common.Plutus_v3.TxOut.address addr_d
+                         (TLet (own_addr, TVar addr_d,
+                           TLet (zero_v, mk_value (VInt 0),
+                             TApp (count_fix, [TVar inputs_l; TVar zero_v])))))),
+                  recurse_tail),
+                TPrimApp (PEqualsData,
+                  [TVar out_ref; TVar spent_ref], k_ref)))))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let resolve_fix =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          resolve_body])])])
+  in
+  TLet (spent_ref, TVar "CURRENT-SPENDING-UTXO",
+    extract_txinfo_field_cached ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (TApp (resolve_fix, [TVar inputs_l]))))
 
 (** {2 sum-input-value-at-script lookup}
 
@@ -4679,6 +4969,110 @@ let read_reference_input_datum_field_lookup ctx
   TLet (hash_var, hash_data_term,
     extract_txinfo_field_cached ctx txinfo_var
       Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (TLet (walker_fn, fix_term,
+          TApp (TVar walker_fn, [TVar inputs_l])))))
+
+(** [read-attested-datum-field outref field-index] — datum field read
+    of the input selected by TxOutRef (Wave 3e-1, CAP-04/CU-212 accept).
+    The natural sibling of the script-hash-keyed datum-field family,
+    keyed by the full TxOutRef Data (Constr 0 [txid, index]) instead:
+    the walker compares each entry's field-0 outref with [PEqualsData]
+    (the contract passes e.g. CURRENT-SPENDING-UTXO). First match wins;
+    no match, a non-inline datum, or a malformed shape fails closed.
+    Unbounded fix walk (no LINKAGE OCCURS bound variant); a declared
+    bound is simply not consulted. *)
+let read_attested_datum_field_lookup ctx
+    ~outref_data_term ~field_idx ~unwrap_op =
+  let txinfo_var = find_txinfo_var ctx in
+  let inputs_d   = fresh_var "rad_ins_d"   in
+  let inputs_l   = fresh_var "rad_ins_l"   in
+  let walker_fn  = fresh_var "rad_walker"  in
+  let self_var   = fresh_var "rad_self"    in
+  let lst_var    = fresh_var "rad_lst"     in
+
+  let ref_var   = fresh_var "rad_ref_b"  in
+
+  let head_in    = fresh_var "rad_head"    in
+  let in_flds    = fresh_var "rad_iflds"   in
+  let entry_ref  = fresh_var "rad_eref"    in
+  let txout_d    = fresh_var "rad_txout"   in
+  let to_flds    = fresh_var "rad_toflds"  in
+  let datum_d    = fresh_var "rad_dat_d"   in
+  let datum_pair = fresh_var "rad_dat_p"   in
+  let datum_tag  = fresh_var "rad_dat_t"   in
+  let datum_flds = fresh_var "rad_dat_f"   in
+  let inline_d   = fresh_var "rad_inl_d"   in
+  let inline_pair = fresh_var "rad_inl_p"  in
+  let inline_flds = fresh_var "rad_inl_f"  in
+  let target_d   = fresh_var "rad_tgt_d"   in
+  let tail_lst   = fresh_var "rad_tail"    in
+  let is_empty   = fresh_var "rad_empty"   in
+  let is_inline  = fresh_var "rad_isinl"   in
+  let ref_match  = fresh_var "rad_mtch"    in
+  let two_int    = fresh_var "rad_two_t"   in
+
+  let k_empty    = fresh_cont "rad_empk"   in
+  let k_match    = fresh_cont "rad_mtk"    in
+  let k_isinl    = fresh_cont "rad_inlk"   in
+
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let on_match =
+    let return_target =
+      match unwrap_op with
+      | Some op ->
+          let result_var = fresh_var "rad_result" in
+          bind_primop op [TVar target_d] result_var (TVar result_var)
+      | None ->
+          TVar target_d
+    in
+    access_field_at in_flds 1 txout_d
+      (unpack_constr_fields txout_d to_flds
+        (access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
+          (bind_primop PUnConstrData [TVar datum_d] datum_pair
+            (bind_primop PFstPair [TVar datum_pair] datum_tag
+              (TLet (two_int, mk_value (VInt 2),
+                TLetCont (k_isinl, [is_inline],
+                  TIf (TVar is_inline,
+                    bind_primop PSndPair [TVar datum_pair] datum_flds
+                      (bind_primop PHeadList [TVar datum_flds] inline_d
+                        (bind_primop PUnConstrData [TVar inline_d] inline_pair
+                          (bind_primop PSndPair [TVar inline_pair] inline_flds
+                            (access_field_at inline_flds field_idx target_d
+                              return_target)))),
+                    mk_error "attested input lacks inline datum"),
+                  TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 0 entry_ref
+          (TLetCont (k_match, [ref_match],
+            TIf (TVar ref_match, on_match, recurse_tail),
+            TPrimApp (PEqualsData,
+              [TVar entry_ref; TVar ref_var], k_match)))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+        mk_error "no attested input found at expected outref",
+        inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+  TLet (ref_var, outref_data_term,
+    extract_txinfo_field_cached ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
       (bind_primop PUnListData [TVar inputs_d] inputs_l
         (TLet (walker_fn, fix_term,
           TApp (TVar walker_fn, [TVar inputs_l])))))
@@ -6665,6 +7059,113 @@ let read_output_datum_field_lookup ctx
       (TLet (walker_fn, fix_term,
         TApp (TVar walker_fn, [TVar outs_l]))))
 
+(** [read-output-datum script-hash] — the whole inline datum of the
+    first output at [script-hash] (Wave 3e-1, CAP-03/CU-183 continuation
+    tag). The natural sibling of the [read-output-datum-field-*] family:
+    same walker and match discipline, but returns the inline datum Data
+    whole instead of one Constr field, so the contract can switch on the
+    continuation tag itself (e.g. via [data-constr-tag]). A non-inline
+    OutputDatum (absent hash, bare hash) fails closed — the continuation
+    must carry its state inline. Unbounded fix walk (no LINKAGE OCCURS
+    bound variant); a declared bound is simply not consulted. *)
+let read_output_datum_lookup ctx ~hash_data_term =
+  let txinfo_var = find_txinfo_var ctx in
+  let outs_d     = fresh_var "rod_outs_d"  in
+  let outs_l     = fresh_var "rod_outs_l"  in
+  let walker_fn  = fresh_var "rod_walker"  in
+  let self_var   = fresh_var "rod_self"    in
+  let lst_var    = fresh_var "rod_lst"     in
+
+  let hash_var   = fresh_var "rod_hash_b"  in
+
+  let head_out   = fresh_var "rod_head"    in
+  let to_flds    = fresh_var "rod_toflds"  in
+  let addr_d     = fresh_var "rod_addr"    in
+  let addr_flds  = fresh_var "rod_aflds"   in
+  let cred_d     = fresh_var "rod_cred"    in
+  let cred_pair  = fresh_var "rod_cpair"   in
+  let cred_tag   = fresh_var "rod_ctag"    in
+  let cred_flds  = fresh_var "rod_cflds"   in
+  let actual_hash = fresh_var "rod_ahash"  in
+  let datum_d    = fresh_var "rod_dat_d"   in
+  let datum_pair = fresh_var "rod_dat_p"   in
+  let datum_tag  = fresh_var "rod_dat_t"   in
+  let datum_flds = fresh_var "rod_dat_f"   in
+  let inline_d   = fresh_var "rod_inl_d"   in
+  let tail_lst   = fresh_var "rod_tail"    in
+  let is_empty   = fresh_var "rod_empty"   in
+  let is_script  = fresh_var "rod_isscr"   in
+  let hash_eq    = fresh_var "rod_hashe"   in
+  let is_inline  = fresh_var "rod_isinl"   in
+  let one_int    = fresh_var "rod_scrone"  in
+  let two_int    = fresh_var "rod_inltwo"  in
+
+  let k_empty    = fresh_cont "rod_empk"   in
+  let k_isscr    = fresh_cont "rod_iscr"   in
+  let k_match    = fresh_cont "rod_mtk"    in
+  let k_isinl    = fresh_cont "rod_inlk"   in
+
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let on_match =
+    access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
+      (bind_primop PUnConstrData [TVar datum_d] datum_pair
+        (bind_primop PFstPair [TVar datum_pair] datum_tag
+          (TLet (two_int, mk_value (VInt 2),
+            TLetCont (k_isinl, [is_inline],
+              TIf (TVar is_inline,
+                bind_primop PSndPair [TVar datum_pair] datum_flds
+                  (bind_primop PHeadList [TVar datum_flds] inline_d
+                    (TVar inline_d)),
+                mk_error "matched output lacks inline datum"),
+              TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_match, recurse_tail),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_out
+      (unpack_constr_fields head_out to_flds
+        (access_field_at to_flds
+           Cabol_common.Plutus_v3.TxOut.address addr_d
+          (unpack_constr_fields addr_d addr_flds
+            (access_field_at addr_flds 0 cred_d
+              (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                (bind_primop PFstPair [TVar cred_pair] cred_tag
+                  (TLet (one_int, mk_value (VInt 1),
+                    TLetCont (k_isscr, [is_script],
+                      TIf (TVar is_script, check_hash, recurse_tail),
+                      TPrimApp (PEq,
+                        [TVar cred_tag; TVar one_int], k_isscr))))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+           mk_error "no output found at expected script-hash",
+           inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+  TLet (hash_var, hash_data_term,
+    with_txinfo_list_field ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+      (TLet (walker_fn, fix_term,
+        TApp (TVar walker_fn, [TVar outs_l]))))
+
 (** {2 V-C gap-closure value probes}
 
     Per-side value folds, per-value asset enumeration, and
@@ -6921,6 +7422,56 @@ let sum_reference_input_lovelace_lookup ctx =
   let delta to_flds = vc_lovelace_delta ~prefix ~ada_data_var:ada_data to_flds in
   with_ada_data ctx ada_data
     (vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field:side ~side ~delta)
+
+(** Literal-index reference-input TxOut field navigation (Wave 3e-1,
+    CAP-09/CU-028 beacon): the [inputs_txout_fields_uncached] shape over
+    [txInfo.referenceInputs] (V3 field 1). Reference inputs share the
+    TxInInfo (Constr 0 [TxOutRef, TxOut]) shape with spent inputs, so
+    only the field selection differs. Uncached: the indexed caches
+    cover inputs/outputs only. *)
+let reference_inputs_txout_fields_uncached ctx n =
+  let txinfo = find_txinfo_var ctx in
+  let inputs_data = fresh_var "vrf_ins_d" in
+  let inputs_list = fresh_var "vrf_ins_l" in
+  let input_data = fresh_var "vrf_in" in
+  let input_fields = fresh_var "vrf_in_fields" in
+  let resolved_data = fresh_var "vrf_resolved" in
+  let out_fields = fresh_var "vrf_out_fields" in
+  extract_txinfo_field_cached ctx txinfo
+    Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_data (
+      bind_primop PUnListData [TVar inputs_data] inputs_list (
+        access_field_at inputs_list n input_data (
+          unpack_constr_fields input_data input_fields (
+            access_field_at input_fields 1 resolved_data (
+              unpack_constr_fields resolved_data out_fields (TVar out_fields))))))
+
+(** Same extraction shape for
+    [txInfo.referenceInputs[N].resolved.value]. *)
+let reference_inputs_value_pair_list ctx n =
+  let out_fields = fresh_var "vrf_out_fields" in
+  let value_data = fresh_var "vrf_value" in
+  let unmap_result = fresh_var "vrf_outer_unmap" in
+  TLet (out_fields, reference_inputs_txout_fields_uncached ctx n,
+    access_field_at out_fields
+      Cabol_common.Plutus_v3.TxOut.value value_data (
+        bind_primop PUnMapData [TVar value_data]
+          unmap_result (TVar unmap_result)))
+
+let reference_input_lovelace_value_at_index_lookup ctx n =
+  let ada_data = fresh_var "vrf_lov_ada_data" in
+  with_ada_data ctx ada_data
+    (lovelace_of_value_pairs_lookup
+      ~ada_data_term:(TVar ada_data)
+      (reference_inputs_value_pair_list ctx n))
+
+let reference_input_asset_value_at_index_lookup ctx n
+    ~policy_data_term ~name_data_term =
+  (* Reference inputs carry no declared value-map bounds
+     ([vc_value_bounds_for] covers inputs/outputs/mint only). *)
+  value_of_asset_lookup
+    ~policy_data_term
+    ~name_data_term
+    (reference_inputs_value_pair_list ctx n)
 
 (** Bounded fold over a side counting elements whose payment
     credential is a [ScriptCredential] matching [hash_data_term]
@@ -7699,6 +8250,19 @@ let nth_output_asset_lookup ctx ~index_term ~policy_data_term
     ~index_term ~policy_data_term ~name_data_term
     ~error_msg:"value-of-nth-output-asset: output index out of range"
 
+(** [value-of-nth-reference-input-asset i policy name] — runtime-indexed
+    [txInfo.referenceInputs] asset read (Wave 3e-1, CAP-01/CU-014).
+    Reference inputs share the TxInInfo shape with spent inputs, so the
+    side walker is the same modulo field and prefix. An out-of-range or
+    negative index fails closed, matching the inputs/outputs nth shape.
+    Empty policy/name literals read the (empty, empty) ledger ADA key. *)
+let nth_reference_input_asset_lookup ctx ~index_term ~policy_data_term
+    ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.reference_inputs in
+  vc_nth_side_asset_lookup ctx ~prefix:"vnr_" ~txinfo_field:side ~side
+    ~index_term ~policy_data_term ~name_data_term
+    ~error_msg:"value-of-nth-reference-input-asset: reference input index out of range"
+
 (** {2 I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03)}
 
     The running validator's own Plutus credential, always derived
@@ -8003,6 +8567,60 @@ let sum_withdrawal_lovelace_lookup ctx =
     ~delta:(fun _key_var val_var ->
       let amount = fresh_var "xrw_sum_amt" in
       bind_primop PUnIData [TVar val_var] amount (TVar amount))
+
+(** TxInfo votes view (Wave 3e-1, CAP-05/CU-214): [txInfo.votes]
+    (V3 field 12) is a Map (Voter -> Map GovActionId Vote), the
+    votes-side sibling of the withdrawals view (field 6). *)
+let votes_pair_list ctx =
+  let txinfo = find_txinfo_var ctx in
+  let votes_data = fresh_var "xrv_votes_d" in
+  let pairs = fresh_var "xrv_votes_pairs" in
+  extract_txinfo_field_cached ctx txinfo
+    Cabol_common.Plutus_v3.TxInfo.votes votes_data
+    (bind_primop PUnMapData [TVar votes_data] pairs (TVar pairs))
+
+(** [count-tx-votes] — the number of voter entries in [txInfo.votes].
+    The votes-side census sibling of [count-tx-withdrawals]. *)
+let count_votes_lookup ctx =
+  let prefix = "xrv_cnt_" in
+  let pairs_d   = fresh_var (prefix ^ "pairs")  in
+  let walker_fn = fresh_var (prefix ^ "walker") in
+  let self_var  = fresh_var (prefix ^ "self")   in
+  let lst_var   = fresh_var (prefix ^ "lst")    in
+  let acc_var   = fresh_var (prefix ^ "acc")    in
+  let zero_v    = fresh_var (prefix ^ "zero")   in
+  let head_pair = fresh_var (prefix ^ "head")   in
+  let new_acc   = fresh_var (prefix ^ "acc1")   in
+  let tail_lst  = fresh_var (prefix ^ "tail")   in
+  let is_empty  = fresh_var (prefix ^ "empty")  in
+  let one_v     = fresh_var (prefix ^ "one")    in
+  let k_empty   = fresh_cont (prefix ^ "empk")  in
+  let k_add     = fresh_cont (prefix ^ "addk")  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var,
+        bind_primop PHeadList [TVar lst_var] head_pair
+          (TLet (one_v, mk_value (VInt 1),
+            TLetCont (k_add, [new_acc],
+              bind_primop PTailList [TVar lst_var] tail_lst
+                (TApp (TVar self_var, [TVar tail_lst; TVar new_acc])),
+              TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (pairs_d, votes_pair_list ctx,
+    TLet (walker_fn, fix_term,
+      TLet (zero_v, mk_value (VInt 0),
+        TApp (TVar walker_fn, [TVar pairs_d; TVar zero_v]))))
 
 (** [txinfo_list_count_lookup ctx ~prefix ~txinfo_field] — the total
     element count of a TxInfo list field (inputs/outputs), the

@@ -8,68 +8,55 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-025-cabol
+      * lane: w3e-cu-025-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-025-PAYMENT-SPLITTER.
-       AUTHOR. "W1-CU-0025-CABOL".
+       AUTHOR. "W3E-CU-0025-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Aiken
       * payment-splitter template (payment-splitter.ak, validator
       * split_payment/spend). A shared UTxO pays an equal share to a
-      * fixed payee set; any payee can trigger settlement.
+      * fixed payee set; any payee can trigger settlement. Wave 3e-1
+      * re-expression of the whole spend entry (the retired
+      * reject-all form is gone).
+      *
+      * Validator parameter (payment-splitter.ak 23; CBL-41 SCRIPT-
+      * PARAMETERS): script_hashes, the payee list, is supplied at
+      * compile time from the deployment sidecar CU-025-*.params.json.
+      * The sidecar entry is one Plutus Data list of key hashes
+      * spelled as an association list (Data Map) of hash -> 0: the
+      * only iterable Data a parameter can carry on this surface is
+      * a Map (PERFORM VARYING key, value IN), and a Data Map is an
+      * ordered pair list that keeps order and repeated keys, so it
+      * encodes the source list exactly. Every leg is a bounded
+      * structural walk over it, so an instance of any length
+      * serves; a repeated payee needs no special case because the
+      * source maps over the list and a repeat yields the same net
+      * as its first occurrence.
       *
       * Source policy (the spend entry accepts iff BOTH legs hold):
-      *   1. Closed payee set: every distinct output payment
-      *      credential is one of the payees (payment-splitter.ak
-      *      38-41); prevents skimming to outside addresses.
-      *   2. Equal split with fee correction: per payee, lovelace
-      *      received = their output total minus (their input total
-      *      minus fee, when they fund the transaction) (44-86),
-      *      and every payee's net is equal (87-94).
+      *   1. Closed payee set: every output payment credential is a
+      *      payee VerificationKey credential (38-41); a script
+      *      credential carrying a payee's hash is no payee (30-31).
+      *   2. Equal split with fee correction: per payee, net =
+      *      lovelace paid by the outputs to that credential (51-62),
+      *      minus (input lovelace of that credential - fee) when the
+      *      payee funds the transaction, i.e. its input sum is above
+      *      zero (64-84); every payee's net equals the first
+      *      payee's net (87-94). The fee is the transaction's own
+      *      fee field (33), so a context whose fee does not balance
+      *      is judged on that field exactly as the source does.
       *
-      * The datum (Option<Datum>, one field: owner key hash) and
-      * the redeemer (message bytes) are declared by the source but
-      * never consulted (payment-splitter.ak 25-26); both Nothing
-      * and Some datums are accepted, so neither gates this
-      * artifact.
-      *
-      * Capability gaps on the locked surface (per CBL-26, not
-      * silenced). The whole acceptance condition is inexpressible:
-      *   - Output introspection: scanning the transaction's
-      *     outputs, reading each output's address payment
-      *     credential, and the unique/difference membership test
-      *     against the payee list have no attested construct (no
-      *     Address or credential typing; CBL-25 whole-record
-      *     introspection gap).
-      *   - Value arithmetic: lovelace_of sums over per-payee
-      *     outputs and inputs, the fee correction, and the
-      *     equality of computed nets across payees have no value
-      *     algebra on the locked surface.
-      *   - The payees are a validator parameter (script_hashes,
-      *     List<VerificationKeyHash>; each splitter group has its
-      *     own script hash). The locked entry consumes one raw
-      *     ScriptContext argument (LD-C3) and has no validator-
-      *     parameter construct, so the payee list relocates into
-      *     the spending datum (CBL-30(3) default; CU-032
-      *     precedent) — an instance/trust-model change: payee
-      *     selection moves to output-datum configuration. The
-      *     artifact never consults it (see posture).
-      *
-      * Posture (CBL-28(b), fail-closed): with both legs of the
-      * source's acceptance condition inexpressible, any accept
-      * path would authorize moving the pooled funds under no
-      * verification, so the artifact rejects every spend. Net
-      * acceptance relation: strictly STRONGER than the source —
-      * it accepts nothing where the source conditionally accepts
-      * compliant equal-split transactions; no input is accepted
-      * that the source would reject. No signer gate is fabricated:
-      * the source deliberately requires no signature (any payee
-      * may settle), and tightening one would misstate the policy.
-      * Non-spending purposes reject at the TAG 1 boundary (LD-C3),
-      * realizing the source's else(_) fail (payment-splitter.ak
-      * 102-104).
+      * The datum (Option<Datum>, 25) and the redeemer (26) are never
+      * read by the source and are not read here: the spending datum
+      * is OPTIONAL with no TAG, so datum-less spends validate like
+      * datum-carrying ones. Only lovelace is summed (lovelace_of);
+      * native tokens on inputs and outputs are ignored as in the
+      * source. Non-spending purposes reject at the tagged LINKAGE
+      * boundary (SPENDING-INFO TAG 1), the source else(_) fail
+      * (102-104).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -77,21 +64,51 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 PAYEES        USAGE DATA.
+       WORKING-STORAGE SECTION.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-PAYEE-MAP         USAGE DATA MAP-OF DATA TO DATA.
+       01 WS-PAYEE-MARK        USAGE DATA.
+       01 WS-WALK.
+          05 WS-NOUT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KNOWN           PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-ENTRY.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-PAYEE           USAGE DATA.
+          05 WS-PCRED           USAGE DATA.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-CRED      USAGE DATA.
+          05 WS-ENTRY-LOVE      USAGE INTEGER.
+       01 WS-NET.
+          05 WS-PAID            USAGE INTEGER.
+          05 WS-HELD            USAGE INTEGER.
+          05 WS-NET-I           USAGE INTEGER.
+          05 WS-FIRST           USAGE INTEGER.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (scan; gap)
-             03 FILLER         USAGE DATA. *> fee
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 TX-FEE         USAGE INTEGER.
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -100,31 +117,114 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The datum
+      * is declared OPTIONAL with no TAG and never read (25).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe SplitDatum = Nothing | Constr 0
-      *   [owner key hash; payees = relocated script parameter
-      *    (see banner), any number of key hashes]
-             03 SPLIT-DATUM    USAGE DATA TAG 0 OPTIONAL.
-                04 OWNER       PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 PAYEE
-                   PIC X(28) USAGE PAYMENT-KEY-HASH
-                   OCCURS DYNAMIC.
+             03 SPLIT-DATUM    USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-SPLIT.
+           MOVE PAYEES TO WS-PAYEE-MAP
+           COMPUTE WS-NOUT = LENGTH OF TX-OUTPUTS
+           COMPUTE WS-NIN = LENGTH OF TX-INPUTS
+           PERFORM CHECK-CLOSED-SET
+           PERFORM CHECK-EQUAL-SPLIT
+           ACCEPT.
       *
-      *    The source's two acceptance legs (closed payee set;
-      *    equal fee-corrected lovelace split) both need output
-      *    and value introspection with no locked-surface
-      *    construct (banner; CBL-25). The datum and redeemer
-      *    are unconsulted in the source, so nothing else may
-      *    be gated either. Fail closed (CBL-28(b)): every
-      *    spend of the splitter UTxO rejects.
+       CHECK-CLOSED-SET.
+      *    Every output payment credential is a payee VerificationKey
+      *    credential (38-41, 30-31).
+           PERFORM VARYING WS-J FROM 1 BY 1
+               UNTIL WS-J > WS-NOUT
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-J) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               MOVE 0 TO WS-KNOWN
+               PERFORM VARYING WS-PAYEE, WS-PAYEE-MARK
+                       IN WS-PAYEE-MAP
+                   PERFORM BUILD-PAYEE-CRED
+                   CALL "data-equals"
+                       USING WS-ENTRY-CRED WS-PCRED RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-KNOWN
+                   END-IF
+               END-PERFORM
+               IF WS-KNOWN IS NOT EQUAL TO 1
+                   REJECT BECAUSE "OUTPUT TO A NON-PAYEE CREDENTIAL"
+               END-IF
+           END-PERFORM.
       *
-           REJECT BECAUSE
-               "SPLIT POLICY NOT EXPRESSIBLE ON LOCKED SURFACE".
+       BUILD-PAYEE-CRED.
+      *    VerificationKey(script_hash) = Constr 0 [hash] (30-31).
+           MOVE FUNCTION LIST-DATA(WS-PAYEE) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-PCRED.
+      *
+       CHECK-EQUAL-SPLIT.
+      *    Every payee's net equals the first payee's net (87-94).
+           MOVE 0 TO WS-SEEN
+           PERFORM VARYING WS-PAYEE, WS-PAYEE-MARK IN WS-PAYEE-MAP
+               PERFORM BUILD-PAYEE-CRED
+               PERFORM SUM-PAID
+               PERFORM SUM-HELD
+      *        Fee-payer correction (77-84).
+               IF WS-HELD IS GREATER THAN 0
+                   COMPUTE WS-NET-I = WS-PAID - (WS-HELD - TX-FEE)
+               ELSE
+                   MOVE WS-PAID TO WS-NET-I
+               END-IF
+               IF WS-SEEN IS EQUAL TO 0
+                   MOVE WS-NET-I TO WS-FIRST
+                   MOVE 1 TO WS-SEEN
+               ELSE
+                   IF WS-NET-I IS NOT EQUAL TO WS-FIRST
+                       REJECT BECAUSE "UNEQUAL SPLIT"
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       SUM-PAID.
+      *    payee_output_sum (51-62): lovelace of the payee's outputs.
+           MOVE 0 TO WS-PAID
+           PERFORM VARYING WS-J FROM 1 BY 1
+               UNTIL WS-J > WS-NOUT
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-J) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-PCRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-J - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   ADD WS-ENTRY-LOVE TO WS-PAID
+               END-IF
+           END-PERFORM.
+      *
+       SUM-HELD.
+      *    payee_input_sum (64-75): lovelace of the payee's inputs.
+           MOVE 0 TO WS-HELD
+           PERFORM VARYING WS-J FROM 1 BY 1
+               UNTIL WS-J > WS-NIN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-J) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-PCRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-J - 1
+                   CALL "value-of-nth-input-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   ADD WS-ENTRY-LOVE TO WS-HELD
+               END-IF
+           END-PERFORM.
        END CONTRACT CU-025-PAYMENT-SPLITTER.

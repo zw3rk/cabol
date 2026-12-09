@@ -8,7 +8,7 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-208-cabol
+      * lane: w3e-cu-208-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-208-HELIOS-TIME-LOCK.
@@ -57,19 +57,20 @@
       * datum, which is where this artifact reads them. No value is
       * fabricated.
       *
-      * Capability gaps on the locked surface: none. Net acceptance
-      * relation: neither weaker nor stronger than the source on
-      * every finite validity lower bound, closed or open, at every
-      * boundary tick (source is_after and the cabol fence both
-      * reduce to effective-lower-bound > lockUntil). On
-      * transactions with an infinite or malformed lower bound the
-      * translation is strictly stronger: the locked surface
-      * rejects (Phase 8 FC01 rule; tx-valid-from errors at runtime
-      * on NegInf/PosInf, src/cps/transform.ml:2690-2703), while
-      * the source routes is_after to false (owner branch) and
-      * accepts an owner-signed spend. Same datum requirement (NOT
-      * OMITTED), same signer membership checks, redeemer ignored
-      * on both sides.
+      * Unbounded lower end (Wave 3e-1): the validity range is read
+      * as raw Data and the lower bound's extended tag is inspected
+      * first. A finite lower bound goes through CALL
+      * "tx-valid-from" exactly as before; NegInf (or any other
+      * non-finite lower end) makes is_after FALSE, so the owner
+      * branch runs and an owner-signed spend over an unbounded
+      * range is accepted, as in the source. The former
+      * strictly-stronger reject on such ranges is retired.
+      *
+      * Net acceptance relation: exact on every finite lower bound,
+      * closed or open, at every boundary tick, and on NegInf lower
+      * bounds. Same datum requirement (a required Constr 0 with the
+      * three fields), same signer membership checks, redeemer
+      * ignored on both sides.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -80,6 +81,10 @@
        WORKING-STORAGE SECTION.
        01 WS-TIMING.
           05 WS-FENCE-START    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOWER          USAGE DATA.
+          05 WS-LOWER-EXT      USAGE DATA.
+          05 WS-EXT-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AFTER          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -92,7 +97,7 @@
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 TX-VALIDITY     USAGE DATA. *> validity range
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -131,9 +136,23 @@
       *       "Before time-lock but not signed by owner".
       *
            IF TIME-LOCK-DATUM IS NOT OMITTED
-               CALL "tx-valid-from" RETURNING WS-FENCE-START
-               IF WS-FENCE-START IS GREATER THAN
-                       LOCK-UNTIL OF TIME-LOCK-DATUM
+      *        Extended lower bound: Finite = Constr 1; NegInf and
+      *        PosInf are not finite, so is_after is FALSE.
+               CALL "data-constr-field-data" USING TX-VALIDITY 0
+                   RETURNING WS-LOWER
+               CALL "data-constr-field-data" USING WS-LOWER 0
+                   RETURNING WS-LOWER-EXT
+               CALL "data-constr-tag" USING WS-LOWER-EXT
+                   RETURNING WS-EXT-TAG
+               MOVE 0 TO WS-AFTER
+               IF WS-EXT-TAG IS EQUAL TO 1
+                   CALL "tx-valid-from" RETURNING WS-FENCE-START
+                   IF WS-FENCE-START IS GREATER THAN
+                           LOCK-UNTIL OF TIME-LOCK-DATUM
+                       MOVE 1 TO WS-AFTER
+                   END-IF
+               END-IF
+               IF WS-AFTER IS EQUAL TO 1
       *>        Beneficiary path: fence passed.
                    VALIDATE SIGNATURE OF BENEFICIARY OF TIME-LOCK-DATUM
                        USING TX-INFO OF SCRIPT-CONTEXT

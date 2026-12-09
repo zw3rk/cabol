@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-104-opshin-example-lp-minting-policy` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.cabol | Contract: CU-104-LP-MINTING-POLICY | Author: W3-CU-0104-CABOL
+- mechanical state: 24-row wire battery PASS (10 accept/accept, 14 reject/reject, 0 disclosed) at default and -O1, `failures: 0`
+- diagnostic: contract CU-104-LP-MINTING-POLICY compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

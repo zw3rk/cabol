@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-142-plutus-apps-use-case-game-state-machine --compile-timeout 1200` (approved pluc, `--params` sidecar CU-142-...params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.cabol | Contract: CU-142-GAME-STATE-MACHINE | Author: W4-CU-0142-CABOL
+- mechanical state: 67-row wire battery PASS (26 accept/accept, 41 reject/reject, 0 disclosed) at default and -O1, `rows: 134 failures: 0`
+- diagnostic: contract CU-142-GAME-STATE-MACHINE compiles clean at default and -O1
 
 ## pascard
 

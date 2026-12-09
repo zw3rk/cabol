@@ -5,6 +5,8 @@ For each unit in scripts/cabol_corpus_batteries.py: compile the unit's
 .cabol artifact at default and -O1 with the CABOL CLI, apply every battery
 row's ScriptContext with the approved pluc, and compare the observed
 verdict (rc 0 = ACCEPT, rc 6 = REJECT) with the recorded expect_cabol.
+Units declaring SCRIPT-PARAMETERS carry their deployment instance in
+<uid>.params.json, passed as --params (same sidecar the checker uses).
 
 Writes <workdir>/battery_results.jsonl, one row per (unit, level, battery):
   {unit_id, level, battery, kind, expect_original, expect_cabol,
@@ -35,6 +37,19 @@ APPROVED_PLUC = \
     "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
 CORPUS = os.path.join(REPO, "examples", "corpus-idiomatic",
                       "cardano-2026-08-29")
+
+
+def params_sidecar(uid):
+    """Deployment sidecar for a unit's SCRIPT-PARAMETERS (Wave 3e-1).
+
+    Units whose contract declares SCRIPT-PARAMETERS carry their
+    deployment instance in <uid>.params.json (Plutus Data CBOR hex per
+    entry, declaration order). Returns the path, else None. The
+    compiled UPLC bakes the instance in, so the recorded uplc sha
+    pins it; the files list pins its presence.
+    """
+    p = os.path.join(CORPUS, uid, uid + ".params.json")
+    return p if os.path.isfile(p) else None
 
 
 def run(cmd, timeout=300, **kw):
@@ -130,6 +145,9 @@ def main():
                 cmd = [args.cabol, "compile", artifact, "-o", uplc]
                 if level != "default":
                     cmd += ["-O", level.lstrip("O")]
+                sidecar = params_sidecar(uid)
+                if sidecar is not None:
+                    cmd += ["--params", sidecar]
                 try:
                     # Big validators need minutes under a contended
                     # host; a timeout is recorded evidence, not a crash.

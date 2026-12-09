@@ -8,117 +8,54 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0013-cabol
+      * lane: w3e-cu-013-cabol
       * reviewer: queued
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-013-IDENTITY.
-       AUTHOR. "W3-CU-0013-CABOL".
-       DATE-WRITTEN. "2026-09-27".
       *
       * CABOL implementation of the Cardano Foundation Aiken
       * decentralized-identity template (identity.ak, validator
-      * identity/spend): a self-sovereign identity UTxO — a pure
-      * state cell whose value never moves. The inline datum holds
-      * the owner's key hash and a list of time-bounded delegates;
-      * every transition is owner-signed only: rotate the owner
-      * (TransferOwner), append a delegate with an expiry
-      * (AddDelegate), or drop one entry (RemoveDelegate).
+      * identity/spend): a self-sovereign identity UTxO, a pure state
+      * cell whose value never moves. Wave 3e-1 re-expression of the
+      * whole validator on the original wire shape (the retired
+      * probe-census form is gone).
       *
-      * Datum (IdentityDatum, Constr 0, source order):
-      *   0 owner      payment-key hash of the identity owner
-      *   1 delegates  List<Delegate>, Delegate = Constr 0 [key,
-      *                expires] — declared ONE opaque Data value
-      *                here (rationale under capability gaps)
-      * Redeemer (Action, Aiken declaration order):
-      *   Constr 0 TransferOwner {new_owner}
-      *   Constr 1 AddDelegate {delegate, expires}
-      *   Constr 2 RemoveDelegate {delegate}
+      * Datum IdentityDatum = Constr 0 [owner key hash, delegates
+      * List<Delegate>], Delegate = Constr 0 [key hash, expires Int]
+      * (20-28); Action = TransferOwner Constr 0 [new_owner] |
+      * AddDelegate Constr 1 [delegate, expires] | RemoveDelegate
+      * Constr 2 [delegate] (30-34).
       *
-      * Datum decode note: the source receives datum_opt
-      * (identity.ak 41) but never reads it, re-deriving the spent
-      * state from the inputs list instead (find_input +
-      * expect InlineDatum + expect IdentityDatum, 50-55). The
-      * locked boundary decodes the one spending datum at
-      * SPENDING-INFO OPTIONAL (LD-C3) — the same on-chain value,
-      * decoded once. This surface cannot separate inline from
-      * hashed decode on that side; the continuing-output side IS
-      * inline-asserted by the read probes.
+      * The source never reads datum_opt: it re-derives the spent
+      * state from the spent INPUT (find_input + expect InlineDatum +
+      * expect IdentityDatum, 50-55), so the spending datum is
+      * declared OPTIONAL and never read here. The input state, the
+      * ONE continuing output's state (57-68, exactly one output at
+      * the spent input's full address, inline datum), and the
+      * redeemer decode strictly like the Aiken `expect` casts: each
+      * Constr is rebuilt (LIST-DATA + CONSTR-DATA, the CU-005 idiom)
+      * and compared, so extra or missing fields, wrong tags and a
+      * delegate that is not Constr 0 [bytes, integer] reject, even
+      * for delegates the transition never reads.
       *
-      * Expressibility basis (CU-011/CU-008 probe idiom): the
-      * shipped V3 ScriptContext probe CALL table (src/cps/
-      * transform.ml dispatch table at the base pin) is the
-      * expressible side; every source leg with a probe spelling
-      * is translated (CBL-28(a)):
-      *   - find_input (50): CALL "count-tx-inputs-at-script" == 1
-      *   - exactly one continuing output at the script address
-      *     (57-58, 62): CALL "count-tx-outputs-at-script" == 1
-      *   - new_state decode (67-68): CALL "read-output-datum-
-      *     field-bytes" (owner, field 0) and "-data" (delegates,
-      *     field 1), both inline-asserted
-      *   - value never moves (80, 95, 107): sum-input vs
-      *     sum-output at the script — one identical leg in all
-      *     three arms, so it is hoisted into the common section
-      *     (conjunct reorder only, same conjunction)
-      *   - owner_signed (70, key_signed over extra_signatories —
-      *     the template's TxInfo signatories): VALIDATE SIGNATURE
-      *     OF, common to all three arms (CBL-17)
-      * WS-OWN-HASH is this validator's own script hash: the
-      * source filters continuing outputs by the SPENT INPUT's
-      * address (57-58); no self-address binding exists, so the
-      * CU-084 r2 disclosed-placeholder spelling (CBL-30(3)) defers
-      * initialization to deployment; unresolved, the censuses
-      * read 0 and every arm rejects — fail-closed.
-      * Continuing-output and value probes key on the payment
-      * credential only: the source's :57-58 full-address
-      * equality additionally pins the staking credential, which
-      * these probes do not compare (CU-008 recorded gap) —
-      * weaker on that corner.
+      * Transitions (70-109), all owner-signed (key_signed, 70):
+      *   TransferOwner: the new state's owner is new_owner, its
+      *     delegates are unchanged and the value is unchanged.
+      *   AddDelegate: the owner is unchanged; the delegate is not in
+      *     the old list and is in the new one; the new list is one
+      *     longer; the delegate is not the owner; valid_before(
+      *     validity range, expires) (94: the RAW upper bound is
+      *     finite and strictly below expires); the value is
+      *     unchanged.
+      *   RemoveDelegate: the owner is unchanged; the delegate is in
+      *     the old list and not in the new one; the new list is one
+      *     shorter; the value is unchanged.
+      * Value equality compares the Value Data as is (Aiken ==).
+      * Non-spending purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1), the default fail.
       *
-      * Time fence: AddDelegate's valid_before(validity_range,
-      * expires) (94) is the cocktail/vodka helper — STRICT on the
-      * effective upper bound (CBL-27, the pinned mirror of
-      * valid_after): the tx must confirm strictly before the
-      * delegate's expiry. Spelled IS BEFORE (CU-005:127-128,
-      * CU-012:271-272, CU-111:185-186).
-      *
-      * Capability gaps (CBL-25/CBL-26; disclosed, never silenced):
-      *   - Delegate membership and list arithmetic: has_delegate
-      *     (36-38) and list.length deltas have no list traversal,
-      *     membership, or length spelling on this surface, so
-      *     AddDelegate's no-duplicate + new-list-contains +
-      *     length+1 legs (90-92) and RemoveDelegate's
-      *     was-present + gone + length-1 legs (104-106) are not
-      *     restated.
-      *   - Delegates is declared ONE opaque Data value (CU-008
-      *     player2 precedent) so TransferOwner's delegates
-      *     preservation (79) spells exactly through data-equals
-      *     (whole-Data equality); element shapes are therefore
-      *     not boundary-checked. The source forces them only
-      *     lazily inside has_delegate — itself a gap above — and
-      *     a record-element OCCURS DYNAMIC (CU-011 WALLETS) would
-      *     add an unattested data-equals operand form.
-      *   - Value equality is lovelace-only (empty policy/name
-      *     operands select lovelace): native tokens parked on the
-      *     identity cell are not pinned; the source pins the
-      *     whole value.
-      *   - The new state's constructor tag/arity is not
-      *     re-verified beyond the inline assert and the existence
-      *     of fields 0 and 1 (read probes).
-      * Net acceptance relation (CBL-28): weaker than the source
-      * on the membership/length legs (one owner-signed tx may add
-      * or remove several delegates, insert duplicates, or strip
-      * the whole list where the source rejects each), on
-      * native-token pinning, and on the input-side inline
-      * requirement; exact on owner signature and census
-      * cardinalities (payment-credential-keyed), lovelace
-      * preservation, the owner-rotation and owner-unchanged
-      * legs, delegates preservation, self-delegation, and the
-      * strict expiry fence; stronger only when several identity
-      * UTxOs are spent in one tx (the ==1 census rejects; the
-      * source validates each spend) and at the 28-byte owner
-      * typing. Datum-less spends, unknown actions, and
-      * non-spending purposes reject exactly as the source (TAG 1
-      * is the one purpose declaration, LD-C3/CBL-04).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-013-IDENTITY.
+       AUTHOR. "W3E-CU-0013-CABOL".
+       DATE-WRITTEN. "2026-09-27".
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -127,52 +64,91 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    This validator's own script hash (= the identity
-      *    address credential). Disclosed placeholder (CBL-30(3));
-      *    VALUE SPACES defers initialization to deployment (the
-      *    compiler rejects a VALUE literal narrower than the
-      *    PIC X(28) width, CU-084 round-1 #151).
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
-      *    ADA operands for the value probes: empty bytestrings
-      *    select lovelace (CU-040 idiom).
-       01 WS-ADA.
-          05 WS-ADA-POL         PIC X(1) VALUE x"".
-          05 WS-ADA-NAME        PIC X(1) VALUE x"".
-       01 WS-CENSUS.
-          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-VALUE.
-          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    The continuing output's decoded new state (identity.ak
-      *    67-68), read once before the redeemer dispatch.
-       01 WS-NEW-STATE.
-          05 WS-NEW-OWNER       PIC X(28).
-          05 WS-NEW-DELEGATES   USAGE DATA.
-       01 WS-SCRATCH.
+      *    Generic shape-check scratch.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
           05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Per-arm bind targets (FC05 pattern).
-       01 WS-BIND-TRANSFER.
-          05 TO-NEW-OWNER       PIC X(28).
-       01 WS-BIND-ADD.
-          05 AD-DELEGATE        PIC X(28).
-          05 AD-EXPIRES         PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-BIND-REMOVE.
-          05 RM-DELEGATE        PIC X(28).
+          05 WS-BYTES           PIC X(64) VALUE SPACES.
+          05 WS-INT             USAGE INTEGER.
+      *    Redeemer.
+       01 WS-RED.
+          05 WS-R-A             USAGE DATA.
+          05 WS-R-B             USAGE DATA.
+          05 WS-R-KIND          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-EXPIRES       USAGE INTEGER.
+      *    Own input.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA.
+          05 WS-OWN-DATUM-O     USAGE DATA.
+          05 WS-OWN-DATUM-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Table walk scratch.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+      *    Continuing output.
+       01 WS-CONT.
+          05 WS-CONT-OUT        USAGE DATA.
+          05 WS-CONT-VALUE      USAGE DATA.
+          05 WS-CONT-DATUM-O    USAGE DATA.
+          05 WS-CONT-DATUM-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    State decode (input, then continuing output).
+       01 WS-STATE.
+          05 WS-ST-IN           USAGE DATA.
+          05 WS-ST-OWNER        USAGE DATA.
+          05 WS-ST-DELEGS       USAGE DATA.
+          05 WS-ST-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ST-CUR          USAGE DATA.
+          05 WS-ST-DELEG        USAGE DATA.
+          05 WS-ST-D-KEY        USAGE DATA.
+          05 WS-ST-D-EXP        USAGE DATA.
+      *    Decoded states.
+       01 WS-STATES.
+          05 WS-OLD-OWNER       USAGE DATA.
+          05 WS-OLD-DELEGS      USAGE DATA.
+          05 WS-OLD-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-OWNER       USAGE DATA.
+          05 WS-NEW-DELEGS      USAGE DATA.
+          05 WS-NEW-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    has_delegate.
+       01 WS-HAS.
+          05 WS-HD-LIST         USAGE DATA.
+          05 WS-HD-KEY          USAGE DATA.
+          05 WS-HD-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HD-CUR          USAGE DATA.
+          05 WS-HD-ITEM         USAGE DATA.
+          05 WS-HD-ITEM-KEY     USAGE DATA.
+          05 WS-HAS-OLD         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HAS-NEW         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Signature and clock.
+       01 WS-AUTH.
+          05 WS-OWNER-B         PIC X(28).
+          05 WS-VU              USAGE DATA.
+          05 WS-VU-B            USAGE DATA.
+          05 WS-VU-EXT          USAGE DATA.
+          05 WS-VU-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VU-T            USAGE INTEGER.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (census probe)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 VALIDITY       USAGE DATA. *> raw interval
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -183,143 +159,303 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * Action = Constr 0 TransferOwner | Constr 1 AddDelegate |
-      *   Constr 2 RemoveDelegate
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe IdentityDatum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The
+      * datum is never read: the source derives the state from the
+      * spent input (50-55).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe IdentityDatum = Nothing | Just; the payload is the
-      * source IdentityDatum (owner, delegates) in source order.
-      * Delegates stays ONE opaque Data value — see the banner
-      * rationale (equality operand; membership legs are gaps).
-             03 IDENTITY-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                04 ID-OWNER     PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 ID-DELEGATES USAGE DATA.
+             03 IDENTITY-DATUM USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-IDENTITY.
+           PERFORM FIND-OWN-INPUT
+           PERFORM FIND-CONTINUING-OUTPUT
+           MOVE WS-OWN-DATUM-O TO WS-ST-IN
+           PERFORM DECODE-STATE
+           MOVE WS-ST-OWNER TO WS-OLD-OWNER
+           MOVE WS-ST-DELEGS TO WS-OLD-DELEGS
+           MOVE WS-ST-COUNT TO WS-OLD-COUNT
+           MOVE WS-CONT-DATUM-O TO WS-ST-IN
+           PERFORM DECODE-STATE
+           MOVE WS-ST-OWNER TO WS-NEW-OWNER
+           MOVE WS-ST-DELEGS TO WS-NEW-DELEGS
+           MOVE WS-ST-COUNT TO WS-NEW-COUNT
+           CALL "data-as-bytestring" USING WS-OLD-OWNER
+               RETURNING WS-OWNER-B
+           PERFORM DECODE-REDEEMER
+           VALIDATE SIGNATURE OF WS-OWNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           EVALUATE WS-R-KIND
+               WHEN 0
+                   PERFORM CHECK-TRANSFER
+               WHEN 1
+                   PERFORM CHECK-ADD
+               WHEN OTHER
+                   PERFORM CHECK-REMOVE
+           END-EVALUATE
+           ACCEPT.
       *
-      *    1. A spending datum is required — the source decodes
-      *       the spent state with expect InlineDatum +
-      *       expect IdentityDatum (50-55; boundary decode note
-      *       in the banner).
-      *    2. Common state-cell legs, then the owner must have
-      *       signed (70): own-input census (50), exactly one
-      *       continuing output (57-58, 62), inline new state
-      *       (67-68), value never moves (80, 95, 107).
-      *    3. TransferOwner (75-81): the owner rotates; delegates
-      *       and value carry over unchanged.
-      *    4. AddDelegate (86-96): the owner is unchanged, no
-      *       self-delegation, not already expired at insertion.
-      *    5. RemoveDelegate (100-108): the owner is unchanged;
-      *       the membership/length legs are recorded gaps.
+       DECODE-REDEEMER.
+      *    Strict Action decode (30-34): every arm rebuilt whole.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-R-A)
+                   MOVE 0 TO WS-R-KIND
+                   MOVE FUNCTION LIST-DATA(WS-R-A) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-REDEEMER-REBUILT
+                   CALL "data-as-bytestring" USING WS-R-A
+                       RETURNING WS-BYTES
+               WHEN CONSTR 1 (WS-R-A, WS-R-B)
+                   MOVE 1 TO WS-R-KIND
+                   MOVE FUNCTION LIST-DATA(WS-R-A, WS-R-B)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-REDEEMER-REBUILT
+                   CALL "data-as-bytestring" USING WS-R-A
+                       RETURNING WS-BYTES
+                   CALL "data-as-integer" USING WS-R-B
+                       RETURNING WS-R-EXPIRES
+               WHEN CONSTR 2 (WS-R-A)
+                   MOVE 2 TO WS-R-KIND
+                   MOVE FUNCTION LIST-DATA(WS-R-A) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS)
+                       TO WS-REBUILT
+                   PERFORM CHECK-REDEEMER-REBUILT
+                   CALL "data-as-bytestring" USING WS-R-A
+                       RETURNING WS-BYTES
+               WHEN OTHER
+                   REJECT BECAUSE "ACTION NOT RECOGNISED"
+           END-EVALUATE.
       *
-           IF IDENTITY-DATUM IS NOT OMITTED
-               PERFORM CHECK-STATE-CELL
-               VALIDATE SIGNATURE OF ID-OWNER OF IDENTITY-DATUM
-                   USING TX-INFO OF SCRIPT-CONTEXT
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 (TO-NEW-OWNER)
-      *    TransferOwner (75-81). owner_signed and the value leg
-      *    are common (above). The delegate list carries over
-      *    unchanged (79); only the owner field shifts (78).
-                       CALL "data-equals"
-                          USING WS-NEW-DELEGATES
-                             ID-DELEGATES OF IDENTITY-DATUM
-                             RETURNING WS-EQ
-                       IF WS-EQ IS NOT EQUAL TO 1
-                           REJECT BECAUSE
-                              "DELEGATE LIST MUST BE PRESERVED"
-                       END-IF
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-OWNER, TO-NEW-OWNER)
-                           REJECT BECAUSE
-                              "CONTINUING OWNER MUST BE NEW OWNER"
-                       END-IF
-                   WHEN CONSTR 1 (AD-DELEGATE, AD-EXPIRES)
-      *    AddDelegate (86-96). The owner is unchanged (89) and
-      *    no delegate may anchor itself (93). The duplicate /
-      *    new-list-contains / length+1 legs (90-92) are recorded
-      *    gaps (banner).
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-OWNER,
-                              ID-OWNER OF IDENTITY-DATUM)
-                           REJECT BECAUSE
-                              "CONTINUING OWNER MUST BE UNCHANGED"
-                       END-IF
-                       IF AD-DELEGATE IS EQUAL TO
-                              ID-OWNER OF IDENTITY-DATUM
-                           REJECT BECAUSE
-                              "SELF-DELEGATION IS NOT PERMITTED"
-                       END-IF
-      *    The delegate is not already expired at insertion (94):
-      *    the tx confirms strictly before the expiry (vodka
-      *    valid_before, STRICT effective upper bound, CBL-27).
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS BEFORE AD-EXPIRES
-                   WHEN CONSTR 2 (RM-DELEGATE)
-      *    RemoveDelegate (100-108). The owner is unchanged
-      *    (101). The was-present / gone / length-1 legs
-      *    (104-106) are recorded gaps; RM-DELEGATE is bound
-      *    positionally (102) and carries no further expressible
-      *    leg beyond the common ones.
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-OWNER,
-                              ID-OWNER OF IDENTITY-DATUM)
-                           REJECT BECAUSE
-                              "CONTINUING OWNER MUST BE UNCHANGED"
-                       END-IF
-                   WHEN OTHER
-                       REJECT BECAUSE
-                          "IDENTITY ACTION NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+       CHECK-REDEEMER-REBUILT.
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACTION SHAPE WRONG"
            END-IF.
       *
-       CHECK-STATE-CELL.
-      *
-      *    The identity UTxO is the only script input (find_input,
-      *    identity.ak 50).
-               CALL "count-tx-inputs-at-script"
-                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
-               IF WS-IN-COUNT IS NOT EQUAL TO 1
-                   REJECT BECAUSE "OWN INPUT NOT FOUND"
+       FIND-OWN-INPUT.
+      *    find_input (50) and its inline datum (54): the spent
+      *    input's address, Value and inline datum payload.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
                END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN IDENTITY INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-OWN-VALUE
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 2 RETURNING WS-OWN-DATUM-O
+           CALL "data-constr-tag"
+               USING WS-OWN-DATUM-O RETURNING WS-OWN-DATUM-TAG
+           IF WS-OWN-DATUM-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "INPUT DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-DATUM-O 0 RETURNING WS-OWN-DATUM-O.
       *
-      *    Exactly one continuing UTxO at the script address —
-      *    duplicating the state cell would create two competing
-      *    identities (57-58, 62-63).
-               CALL "count-tx-outputs-at-script"
-                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-               IF WS-OUT-COUNT IS NOT EQUAL TO 1
-                   REJECT BECAUSE
-                      "NOT EXACTLY ONE CONTINUING OUTPUT"
+       FIND-CONTINUING-OUTPUT.
+      *    Exactly one output at the spent full address (57-62),
+      *    with an inline datum (67).
+           MOVE 0 TO WS-OUT-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-OWN-ADDRESS RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-OUT-COUNT
+                   MOVE TX-OUTPUTS(WS-IDX) TO WS-CONT-OUT
                END-IF
+           END-PERFORM
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED EXACTLY ONE CONTINUING OUTPUT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-CONT-OUT 1 RETURNING WS-CONT-VALUE
+           CALL "data-constr-field-data"
+               USING WS-CONT-OUT 2 RETURNING WS-CONT-DATUM-O
+           CALL "data-constr-tag"
+               USING WS-CONT-DATUM-O RETURNING WS-CONT-DATUM-TAG
+           IF WS-CONT-DATUM-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "OUTPUT DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-CONT-DATUM-O 0 RETURNING WS-CONT-DATUM-O.
       *
-      *    The continuing output's inline new state (67-68): the
-      *    owner (field 0) and the delegate list (field 1). The
-      *    read probes fail closed on a missing output or a
-      *    missing inline datum.
-               CALL "read-output-datum-field-bytes"
-                  USING WS-OWN-HASH 0 RETURNING WS-NEW-OWNER
-               CALL "read-output-datum-field-data"
-                  USING WS-OWN-HASH 1 RETURNING WS-NEW-DELEGATES
+       DECODE-STATE.
+      *    Strict IdentityDatum decode (20-28): in WS-ST-IN; out
+      *    WS-ST-OWNER, WS-ST-DELEGS and the delegate count. Every
+      *    delegate must be Constr 0 [bytes, integer].
+           CALL "data-constr-field-data"
+               USING WS-ST-IN 0 RETURNING WS-ST-OWNER
+           CALL "data-constr-field-data"
+               USING WS-ST-IN 1 RETURNING WS-ST-DELEGS
+           MOVE FUNCTION LIST-DATA(WS-ST-OWNER, WS-ST-DELEGS)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-ST-IN WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "IDENTITY DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-ST-OWNER
+               RETURNING WS-BYTES
+           MOVE 0 TO WS-ST-COUNT
+           MOVE WS-ST-DELEGS TO WS-ST-CUR
+           PERFORM UNTIL FUNCTION NULL-LIST(WS-ST-CUR)
+               MOVE FUNCTION HEAD-LIST(WS-ST-CUR) TO WS-ST-DELEG
+               MOVE FUNCTION TAIL-LIST(WS-ST-CUR) TO WS-ST-CUR
+               CALL "data-constr-field-data"
+                   USING WS-ST-DELEG 0 RETURNING WS-ST-D-KEY
+               CALL "data-constr-field-data"
+                   USING WS-ST-DELEG 1 RETURNING WS-ST-D-EXP
+               MOVE FUNCTION LIST-DATA(WS-ST-D-KEY, WS-ST-D-EXP)
+                   TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+               CALL "data-equals"
+                   USING WS-ST-DELEG WS-REBUILT RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "DELEGATE SHAPE WRONG"
+               END-IF
+               CALL "data-as-bytestring" USING WS-ST-D-KEY
+                   RETURNING WS-BYTES
+               CALL "data-as-integer" USING WS-ST-D-EXP
+                   RETURNING WS-INT
+               ADD 1 TO WS-ST-COUNT
+           END-PERFORM.
       *
-      *    Value never moves — the UTxO is purely a state cell
-      *    (80, 95, 107; lovelace-only, see banner).
-               CALL "sum-input-value-at-script"
-                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                     RETURNING WS-IN-LOVELACE
-               CALL "sum-output-value-at-script"
-                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                     RETURNING WS-OUT-LOVELACE
-               IF WS-IN-LOVELACE IS NOT EQUAL TO WS-OUT-LOVELACE
-                   REJECT BECAUSE "IDENTITY VALUE MUST NOT MOVE"
-               END-IF.
+       HAS-DELEGATE.
+      *    has_delegate (44): any delegate in WS-HD-LIST whose key
+      *    equals WS-HD-KEY; result in WS-HD-FOUND.
+           MOVE 0 TO WS-HD-FOUND
+           MOVE WS-HD-LIST TO WS-HD-CUR
+           PERFORM UNTIL FUNCTION NULL-LIST(WS-HD-CUR)
+               MOVE FUNCTION HEAD-LIST(WS-HD-CUR) TO WS-HD-ITEM
+               MOVE FUNCTION TAIL-LIST(WS-HD-CUR) TO WS-HD-CUR
+               CALL "data-constr-field-data"
+                   USING WS-HD-ITEM 0 RETURNING WS-HD-ITEM-KEY
+               CALL "data-equals"
+                   USING WS-HD-ITEM-KEY WS-HD-KEY RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-HD-FOUND
+               END-IF
+           END-PERFORM.
       *
+       CHECK-VALUE-UNCHANGED.
+           CALL "data-equals"
+               USING WS-OWN-VALUE WS-CONT-VALUE RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "VALUE MUST NOT CHANGE"
+           END-IF.
+      *
+       CHECK-OWNER-UNCHANGED.
+           CALL "data-equals"
+               USING WS-NEW-OWNER WS-OLD-OWNER RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWNER MUST NOT CHANGE"
+           END-IF.
+      *
+       CHECK-TRANSFER.
+      *    TransferOwner (75-82).
+           CALL "data-equals"
+               USING WS-NEW-OWNER WS-R-A RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "NEW OWNER NOT INSTALLED"
+           END-IF
+           CALL "data-equals"
+               USING WS-NEW-DELEGS WS-OLD-DELEGS RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DELEGATES MUST NOT CHANGE"
+           END-IF
+           PERFORM CHECK-VALUE-UNCHANGED.
+      *
+       CHECK-ADD.
+      *    AddDelegate (86-97).
+           PERFORM CHECK-OWNER-UNCHANGED
+           MOVE WS-OLD-DELEGS TO WS-HD-LIST
+           MOVE WS-R-A TO WS-HD-KEY
+           PERFORM HAS-DELEGATE
+           IF WS-HD-FOUND IS EQUAL TO 1
+               REJECT BECAUSE "ALREADY A DELEGATE"
+           END-IF
+           MOVE WS-NEW-DELEGS TO WS-HD-LIST
+           PERFORM HAS-DELEGATE
+           IF WS-HD-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "DELEGATE NOT ADDED"
+           END-IF
+           IF WS-NEW-COUNT IS NOT EQUAL TO WS-OLD-COUNT + 1
+               REJECT BECAUSE "EXACTLY ONE DELEGATE MUST BE ADDED"
+           END-IF
+           CALL "data-equals"
+               USING WS-R-A WS-OLD-OWNER RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+               REJECT BECAUSE "OWNER CANNOT BE A DELEGATE"
+           END-IF
+           PERFORM CHECK-VALID-BEFORE
+           PERFORM CHECK-VALUE-UNCHANGED.
+      *
+       CHECK-VALID-BEFORE.
+      *    valid_before(validity_range, expires) (94): the raw
+      *    upper bound is finite and strictly below expires.
+           CALL "data-constr-field-data"
+               USING VALIDITY 1 RETURNING WS-VU
+           CALL "data-constr-field-data"
+               USING WS-VU 0 RETURNING WS-VU-EXT
+           CALL "data-constr-tag"
+               USING WS-VU-EXT RETURNING WS-VU-TAG
+           IF WS-VU-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "VALIDITY UPPER BOUND NOT FINITE"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-VU-EXT 0 RETURNING WS-VU-T
+           IF WS-VU-T IS NOT LESS THAN WS-R-EXPIRES
+               REJECT BECAUSE "DELEGATE ALREADY EXPIRED"
+           END-IF.
+      *
+       CHECK-REMOVE.
+      *    RemoveDelegate (100-109).
+           PERFORM CHECK-OWNER-UNCHANGED
+           MOVE WS-OLD-DELEGS TO WS-HD-LIST
+           MOVE WS-R-A TO WS-HD-KEY
+           PERFORM HAS-DELEGATE
+           IF WS-HD-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NOT A DELEGATE"
+           END-IF
+           MOVE WS-NEW-DELEGS TO WS-HD-LIST
+           PERFORM HAS-DELEGATE
+           IF WS-HD-FOUND IS EQUAL TO 1
+               REJECT BECAUSE "DELEGATE NOT REMOVED"
+           END-IF
+           IF WS-NEW-COUNT + 1 IS NOT EQUAL TO WS-OLD-COUNT
+               REJECT BECAUSE "EXACTLY ONE DELEGATE MUST BE REMOVED"
+           END-IF
+           PERFORM CHECK-VALUE-UNCHANGED.
        END CONTRACT CU-013-IDENTITY.

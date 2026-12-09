@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-097-mesh-swap` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.cabol | Contract: CU-097-MESH-SWAP | Author: W2-CU-097-CABOL
+- mechanical state: 30-row wire battery PASS (11 accept/accept, 19 reject/reject, 0 disclosed), 60 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-097-MESH-SWAP compiles clean at default and -O1
 
 ## cardalog
 

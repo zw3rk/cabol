@@ -1,0 +1,16 @@
+{
+  "params": [
+    {
+      "name": "PROTOCOL-KEY",
+      "data": "d87a80"
+    },
+    {
+      "name": "ROYALTY-POLICY",
+      "data": "581cdddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+      "name": "ROYALTY-NAME",
+      "data": "43726f79"
+    }
+  ]
+}

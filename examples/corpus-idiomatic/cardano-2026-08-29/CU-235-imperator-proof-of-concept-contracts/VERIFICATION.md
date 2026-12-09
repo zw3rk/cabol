@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-235-imperator-proof-of-concept-contracts` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.cabol | Contract: CU-235-IMPERATOR-VALIDATOR | Author: W7-CU-0235-CABOL
+- mechanical state: 16-row wire battery PASS (6 accept/accept, 10 reject/reject, 0 disclosed) at default and -O1, `failures: 0`
+- diagnostic: contract CU-235-IMPERATOR-VALIDATOR compiles clean at default and -O1
 
 ## pascard
 

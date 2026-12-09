@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-117-vesting-permissioned-oracle --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.cabol | Contract: CU-117-VESTING-ORACLE | Author: W1-CU-0117-CABOL
+- mechanical state: 44-row wire battery PASS (19 accept/accept, 25 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-117-VESTING-ORACLE compiles clean at default and -O1
 
 ## cardalog
 

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-010-cardano-foundation-template-constant-pro --workdir <workdir>` (approved pluc; `--params` from CU-010-cardano-foundation-template-constant-pro.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.cabol | Contract: CU-010-CONSTANT-PRODUCT-AMM | Author: W4-CU-0010-CABOL
+- mechanical state: 30-row wire battery PASS (9 accept/accept, 21 reject/reject, 0 gap) at default and -O1, 60 runs, 0 failures
+- diagnostic: contract CU-010-AMM compiles clean at default and -O1
 
 ## pascard
 

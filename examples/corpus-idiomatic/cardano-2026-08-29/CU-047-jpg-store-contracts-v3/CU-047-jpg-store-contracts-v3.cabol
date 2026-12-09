@@ -8,77 +8,67 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-047-cabol
+      * lane: w3e-cu-047-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-047-JPG-ASK.
-       AUTHOR. "W2-CU-047-CABOL".
+       AUTHOR. "W3E-CU-047-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the JPG Store contracts-v3 ask
-      * validator (validators/ask.ak, fn spend): the listing
-      * contract that escrows an NFT sale. The listing datum
-      * carries the owner's payment-key hash and a payout list; a
-      * buyer transaction (Buy) must pay every payout to its
-      * listed address plus the marketplace fee, and the owner may
-      * cancel or update the listing at any time
-      * (WithdrawOrUpdate).
+      * validator (validators/ask.ak, fn spend): the listing contract
+      * that escrows an NFT sale. Wave 3e-1 re-expression of both
+      * redeemer legs on the original wire shape (the retired
+      * reject-all form is gone).
       *
-      * Datum (Constr 0, two positional fields):
-      *   0 payouts  list of Payout; Payout = Constr 0
-      *              [Address, amount_lovelace]; Address = Constr 0
-      *              [Credential, Maybe Credential]. Excludes the
-      *              marketplace payout.
-      *   1 owner    payment-key hash of the key that listed the NFT
+      * Datum (ask.ak 13-20; lib/jpg/types.ak): Constr 0 [payouts,
+      * owner] with payouts a list of Payout = Constr 0 [Address,
+      * Int], Address the full ledger shape. The datum is required
+      * (OPTIONAL group, OMITTED rejects) and a wrong constructor tag
+      * rejects at the tagged LINKAGE group. Redeemer (24-30): Buy {payout_outputs_offset} = Constr
+      * 0 [Int] | WithdrawOrUpdate = Constr 1 []; each arm rebuilds
+      * its redeemer (LIST-DATA + CONSTR-DATA) and demands whole-Data
+      * equality, the strict decode.
       *
-      * Redeemer: Buy = Constr 0 [payout_outputs_offset] |
-      * WithdrawOrUpdate = Constr 1 []. The offset says where the
-      * outputs carrying the payouts start.
+      * WithdrawOrUpdate (91-93): the datum owner signed.
       *
-      * Source policy, Buy: the spending output reference is
-      * serialised and blake2b-256 hashed into a datum tag for
-      * double satisfaction; the outputs from the redeemer offset
-      * onward are matched one-to-one against the datum payouts in
-      * order (first output carries the tag inline, the rest no
-      * datum; address equal, single ada asset, quantity >= amount
-      * > 0). When any marketplace authorizer key
-      *   15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb
-      *   53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4
-      * signed, that match alone suffices; otherwise the first
-      * payout output must be the marketplace payout, with
-      * quantity >= sum*50/49/50 (the on-chain fee approximation),
-      * at the hardcoded marketplace address (payment script hash
-      *   84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab
-      * with inline staking script hash
-      *   2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d).
-      * Source policy, WithdrawOrUpdate: the datum owner signed.
+      * Buy (42-85; the Spend expect of 43 is the SPENDING-INFO TAG):
+      *   - tag (46-50): blake2b_256 of the CBOR of the spent
+      *     OutputReference as the source sees it,
+      *     d8799f d8799f 5820 <txid> ff <ix> ff (the Aiken
+      *     TransactionId wrapper); the V3 reference is Constr 0
+      *     [txid, ix], so the source shape Constr 0 [Constr 0
+      *     [txid], ix] is rebuilt and SERIALISE-DATA yields the same
+      *     bytes.
+      *   - payout outputs (utils.ak find_payout_outputs, check_payouts):
+      *     Offset outputs are dropped (a negative Offset never
+      *     reaches the end of tail_list, so it rejects); the i-th
+      *     payout is checked against the output Offset + i; surplus
+      *     outputs are free and every payout must find its output; an
+      *     empty payout list fails. A payout output pays the payout
+      *     address (whole-Address equality, so staking parts and
+      *     credential kinds matter), holds exactly one policy with
+      *     exactly one token whose policy is the ADA policy and whose
+      *     quantity is at least the amount, with amount > 0; the first
+      *     payout output carries the tag as an inline datum in the
+      *     discount branch, every other payout output (and all of
+      *     them without a discount) carries NoOutputDatum.
+      *   - discount (59-66): either hardcoded authorizer key signed;
+      *     then the payouts alone are checked (check_payouts > 0
+      *     holds whenever it succeeds).
+      *   - fee (67-85): the marketplace output is the output at index
+      *     Offset: tag inline datum, the hardcoded marketplace address
+      *     (script credential with an inline script stake
+      *     credential), an ADA-only single-entry value of quantity at
+      *     least fee = payouts_sum * 50 / 49 / 50 (truncating integer
+      *     division, 76); the payouts then walk from Offset + 1 with
+      *     every output NoDatum (72).
       *
-      * Capability gaps on the locked surface (per CBL-26). The
-      * translated subset keeps: spending datum required, redeemer
-      * dispatch, and the owner-signed WithdrawOrUpdate leg.
-      *   - Transaction outputs (TxInfo field 2) stay opaque: the
-      *     locked surface has no spelling for a dynamic list of
-      *     structured output records, no value-map introspection
-      *     (single-ada quantity), no output-datum extraction, and
-      *     no whole-address structural equality (CBL-25), so
-      *     find_payout_outputs, check_payouts,
-      *     check_marketplace_payout and the fee arithmetic
-      *     sum*50/49/50 cannot be restated. The redeemer's
-      *     payout_outputs_offset has no expressible use for the
-      *     same reason; the datum's payout list stays opaque for
-      *     lack of a list-of-records traversal spelling.
-      *   - The any-of-two authorizer discount needs a membership
-      *     scan of the dynamic signatory list; beyond
-      *     VALIDATE SIGNATURE such scans are a gap (CBL-25), and
-      *     there is no boolean-valued signature test to OR two
-      *     gates.
-      *   - Posture (CBL-28): the Buy leg cannot be expressed and
-      *     accepting it would authorize an unverified sale, so
-      *     Buy fails closed. Net acceptance relation: strictly
-      *     stronger than the source. WithdrawOrUpdate accepts
-      *     exactly when the owner signed (identical to source);
-      *     every Buy the source accepts is rejected here, and no
-      *     transaction the source rejects is accepted.
+      * The Aiken lib/jpg utility sources are not in the fetched
+      * snapshot; their behaviour is read from the sibling ports'
+      * citation of utils.ak:62-83, 120-147, 237-300 and constants.ak.
+      * Non-spending purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -86,18 +76,79 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    constants.ak: authorizer keys and the marketplace address.
+       01 WS-CONST.
+          05 WS-AUTH-1          PIC X(28) VALUE
+             x"15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb".
+          05 WS-AUTH-2          PIC X(28) VALUE
+             x"53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4".
+          05 WS-MKT-SH          PIC X(28) VALUE
+             x"84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab".
+          05 WS-MKT-STAKE-SH    PIC X(28) VALUE
+             x"2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d".
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OFFSET-D        USAGE DATA.
+          05 WS-OFFSET          USAGE INTEGER.
+       01 WS-TAGS.
+          05 WS-TXID-D          USAGE DATA.
+          05 WS-REF-D           USAGE DATA.
+          05 WS-SER             PIC X(80) USAGE BYTE-STRING.
+          05 WS-TAG             PIC X(32) USAGE BYTE-STRING.
+          05 WS-TAG-DATUM       USAGE DATA.
+          05 WS-NO-DATUM        USAGE DATA.
+          05 WS-MKT-ADDR        USAGE DATA.
+          05 WS-CRED-D          USAGE DATA.
+          05 WS-STAKE-D         USAGE DATA.
+          05 WS-INLINE-D        USAGE DATA.
+          05 WS-JUST-D          USAGE DATA.
+       01 WS-WALK.
+          05 WS-I               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NPAY            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NSIG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DISCOUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FIRST-TAGGED    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BASE            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PAYOUT.
+          05 WS-P-ADDR          USAGE DATA.
+          05 WS-P-AMOUNT        USAGE INTEGER.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-O-DATUM         USAGE DATA.
+          05 WS-WANT-DATUM      USAGE DATA.
+          05 WS-SUM             USAGE INTEGER.
+          05 WS-FEE             USAGE INTEGER.
+       01 WS-VALUE.
+          05 WS-VAL             USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-NEED            USAGE INTEGER.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-N-POL           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-TOK           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GOT-QTY         USAGE INTEGER.
+          05 WS-IS-ADA          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-ONLY        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
              03 FILLER         USAGE DATA. *> inputs
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (payout scan; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range (no time policy)
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -109,45 +160,223 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * Buy = Constr 0 [payout_outputs_offset] |
-      * WithdrawOrUpdate = Constr 1 []
-      * SpendingScript = Constr 1 [TxOutRef, Maybe ListingDatum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just ListingDatum (Constr 0, two fields)
+      * Datum = Constr 0 [payouts, owner]
              03 ASK-DATUM      USAGE DATA TAG 0 OPTIONAL.
-                04 PAYOUTS     USAGE DATA. *> list of Payout (scan; gap)
-                04 ASK-OWNER   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PAYOUT      USAGE DATA OCCURS DYNAMIC.
+                04 OWNER       PIC X(28) USAGE PAYMENT-KEY-HASH.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ASK.
+           IF ASK-DATUM IS OMITTED
+               REJECT BECAUSE "LISTING DATUM NOT FOUND"
+           END-IF
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-OFFSET-D)
+                   MOVE FUNCTION LIST-DATA(WS-OFFSET-D) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "BUY REDEEMER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-integer" USING WS-OFFSET-D
+                       RETURNING WS-OFFSET
+                   PERFORM BUY
+               WHEN CONSTR 1 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "WITHDRAW REDEEMER SHAPE WRONG"
+                   END-IF
+      *            ask.ak 91-93: the datum owner signed.
+                   VALIDATE SIGNATURE OF OWNER
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN OTHER
+                   REJECT BECAUSE "ASK REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    A spending datum is required; the redeemer then picks
-      *    the action (Aiken: fn spend(datum, redeemer, ctx)).
-      *
-           IF ASK-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                  WHEN CONSTR 0 ()
-      *    Buy. Source pays the datum payouts plus the marketplace
-      *    fee out of the outputs at the redeemer offset, guarded
-      *    by the authorizer discount. Outputs, value and dynamic
-      *    signatory scans are gaps (see banner); accepting this
-      *    leg unverified would authorize an unverified sale, so
-      *    Buy fails closed.
-                     REJECT BECAUSE
-                        "BUY PAYOUT VERIFICATION NOT EXPRESSIBLE"
-                  WHEN CONSTR 1 ()
-      *    WithdrawOrUpdate. The owner may cancel or update the
-      *    listing at any time: the owner must have signed.
-                     VALIDATE SIGNATURE OF ASK-OWNER OF ASK-DATUM
-                         USING TX-INFO OF SCRIPT-CONTEXT
-                  WHEN OTHER
-                     REJECT BECAUSE "UNRECOGNISED ASK REDEEMER"
-               END-EVALUATE
-               ACCEPT
+       BUY.
+           IF WS-OFFSET IS LESS THAN 0
+               REJECT BECAUSE "NEGATIVE PAYOUT OUTPUT OFFSET"
+           END-IF
+           COMPUTE WS-NOUT = LENGTH OF TX-OUTPUTS
+           COMPUTE WS-NPAY = LENGTH OF PAYOUT
+           IF WS-NPAY IS EQUAL TO 0
+               REJECT BECAUSE "NO PAYOUTS"
+           END-IF
+           PERFORM BUILD-TAG
+           PERFORM CHECK-DISCOUNT
+           IF WS-DISCOUNT IS EQUAL TO 1
+               MOVE 1 TO WS-FIRST-TAGGED
+               MOVE WS-OFFSET TO WS-BASE
+               PERFORM CHECK-PAYOUTS
            ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+               PERFORM CHECK-MARKETPLACE-FEE
            END-IF.
+      *
+       BUILD-TAG.
+      *    ask.ak 46-50: datum_tag = InlineDatum(blake2b_256(
+      *    serialise_data(out_ref))) with the Aiken wrapper shape.
+           MOVE FUNCTION LIST-DATA(TX-ID OF SPENDING-REF)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-TXID-D
+           MOVE FUNCTION LIST-DATA(WS-TXID-D,
+               TX-INDEX OF SPENDING-REF) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REF-D
+           MOVE FUNCTION SERIALISE-DATA(WS-REF-D) TO WS-SER
+           MOVE FUNCTION BLAKE2B-256(WS-SER) TO WS-TAG
+           MOVE FUNCTION LIST-DATA(WS-TAG) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS) TO WS-TAG-DATUM
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-NO-DATUM.
+      *
+       CHECK-DISCOUNT.
+      *    ask.ak 59-66: either hardcoded authorizer signed.
+           MOVE 0 TO WS-DISCOUNT
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > LENGTH OF SIGNATORY
+               IF FUNCTION EQUALS-BYTES(SIGNATORY(WS-I), WS-AUTH-1)
+                   MOVE 1 TO WS-DISCOUNT
+               END-IF
+               IF FUNCTION EQUALS-BYTES(SIGNATORY(WS-I), WS-AUTH-2)
+                   MOVE 1 TO WS-DISCOUNT
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-PAYOUTS.
+      *    The i-th payout is paid by the output WS-BASE + i
+      *    (zero-based base, so one-based WS-BASE + WS-J); the first
+      *    carries the tag when WS-FIRST-TAGGED is 1.
+           COMPUTE WS-NOUT = LENGTH OF TX-OUTPUTS
+           COMPUTE WS-NPAY = LENGTH OF PAYOUT
+           MOVE 0 TO WS-SUM
+           PERFORM VARYING WS-J FROM 1 BY 1
+               UNTIL WS-J > WS-NPAY
+               COMPUTE WS-K = WS-BASE + WS-J
+               IF WS-K IS GREATER THAN WS-NOUT
+                   REJECT BECAUSE "PAYOUT OUTPUT MISSING"
+               END-IF
+               CALL "data-constr-field-data"
+                   USING PAYOUT(WS-J) 0 RETURNING WS-P-ADDR
+               CALL "data-constr-field-int"
+                   USING PAYOUT(WS-J) 1 RETURNING WS-P-AMOUNT
+               IF WS-P-AMOUNT IS NOT GREATER THAN 0
+                   REJECT BECAUSE "PAYOUT AMOUNT NOT POSITIVE"
+               END-IF
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-K) 0 RETURNING WS-O-ADDR
+               CALL "data-equals"
+                   USING WS-O-ADDR WS-P-ADDR RETURNING WS-FLAG
+               IF WS-FLAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "PAYOUT ADDRESS MISMATCH"
+               END-IF
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-K) 2 RETURNING WS-O-DATUM
+               IF WS-J IS EQUAL TO 1 AND WS-FIRST-TAGGED IS EQUAL TO 1
+                   MOVE WS-TAG-DATUM TO WS-WANT-DATUM
+               ELSE
+                   MOVE WS-NO-DATUM TO WS-WANT-DATUM
+               END-IF
+               CALL "data-equals"
+                   USING WS-O-DATUM WS-WANT-DATUM RETURNING WS-FLAG
+               IF WS-FLAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "PAYOUT OUTPUT DATUM WRONG"
+               END-IF
+               MOVE WS-P-AMOUNT TO WS-NEED
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-K) 1 RETURNING WS-VAL
+               PERFORM ADA-ONLY-AT-LEAST
+               IF WS-ADA-ONLY IS NOT EQUAL TO 1
+                   REJECT BECAUSE "PAYOUT VALUE NOT ADA-ONLY ENOUGH"
+               END-IF
+               ADD WS-P-AMOUNT TO WS-SUM
+           END-PERFORM.
+      *
+       ADA-ONLY-AT-LEAST.
+      *    utils.ak 132-144, 255-266: exactly one policy holding
+      *    exactly one token, the policy is the ADA policy, and the
+      *    quantity is at least WS-NEED.
+           MOVE 0 TO WS-N-POL
+           MOVE 0 TO WS-N-TOK
+           MOVE 0 TO WS-IS-ADA
+           MOVE 0 TO WS-GOT-QTY
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-VAL
+               ADD 1 TO WS-N-POL
+               CALL "data-equals"
+                   USING WS-POL WS-ADA-POL RETURNING WS-IS-ADA
+               PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                   ADD 1 TO WS-N-TOK
+                   MOVE WS-QTY TO WS-GOT-QTY
+               END-PERFORM
+           END-PERFORM
+           MOVE 0 TO WS-ADA-ONLY
+           IF WS-N-POL IS EQUAL TO 1
+               IF WS-N-TOK IS EQUAL TO 1
+                   IF WS-IS-ADA IS EQUAL TO 1
+                       IF WS-GOT-QTY IS NOT LESS THAN WS-NEED
+                           MOVE 1 TO WS-ADA-ONLY
+                       END-IF
+                   END-IF
+               END-IF
+           END-IF.
+      *
+       CHECK-MARKETPLACE-FEE.
+      *    ask.ak 67-85. The payouts walk from Offset + 1 with every
+      *    output NoDatum (72); their sum prices the fee (76); the
+      *    marketplace output at Offset is then checked (70, 80-84).
+           MOVE 0 TO WS-FIRST-TAGGED
+           COMPUTE WS-BASE = WS-OFFSET + 1
+           PERFORM CHECK-PAYOUTS
+           COMPUTE WS-FEE = WS-SUM * 50 / 49 / 50
+           COMPUTE WS-K = WS-OFFSET + 1
+           IF WS-K IS GREATER THAN WS-NOUT
+               REJECT BECAUSE "MARKETPLACE OUTPUT MISSING"
+           END-IF
+           PERFORM BUILD-MARKETPLACE-ADDRESS
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-K) 0 RETURNING WS-O-ADDR
+           CALL "data-equals"
+               USING WS-O-ADDR WS-MKT-ADDR RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARKETPLACE ADDRESS MISMATCH"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-K) 2 RETURNING WS-O-DATUM
+           CALL "data-equals"
+               USING WS-O-DATUM WS-TAG-DATUM RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARKETPLACE OUTPUT TAG WRONG"
+           END-IF
+           MOVE WS-FEE TO WS-NEED
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-K) 1 RETURNING WS-VAL
+           PERFORM ADA-ONLY-AT-LEAST
+           IF WS-ADA-ONLY IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARKETPLACE FEE NOT PAID"
+           END-IF.
+      *
+       BUILD-MARKETPLACE-ADDRESS.
+      *    constants.ak 4-15: Constr 0 [Script mkt, Just (Inline
+      *    (Script mkt-stake))].
+           MOVE FUNCTION LIST-DATA(WS-MKT-SH) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-CRED-D
+           MOVE FUNCTION LIST-DATA(WS-MKT-STAKE-SH) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-STAKE-D
+           MOVE FUNCTION LIST-DATA(WS-STAKE-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-INLINE-D
+           MOVE FUNCTION LIST-DATA(WS-INLINE-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-JUST-D
+           MOVE FUNCTION LIST-DATA(WS-CRED-D, WS-JUST-D)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-MKT-ADDR.
        END CONTRACT CU-047-JPG-ASK.

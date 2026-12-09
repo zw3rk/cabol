@@ -6,15 +6,11 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Guess width narrowing (the one policy divergence): the locked surface has no variable-length byte-array leaf (CU-021/CU-050 recorded limit); ClearString binds at nominal PIC X(32), so a guess whose length differs from 32 bytes rejects at the LINKAGE atomic leaf check where the source accepts any length that hashes to the digest - artifact is strictly stronger, never weaker (CBL-28 net-relation sentence in banner).
-- Unexercised composition flagged for review: OPTIONAL attached to a typed BYTE-STRING leaf (LOCK and every prior artifact attach OPTIONAL to USAGE DATA); grounded in Phase 8 LD-C3 and disclosed in the banner.
-- Unexercised composition flagged for review: typed PIC leaf directly on the REDEEMER slot (LOCK and the corpus bind the redeemer opaque); grounded in LD-C3's leaf rule and FC06's typed redeemer fields, disclosed in the banner.
-- GameParam (payeePkh, startTime) is not represented: no locked validator-parameter construct exists; the source discards it in validation (address parameterization only, Alonzo.hs 116-118), so no datum relocation was performed - relocating it would add a datum dependence the source lacks (CBL-30(3) note in banner).
-- Off-chain code (lock/guess endpoints 166-186, hashString/clearString packers 135-141, findSecretWordValue/secretWordValue 189-197, contract loop 199-202) is wallet-driver code with no on-chain expression and is out of artifact scope (campaign convention).
-- No signature, time, or value policy exists in the source validator (mkValidator ignores the ScriptContext); none was added - purpose preserved, no strengthening.
-- Parse NOT run (the ask forbids running parsers/compilers): locked-surface forms stand accepted-pending-route per style-guide A6; controller owns verification.
-
-Lane uncertainties for the reviewer: Two LINKAGE compositions are authority-grounded but unexercised in LOCK and the accepted corpus: OPTIONAL on a typed BYTE-STRING leaf, and a typed leaf directly on the REDEEMER slot. LD-C3 grounds both ('OPTIONAL ... does not replace USAGE or TAG'; raw byte strings bind as untagged leaves like TX-ID; 'any Data as the unused redeemer' describes the opaque spelling for UNUSED redeemers). Review should confirm the checker/lowering accepts them. Also unexercised: OF-qualification of a leaf by SPENDING-INFO (LOCK qualifies children by the OPTIONAL item; here the OPTIONAL item is qualified by its parent). The parser was NOT run (the ask forbids parsers/compilers); per style-guide A6 the locked forms are expected to fail today's pre-lock route regardless - the controller owns the parse verification.
+- Wave 3e-1 (FAITHFUL, ADDENDUM 16): the spending datum (HashedString, a newtype over BuiltinByteString, Alonzo.hs:82-83) and the redeemer (ClearString, :87-88) are bare bytes. The datum is `USAGE DATA OPTIONAL` (its Just cell's field 0 is read with `data-constr-field-bytes`) and the redeemer `USAGE DATA` unwrapped with `data-as-bytestring`, so guesses of ANY length flow (the 200-byte `long-secret` and the empty-guess rows accept); the former PIC X(32) nominal-width leaf (32-byte-only guess, the one recorded divergence) is retired.
+- The sole policy gate is isGoodGuess (:124-125): SHA-256 of the guess (`CALL "sha256"`) must equal the datum bytes by `data-equals`; a missing datum, a non-bytes or constructor-wrapped datum, a non-bytes redeemer, and a truncated or longer digest all reject, as the source datum-first typed validator rejects them (:99,120-121).
+- GameParam (payee pkh, start time; :73-75) only parameterizes the script address and is "not used in the validation" (:116-118): it carries no policy, no sidecar entry is needed, and nothing is read from it.
+- Non-spending purposes reject at the tagged-LINKAGE boundary (`SPENDING-INFO TAG SPENDING`); off-chain endpoints (:127-203) have no on-chain expression and are out of scope. Not witnessed: a V2 ScriptContext (rows are V3 only).
+- Net acceptance relation: FAITHFUL. The 15-row battery (3 accepts, 12 rejects, approved pluc, default and -O1) matches the original verdict on every row.
 
 ## pascard
 

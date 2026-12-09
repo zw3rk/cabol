@@ -8,10 +8,9 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.cabol | Contract: CU-146-PING-PONG | Author: W4-CU-0146-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-146-plutus-apps-use-case-ping-pong`
+- exit: 0 (rows: 78 failures: 0 = 39 battery rows x default -O3 and -O1, approved pluc)
+- mechanical state: compiled clean; 39 rows (18 ACCEPT / 21 REJECT wire rows), expect_cabol == expect_original on every row, 0 gap rows
 
 ## pascard
 

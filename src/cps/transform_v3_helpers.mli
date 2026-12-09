@@ -474,6 +474,14 @@ val read_output_datum_field_lookup :
   hash_data_term:Cps_ast.term ->
   field_idx:int ->
   unwrap_op:Cps_ast.primop option -> Cps_ast.term
+val read_output_datum_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term -> Cps_ast.term
+val read_attested_datum_field_lookup :
+  Transform_context.context ->
+  outref_data_term:Cps_ast.term ->
+  field_idx:int ->
+  unwrap_op:Cps_ast.primop option -> Cps_ast.term
 
 (** {2 V-C gap-closure value probes (WO-VC, gap-closure-2026-10-03)} *)
 
@@ -518,6 +526,13 @@ val sum_output_value_of_asset_lookup :
   name_data_term:Cps_ast.term -> Cps_ast.term
 val sum_reference_input_value_of_asset_lookup :
   Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val reference_input_lovelace_value_at_index_lookup :
+  Transform_context.context -> int -> Cps_ast.term
+val reference_input_asset_value_at_index_lookup :
+  Transform_context.context ->
+  int ->
   policy_data_term:Cps_ast.term ->
   name_data_term:Cps_ast.term -> Cps_ast.term
 val sum_input_lovelace_lookup : Transform_context.context -> Cps_ast.term
@@ -583,6 +598,11 @@ val nth_output_asset_lookup :
   index_term:Cps_ast.term ->
   policy_data_term:Cps_ast.term ->
   name_data_term:Cps_ast.term -> Cps_ast.term
+val nth_reference_input_asset_lookup :
+  Transform_context.context ->
+  index_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
 val sum_reference_input_lovelace_lookup :
   Transform_context.context -> Cps_ast.term
 
@@ -630,6 +650,15 @@ val reward_credential_lookup :
 val withdrawals_pair_list : Transform_context.context -> Cps_ast.term
 
 val count_withdrawals_lookup : Transform_context.context -> Cps_ast.term
+val votes_pair_list : Transform_context.context -> Cps_ast.term
+val count_votes_lookup : Transform_context.context -> Cps_ast.term
+val count_inputs_at_own_address_lookup :
+  Transform_context.context -> Cps_ast.term
+val value_geq_lookup :
+  Transform_context.context ->
+  payee_data_term:Cps_ast.term ->
+  expecting_data_term:Cps_ast.term -> Cps_ast.term
+val value_entry_count_lookup : value_data_term:Cps_ast.term -> Cps_ast.term
 
 val sum_withdrawal_lovelace_lookup :
   Transform_context.context -> Cps_ast.term

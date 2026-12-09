@@ -8,118 +8,65 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-210-cabol
+      * lane: w3e-cu-210-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-210-HELIOS-ESCROW.
-       AUTHOR. "W2-CU-210-CABOL".
-       DATE-WRITTEN. "2026-09-24".
+       AUTHOR. "W3E-CU-210-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
       * CABOL implementation of the PiotrNap Helios escrow
-      * (EscrowContract.hl, spending validator "escrow_contract"):
-      * a benefactor/beneficiary escrow with a cancel window, a
-      * release-date completion leg, and a treasury recycle leg
-      * for UTxOs older than one year.
+      * (EscrowContract.hl, spending validator "escrow_contract",
+      * main 67-133): a benefactor/beneficiary escrow with a
+      * cancel window, a release-date completion leg and a
+      * treasury recycle leg for UTxOs older than one year.
       *
-      * Source datum (Helios struct Datum = Constr 0, eight
-      * positional fields, EscrowContract.hl:5-14):
-      *   0 beneficiaryPkh     PubKeyHash
-      *   1 benefactorPkh      PubKeyHash
-      *   2 releaseDate        Time (POSIX ms)
-      *   3 cancelFee          Int (percent of escrowed lovelace)
-      *   4 cancelWindowStart  Time
-      *   5 cancelWindowEnd    Time
-      *   6 createdAt          Time
-      *   7 paymentTokens      String (event-cost schema; declared
-      *     but never read by the policy)
+      * Wire shape (the source's): the Helios struct Datum is a
+      * bare eight-item list [beneficiaryPkh, benefactorPkh,
+      * releaseDate, cancelFee, cancelWindowStart,
+      * cancelWindowEnd, createdAt, paymentTokens] read by
+      * position (the two key hashes eagerly, 68-69; the other
+      * fields where each arm uses them). The Helios enum
+      * Redeemer is Cancel = Constr 0 [TxId, utxoIdx], Complete
+      * = Constr 1 [[TxOutId]] and Recycle = Constr 2 []; a
+      * Helios TxId is Constr 0 [bytes] and a TxOutId is the
+      * bare list [TxId, utxoIdx]. The treasury key and the
+      * beta-tester policy are the source constants (32-36).
       *
-      * Source redeemer (Helios enum Redeemer, :21-30;
-      * constructor indices confirmed by the repo's own
-      * output/redeemers/*.json: Cancel 0, Complete 1, Recycle 2):
-      *   Cancel{txId, utxoIdx}  = Constr 0
-      *   Complete{txOutIds}     = Constr 1 ([]TxOutId list)
-      *   Recycle                = Constr 2
+      * Policy:
+      *   now = tx.time_range.start (70) is the RAW lower-bound
+      *     value (open or closed alike); an infinite lower
+      *     bound has no value to read and every arm rejects.
+      *   Cancel (77-105): the input named by (txId, utxoIdx)
+      *     must exist (find); cancelWindowEnd > now; inside the
+      *     CLOSED window [start, end] the benefactor signature
+      *     needs value_sent_to(benefactor) >= the whole input
+      *     value (every asset, CALL "value-geq") and the
+      *     beneficiary at least max(2000000, lovelace *
+      *     cancelFee / 100) lovelace; otherwise the beneficiary
+      *     signature needs only the full refund; no signature
+      *     is false. Before the window (now < start) only the
+      *     refund is required, with no signature.
+      *   Complete (107-126): the listed inputs are those named
+      *     by some txOutId (a filter: each input counts once);
+      *     their values sum per asset. Fee (41-49): 0 with the
+      *     beta-tester policy on ANY input, 3000000 when
+      *     payout / 100 < 3000000, else payout * (3 / 100),
+      *     which is payout * 0 in integer division, so zero.
+      *     The beneficiary signs, now > releaseDate, the
+      *     beneficiary receives at least the summed value in
+      *     every asset and the treasury receives EXACTLY the
+      *     fee (lovelace equals the fee, no other nonzero
+      *     quantity at the treasury outputs).
+      *   Recycle (128-131): the treasury signs and now >
+      *     createdAt + 31536000000 (one year in ms).
+      * The trace labels 1 to 12 have no surface form.
       *
-      * Source constants (:32-39): treasury payment key hash
-      * #acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5
-      * (WS-TREASURY-PKH below); beta-tester minting policy hash
-      * #481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24
-      * (feeds only the input-scan leg, a gap below);
-      * minServiceFeePercent 3; minServiceFeeLovelace 3000000.
-      *
-      * Source policy (main, :67-134; the Helios trace labels
-      * "1".."12" are kept as the comment markers of the legs):
-      *   Cancel: the input named by the redeemer is resolved
-      *     first (list find errors "not found" when absent);
-      *     cancelWindowEnd > now ("1"); inside the window
-      *     (TimeRange::new is inclusive-inclusive in the Helios
-      *     IR, so contains(now) is start <= now <= end): the
-      *     benefactor-signed path must refund the full input
-      *     value to the benefactor ("2") and pay the
-      *     beneficiary at least max(cancelFee% of it, 2000000)
-      *     lovelace ("3"/"4"); the beneficiary-signed path must
-      *     refund the full input value to the benefactor ("5");
-      *     neither signature rejects. Outside the window only
-      *     the refund-to-benefactor leg ("6") gates the spend,
-      *     with no signature requirement.
-      *   Complete: beneficiary-signed ("7"); now > releaseDate
-      *     ("8"); the summed values of the referenced inputs
-      *     must reach the beneficiary ("9"); the treasury must
-      *     receive exactly the service fee ("10").
-      *   Recycle: treasury-signed ("11"); now > createdAt +
-      *     Duration::new(1000*60*60*24*365) ("12"), one year =
-      *     31536000000 ms.
-      *   Service fee (getServiceFeeAmnt, :41-49): 0 when any
-      *     input carries the beta-tester policy; else
-      *     minServiceFeeLovelace while payout/100 < 3000000
-      *     (payout is a summed lovelace amount, non-negative in
-      *     practice); else payout * (3/100). Helios Int division
-      *     lowers to the Plutus divideInteger builtin, so the
-      *     else-branch factor 3/100 is 0 and that branch's fee
-      *     is 0 — kept as written through the gap record, not
-      *     "fixed".
-      *
-      * Capability gaps on the locked surface (per CBL-26). The
-      * transaction inputs and outputs (TxInfo fields 0 and 2)
-      * stay opaque: the locked surface has no spelling for a
-      * dynamic list of structured input records, no input
-      * lookup by tx id and index, no value introspection or
-      * lovelace extraction, no per-address value-sent sum, no
-      * policy-membership scan of an input value, and no
-      * multi-asset Value comparison (CBL-25). Every value leg
-      * ("2", "3", "4", "5", "6", "9", "10") and the beta-token
-      * scan feeding getServiceFeeAmnt therefore cannot be
-      * restated.
-      *
-      * Posture (CBL-28 rung b): every expressed Cancel and
-      * Complete path ends in a REJECT at its first inexpressible
-      * value leg — accepting on signature and time gates alone
-      * would authorize unverified fund flows (the window-else
-      * path "6" has no signature gate at all in the source).
-      * Recycle is fully expressed (treasury signature + one-year
-      * fence). Net acceptance relation: on Cancel and Complete
-      * strictly stronger than the source (everything the source
-      * would accept through those redeemers rejects here); on
-      * Recycle equal on closed validity lower bounds, one tick
-      * weaker exactly at an open lower bound b equal to
-      * createdAt + 31536000000 (WS-NOW reads the effective
-      * bound b + 1 ms where the source's raw
-      * tx.time_range.start reads b), and equal on unbounded or
-      * malformed lower bounds (both reject: the source errors
-      * evaluating .start of an infinite bound, tx-valid-from
-      * errors on one).
-      *
-      * Time mapping: now = tx.time_range.start is the raw
-      * validity lower bound (the Helios IR extracts the bound
-      * Time with no inclusion normalization); this artifact
-      * binds WS-NOW once with CALL "tx-valid-from", the locked
-      * surface's effective-lower-bound reading (closed b, open
-      * b + 1 ms), and compares it with word relationals in all
-      * three arms. The repo pins no @hyperionbt/helios version
-      * (imported only by utils/helios.js; absent from
-      * package.json and yarn.lock — verified), and the source
-      * compares raw start values without is_after/valid_after,
-      * so no CBL-27 helper mapping applies.
+      * Disclosed: the source is a V2 script; the V3 artifact
+      * needs a Spending ScriptInfo for the datum. Datum and
+      * redeemer fields are read by position and an over-long
+      * list is read as far as each arm needs; a short list
+      * faults where a missing field is read.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -128,41 +75,121 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-TIMING.
-          05 WS-NOW            PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-RECYCLE-AT     PIC S9(18) USAGE COMP-5 VALUE 0.
-      *
-      *    Treasury identity (source const TREASURY_PKH,
-      *    EscrowContract.hl:32-33; 28 bytes).
-       01 WS-TREASURY.
-          05 WS-TREASURY-PKH   PIC X(28) USAGE BYTE-STRING
+       01 WS-CONSTS.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+          05 WS-TREASURY-PKH    PIC X(28) USAGE BYTE-STRING
               VALUE x"acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5".
-      *
-      *    Per-arm redeemer bind targets (FC05 pattern). The
-      *    Cancel input lookup and the Complete list-sum are
-      *    gaps (see banner); the binds keep the positional
-      *    decode explicit.
-       01 WS-BIND-CANCEL.
-          05 CANCEL-TX-ID      PIC X(32).
-          05 CANCEL-UTXO-IDX   PIC S9(18) USAGE COMP-5.
-       01 WS-BIND-COMPLETE.
-          05 COMPLETE-OUT-IDS  USAGE DATA.
+          05 WS-BETA-MPH        PIC X(28) USAGE BYTE-STRING
+              VALUE x"481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24".
+          05 WS-EMPTY-D         USAGE DATA.
+          05 WS-TR-D            USAGE DATA.
+          05 WS-BETA-D          USAGE DATA.
+          05 WS-TR-CRED         USAGE DATA.
+       01 WS-SCRATCH.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-F               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TMP-I           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MODE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-I               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DATUM.
+          05 WS-DOPT            USAGE DATA.
+          05 WS-DLIST           USAGE DATA.
+          05 WS-F0              USAGE DATA.
+          05 WS-F1              USAGE DATA.
+          05 WS-F2              USAGE DATA.
+          05 WS-F3              USAGE DATA.
+          05 WS-F4              USAGE DATA.
+          05 WS-F5              USAGE DATA.
+          05 WS-F6              USAGE DATA.
+          05 WS-F7              USAGE DATA.
+          05 WS-FPOS            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ABSENT          USAGE DATA.
+       01 WS-TIMING.
+          05 WS-IV              USAGE DATA.
+          05 WS-LO              USAGE DATA.
+          05 WS-EXT             USAGE DATA.
+          05 WS-EXT-T           USAGE DATA.
+          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIMIT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIMIT2          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-FLAGS.
+          05 WS-SIG             USAGE DATA.
+          05 WS-SIGNED-BN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED-BF       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED-TR       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BETA            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-ENTRIES.
+          05 WS-IN              USAGE DATA.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-OUT             USAGE DATA.
+          05 WS-OUT-ADDR        USAGE DATA.
+          05 WS-OUT-CRED        USAGE DATA.
+          05 WS-OUT-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-K               USAGE DATA.
+          05 WS-V               USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TK              USAGE DATA.
+          05 WS-TQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VK              USAGE DATA.
+          05 WS-VV              USAGE DATA.
+       01 WS-CANCEL.
+          05 WS-RTXID           USAGE DATA.
+          05 WS-RTX             USAGE DATA.
+          05 WS-RIDX-D          USAGE DATA.
+          05 WS-RIDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HIT-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HIT-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-REF             USAGE DATA.
+          05 WS-REF-TX          USAGE DATA.
+          05 WS-REF-IX          USAGE DATA.
+          05 WS-REF-IXI         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOVE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CFEE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PCT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OK              PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-COMPLETE.
+          05 WS-IDS             USAGE DATA.
+          05 WS-LPOS            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LISTED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIN             USAGE DATA.
+          05 WS-LREF            USAGE DATA.
+          05 WS-LTX             USAGE DATA.
+          05 WS-LIX             USAGE DATA.
+          05 WS-LIXI            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LL              USAGE DATA.
+          05 WS-LID             USAGE DATA.
+          05 WS-LREST           USAGE DATA.
+          05 WS-LI0             USAGE DATA.
+          05 WS-LI1             USAGE DATA.
+          05 WS-LI0X            USAGE DATA.
+          05 WS-LI1I            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUM             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SENT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OTHER           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIV             PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (value legs; gap)
+             03 INPUT-ENTRY    USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (value legs; gap)
+             03 OUTPUT-ENTRY   USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 VALIDITY       USAGE DATA. *> raw Interval
+             03 SIGNATORY      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -173,132 +200,411 @@
           02 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just EscrowDatum (Constr 0, eight
-      * positional fields; see banner)
-             03 ESCROW-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 BENEFICIARY-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 BENEFACTOR-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 RELEASE-DATE  USAGE POSIX-TIME.
-                04 CANCEL-FEE-PCT
-                   USAGE INTEGER.
-                04 CANCEL-WINDOW-START
-                   USAGE POSIX-TIME.
-                04 CANCEL-WINDOW-END
-                   USAGE POSIX-TIME.
-                04 CREATED-AT    USAGE POSIX-TIME.
-                04 FILLER        USAGE DATA. *> paymentTokens (unused)
+             03 SPENDING-REF   USAGE DATA.
+             03 DATUM-OPT      USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ESCROW.
-      *
-      *    A spending datum is required (Helios decodes the typed
-      *    datum before the body; a missing or malformed datum
-      *    aborts evaluation). now is bound once, then the
-      *    redeemer constructor dispatches the arm.
-           IF ESCROW-DATUM IS NOT OMITTED
-               CALL "tx-valid-from" RETURNING WS-NOW
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 (CANCEL-TX-ID, CANCEL-UTXO-IDX)
-                       PERFORM VALIDATE-CANCEL
-                   WHEN CONSTR 1 (COMPLETE-OUT-IDS)
-                       PERFORM VALIDATE-COMPLETE
-                   WHEN CONSTR 2 ()
-                       PERFORM VALIDATE-RECYCLE
-                   WHEN OTHER
-                       REJECT BECAUSE
-                           "ESCROW REDEEMER NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
+           MOVE FUNCTION B-DATA(WS-EMPTY) TO WS-EMPTY-D
+           MOVE FUNCTION B-DATA(WS-TREASURY-PKH) TO WS-TR-D
+           MOVE FUNCTION B-DATA(WS-BETA-MPH) TO WS-BETA-D
+           MOVE FUNCTION LIST-DATA(WS-TR-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-TR-CRED
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-ABSENT
+           PERFORM READ-DATUM
+           PERFORM READ-NOW
+           PERFORM SCAN-SIGNATORIES
+           PERFORM SCAN-BETA
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-RTXID, WS-RIDX-D)
+                   MOVE 0 TO WS-MODE
+               WHEN CONSTR 1 (WS-IDS)
+                   MOVE 1 TO WS-MODE
+               WHEN CONSTR 2 ()
+                   MOVE 2 TO WS-MODE
+               WHEN OTHER
+                   REJECT BECAUSE "ESCROW REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-MODE IS EQUAL TO 0
+               PERFORM VALIDATE-CANCEL
            ELSE
+               IF WS-MODE IS EQUAL TO 1
+                   PERFORM VALIDATE-COMPLETE
+               ELSE
+                   PERFORM VALIDATE-RECYCLE
+               END-IF
+           END-IF
+           ACCEPT.
+      *>
+       READ-DATUM.
+      *>    Maybe Datum: Just = Constr 0 [datum]; the datum is the
+      *>    bare item list, split by position (a missing item is
+      *>    the absent placeholder, which fails every decode).
+           CALL "data-constr-tag" USING DATUM-OPT RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 0
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-           END-IF.
-      *
+           END-IF
+           CALL "data-constr-field-data" USING DATUM-OPT 0
+               RETURNING WS-DLIST
+           MOVE WS-ABSENT TO WS-F0
+           MOVE WS-ABSENT TO WS-F1
+           MOVE WS-ABSENT TO WS-F2
+           MOVE WS-ABSENT TO WS-F3
+           MOVE WS-ABSENT TO WS-F4
+           MOVE WS-ABSENT TO WS-F5
+           MOVE WS-ABSENT TO WS-F6
+           MOVE WS-ABSENT TO WS-F7
+           MOVE 0 TO WS-FPOS
+           MOVE 0 TO WS-DONE
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               IF FUNCTION NULL-LIST(WS-DLIST)
+                   MOVE 1 TO WS-DONE
+               ELSE
+                   IF WS-FPOS IS EQUAL TO 0
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F0
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 1
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F1
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 2
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F2
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 3
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F3
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 4
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F4
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 5
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F5
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 6
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F6
+                   END-IF
+                   IF WS-FPOS IS EQUAL TO 7
+                       MOVE FUNCTION HEAD-LIST(WS-DLIST) TO WS-F7
+                   END-IF
+                   ADD 1 TO WS-FPOS
+                   MOVE FUNCTION TAIL-LIST(WS-DLIST) TO WS-DLIST
+               END-IF
+           END-PERFORM
+      *>    The two key hashes are decoded eagerly (68-69).
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-F0))
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-F1)).
+      *>
+       READ-NOW.
+      *>    now = tx.time_range.start (70): the RAW lower-bound
+      *>    value of Interval = Constr 0 [Lo, Hi], Lo = Constr 0
+      *>    [Extended, Closed]; only a Finite bound (Constr 1
+      *>    [t]) has a value to read.
+           CALL "data-constr-field-data" USING VALIDITY 0
+               RETURNING WS-LO
+           CALL "data-constr-field-data" USING WS-LO 0
+               RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOWER BOUND HAS NO TIME TO READ"
+           END-IF
+           CALL "data-constr-field-data" USING WS-EXT 0
+               RETURNING WS-EXT-T
+           CALL "data-as-integer" USING WS-EXT-T RETURNING WS-NOW.
+      *>
+       SCAN-SIGNATORIES.
+      *>    is_signed_by (:73,86,97,119,129): membership of the
+      *>    key bytes in tx.signatories, for the three keys at once.
+           MOVE 0 TO WS-SIGNED-BN
+           MOVE 0 TO WS-SIGNED-BF
+           MOVE 0 TO WS-SIGNED-TR
+           COMPUTE WS-LEN = LENGTH OF SIGNATORY
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
+               MOVE SIGNATORY(WS-I) TO WS-SIG
+               CALL "data-equals" USING WS-SIG WS-F0 RETURNING WS-F
+               IF WS-F IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED-BN
+               END-IF
+               CALL "data-equals" USING WS-SIG WS-F1 RETURNING WS-F
+               IF WS-F IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED-BF
+               END-IF
+               CALL "data-equals" USING WS-SIG WS-TR-D RETURNING WS-F
+               IF WS-F IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED-TR
+               END-IF
+           END-PERFORM.
+      *>
+       SCAN-BETA.
+      *>    betaTesterTokenPresent (51-53,71): some input Value
+      *>    holds the beta-tester policy.
+           MOVE 0 TO WS-BETA
+           COMPUTE WS-LEN = LENGTH OF INPUT-ENTRY
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
+               MOVE INPUT-ENTRY(WS-I) TO WS-IN
+               CALL "data-constr-field-data" USING WS-IN 1
+                   RETURNING WS-IN-OUT
+               CALL "data-constr-field-data" USING WS-IN-OUT 1
+                   RETURNING WS-IN-VALUE
+               PERFORM VARYING WS-VK, WS-VV IN WS-IN-VALUE
+                   CALL "data-equals"
+                       USING WS-VK WS-BETA-D RETURNING WS-F
+                   IF WS-F IS EQUAL TO 1
+                       MOVE 1 TO WS-BETA
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
+      *>
        VALIDATE-CANCEL.
-      *
-      *    Helios resolves the input named by the redeemer first
-      *    (list find errors "not found" when absent); its value
-      *    feeds every Cancel leg below and is a gap here.
-      *
-      *    "1": cancelWindowEnd > now.
-           IF CANCEL-WINDOW-END OF ESCROW-DATUM IS GREATER THAN
-                   WS-NOW
-      *>        Window membership: TimeRange::new is
-      *>        inclusive-inclusive in the Helios IR, so
-      *>        contains(now) is start <= now <= end; given the
-      *>        "1" fence it reduces here to now >= start.
-               IF WS-NOW IS GREATER THAN OR EQUAL TO
-                       CANCEL-WINDOW-START OF ESCROW-DATUM
-      *>            In the window the source dispatches on the
-      *>            signer: benefactor-signed refunds the full
-      *>            input value and pays the cancel fee ("2" and
-      *>            "3"/"4"); beneficiary-signed refunds it to the
-      *>            benefactor ("5"); neither signature rejects.
-      *>            The refund/fee value legs are gaps: fail
-      *>            closed under the matching signature test.
-                   IF SIGNATORY CONTAINS
-                           BENEFACTOR-PKH OF ESCROW-DATUM
-                       REJECT BECAUSE
-      *                "2"/"3"/"4"
-                           "CANCEL REFUND/FEE LEGS NOT EXPRESSIBLE"
-                   ELSE
-                       IF SIGNATORY CONTAINS
-                               BENEFICIARY-PKH OF ESCROW-DATUM
-                           REJECT BECAUSE
-      *                    "5"
-                               "CANCEL REFUND LEG NOT EXPRESSIBLE"
-                       ELSE
-                           REJECT BECAUSE
-                               "CANCEL REQUIRES A PARTY SIGNATURE"
+      *>    Cancel { txId, utxoIdx }: TxId = Constr 0 [bytes].
+           CALL "data-constr-tag" USING WS-RTXID RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 0
+               REJECT BECAUSE "CANCEL TXID NOT RECOGNISED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-RTXID 0
+               RETURNING WS-RTX
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-RTX))
+           CALL "data-as-integer" USING WS-RIDX-D RETURNING WS-RIDX
+      *>    redeemerTxOutValue: the first input with that out-ref
+      *>    (find, 79-82); a missing input rejects.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF INPUT-ENTRY
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   MOVE INPUT-ENTRY(WS-I) TO WS-IN
+                   CALL "data-constr-field-data" USING WS-IN 0
+                       RETURNING WS-REF
+                   CALL "data-constr-field-data" USING WS-REF 0
+                       RETURNING WS-REF-TX
+                   CALL "data-constr-field-data" USING WS-REF 1
+                       RETURNING WS-REF-IX
+                   CALL "data-as-integer" USING WS-REF-IX
+                       RETURNING WS-REF-IXI
+                   CALL "data-equals"
+                       USING WS-REF-TX WS-RTX RETURNING WS-F
+                   IF WS-F IS EQUAL TO 1
+                       IF WS-REF-IXI IS EQUAL TO WS-RIDX
+                           MOVE 1 TO WS-FOUND
+                           COMPUTE WS-HIT-IDX = WS-I - 1
+                           CALL "data-constr-field-data" USING WS-IN 1
+                               RETURNING WS-IN-OUT
+                           CALL "data-constr-field-data"
+                               USING WS-IN-OUT 1
+                               RETURNING WS-HIT-VALUE
                        END-IF
                    END-IF
-               ELSE
-      *            Outside the window ("6"): the source gates
-      *            only on the refund-to-benefactor value leg,
-      *            with no signature requirement — a gap, and an
-      *            unsigned accept would be unbounded: fail
-      *            closed.
-                   REJECT BECAUSE
-                       "CANCEL REFUND VALUE CHECK NOT EXPRESSIBLE"
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "CANCEL INPUT NOT FOUND"
+           END-IF
+      *>    "1": cancelWindowEnd > now.
+           CALL "data-as-integer" USING WS-F5 RETURNING WS-LIMIT2
+           IF WS-LIMIT2 IS NOT GREATER THAN WS-NOW
+               REJECT BECAUSE "CANCEL WINDOW HAS CLOSED"
+           END-IF
+      *>    The refund leg is the same on every accepting path
+      *>    ("2", "5", "6"): value_sent_to(benefactor) >= value.
+           CALL "value-geq"
+               USING WS-F1 WS-HIT-VALUE RETURNING WS-OK
+           CALL "data-as-integer" USING WS-F4 RETURNING WS-LIMIT
+           IF WS-NOW IS LESS THAN WS-LIMIT
+      *>        Before the window ("6"): refund only, unsigned.
+               IF WS-OK IS NOT EQUAL TO 1
+                   REJECT BECAUSE "CANCEL REFUND NOT PAID"
                END-IF
            ELSE
-               REJECT BECAUSE "CANCEL WINDOW HAS CLOSED"
+               IF WS-SIGNED-BF IS EQUAL TO 1
+                   IF WS-OK IS NOT EQUAL TO 1
+                       REJECT BECAUSE "CANCEL REFUND NOT PAID"
+                   END-IF
+      *>            cFeeLove = lovelace * cancelFee / 100 (88).
+                   CALL "value-of-nth-input-asset"
+                       USING WS-HIT-IDX WS-EMPTY-D WS-EMPTY-D
+                           RETURNING WS-LOVE
+                   CALL "data-as-integer" USING WS-F3 RETURNING WS-PCT
+                   COMPUTE WS-CFEE = WS-LOVE * WS-PCT / 100
+                   IF WS-CFEE IS LESS THAN 2000000
+                       MOVE 2000000 TO WS-CFEE
+                   END-IF
+                   CALL "value-paid-to-pubkey"
+                       USING WS-F0 WS-EMPTY-D WS-EMPTY-D
+                           RETURNING WS-PAID
+                   IF WS-PAID IS LESS THAN WS-CFEE
+                       REJECT BECAUSE "CANCEL FEE NOT PAID"
+                   END-IF
+               ELSE
+                   IF WS-SIGNED-BN IS EQUAL TO 1
+                       IF WS-OK IS NOT EQUAL TO 1
+                           REJECT BECAUSE "CANCEL REFUND NOT PAID"
+                       END-IF
+                   ELSE
+                       REJECT BECAUSE "CANCEL NEEDS A PARTY SIGNATURE"
+                   END-IF
+               END-IF
            END-IF.
-      *
+      *>
        VALIDATE-COMPLETE.
-      *
-      *    "7": the beneficiary must have signed.
-           VALIDATE SIGNATURE OF BENEFICIARY-PKH OF ESCROW-DATUM
-               USING TX-INFO OF SCRIPT-CONTEXT
-      *
-      *    "8": now > releaseDate.
-           IF WS-NOW IS GREATER THAN RELEASE-DATE OF ESCROW-DATUM
-      *>        "9"/"10": the summed referenced inputs must reach
-      *>        the beneficiary and the treasury must receive the
-      *>        exact service fee — value legs; fail closed.
-               REJECT BECAUSE
-                   "PAYOUT/SERVICE-FEE LEGS NOT EXPRESSIBLE"
-           ELSE
+           IF WS-SIGNED-BN IS NOT EQUAL TO 1
+               REJECT BECAUSE "BENEFICIARY DID NOT SIGN"
+           END-IF
+           CALL "data-as-integer" USING WS-F2 RETURNING WS-LIMIT
+           IF WS-NOW IS NOT GREATER THAN WS-LIMIT
                REJECT BECAUSE "RELEASE DATE NOT REACHED"
-           END-IF.
-      *
-       VALIDATE-RECYCLE.
-      *
-      *    "11": the treasury must have signed.
-           VALIDATE SIGNATURE OF WS-TREASURY-PKH
-               USING TX-INFO OF SCRIPT-CONTEXT
-      *
-      *    "12": now > createdAt + one year (31536000000 ms).
-           COMPUTE WS-RECYCLE-AT =
-               CREATED-AT OF ESCROW-DATUM + 31536000000
-           IF WS-NOW IS GREATER THAN WS-RECYCLE-AT
-               ACCEPT
+           END-IF
+      *>    Pass 1: payout = lovelace of the listed inputs.
+           MOVE 0 TO WS-PAYOUT
+           COMPUTE WS-LEN = LENGTH OF INPUT-ENTRY
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
+               MOVE WS-I TO WS-LPOS
+               PERFORM LISTED-CHECK
+               IF WS-LISTED IS EQUAL TO 1
+                   COMPUTE WS-J = WS-I - 1
+                   CALL "value-of-nth-input-asset"
+                       USING WS-J WS-EMPTY-D WS-EMPTY-D
+                           RETURNING WS-AMT
+                   ADD WS-AMT TO WS-PAYOUT
+               END-IF
+           END-PERFORM
+      *>    getServiceFeeAmnt (41-49).
+           IF WS-BETA IS EQUAL TO 1
+               MOVE 0 TO WS-FEE
            ELSE
+               COMPUTE WS-DIV = WS-PAYOUT / 100
+               IF WS-DIV IS LESS THAN 3000000
+                   MOVE 3000000 TO WS-FEE
+               ELSE
+                   MOVE 0 TO WS-FEE
+               END-IF
+           END-IF
+      *>    Pass 2: value_sent_to(beneficiary) >= the summed
+      *>    value, asset by asset over the listed inputs' entries.
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
+               MOVE WS-I TO WS-LPOS
+               PERFORM LISTED-CHECK
+               IF WS-LISTED IS EQUAL TO 1
+                   MOVE INPUT-ENTRY(WS-I) TO WS-IN
+                   CALL "data-constr-field-data" USING WS-IN 1
+                       RETURNING WS-IN-OUT
+                   CALL "data-constr-field-data" USING WS-IN-OUT 1
+                       RETURNING WS-IN-VALUE
+                   PERFORM VARYING WS-VK, WS-V IN WS-IN-VALUE
+                       PERFORM VARYING WS-TK, WS-TQ IN WS-V
+                           CALL "value-paid-to-pubkey"
+                               USING WS-F0 WS-VK WS-TK
+                                   RETURNING WS-SENT
+                           MOVE 0 TO WS-SUM
+                           PERFORM VARYING WS-J FROM 1 BY 1
+                                   UNTIL WS-J > WS-LEN
+                               MOVE WS-J TO WS-LPOS
+                               PERFORM LISTED-CHECK
+                               IF WS-LISTED IS EQUAL TO 1
+                                   COMPUTE WS-LPOS = WS-J - 1
+                                   CALL "value-of-nth-input-asset"
+                                       USING WS-LPOS WS-VK WS-TK
+                                           RETURNING WS-AMT
+                                   ADD WS-AMT TO WS-SUM
+                               END-IF
+                           END-PERFORM
+                           IF WS-SENT IS LESS THAN WS-SUM
+                               REJECT BECAUSE "PAYOUT NOT COVERED"
+                           END-IF
+                       END-PERFORM
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+      *>    "10": value_sent_to(treasury) == Value::lovelace(fee).
+           CALL "value-paid-to-pubkey"
+               USING WS-TR-D WS-EMPTY-D WS-EMPTY-D RETURNING WS-SENT
+           IF WS-SENT IS NOT EQUAL TO WS-FEE
+               REJECT BECAUSE "TREASURY FEE NOT EXACT"
+           END-IF
+           MOVE 0 TO WS-OTHER
+           COMPUTE WS-LEN = LENGTH OF OUTPUT-ENTRY
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
+               MOVE OUTPUT-ENTRY(WS-I) TO WS-OUT
+               CALL "data-constr-field-data" USING WS-OUT 0
+                   RETURNING WS-OUT-ADDR
+               CALL "data-constr-field-data" USING WS-OUT-ADDR 0
+                   RETURNING WS-OUT-CRED
+               CALL "data-equals"
+                   USING WS-OUT-CRED WS-TR-CRED RETURNING WS-F
+               IF WS-F IS EQUAL TO 1
+                   CALL "data-constr-field-data" USING WS-OUT 1
+                       RETURNING WS-OUT-VALUE
+                   PERFORM VARYING WS-K, WS-V IN WS-OUT-VALUE
+                       PERFORM VARYING WS-TK, WS-TQ IN WS-V
+                           CALL "data-equals"
+                               USING WS-K WS-EMPTY-D RETURNING WS-F
+                           IF WS-F IS EQUAL TO 1
+                               CALL "data-equals"
+                                   USING WS-TK WS-EMPTY-D
+                                       RETURNING WS-F
+                           END-IF
+                           IF WS-F IS NOT EQUAL TO 1
+                               IF WS-TQ IS NOT EQUAL TO 0
+                                   MOVE 1 TO WS-OTHER
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-OTHER IS EQUAL TO 1
+               REJECT BECAUSE "TREASURY GETS A NON-FEE ASSET"
+           END-IF.
+      *>
+       LISTED-CHECK.
+      *>    Is input WS-LPOS (1-based) named by some txOutId
+      *>    (TxOutId = [TxId, utxoIdx], 111-116)? Sets WS-LISTED.
+           MOVE INPUT-ENTRY(WS-LPOS) TO WS-LIN
+           CALL "data-constr-field-data" USING WS-LIN 0
+               RETURNING WS-LREF
+           CALL "data-constr-field-data" USING WS-LREF 0
+               RETURNING WS-LTX
+           CALL "data-constr-field-data" USING WS-LREF 1
+               RETURNING WS-LIX
+           CALL "data-as-integer" USING WS-LIX RETURNING WS-LIXI
+           MOVE 0 TO WS-LISTED
+           MOVE WS-IDS TO WS-LL
+           MOVE 0 TO WS-DONE
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               IF FUNCTION NULL-LIST(WS-LL)
+                   MOVE 1 TO WS-DONE
+               ELSE
+                   MOVE FUNCTION HEAD-LIST(WS-LL) TO WS-LID
+                   MOVE FUNCTION TAIL-LIST(WS-LL) TO WS-LL
+                   MOVE FUNCTION HEAD-LIST(WS-LID) TO WS-LI0
+                   MOVE FUNCTION TAIL-LIST(WS-LID) TO WS-LREST
+                   MOVE FUNCTION HEAD-LIST(WS-LREST) TO WS-LI1
+                   CALL "data-as-integer" USING WS-LI1
+                       RETURNING WS-LI1I
+                   CALL "data-constr-tag" USING WS-LI0
+                       RETURNING WS-LTAG
+                   IF WS-LTAG IS NOT EQUAL TO 0
+                       REJECT BECAUSE "TXOUTID TXID NOT RECOGNISED"
+                   END-IF
+                   CALL "data-constr-field-data" USING WS-LI0 0
+                       RETURNING WS-LI0X
+                   CALL "data-equals"
+                       USING WS-LI0X WS-LTX RETURNING WS-F
+                   IF WS-F IS EQUAL TO 1
+                       IF WS-LI1I IS EQUAL TO WS-LIXI
+                           MOVE 1 TO WS-LISTED
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *>
+       VALIDATE-RECYCLE.
+           IF WS-SIGNED-TR IS NOT EQUAL TO 1
+               REJECT BECAUSE "TREASURY DID NOT SIGN"
+           END-IF
+           CALL "data-as-integer" USING WS-F6 RETURNING WS-LIMIT
+           COMPUTE WS-LIMIT = WS-LIMIT + 31536000000
+           IF WS-NOW IS NOT GREATER THAN WS-LIMIT
                REJECT BECAUSE "RECYCLE DEADLINE NOT REACHED"
            END-IF.
-      *
+      *>
        END CONTRACT CU-210-HELIOS-ESCROW.

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-047-jpg-store-contracts-v3 --workdir <workdir>` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.cabol | Contract: CU-047-JPG-ASK | Author: W2-CU-047-CABOL
+- mechanical state: 48-row wire battery PASS (16 accept/accept, 30 reject/reject, 2 purpose reject/reject, 0 gap) at default and -O1, 96 runs, 0 failures
+- diagnostic: contract CU-047-JPG-ASK compiles clean at default and -O1
 
 ## cardalog
 

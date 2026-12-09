@@ -32,38 +32,10 @@ FAITHFUL (Wave 3d-3 pass 3), rewritten from scratch in open-world CardaLog on th
 
 ## cabol
 
-Claim runs. On the contexts in `r2/cabol-pluc-log.txt`, a source-shaped Claim accepts, and each carried rejection below fails on its own. Recover never accepts: after the carried checks, the arm rejects because the sorted commit hash is not computed. The artifact is therefore stronger than the source on Recover. pluc does not print the REJECT reason text. Isolation is one changed field and, where they differ, the UPLC site. Each reached REJECT statement aborts at an error term; its reason text is not emitted by the generated UPLC. The source traces D02 and then D01 on a non-finite upper bound, and D03 and then D04 on a non-finite lower bound. This program aborts at the first failed check and does not reproduce that trace sequence.
-
-Evaluated accepts (`(program 1.1.0 (con unit ()))`, cpu 65232219, mem 235022): closed upper payload 100 (`r2/claim-accept.pluc.out`) and open upper payload 100 (`r2/claim-upper-open-equal.pluc.out`). The closure flag is not read. The accepting Increment has four inner fields, so the inner prefix is not tightened to three.
-
-Evaluated Claim rejections, each a one-field change of that accept:
-
-- Upper payload 101, closed or open: `unit.cabol.uplc:161` (`r2/claim-upper-after.pluc.err`, `r2/claim-upper-open-after.pluc.err`).
-- Non-finite upper bound: `unit.cabol.uplc:993` (`r2/claim-upper-nonfinite.pluc.err`).
-- No input holds quantity 1 of the head token, and quantity 2: both `unit.cabol.uplc:211` (`r2/claim-no-head-token.pluc.err`, `r2/claim-wrong-quantity.pluc.err`). The token operand is the literal `x"4879647261486561645632"` (`.cabol:148`).
-- Claim constructor with a field: `unit.cabol.uplc:1059` (`r2/claim-with-field.pluc.err`).
-- Increment outer constructor with a second field: `unit.cabol.uplc:411` (`r2/claim-extra-wrapper.pluc.err`).
-- Claimed output reference differs: `unit.cabol.uplc:376` (`r2/claim-wrong-ref.pluc.err`).
-
-Evaluated Recover rejections:
-
-- Lower payload 101, one integer, own reference present, one payment credential: `unit.cabol.uplc:1272` (`r2/recover-then-hash.pluc.err`). The carried checks passed and the hash reject still fired.
-- Lower payload 100, closed or open: `unit.cabol.uplc:1592` (`r2/recover-lower-equal.pluc.err`, `r2/recover-lower-open-equal.pluc.err`).
-- Non-finite lower bound: `unit.cabol.uplc:1605` (`r2/recover-lower-nonfinite.pluc.err`).
-- Recover with no field: `Evaluation error: headList: empty list` (`r2/recover-no-integer.pluc.err`). The constructor match fails before VALIDATE-RECOVER. There is no REJECT reason text in that output.
-- Recover with a second field: `unit.cabol.uplc:1681` (`r2/recover-extra-field.pluc.err`).
-- Recover whose field is bytes: `Type mismatch: unIData((B #00)) failed: expected I (integer), got major type 2 (bytestring)` (`r2/recover-bytes-field.pluc.err`).
-- Two inputs with the same payment credential: `unit.cabol.uplc:1274` (`r2/recover-two-credentials.pluc.err`).
-- Spent output reference absent from the inputs: `unit.cabol.uplc:1213` (`r2/recover-missing-own-ref.pluc.err`), before the census.
-
-Not given a separate context, so not claimed as evaluated: a missing spend redeemer (D07), an Increment whose tag is not 0 (D08), and a head token that is absent from input 0 and present on a later input. The scan keeps the first quantity-exactly-1 input; that later-input context was not built.
-
-- COMMITS stays opaque Data (`.cabol:94`). n is bound and is not a `list.take` count (`.cabol:303-306`).
-- The output prefix is not serialised, the commits are not ordered, and the two hashes are not compared. D05 is not emitted. TX-OUTPUTS is declared (`.cabol:70`) and this file compiles (`r2/cabol-compile.err`, 153 substitutions). Unknown `nth-output-data` (`r2/forms/cabol-missing-nth-output-compile.err`, `Unknown function: nth-output-data`) is one refused spelling. It is not evidence that outputs are inaccessible.
-- SORT is not a statement (`r2/forms/cabol-missing-sort-parse.err`, CABOL-SYNTAX-ERROR at `SORT COMMITS`). CONS-LIST parses and is not a mapped builtin (`r2/forms/cabol-missing-cons-list-compile.err`, `[BE-CODEGEN] Builtin CONS-LIST not yet mapped`). SERIALISE-DATA, APPEND-BYTESTRING, and SHA2-256 of byte-string working storage compile (`r2/forms/cabol-serialise-append-sha-compile.err`, exit 0, 48 substitutions, wrote an UPLC). They are not used as a substitute for the sorted commit hash. These are unimplemented computation and refused spellings, not a claim that no algorithm can express the hash.
-- The census compares payment-credential Data (address field 0) with `data-equals` (`.cabol:279-298`). The stake credential (address field 1) is not compared. `own-script-hash` and `count-tx-inputs-at-script` are not the form that ran.
-- I-DATA of a runtime integer is not used. On the earlier binary, every `Constr 1 [I n]` Recover context failed `Type mismatch: Expected integer constant` (`r2/idata-evidence/`). That evidence is the earlier binary only.
-- D06 and the wrong quantity share one UPLC site. D01 and D02 are separate sites. D03 and D04 are separate sites. The source's traceIfFalse returns false after tracing (deposit.ak:224-231). Both outcomes reject the spend. pluc does not show the reason literal.
+- FAITHFUL (Wave 3e-1 re-expression, ADDENDUM 13(3)): both redeemer arms run on the original wire shape; the retired Recover fail-closed stub (sorted commit hash not computed) is gone. The battery has 53 original-shaped rows (19 original accepts, 34 original rejects, 0 gap rows) with expect_cabol == expect_original on every row at default and -O1 (approved pluc).
+- Claim (deposit.ak:67-71, 85-139, 170-175): Finite upper bound payload <= deadline (closure flag unread); the first input with quantity exactly 1 of (head_id, "HydraHeadV2"); its Spend(output_reference) redeemer by Data-equal lookup; Increment (tag 0) wrapping exactly one IncrementRedeemer whose field 2 (three fields or more) equals the spent reference. Recover (72-76, 149-214): Finite lower bound strictly > deadline; own input found by reference and exactly one input at its payment credential (stake part ignored); the first n outputs (take(n), n <= 0 takes none) SERIALISE-DATA-concatenated and SHA-256 hashed equal the SHA-256 of the commits' preSerializedOutput bytes concatenated in (txid bytes, output index) order, equal references later-first (pinned stdlib 2.1.0 insertion sort), computed by a bounded selection pass with LT-BYTES.
+- Datum/redeemer decode stays as in the typed linkage: a missing or malformed datum, an unknown redeemer constructor and non-Spending purposes reject (rows rej-no-datum, rej-datum-malformed, rej-redeemer-unknown-constructor, rej-purpose-*).
+- Disclosed, not rowed: Recover's n is held in an 18-digit COMP-5 field (ledger-unreachable beyond that); a commit whose transaction id is not a ByteString or whose element shape is not a Commit fails the Data accessors and rejects, as does the source's typed decode; the selection pass is O(n^2) in the number of commits.
 
 ## pascard
 

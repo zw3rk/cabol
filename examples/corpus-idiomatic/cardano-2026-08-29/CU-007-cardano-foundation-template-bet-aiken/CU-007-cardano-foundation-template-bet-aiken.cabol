@@ -8,11 +8,11 @@
       * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-007-cabol
+      * lane: w3e-cu-007-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-007-BET.
-       AUTHOR. "W2-CU-007-CABOL".
+       AUTHOR. "W3E-CU-007-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Cardano Foundation Aiken bet
@@ -23,150 +23,167 @@
       * the bet's identity and must travel with the UTxO until
       * settlement (bet.ak 15-18).
       *
-      * Datum (BetDatum, Constr 0, four positional fields):
-      *   0 player1     payment-key hash of the staking player
-      *   1 player2     payment-key hash of the opponent, or empty
-      *                 bytes ("") before the join (the source's
-      *                 flat sentinel, bet.ak 22-24); declared
-      *                 opaque USAGE DATA like CU-005's
-      *                 HIGHEST-BIDDER (no variable-length PIC)
-      *   2 oracle      payment-key hash of the settling oracle
-      *   3 expiration  POSIX time bounding the open window
+      * Purpose (Wave 3e-1): the source validator hosts a mint arm
+      * (CREATE, bet.ak 38-61), a spend arm (JOIN / ANNOUNCE_WINNER,
+      * bet.ak 63-147) and an else(_) fail arm (bet.ak 149-151).
+      * SCRIPT-PURPOSE. ANY. leaves the ScriptInfo position opaque;
+      * VALIDATE-BET reads its constructor tag (0 = Minting, 1 =
+      * Spending) and dispatches. Every other purpose rejects, the
+      * source else(_) fail arm. The ScriptInfo fields are read as
+      * Data: Minting carries the policy id (field 0); Spending
+      * carries the TxOutRef (field 0) and the Maybe datum (field 1,
+      * Just = Constr 0 [datum]). Without a spending datum the
+      * source cannot decode input_datum (expect Some), so both
+      * spend arms reject.
       *
-      * Redeemer (Action, bet.ak 29-32): JOIN = Constr 0
-      * (fieldless), ANNOUNCE_WINNER = Constr 1 (field 0: winner,
-      * a payment-key hash).
+      * Datum (BetDatum, Constr 0, four positional fields; bet.ak
+      * 20-27): player1, player2 ("" = no opponent yet, bet.ak
+      * 22-24), oracle (all ByteArray with NO width check, so they
+      * are kept as Data and compared with data-equals) and
+      * expiration (Int). Every decode is strict, as the source
+      * expect: the datum is rebuilt with LIST-DATA + CONSTR-DATA
+      * and compared whole-Data (extra or missing fields and a
+      * wrong constructor tag reject), and each field is unwrapped
+      * with data-as-bytestring / data-as-integer (a wrong field
+      * type faults).
       *
-      * Purpose (A9): the source validator carries a mint arm
-      * (CREATE, bet.ak 38-61) and a spend arm (JOIN /
-      * ANNOUNCE_WINNER, bet.ak 63-147). One LINKAGE boundary
-      * declares exactly one ScriptInfo constructor (LD-C3: TAG 1
-      * on SPENDING-INFO is the one purpose declaration), so this
-      * artifact is the spending side; minting invocations reject
-      * at the boundary decode — the locked surface's spelling of
-      * the source else(_) fail arm (bet.ak 149-151) — as does
-      * every other non-spending purpose. CREATE's policy (exactly
-      * one script output carrying the inline BetDatum, player1
-      * signed, player2 empty, oracle distinct from player1, open
-      * window via valid_before) is not restated (CU-005
-      * precedent).
+      * Redeemer (Action, bet.ak 29-32): JOIN = Constr 0 [],
+      * ANNOUNCE_WINNER = Constr 1 [winner]; rebuilt whole-Data so
+      * extra fields, a missing winner, other tags and non-Constr
+      * redeemers reject.
       *
-      * Expressibility basis (CU-040 round-1 F-1, CBL-25): the
-      * shipped V3 ScriptContext probe CALL table (src/cps/
-      * transform.ml dispatch table at the base pin) is the
-      * expressible side; every source leg with a probe spelling
-      * is translated (CBL-28(a)). WS-OWN-HASH is this validator's
-      * own script hash (the bet token's policy id): a spending
-      * validator has no self-hash binding, so the CU-084 r2
-      * disclosed-placeholder spelling (CBL-30(3)) defers
-      * initialization to deployment; if unresolved, the censuses
-      * read 0 and every arm rejects (recorded, CU-040 banner).
+      * CREATE (mint, bet.ak 38-61): exactly one transaction output
+      * sits at from_script(policy_id) = Address(Script policy, no
+      * stake) (whole-address Data equality, as the source ==), it
+      * carries an inline BetDatum (OutputDatum tag 2), player1
+      * signed, player2 is the empty sentinel, oracle differs from
+      * player1, and the upper validity bound is strictly before the
+      * expiration (vodka valid_before, spelled IS BEFORE per CBL-27).
+      * The mint redeemer is ignored (the source takes Data).
       *
-      * Time mapping (CBL-27): the fences are the templates'
-      * cocktail/vodka helpers (sidan-lab/vodka 0.1.23 pin).
-      * valid_before is STRICT on the effective upper bound, so it
-      * is spelled IS BEFORE (bet.ak 59, 117; CU-005:127-128);
-      * valid_after is STRICT on the effective lower bound, so it
-      * is spelled IS AFTER (bet.ak 143; CU-041:84-85).
+      * JOIN (spend, bet.ak 79-118): the spent input is the input
+      * whose TxOutRef equals the ScriptInfo ref (find_input, bet.ak
+      * 72). has_bet_token (bet.ak 82-86): some policy of the spent
+      * value, as from_script(policy), equals the spent address.
+      * That holds exactly when the spent address is
+      * Address(Script h, no stake) and the value map has the key h;
+      * h is read from the address and the address is rebuilt and
+      * compared whole. Exactly one output sits at the spent
+      * address (bet.ak 88-95); its inline datum is a BetDatum; the
+      * datum rows (player2 empty, joiner signed, oracle and player1
+      * unchanged, joiner not player1 and not the oracle, expiration
+      * unchanged) and the exact lovelace doubling (bet.ak 115) and
+      * valid_before hold.
       *
-      * Recorded surface limits (CBL-26/CBL-28; unit limitations,
-      * not silenced):
-      *   - has_bet_token (bet.ak 82-86): the identity leg needs a
-      *     Value asset-map enumeration (any token name under the
-      *     own policy); the probes read per-(policy, name)
-      *     quantities only (CU-040's recorded gap). Not restated.
-      *   - ANNOUNCE_WINNER's exactly-one-output census (bet.ak
-      *     130) has no total-outputs probe; spelled as its
-      *     implied corollary count-tx-outputs-at-script == 0
-      *     (a recorded strengthening the source accept set
-      *     already guarantees) plus the payout proxy below.
-      *   - payout_output.address == from_verification_key(winner)
-      *     (bet.ak 139) is spelled as the proxy
-      *     value-paid-to-pubkey(winner, lovelace) > 0: a
-      *     0-lovelace payout to the winner is rejected where the
-      *     source accepts, and a winner-paying output among
-      *     several outputs is accepted where the source rejects
-      *     (disclosed proxy, not the source leg itself).
-      *   - payout_output.datum == NoDatum (bet.ak 138) has no
-      *     probe (the read-* probes fail closed on a MISSING
-      *     inline datum — the opposite direction). Not restated.
-      *   - JOIN reads the joining player from the continuing
-      *     output's inline datum; the read probes themselves
-      *     fail closed when no script output or no inline datum
-      *     exists (NoInlineDatum), spelling the source's
-      *     InlineDatum expect (bet.ak 101) in that direction.
+      * ANNOUNCE_WINNER (spend, bet.ak 125-144): the transaction has
+      * exactly one output, the payout, with no datum
+      * (OutputDatum = Constr 0 []) at exactly the key address of the
+      * winner (Address(Key winner, no stake), bet.ak 138-139); the
+      * winner is player1 or player2, player2 is not the sentinel,
+      * the oracle signed, and the validity range starts strictly
+      * after the expiration (vodka valid_after, IS AFTER). The
+      * payout value is not checked, as in the source.
       *
-      * Net acceptance relation (CBL-28): JOIN is weaker than the
-      * source on the token-identity leg only, and stronger when
-      * several bet UTxOs are spent in one transaction (the == 1
-      * own-input census; the source resolves ownRef per input);
-      * ANNOUNCE_WINNER is weaker than the source on the output
-      * shape legs (census corollary, payout datum) and stronger
-      * at the 0-lovelace-payout corner; the signature, deadline,
-      * unchanged-field and doubled-pot legs are exact.
-      * Non-spending purposes (including the source's mint/CREATE
-      * arm) reject at the TAG 1 boundary where the source
-      * conditionally accepts.
+      * Signatures: key_signed (list.has over extra_signatories) is
+      * a Data walk of the signatory list against the key Data
+      * (data-equals), so a key of any width simply does not match.
       *
-       SCRIPT-PURPOSE. SPENDING.
+      * Not restated: the source embedded Aiken tests (bet.ak
+      * 154-312) are host-side test code.
+      *
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    This validator's own script hash (= the bet token's
-      *    policy id). Disclosed placeholder (CBL-30(3)); VALUE
-      *    SPACES defers initialization to deployment (CU-084
-      *    round-1 #151: the compiler rejects a VALUE literal
-      *    narrower than the PIC X(28) width).
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
       *    ADA operands for the value probes: empty bytestrings
-      *    select lovelace (CU-040 idiom).
+      *    select lovelace.
        01 WS-ADA.
           05 WS-ADA-POL         PIC X(1) VALUE x"".
           05 WS-ADA-NAME        PIC X(1) VALUE x"".
-      *    The source's empty-bytes player2 sentinel (""), as a
-      *    zero-length bytestring operand for data-equals.
+      *    The source's empty-bytes player2 sentinel ("").
        01 WS-SENTINEL.
           05 WS-EMPTY           PIC X(1) VALUE x"".
-       01 WS-CENSUS.
-          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-VALUE.
-          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-NOTHING         USAGE DATA.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TMP-B           PIC X(64) VALUE SPACES.
+          05 WS-TMP-I           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    ScriptInfo dispatch.
+       01 WS-INFO.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF             USAGE DATA.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-POLICY          USAGE DATA.
+      *    Strict BetDatum decode scratch (DECODE-DATUM in,
+      *    WS-DF0..3 out).
+       01 WS-DECODE.
+          05 WS-DD              USAGE DATA.
+          05 WS-DF0             USAGE DATA.
+          05 WS-DF1             USAGE DATA.
+          05 WS-DF2             USAGE DATA.
+          05 WS-DF3             USAGE DATA.
+      *    The current datum (spent or created) and the new datum.
+       01 WS-CUR.
+          05 WS-C-P1            USAGE DATA.
+          05 WS-C-P2            USAGE DATA.
+          05 WS-C-ORA           USAGE DATA.
+          05 WS-C-EXP           USAGE POSIX-TIME.
+       01 WS-NEW.
+          05 WS-N-P1            USAGE DATA.
+          05 WS-N-P2            USAGE DATA.
+          05 WS-N-ORA           USAGE DATA.
+          05 WS-N-EXP           USAGE POSIX-TIME.
+      *    Redeemer winner and address builders.
+       01 WS-ADDR-SCRATCH.
+          05 WS-WINNER          USAGE DATA.
+          05 WS-HASH-D          USAGE DATA.
+          05 WS-CRED            USAGE DATA.
+          05 WS-ADDR            USAGE DATA.
+       01 WS-KEY                USAGE DATA.
+      *    Walks.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-ADDR         USAGE DATA.
+          05 WS-IN-VALUE        USAGE DATA.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-CONT-OUT        USAGE DATA.
+          05 WS-O-DATUM         USAGE DATA.
+          05 WS-INLINE          USAGE DATA.
+          05 WS-PAYMENT         USAGE DATA.
+          05 WS-HAS-TOKEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LOVE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVE        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-DOUBLE          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-SCRATCH.
-          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-IS-PLAYER       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NEW-EXPIRATION  PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Per-arm bind targets (FC05 idiom): the redeemer's
-      *    winner and the continuing output's inline BetDatum
-      *    fields read back through the probe walks.
-       01 WS-BET-BINDS.
-          05 WS-WINNER          PIC X(28).
-          05 WS-JOINER          PIC X(28).
-          05 WS-NEW-PLAYER1     PIC X(28).
-          05 WS-NEW-ORACLE      PIC X(28).
+          05 WS-DTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 BET-INPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (census probe)
+             03 BET-OUTPUTS    USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 BET-SIGNERS    USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -176,178 +193,392 @@
              03 FILLER         USAGE DATA. *> treasury donation
       * Action = Constr 0 JOIN | Constr 1 ANNOUNCE_WINNER {winner}
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just BetDatum (Constr 0, four fields)
-             03 BET-DATUM      USAGE DATA TAG 0 OPTIONAL.
-                04 PLAYER1     PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 PLAYER2
-                   USAGE DATA. *> "" sentinel or pkh (variable bytes)
-                04 ORACLE      PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 EXPIRATION  USAGE POSIX-TIME.
+      * ScriptInfo is opaque: Minting = Constr 0 [policy],
+      * Spending = Constr 1 [TxOutRef, Maybe datum].
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-BET.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM VALIDATE-CREATE
+               WHEN 1
+                   PERFORM VALIDATE-SPEND
+               WHEN OTHER
+                   REJECT BECAUSE "BET PURPOSE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    A spending datum is required on both source paths
-      *    (Aiken: expect Some(input_datum), bet.ak 99 and 126);
-      *    the redeemer then drives the state machine.
+       VALIDATE-CREATE.
       *
-           IF BET-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-      *    JOIN (bet.ak 79-118). The source also requires
-      *    has_bet_token — the input value carries a token under
-      *    the own policy id (bet.ak 82-86) — a recorded surface
-      *    limit above.
-                       CALL "count-tx-inputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
-                       IF WS-IN-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE "OWN INPUT NOT FOUND"
-                       END-IF
-      *    Exactly one continuing output at the script address
-      *    (bet.ak 88-95).
-                       CALL "count-tx-outputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE
-                              "NOT EXACTLY ONE CONTINUING OUTPUT"
-                       END-IF
-      *    The bet must still be open: current player2 is the
-      *    empty-bytes sentinel (bet.ak 106).
-                       CALL "data-equals"
-                          USING PLAYER2 OF BET-DATUM WS-EMPTY
-                             RETURNING WS-EQ
-                       IF WS-EQ IS NOT EQUAL TO 1
-                           REJECT BECAUSE "BET ALREADY JOINED"
-                       END-IF
-      *    The joining player is the continuing output's inline
-      *    datum player2 (bet.ak 101-103); the read probe fails
-      *    closed on a missing output or missing inline datum.
-                       CALL "read-output-datum-field-bytes"
-                          USING WS-OWN-HASH 1 RETURNING WS-JOINER
-                       VALIDATE SIGNATURE OF WS-JOINER
-      *    Player1, oracle and expiration are unchanged
-      *    (bet.ak 109-110, 116).
-                       CALL "read-output-datum-field-bytes"
-                          USING WS-OWN-HASH 0 RETURNING WS-NEW-PLAYER1
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-PLAYER1, PLAYER1 OF BET-DATUM)
-                           REJECT BECAUSE "BET PLAYER ONE CHANGED"
-                       END-IF
-                       CALL "read-output-datum-field-bytes"
-                          USING WS-OWN-HASH 2 RETURNING WS-NEW-ORACLE
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-ORACLE, ORACLE OF BET-DATUM)
-                           REJECT BECAUSE "BET ORACLE CHANGED"
-                       END-IF
-      *    Forbid self-bet and oracle-as-player conflicts of
-      *    interest (bet.ak 112-113).
-                       CALL "data-equals"
-                          USING WS-JOINER PLAYER1 OF BET-DATUM
-                             RETURNING WS-EQ
-                       IF WS-EQ IS EQUAL TO 1
-                           REJECT BECAUSE
-                              "PLAYER ONE CANNOT JOIN OWN BET"
-                       END-IF
-                       CALL "data-equals"
-                          USING WS-JOINER ORACLE OF BET-DATUM
-                             RETURNING WS-EQ
-                       IF WS-EQ IS EQUAL TO 1
-                           REJECT BECAUSE
-                              "ORACLE CANNOT JOIN THE BET"
-                       END-IF
-      *    Exact double — not >= — so the pot is provably
-      *    symmetric (bet.ak 114-115); the censuses above make
-      *    the sums the spent and continuing outputs' lovelace.
-                       CALL "sum-input-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-IN-LOVELACE
-                       CALL "sum-output-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-OUT-LOVELACE
-                       COMPUTE WS-DOUBLE = WS-IN-LOVELACE * 2
-                       IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-DOUBLE
-                           REJECT BECAUSE "JOIN MUST DOUBLE THE POT"
-                       END-IF
-                       CALL "read-output-datum-field-int"
-                          USING WS-OWN-HASH 3
-                             RETURNING WS-NEW-EXPIRATION
-                       IF WS-NEW-EXPIRATION IS NOT EQUAL TO
-                              EXPIRATION OF BET-DATUM
-                           REJECT BECAUSE
-                              "BET EXPIRATION MUST NOT CHANGE"
-                       END-IF
-      *    The open window closes before expiration (bet.ak 117;
-      *    vodka valid_before STRICT on the effective upper
-      *    bound, CBL-27).
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS BEFORE EXPIRATION OF BET-DATUM
-                   WHEN CONSTR 1 (WS-WINNER)
-      *    ANNOUNCE_WINNER (bet.ak 125-144).
-      *    Requires the bet to have been joined (bet.ak 137).
-                       CALL "data-equals"
-                          USING PLAYER2 OF BET-DATUM WS-EMPTY
-                             RETURNING WS-EQ
-                       IF WS-EQ IS EQUAL TO 1
-                           REJECT BECAUSE "BET HAS NOT BEEN JOINED"
-                       END-IF
-      *    The winner must be one of the two players (bet.ak
-      *    133-136): exact bytes against player1, and data
-      *    equality against the opaque player2 sentinel-or-pkh
-      *    field.
-                       MOVE 0 TO WS-IS-PLAYER
-                       CALL "data-equals"
-                          USING WS-WINNER PLAYER1 OF BET-DATUM
-                             RETURNING WS-EQ
-                       IF WS-EQ IS EQUAL TO 1
-                           MOVE 1 TO WS-IS-PLAYER
-                       END-IF
-                       CALL "data-equals"
-                          USING WS-WINNER PLAYER2 OF BET-DATUM
-                             RETURNING WS-EQ
-                       IF WS-EQ IS EQUAL TO 1
-                           MOVE 1 TO WS-IS-PLAYER
-                       END-IF
-                       IF WS-IS-PLAYER IS NOT EQUAL TO 1
-                           REJECT BECAUSE "WINNER IS NOT A BET PLAYER"
-                       END-IF
-      *    Output shape (bet.ak 130, 138): no total-outputs
-      *    probe exists, so the exactly-one-output census is
-      *    spelled as its implied corollary — nothing stays at
-      *    the bet script (recorded strengthening).
-                       CALL "count-tx-outputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-                       IF WS-OUT-COUNT IS GREATER THAN 0
-                           REJECT BECAUSE
-                              "BET FUNDS MUST LEAVE THE SCRIPT"
-                       END-IF
-      *    Payout address == from_verification_key(winner)
-      *    (bet.ak 139), spelled as the recorded proxy: the
-      *    winner's payment credential receives lovelace.
-                       CALL "value-paid-to-pubkey"
-                          USING WS-WINNER WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-PAID
-                       IF WS-PAID IS NOT GREATER THAN 0
-                           REJECT BECAUSE
-                              "PAYOUT MUST GO TO THE WINNER"
-                       END-IF
-      *    The oracle settles (bet.ak 140) strictly after
-      *    expiration — no early calls (bet.ak 141-143; vodka
-      *    valid_after STRICT on the effective lower bound,
-      *    CBL-27).
-                       VALIDATE SIGNATURE OF ORACLE OF BET-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS AFTER EXPIRATION OF BET-DATUM
-                   WHEN OTHER
-                       REJECT BECAUSE "BET ACTION NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+      *    CREATE (bet.ak 38-61). The policy id is the ScriptInfo
+      *    field 0; outputs_to_script keeps the outputs whose address
+      *    is from_script(policy_id) exactly (bet.ak 41-44).
+      *
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-POLICY
+           MOVE WS-POLICY TO WS-HASH-D
+           PERFORM BUILD-SCRIPT-ADDRESS
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF BET-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING BET-OUTPUTS(WS-IDX) 0 RETURNING WS-O-ADDR
+               CALL "data-equals"
+                   USING WS-O-ADDR WS-ADDR RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-OUT-IDX
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE SCRIPT OUTPUT REQUIRED"
+           END-IF
+      *    expect InlineDatum(bet_datum_data) (bet.ak 51).
+           CALL "data-constr-field-data"
+               USING BET-OUTPUTS(WS-OUT-IDX) 2 RETURNING WS-O-DATUM
+           PERFORM READ-INLINE-DATUM
+      *    expect BetDatum { ... } (bet.ak 52).
+           MOVE WS-INLINE TO WS-DD
+           PERFORM DECODE-DATUM
+           MOVE WS-DF0 TO WS-C-P1
+           MOVE WS-DF1 TO WS-C-P2
+           MOVE WS-DF2 TO WS-C-ORA
+           MOVE WS-TMP-I TO WS-C-EXP
+      *    player1 signed (bet.ak 55).
+           MOVE WS-C-P1 TO WS-KEY
+           PERFORM CHECK-SIGNED
+      *    player2 == "" (bet.ak 56).
+           CALL "data-equals" USING WS-C-P2 WS-EMPTY
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "CREATE REQUIRES NO OPPONENT YET"
+           END-IF
+      *    oracle != player1 (bet.ak 58).
+           CALL "data-equals" USING WS-C-ORA WS-C-P1
+               RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               REJECT BECAUSE "ORACLE MUST DIFFER FROM PLAYER ONE"
+           END-IF
+      *    valid_before(validity_range, expiration) (bet.ak 59).
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-C-EXP.
+      *
+       VALIDATE-SPEND.
+      *
+      *    SpendingScript = Constr 1 [TxOutRef, Maybe datum]; the
+      *    Maybe must be Just (expect Some, bet.ak 99/126).
+      *
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-REF
+           CALL "data-constr-field-data" USING WS-SI 1
+               RETURNING WS-MAYBE
+           CALL "data-constr-tag" USING WS-MAYBE RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 0
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-MAYBE 0
+               RETURNING WS-DD
+           PERFORM DECODE-DATUM
+           MOVE WS-DF0 TO WS-C-P1
+           MOVE WS-DF1 TO WS-C-P2
+           MOVE WS-DF2 TO WS-C-ORA
+           MOVE WS-TMP-I TO WS-C-EXP
+      *    Action decode (bet.ak 75): exact shapes.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "JOIN REDEEMER SHAPE WRONG"
+                   END-IF
+                   PERFORM FIND-SPENT-INPUT
+                   PERFORM VALIDATE-JOIN
+               WHEN CONSTR 1 (WS-WINNER)
+                   MOVE FUNCTION LIST-DATA(WS-WINNER) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "WINNER REDEEMER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-bytestring" USING WS-WINNER
+                       RETURNING WS-TMP-B
+                   PERFORM FIND-SPENT-INPUT
+                   PERFORM VALIDATE-ANNOUNCE
+               WHEN OTHER
+                   REJECT BECAUSE "BET ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       FIND-SPENT-INPUT.
+      *
+      *    find_input(inputs, spent_output_ref) (bet.ak 72): the
+      *    first input whose TxOutRef equals the ScriptInfo ref.
+      *
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF BET-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING BET-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+                   CALL "data-equals"
+                       USING WS-IN-REF WS-REF RETURNING WS-FLAG
+                   IF WS-FLAG IS EQUAL TO 1
+                       MOVE 1 TO WS-FOUND
+                       MOVE WS-IDX TO WS-OWN-IDX
+                       CALL "data-constr-field-data"
+                           USING BET-INPUTS(WS-IDX) 1
+                              RETURNING WS-IN-OUT
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "SPENT INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-data" USING WS-IN-OUT 0
+               RETURNING WS-IN-ADDR
+           CALL "data-constr-field-data" USING WS-IN-OUT 1
+               RETURNING WS-IN-VALUE.
+      *
+       VALIDATE-JOIN.
+      *
+      *    JOIN (bet.ak 79-118).
+      *
+      *    has_bet_token (bet.ak 82-86): the spent address must be
+      *    from_script(h) for a policy h in the spent value. h is the
+      *    address payment-credential hash (field 0 of field 0),
+      *    from_script(h) is rebuilt and compared with the address
+      *    whole (this also fixes tag 1 and the missing stake part),
+      *    and h must be a key of the value map.
+      *
+           CALL "data-constr-field-data" USING WS-IN-ADDR 0
+               RETURNING WS-PAYMENT
+           CALL "data-constr-field-data" USING WS-PAYMENT 0
+               RETURNING WS-HASH-D
+           PERFORM BUILD-SCRIPT-ADDRESS
+           CALL "data-equals" USING WS-ADDR WS-IN-ADDR
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "SPENT ADDRESS IS NOT A BET TOKEN SCRIPT"
+           END-IF
+           CALL "map-contains-key" USING WS-IN-VALUE WS-HASH-D
+               RETURNING WS-HAS-TOKEN
+           IF WS-HAS-TOKEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET TOKEN MISSING"
+           END-IF
+      *    Continuing outputs at the spent address (bet.ak 88-95):
+      *    exactly one.
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF BET-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING BET-OUTPUTS(WS-IDX) 0 RETURNING WS-O-ADDR
+               CALL "data-equals"
+                   USING WS-O-ADDR WS-IN-ADDR RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-OUT-IDX
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "NOT EXACTLY ONE CONTINUING OUTPUT"
+           END-IF
+      *    expect InlineDatum(updated_datum); expect BetDatum
+      *    (bet.ak 100-102).
+           CALL "data-constr-field-data"
+               USING BET-OUTPUTS(WS-OUT-IDX) 2 RETURNING WS-O-DATUM
+           PERFORM READ-INLINE-DATUM
+           MOVE WS-INLINE TO WS-DD
+           PERFORM DECODE-DATUM
+           MOVE WS-DF0 TO WS-N-P1
+           MOVE WS-DF1 TO WS-N-P2
+           MOVE WS-DF2 TO WS-N-ORA
+           MOVE WS-TMP-I TO WS-N-EXP
+      *    The bet must still be open (bet.ak 106).
+           CALL "data-equals" USING WS-C-P2 WS-EMPTY
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET ALREADY JOINED"
+           END-IF
+      *    The joining player (new player2) signed (bet.ak 108).
+           MOVE WS-N-P2 TO WS-KEY
+           PERFORM CHECK-SIGNED
+      *    Oracle and player1 unchanged (bet.ak 109-110).
+           CALL "data-equals" USING WS-N-ORA WS-C-ORA
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET ORACLE CHANGED"
+           END-IF
+           CALL "data-equals" USING WS-N-P1 WS-C-P1
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET PLAYER ONE CHANGED"
+           END-IF
+      *    Self-bet and oracle-as-player are forbidden (bet.ak
+      *    112-113).
+           CALL "data-equals" USING WS-N-P2 WS-C-P1
+               RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               REJECT BECAUSE "PLAYER ONE CANNOT JOIN OWN BET"
+           END-IF
+           CALL "data-equals" USING WS-N-P2 WS-C-ORA
+               RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               REJECT BECAUSE "ORACLE CANNOT JOIN THE BET"
+           END-IF
+      *    Exact double of the lovelace (bet.ak 115).
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-IN-LOVE
+           COMPUTE WS-NTH = WS-OUT-IDX - 1
+           CALL "value-of-nth-output-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-OUT-LOVE
+           COMPUTE WS-DOUBLE = WS-IN-LOVE * 2
+           IF WS-OUT-LOVE IS NOT EQUAL TO WS-DOUBLE
+               REJECT BECAUSE "JOIN MUST DOUBLE THE POT"
+           END-IF
+      *    Expiration unchanged (bet.ak 116).
+           IF WS-N-EXP IS NOT EQUAL TO WS-C-EXP
+               REJECT BECAUSE "BET EXPIRATION MUST NOT CHANGE"
+           END-IF
+      *    valid_before(validity_range, new expiration) (bet.ak 117).
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-N-EXP.
+      *
+       VALIDATE-ANNOUNCE.
+      *
+      *    ANNOUNCE_WINNER (bet.ak 125-144).
+      *
+      *    expect list.length(outputs) == 1 (bet.ak 130).
+           COMPUTE WS-LEN = LENGTH OF BET-OUTPUTS
+           IF WS-LEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "ANNOUNCE REQUIRES EXACTLY ONE OUTPUT"
+           END-IF
+      *    winner == player1 or winner == player2 (bet.ak 133-136).
+           MOVE 0 TO WS-FOUND
+           CALL "data-equals" USING WS-WINNER WS-C-P1
+               RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               MOVE 1 TO WS-FOUND
+           END-IF
+           CALL "data-equals" USING WS-WINNER WS-C-P2
+               RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               MOVE 1 TO WS-FOUND
+           END-IF
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "WINNER IS NOT A BET PLAYER"
+           END-IF
+      *    player2 != "" (bet.ak 137).
+           CALL "data-equals" USING WS-C-P2 WS-EMPTY
+               RETURNING WS-FLAG
+           IF WS-FLAG IS EQUAL TO 1
+               REJECT BECAUSE "BET HAS NOT BEEN JOINED"
+           END-IF
+      *    payout_output.datum == NoDatum (bet.ak 138).
+           CALL "data-constr-field-data"
+               USING BET-OUTPUTS(1) 2 RETURNING WS-O-DATUM
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING WS-O-DATUM WS-REBUILT
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYOUT MUST CARRY NO DATUM"
+           END-IF
+      *    payout_output.address == from_verification_key(winner)
+      *    (bet.ak 139): Address(Key winner, no stake).
+           MOVE WS-WINNER TO WS-HASH-D
+           PERFORM BUILD-KEY-ADDRESS
+           CALL "data-constr-field-data"
+               USING BET-OUTPUTS(1) 0 RETURNING WS-O-ADDR
+           CALL "data-equals" USING WS-O-ADDR WS-ADDR
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYOUT MUST GO TO THE WINNER"
+           END-IF
+      *    key_signed(extra_signatories, oracle) (bet.ak 140).
+           MOVE WS-C-ORA TO WS-KEY
+           PERFORM CHECK-SIGNED
+      *    valid_after(validity_range, expiration) (bet.ak 143).
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-C-EXP.
+      *
+       READ-INLINE-DATUM.
+      *    expect InlineDatum(d) = datum: OutputDatum tag 2.
+           CALL "data-constr-tag" USING WS-O-DATUM RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "OUTPUT DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data" USING WS-O-DATUM 0
+               RETURNING WS-INLINE.
+      *
+       DECODE-DATUM.
+      *    Strict BetDatum decode of WS-DD (bet.ak 20-27): the
+      *    constructor, arity and field types are all enforced.
+           EVALUATE MATCHING WS-DD
+               WHEN CONSTR 0 (WS-DF0, WS-DF1, WS-DF2, WS-DF3)
+                   MOVE FUNCTION LIST-DATA(WS-DF0, WS-DF1,
+                       WS-DF2, WS-DF3) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-DD WS-REBUILT RETURNING WS-FLAG
+                   IF WS-FLAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE "BET DATUM SHAPE WRONG"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "BET DATUM SHAPE WRONG"
+           END-EVALUATE
+           CALL "data-as-bytestring" USING WS-DF0 RETURNING WS-TMP-B
+           CALL "data-as-bytestring" USING WS-DF1 RETURNING WS-TMP-B
+           CALL "data-as-bytestring" USING WS-DF2 RETURNING WS-TMP-B
+           CALL "data-as-integer" USING WS-DF3 RETURNING WS-TMP-I.
+      *
+       CHECK-SIGNED.
+      *    key_signed(extra_signatories, WS-KEY): list membership.
+           MOVE 0 TO WS-SIGNED
+           COMPUTE WS-LEN = LENGTH OF BET-SIGNERS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-equals"
+                   USING BET-SIGNERS(WS-IDX) WS-KEY
+                      RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED
+               END-IF
+           END-PERFORM
+           IF WS-SIGNED IS NOT EQUAL TO 1
+               REJECT BECAUSE "REQUIRED SIGNATURE MISSING"
            END-IF.
+      *
+       BUILD-SCRIPT-ADDRESS.
+      *    WS-ADDR = Address(Script WS-HASH-D, no stake)
+      *    = from_script(hash).
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-NOTHING
+           MOVE FUNCTION LIST-DATA(WS-HASH-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-CRED
+           MOVE FUNCTION LIST-DATA(WS-CRED, WS-NOTHING) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-ADDR.
+      *
+       BUILD-KEY-ADDRESS.
+      *    WS-ADDR = Address(Key WS-HASH-D, no stake)
+      *    = from_verification_key(hash).
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-NOTHING
+           MOVE FUNCTION LIST-DATA(WS-HASH-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-CRED
+           MOVE FUNCTION LIST-DATA(WS-CRED, WS-NOTHING) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-ADDR.
        END CONTRACT CU-007-BET.

@@ -9154,6 +9154,44 @@ and value_of_input_asset ctx call =
         "value-of-input-asset requires (N : Integer, policy, name) \
          and a RETURNING variable")
 
+(** [value-of-reference-input-asset N policy name] mirrors
+    [value-of-input-asset] over [txInfo.referenceInputs[N].resolved.value]
+    (Wave 3e-1, CAP-09/CU-028 beacon). *)
+and value_of_reference_input_asset ctx call =
+  match call.using_params, call.returning with
+  | [n_op; policy_op; name_op], Some result ->
+      let n = match n_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "value-of-reference-input-asset N must be an integer literal")
+      in
+      let lookup =
+        if is_empty_literal_operand policy_op
+           && is_empty_literal_operand name_op then
+          Transform_v3_helpers.reference_input_lovelace_value_at_index_lookup ctx n
+        else
+          let policy_data_term =
+            Transform_expr.lift_operand_to_data ctx policy_op
+          in
+          let name_data_term =
+            Transform_expr.lift_operand_to_data ctx name_op
+          in
+          Transform_v3_helpers.reference_input_asset_value_at_index_lookup ctx n
+            ~policy_data_term ~name_data_term
+      in
+      let t =
+        lane86_align_call_result ctx result
+          lookup
+      in
+      (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
+         installation. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 result t;
+      t
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-of-reference-input-asset requires (N : Integer, policy, name) and a RETURNING variable")
+
 (** [value-of-mint-asset policy name] — looks up [(policy, name)]
     in [txInfo.mint]. Returns the integer mint quantity (negative
     for burns) or 0 when absent. Useful in minting validators to
@@ -9309,6 +9347,43 @@ and value_paid_to_pubkey ctx call =
         "value-paid-to-pubkey requires (pkh, policy, name) and \
          a RETURNING variable")
 
+(** [value-geq payee expecting] — 1 iff the paid value covers the datum
+    Value (Wave 3e-1, CAP-07/CU-139). [payee] is the pubkey-hash Data;
+    [expecting] the datum Value Data. Per (policy, name, qty) entry,
+    the outputs paid to [payee] must hold at least qty. *)
+and value_geq ctx call =
+  match call.using_params, call.returning with
+  | [payee_op; expecting_op], Some result ->
+      let payee_data_term =
+        Transform_expr.lift_operand_to_data ctx payee_op
+      in
+      let expecting_data_term =
+        Transform_expr.lift_operand_to_data ctx expecting_op
+      in
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.value_geq_lookup ctx
+          ~payee_data_term ~expecting_data_term)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-geq requires (payee, expecting-value) and a RETURNING \
+         variable")
+
+(** [value-entry-count value] — Wave 3e-1 (CU-130 pValueLength): the
+    total number of (policy, token) entries of a Value Data (sum of the
+    inner token-map lengths over every policy). [value] is the Value
+    Data (for example a TxOut value read with data-constr-field-data);
+    a non-Map operand faults (fail-closed). *)
+and value_entry_count ctx call =
+  match call.using_params, call.returning with
+  | [value_op], Some result ->
+      let value_term = Transform_expr.lift_operand_to_data ctx value_op in
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.value_entry_count_lookup
+           ~value_data_term:value_term)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-entry-count requires (value) and a RETURNING variable")
+
 (** [count-tx-inputs-at-script script-hash-id] — folds over
     [txInfo.inputs] counting entries whose payment credential is a
     [ScriptCredential] matching the supplied hash. Returns the
@@ -9365,6 +9440,29 @@ and count_tx_reference_inputs_at_script ctx call =
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-reference-inputs-at-script requires (script-hash) \
          and a RETURNING variable"
+
+(** [count-tx-inputs-at-own-address] — RETURNING var binds the number
+    of inputs at the resolved own address (Wave 3e-1, CAP-06/CAP-08,
+    CU-094/CU-234). Spending-purpose only: other purposes bind no
+    spending outref, so the wrapper rejects them at compile time. *)
+and count_tx_inputs_at_own_address ctx call =
+  (match lowering_purpose ctx with
+  | Spending -> ()
+  | other ->
+      Error.raise_located !Utils.current_stmt_loc
+        (Printf.sprintf
+           "count-tx-inputs-at-own-address requires SCRIPT-PURPOSE. \
+            SPENDING. (the own address resolves from the spent input); \
+            %s ScriptInfo carries no spending outref"
+           (ic_purpose_spelling other)));
+  match call.using_params, call.returning with
+  | [], Some result ->
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_inputs_at_own_address_lookup ctx)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-inputs-at-own-address takes no USING params and \
+         requires a RETURNING variable"
 
 (** [read-input-datum-field-int script-hash field-index] —
     finds the first spending input at [script-hash], asserts
@@ -9992,6 +10090,19 @@ and count_tx_withdrawals ctx call =
         "count-tx-withdrawals takes no USING params and requires a \
          RETURNING variable"
 
+(** [count-tx-votes] — RETURNING var binds the number of voter entries
+    in [txInfo.votes] (Wave 3e-1, CAP-05/CU-214). The votes-side census
+    sibling of [count-tx-withdrawals]. *)
+and count_tx_votes ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_votes_lookup ctx)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-votes takes no USING params and requires a \
+         RETURNING variable"
+
 (** [count-tx-inputs] — RETURNING var binds the total number of
     transaction inputs: the list-length walk proper over
     [txInfo.inputs].  R4CL (residual-closure 2026-10-05): the
@@ -10387,6 +10498,49 @@ and read_output_datum_field_data ctx call =
         "read-output-datum-field-data requires (script-hash, \
          field-index) and a RETURNING variable")
 
+(** [read-output-datum script-hash] — RETURNING var binds the whole
+    inline datum Data of the first output at [script-hash] (Wave 3e-1,
+    CAP-03/CU-183). The sibling of the [read-output-datum-field-*]
+    family returning the datum whole. Data-bound, so it feeds
+    [data-constr-tag] / [data-equals] without re-wrapping. *)
+and read_output_datum ctx call =
+  match call.using_params, call.returning with
+  | [hash_op], Some result ->
+      Utils.mark_data_bound result;
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_output_datum_lookup ctx
+          ~hash_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-output-datum requires (script-hash) and a RETURNING \
+         variable")
+
+(** [read-attested-datum-field-int outref field-index] — int field of
+    the inline datum of the input selected by TxOutRef (Wave 3e-1,
+    CAP-04/CU-212). [outref] is the full TxOutRef Data (e.g.
+    CURRENT-SPENDING-UTXO); [field-index] a compile-time integer
+    literal. *)
+and read_attested_datum_field_int ctx call =
+  match call.using_params, call.returning with
+  | [ref_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-attested-datum-field-int field-index must be \
+               an integer literal")
+      in
+      let outref_data_term = Transform_expr.lift_operand_to_data ctx ref_op in
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.read_attested_datum_field_lookup ctx
+          ~outref_data_term ~field_idx ~unwrap_op:(Some PUnIData))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-attested-datum-field-int requires (outref, field-index) \
+         and a RETURNING variable")
+
 (** [sum-input-value-at-script script-hash policy name] — folds
     over [txInfo.inputs], summing the [(policy, name)] amount in
     each input's [resolved.value] when its payment credential is
@@ -10775,6 +10929,28 @@ and value_of_nth_output_asset ctx call =
         "value-of-nth-output-asset requires (index, policy, name) and \
          a RETURNING variable"
 
+(** [value-of-nth-reference-input-asset index policy name] — per-asset
+    quantity of the i-th reference input (Wave 3e-1, CAP-01/CU-014),
+    with [i] an arbitrary runtime integer operand. Mirrors
+    [value-of-nth-input-asset] over [txInfo.referenceInputs]. *)
+and value_of_nth_reference_input_asset ctx call =
+  match call.using_params, call.returning with
+  | [index_op; policy_op; name_op], Some result ->
+      let index_term = vc_runtime_int_operand ctx index_op "vnr_idx" in
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op
+      in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op
+      in
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.nth_reference_input_asset_lookup ctx
+          ~index_term ~policy_data_term ~name_data_term)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "value-of-nth-reference-input-asset requires (index, policy, \
+         name) and a RETURNING variable"
+
 
 (** Transform CALL statement — map CALL targets to UPLC operations.
 
@@ -10906,9 +11082,13 @@ and transform_call_stmt ctx call =
     (* V3 ScriptContext probes. *)
     ("value-of-output-asset",       value_of_output_asset);
     ("value-of-input-asset",        value_of_input_asset);
+    ("value-of-reference-input-asset",
+     value_of_reference_input_asset);
     ("value-of-mint-asset",         value_of_mint_asset);
     ("value-spent-of-asset",        value_spent_of_asset);
     ("value-paid-to-pubkey",        value_paid_to_pubkey);
+    ("value-geq",                   value_geq);
+    ("value-entry-count",           value_entry_count);
     (* V-C gap-closure value probes (WO-VC): per-side value sums,
        whole-side lovelace, per-asset presence censuses at script,
        distinct-asset enumeration of a single Value, and
@@ -10928,6 +11108,8 @@ and transform_call_stmt ctx call =
     ("count-mint-assets-under-policy", count_mint_assets_under_policy);
     ("value-of-nth-input-asset",    value_of_nth_input_asset);
     ("value-of-nth-output-asset",   value_of_nth_output_asset);
+    ("value-of-nth-reference-input-asset",
+     value_of_nth_reference_input_asset);
     ("tx-valid-from",               tx_valid_from);
     ("tx-valid-to",                 tx_valid_to);
     (* T-C gap-closure: inclusive upper-bound validity fence; the
@@ -10962,6 +11144,8 @@ and transform_call_stmt ctx call =
     ("script-credential-equals",    script_credential_equals);
     ("count-tx-outputs-at-own-script",
      count_tx_outputs_at_own_script);
+    ("count-tx-inputs-at-own-address",
+     count_tx_inputs_at_own_address);
     ("value-paid-to-own-script",    value_paid_to_own_script);
     (* XR gap-closure rewarding boundary (WO-XR-cabol): the rewarded
        stake credential read (REWARDING-only, located reject
@@ -10969,6 +11153,7 @@ and transform_call_stmt ctx call =
        presence/count/quantity probes. *)
     ("reward-credential",           reward_credential);
     ("count-tx-withdrawals",        count_tx_withdrawals);
+    ("count-tx-votes",              count_tx_votes);
     ("count-tx-withdrawals-at-credential",
      count_tx_withdrawals_at_credential);
     ("sum-withdrawal-lovelace",     sum_withdrawal_lovelace);
@@ -10984,6 +11169,8 @@ and transform_call_stmt ctx call =
     ("read-output-datum-field-int",   read_output_datum_field_int);
     ("read-output-datum-field-bytes", read_output_datum_field_bytes);
     ("read-output-datum-field-data",  read_output_datum_field_data);
+    ("read-output-datum",             read_output_datum);
+    ("read-attested-datum-field-int", read_attested_datum_field_int);
     ("read-reference-input-datum-field-int",   read_reference_input_datum_field_int);
     ("read-reference-input-datum-field-bytes", read_reference_input_datum_field_bytes);
     ("read-reference-input-datum-field-data",  read_reference_input_datum_field_data);

@@ -1,0 +1,20 @@
+{
+  "params": [
+    {
+      "name": "AUTHORITY",
+      "data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "HOLDER",
+      "data": "581c40404040404040404040404040404040404040404040404040404040"
+    },
+    {
+      "name": "CRED-SYM",
+      "data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "name": "CRED-NAME",
+      "data": "48637265646e616d65"
+    }
+  ]
+}

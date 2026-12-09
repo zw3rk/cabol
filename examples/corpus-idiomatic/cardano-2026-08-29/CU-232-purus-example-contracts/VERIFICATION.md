@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.cabol | Contract: CU-232-PURUS-SIGNED-BY | Author: W6-CU-0232-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-232-purus-example-contracts --workdir <dir>` (approved pluc, default and -O1)
+- exit: 0 (`rows: 50 failures: 0`, 25 battery rows x 2 levels)
+- mechanical state: 25-row wire battery PASS (10 accept/accept, 15 reject/reject, 0 disclosed, 0 gap) at default and -O1
+- diagnostic: contract CU-232-PURUS-SIGNED-BY compiles clean at default and -O1 (Wave 3e-1)
 
 ## pascard
 

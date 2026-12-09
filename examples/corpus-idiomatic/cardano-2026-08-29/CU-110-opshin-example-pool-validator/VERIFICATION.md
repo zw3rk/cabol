@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-110-opshin-example-pool-validator --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/CU-110-opshin-example-pool-validator.cabol | Contract: CU-110-POOL-VALIDATOR | Author: W4-CU-0110-CABOL
+- mechanical state: 55-row wire battery PASS (16 accept/accept, 39 reject/reject, 0 disclosed) at default and -O1
+- diagnostic: contract CU-110-POOL-VALIDATOR compiles clean at default and -O1
 
 ## pascard
 

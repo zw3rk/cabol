@@ -4,3 +4,16 @@
  (name debug_lexer)
  (modules debug_lexer)
  (libraries cabol_parser cabol_common))
+
+; Wave 3e-1 unlock regression: each shipped CALL builtin compiles
+; (default + -O1) and refuses wrong arity. CABOL_EXE names the compiler
+; under test (deps pins it); no ounit dependency — nonzero exit fails.
+(test
+ (name test_w3e_unlocks)
+ (modules test_w3e_unlocks)
+ (libraries unix str)
+ (deps ../../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_EXE %{dep:../../src/cabol.exe}
+    (run %{test})))))

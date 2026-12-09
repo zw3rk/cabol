@@ -8,63 +8,52 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-154-cabol
+      * lane: w3e-cu-154-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
       *
       * CABOL implementation of the plutus-apps Vesting use case
-      * (Plutus/Contracts/Vesting.hs): money is locked under two
-      * tranches; each tranche (date, Value amount) releases its
-      * amount once the transaction validity range lies after the
-      * tranche date, and the owner may withdraw anything up to
-      * the total released so far, leaving the rest locked at the
-      * script.
+      * (Plutus/Contracts/Vesting.hs, validate 130-146). Wave 3e-1
+      * re-expression on the original wire shape (the retired
+      * fully-vested-only form is gone).
       *
-      * Only the on-chain validator `validate` is translated (a
-      * Plutus V2 spending validator; its datum and redeemer are
-      * unit). It accepts iff the value locked by the script
-      * covers the not-yet-released tranche amounts
-      * (remainingActual `geq` remainingExpected) and the vesting
-      * owner signed the transaction (V2.txSignedBy). The
-      * vest/retrieve endpoints are off-chain wallet tx assembly
-      * with no on-chain expression.
+      * validate VestingParams{t1, t2, owner} () () ctx =
+      *   valueLockedBy txInfo (ownHash ctx)
+      *       `geq` (remainingFrom t1 range + remainingFrom t2 range)
+      *   && txSignedBy txInfo owner
+      * remainingFrom t range = amount - availableFrom t range
+      * (126-128); availableFrom releases the whole tranche amount
+      * exactly when Interval.from date contains the validity range
+      * (110-116), i.e. when the RAW validity lower bound is a finite
+      * t >= date, whatever its closure flag (an open bound at t
+      * still releases at t == date, an open bound below the date
+      * does not); NegInf releases nothing, PosInf releases.
+      * TIME-RANGE is therefore kept as whole Data and its raw lower
+      * bound is read here (the effective-bound spelling would read
+      * an open finite bound L as L + 1).
       *
-      * Recorded surface limits (per CBL-26, not silenced):
-      *    1. VestingParams{vestingTranche1, vestingTranche2,
-      *       vestingOwner} are makeLift validator parameters; the
-      *       locked entry consumes one raw ScriptContext argument
-      *       (LD-C3) and has no validator-parameter construct, so
-      *       the parameters are carried in the spending datum
-      *       (Constr 0 [POSIXTime d1, Value a1, POSIXTime d2,
-      *       Value a2, PubKeyHash owner]). Instance/trust-model
-      *       change per CBL-30(3): parameter selection moves to
-      *       output-datum configuration.
-      *    2. No Value type, no valueLockedBy/ownHash intrinsic
-      *       and no Value geq/arithmetic exist on the locked
-      *       surface, so the value-accounting leg is
-      *       inexpressible. Its per-tranche time sub-leg is
-      *       expressible and pinned by CBL-27: Interval.from d
-      *       contains the validity range iff the range effective
-      *       lower bound is at or after d, spelled IS AT OR
-      *       AFTER.
-      *    3. The time sub-legs therefore stand alone as hard
-      *       gates (CBL-28 posture (b), fail-closed): the
-      *       artifact accepts exactly the owner-signed spends
-      *       whose validity range starts at or after BOTH
-      *       tranche dates, the fully vested region where the
-      *       source remainingExpected is zero and its value leg
-      *       is vacuous. Net acceptance relation: strictly
-      *       stronger (a subset of the source). The
-      *       source-permitted partial withdrawals between the
-      *       tranche dates and the pre-vest full re-locks reject
-      *       here; no input is accepted that the source rejects.
-      *    4. Tranche amounts are Plutus Values (multi-asset);
-      *       they are carried in the datum as opaque Data
-      *       positions because no Value representation exists
-      *       to type them (CBL-25).
+      * Validator parameters (CBL-41 SCRIPT-PARAMETERS): the source
+      * VestingParams (84-97, makeLift; mkTypedValidatorParam
+      * 152-154) become compile-time sidecar Data in declaration
+      * order: both tranche dates, both tranche amounts carried as
+      * lovelace plus one shared native asset class (Cur, Tok), and
+      * the owner key. A tranche Value is an arbitrary multi-asset
+      * map in the source; lovelace plus one asset class is a
+      * disclosed instance narrowing (see LIMITATIONS).
+      *
+      * valueLockedBy (134) sums the value of every output at the
+      * own script credential (value-paid-to-own-script, lovelace
+      * and the (Cur, Tok) class); Value.geq (140) compares each
+      * component. Datum and redeemer are () (77-81): the plutus-tx
+      * () decoder checks the constructor index only, so Constr 0
+      * with fields is accepted and any other tag or kind rejects.
+      * The spending datum is required (the typed validator decodes
+      * it); non-spending purposes reject at the tagged LINKAGE
+      * boundary (SPENDING-INFO TAG 1). The off-chain endpoints
+      * (162-234) are wallet code and are not translated.
       *
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-154-VESTING.
-       AUTHOR. "W1-CU-0154-CABOL".
+       AUTHOR. "W3E-CU-0154-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
        SCRIPT-PURPOSE. SPENDING.
@@ -73,6 +62,43 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 OWNER      USAGE DATA.
+       05 T1-DATE    USAGE DATA.
+       05 T1-ADA     USAGE DATA.
+       05 T2-DATE    USAGE DATA.
+       05 T2-ADA     USAGE DATA.
+       05 CUR        USAGE DATA.
+       05 TOK        USAGE DATA.
+       05 T1-QTY     USAGE DATA.
+       05 T2-QTY     USAGE DATA.
+       WORKING-STORAGE SECTION.
+      *    ADA operands for the value probe: empty bytestrings select
+      *    lovelace.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-RANGE.
+          05 WS-LOWER-BOUND     USAGE DATA.
+          05 WS-LOWER-EXT       USAGE DATA.
+          05 WS-LOWER-KIND      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RED-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOWER-T         USAGE INTEGER.
+       01 WS-PARAMS.
+          05 WS-OWNER-B         PIC X(28).
+          05 WS-D1              USAGE INTEGER.
+          05 WS-D2              USAGE INTEGER.
+          05 WS-A1              USAGE INTEGER.
+          05 WS-A2              USAGE INTEGER.
+          05 WS-Q1              USAGE INTEGER.
+          05 WS-Q2              USAGE INTEGER.
+       01 WS-VALUE.
+          05 WS-WANT-ADA        USAGE INTEGER.
+          05 WS-WANT-QTY        USAGE INTEGER.
+          05 WS-HAVE-ADA        USAGE INTEGER.
+          05 WS-HAVE-QTY        USAGE INTEGER.
+          05 WS-RELEASED        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
@@ -84,7 +110,7 @@
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 RAW-RANGE      USAGE DATA. *> raw validity interval
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -101,45 +127,108 @@
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just the VestingParams datum
-             03 VESTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 TRANCHE-1-DATE USAGE POSIX-TIME.
-                04 FILLER         USAGE DATA. *> tranche-1 amount (Value)
-                04 TRANCHE-2-DATE USAGE POSIX-TIME.
-                04 FILLER         USAGE DATA. *> tranche-2 amount (Value)
-                04 VESTING-OWNER
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-VESTING.
-      *
-      *    1. A spending datum carrying the vesting parameters is
-      *       required (see banner: the source fixes them as
-      *       validator parameters).
-      *
-           IF VESTING-DATUM IS NOT OMITTED
-      *
-      *    2. Both tranches must be fully released: the validity
-      *       range must start at or after each tranche date
-      *       (validate: availableFrom releases a tranche only
-      *       when Interval.from its date contains the validity
-      *       range; see banner for the value leg this stands
-      *       for).
-      *
-               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                   IS AT OR AFTER TRANCHE-1-DATE OF VESTING-DATUM
-               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                   IS AT OR AFTER TRANCHE-2-DATE OF VESTING-DATUM
-      *
-      *    3. The vesting owner controls the funds (validate:
-      *       txSignedBy txInfo vestingOwner -- "vestingOwner can
-      *       do with the funds what they want").
-      *
-               VALIDATE SIGNATURE OF VESTING-OWNER OF VESTING-DATUM
-                   USING TX-INFO OF SCRIPT-CONTEXT
-               ACCEPT
-           ELSE
+           IF VESTING-DATUM IS OMITTED
                REJECT BECAUSE "VESTING DATUM IS REQUIRED"
+           END-IF
+      *    The redeemer is () (77-81): the plutus-tx decoder checks
+      *    the constructor index only; fields are ignored.
+           CALL "data-constr-tag"
+               USING REDEEMER RETURNING WS-RED-TAG
+           IF WS-RED-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "REDEEMER MUST BE UNIT"
+           END-IF
+           PERFORM READ-PARAMETERS
+           PERFORM READ-LOWER-BOUND
+      *    remainingExpected (136-138): a tranche whose date the
+      *    validity range has not reached keeps its whole amount
+      *    locked (remainingFrom, 126-128; availableFrom, 110-116).
+           MOVE 0 TO WS-WANT-ADA
+           MOVE 0 TO WS-WANT-QTY
+           PERFORM CHECK-TRANCHE-1
+           PERFORM CHECK-TRANCHE-2
+      *    remainingActual (134): valueLockedBy over the own script
+      *    credential; Value.geq (140), component by component.
+           CALL "value-paid-to-own-script"
+               USING WS-ADA-POL WS-ADA-NAME RETURNING WS-HAVE-ADA
+           CALL "value-paid-to-own-script"
+               USING CUR TOK RETURNING WS-HAVE-QTY
+           IF WS-HAVE-ADA IS LESS THAN WS-WANT-ADA
+               REJECT BECAUSE "LOCKED LOVELACE BELOW THE UNRELEASED AMOUNT"
+           END-IF
+           IF WS-HAVE-QTY IS LESS THAN WS-WANT-QTY
+               REJECT BECAUSE "LOCKED ASSET BELOW THE UNRELEASED AMOUNT"
+           END-IF
+      *    txSignedBy txInfo vestingOwner (145).
+           VALIDATE SIGNATURE OF WS-OWNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           ACCEPT.
+      *
+       READ-PARAMETERS.
+           CALL "data-as-bytestring" USING OWNER RETURNING WS-OWNER-B
+           CALL "data-as-integer" USING T1-DATE RETURNING WS-D1
+           CALL "data-as-integer" USING T2-DATE RETURNING WS-D2
+           CALL "data-as-integer" USING T1-ADA RETURNING WS-A1
+           CALL "data-as-integer" USING T2-ADA RETURNING WS-A2
+           CALL "data-as-integer" USING T1-QTY RETURNING WS-Q1
+           CALL "data-as-integer" USING T2-QTY RETURNING WS-Q2.
+      *
+       READ-LOWER-BOUND.
+      *    Interval = Constr 0 [LowerBound, UpperBound]; LowerBound =
+      *    Constr 0 [Extended, closure]; Extended = NegInf (0) |
+      *    Finite t (1) | PosInf (2). Interval.from d contains the
+      *    range iff the range lower bound is not below d; the upper
+      *    bound never matters (every upper bound is at most the
+      *    closed PosInf of Interval.from).
+           CALL "data-constr-field-data"
+               USING RAW-RANGE 0 RETURNING WS-LOWER-BOUND
+           CALL "data-constr-field-data"
+               USING WS-LOWER-BOUND 0 RETURNING WS-LOWER-EXT
+           MOVE 0 TO WS-LOWER-T
+           CALL "data-constr-tag"
+               USING WS-LOWER-EXT RETURNING WS-LOWER-KIND
+           IF WS-LOWER-KIND IS EQUAL TO 1
+               CALL "data-constr-field-int"
+                   USING WS-LOWER-EXT 0 RETURNING WS-LOWER-T
            END-IF.
+      *
+       CHECK-TRANCHE-1.
+           PERFORM TEST-RELEASED-1
+           IF WS-RELEASED IS EQUAL TO 0
+               ADD WS-A1 TO WS-WANT-ADA
+               ADD WS-Q1 TO WS-WANT-QTY
+           END-IF.
+      *
+       CHECK-TRANCHE-2.
+           PERFORM TEST-RELEASED-2
+           IF WS-RELEASED IS EQUAL TO 0
+               ADD WS-A2 TO WS-WANT-ADA
+               ADD WS-Q2 TO WS-WANT-QTY
+           END-IF.
+      *
+       TEST-RELEASED-1.
+           MOVE 0 TO WS-RELEASED
+           EVALUATE WS-LOWER-KIND
+               WHEN 1
+                   IF WS-LOWER-T IS NOT LESS THAN WS-D1
+                       MOVE 1 TO WS-RELEASED
+                   END-IF
+               WHEN 2
+                   MOVE 1 TO WS-RELEASED
+           END-EVALUATE.
+      *
+       TEST-RELEASED-2.
+           MOVE 0 TO WS-RELEASED
+           EVALUATE WS-LOWER-KIND
+               WHEN 1
+                   IF WS-LOWER-T IS NOT LESS THAN WS-D2
+                       MOVE 1 TO WS-RELEASED
+                   END-IF
+               WHEN 2
+                   MOVE 1 TO WS-RELEASED
+           END-EVALUATE.
       *
        END CONTRACT CU-154-VESTING.

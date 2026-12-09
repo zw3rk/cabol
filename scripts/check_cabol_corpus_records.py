@@ -327,6 +327,17 @@ def check_record_disclosure(rec):
                        "to a LIMITATIONS disclosure")
 
 
+def params_sidecar(uid):
+    """Deployment sidecar for a unit's SCRIPT-PARAMETERS (Wave 3e-1).
+
+    Mirrors run_cabol_corpus_batteries.params_sidecar: <uid>.params.json
+    in the unit dir supplies --params for recompiles, so the checker
+    reproduces the runner's applied UPLC bit-for-bit.
+    """
+    p = os.path.join(CORPUS, uid, uid + ".params.json")
+    return p if os.path.isfile(p) else None
+
+
 def check_record_verdicts(rec, results):
     uid = rec["unit_id"]
     if rec["artifact"] is None:
@@ -376,6 +387,9 @@ def check_record_uplc(rec, results, cabol_exe, workdir):
             cmd = [cabol_exe, "compile", artifact, "-o", out]
             if level != "default":
                 cmd += ["-O", level.lstrip("O")]
+            sidecar = params_sidecar(uid)
+            if sidecar is not None:
+                cmd += ["--params", sidecar]
             try:
                 p = subprocess.run(cmd, capture_output=True, text=True,
                                    timeout=1500)
@@ -427,8 +441,12 @@ def check_uncompilable_genuine(records, cabol_exe, workdir):
             continue
         artifact = os.path.join(REPO, rec["artifact"])
         out = os.path.join(workdir, uid + ".uncompilable-probe.uplc")
+        cmd = [cabol_exe, "compile", artifact, "-o", out]
+        sidecar = params_sidecar(uid)
+        if sidecar is not None:
+            cmd += ["--params", sidecar]
         try:
-            p = subprocess.run([cabol_exe, "compile", artifact, "-o", out],
+            p = subprocess.run(cmd,
                                capture_output=True, text=True, timeout=1500)
         except subprocess.TimeoutExpired:
             continue
@@ -553,10 +571,14 @@ def check_capability_probes():
     want_ids = ["CAP-%02d" % n for n in range(1, 12)]
     have_ids = sorted(B.CAP_PROBES) + sorted(
         getattr(B, "CAP_WAIVERS", {}))
-    if sorted(have_ids) != want_ids:
+    # Wave 3e-1: a probe retires with the gap row it binds once a unit
+    # becomes FAITHFUL, so the registry may be any duplicate-free subset
+    # of CAP-01..CAP-11 (a retired id may not come back under another name).
+    if len(set(have_ids)) != len(have_ids) or \
+            not set(have_ids) <= set(want_ids):
         raise Fail("CABOL-CR-013",
-                   "CAP_PROBES+CAP_WAIVERS keys != CAP-01..CAP-11: " +
-                   ",".join(sorted(have_ids)))
+                   "CAP_PROBES+CAP_WAIVERS keys not a subset of "
+                   "CAP-01..CAP-11: " + ",".join(sorted(have_ids)))
     if set(B.CAP_PROBES) & set(getattr(B, "CAP_WAIVERS", {})):
         raise Fail("CABOL-CR-013",
                    "probe and waiver share a CAP id")
@@ -635,6 +657,8 @@ def check_own_input_presence(rec):
     for b in rec["batteries"]:
         if b["kind"] != "wire" or b["expect_original"] != "ACCEPT" or \
                 b["expect_cabol"] != "ACCEPT":
+            continue
+        if (uid, b["battery"]) in B.OWN_INPUT_EXEMPT_ROWS:
             continue
         row = rows.get(b["battery"])
         if row is None or not B.row_has_own_input(row.get("ctx")):

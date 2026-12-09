@@ -8,133 +8,56 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-29
-      * lane: w5-cu-027-cabol
+      * lane: w3e-cu-027-cabol
       * reviewer: queued (a senior review is pending)
+      *
+      * CABOL implementation of the Cardano Foundation Aiken
+      * price-bet template (validators/bet.ak, the thin spend entry
+      * of validate_bet in lib/price_bet.ak at the same pinned
+      * commit; the library file is outside the fetched bet.ak bytes
+      * and is read by its pinned meaning, as in the sibling ports).
+      * Wave 3e-1 re-expression of the whole validator on the
+      * original wire shape (the retired fail-closed form is gone).
+      *
+      * Datum PriceBetDatum = Constr 0 [owner, player Option<bytes>,
+      * oracle_vkh, target_rate, deadline, bet_amount] (price_bet.ak
+      * 19-26; Some = Constr 0 [x], None = Constr 1 []); redeemer
+      * Join | Win | Timeout = Constr 0 | 1 | 2 [] (28-32). A missing
+      * datum rejects (bet.ak 15). The datum and the redeemer decode
+      * strictly (every Constr rebuilt with LIST-DATA + CONSTR-DATA
+      * and compared, the CU-005 idiom). Validity bounds are read RAW
+      * from the interval Data (the source compares the finite
+      * endpoint and never reads the closure flag, 79-82, 124-136,
+      * 144-148); a non-finite bound in the compared position rejects.
+      * The own input is the first input named by the spent out-ref
+      * in every arm (56, 114, 152; none rejects).
+      *
+      * Join (53-84): the datum has no player yet; exactly one output
+      * at the spent input's FULL address (59-61) carries an inline
+      * PriceBetDatum (63-64) with a player who signed, owner,
+      * oracle, target, deadline and bet amount unchanged (67-75),
+      * and at least 2 * bet_amount lovelace (76); the raw upper bound
+      * is finite and <= deadline (79-82).
+      * Win (91-138): a player has joined and signed (92-94); the FIRST
+      * reference input at the datum's oracle SCRIPT credential
+      * (list.find, 96-108) carries an inline OracleDatum
+      * Constr 0 [PriceData] (109-110) whose GenericData price map
+      * holds price (key 0) >= target_rate (130) and expiry (key 2)
+      * >= the raw upper bound (124-127; oracle_datum.ak 32-71: the
+      * first pair with the key, any other PriceData variant or a
+      * missing key fails); some output pays the player's stake-less
+      * key address at least the spent lovelace (117-122); the raw
+      * upper bound is <= deadline (133-136).
+      * Timeout (143-165): the raw lower bound is finite and
+      * > deadline, the owner signed, and some output pays the owner's
+      * stake-less key address at least the spent lovelace.
+      * Non-spending purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1): the source has no other handler.
+      *
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-027-PRICE-BET.
-       AUTHOR. "W5-CU-027-CABOL".
+       AUTHOR. "W3E-CU-027-CABOL".
        DATE-WRITTEN. "2026-09-29".
-      *
-      * CABOL implementation of the Cardano Foundation Aiken price
-      * bet template (pricebet/onchain/aiken/validators/bet.ak,
-      * validator bet — a thin spend entry point; the policy lives
-      * in lib/price_bet.ak at the same pinned commit and is what
-      * this artifact translates). An owner stakes bet_amount
-      * against a target_rate before deadline; a player joins by
-      * matching the stake; at settlement an external oracle UTxO
-      * (referenced, not consumed) decides: price >= target pays
-      * the player, and past the deadline the owner reclaims via
-      * Timeout. A missing spending datum is unconditionally
-      * rejected (bet.ak 15).
-      *
-      * Datum (PriceBetDatum, price_bet.ak 19-26; Constr 0, six
-      * positional fields):
-      *   0 owner        payment-key hash of the staking owner
-      *   1 player       Option<pkh>: Some = Constr 0 [pkh] after
-      *                  the join, None = Constr 1 before it;
-      *                  declared opaque USAGE DATA like CU-007's
-      *                  PLAYER2 (no variable-length PIC), probed
-      *                  with the data-constr family
-      *   2 oracle_vkh   script hash of the trusted oracle (28
-      *                  bytes) — each bet pins which oracle it
-      *                  trusts
-      *   3 target_rate  price the bet settles against
-      *   4 deadline     POSIX time (ms) closing the join window
-      *                  and fencing settlement
-      *   5 bet_amount   the owner's stake in lovelace
-      *
-      * Redeemer (PriceBetRedeemer, price_bet.ak 28-32): Join =
-      * Constr 0, Win = Constr 1, Timeout = Constr 2 (all
-      * fieldless).
-      *
-      * Oracle datum (lib/oracle_datum.ak, never typed into a
-      * record here): OracleDatum = Constr 0 [PriceData];
-      * PriceData = SharedData Constr 0 | ExtendedData Constr 1 |
-      * GenericData Constr 2 [price_map] (oracle_datum.ak 9-17);
-      * get_price/get_expiry read the entries at keys 0 and 2 of
-      * price_map (oracle_datum.ak 32-41, 62-71), which the
-      * source's own diagnostic pins to a Data map serialization
-      * (oracle_datum.ak 146-157).
-      *
-      * Purpose (A9): the source validator declares spend only
-      * (bet.ak 8-18); TAG 1 on SPENDING-INFO is the one purpose
-      * declaration, so no SCRIPT-PURPOSE accompanies this
-      * linkage description (CBL-04).
-      *
-      * Capability gaps on the locked surface (CBL-26) and
-      * posture (CBL-28):
-      *   - The oracle price and freshness legs (current_price >=
-      *     target_rate, price_bet.ak 130; is_oracle_valid at the
-      *     tx upper bound, price_bet.ak 124-127 via
-      *     oracle_datum.ak 78-80) read entries of the price map
-      *     — a Data map with integer keys. The locked probe
-      *     table (src/cps/transform.ml dispatch table at the
-      *     base pin) has no map-entry read: the data-constr
-      *     family unwraps Constr fields only. The walk below
-      *     reaches the map and verifies the GenericData shape
-      *     carries it; its entries are unreadable. Both legs
-      *     gate the player's payout on the oracle reading, so
-      *     accepting without them would pay the player on an
-      *     unverified price; the WIN arm fails closed after the
-      *     expressible legs (rung b; CU-117 precedent).
-      *   - WS-OWN-HASH is this validator's own script hash: a
-      *     spending validator has no self-hash binding, so the
-      *     CU-084 r2 disclosed-placeholder spelling (CBL-30(3))
-      *     defers initialization to deployment; if unresolved,
-      *     the censuses read 0 and every arm rejects (CU-007
-      *     precedent).
-      *   - Own-input census: find_input resolves the spending
-      *     input per validator invocation (price_bet.ak 56,
-      *     114, 152); count-tx-inputs-at-script == 1 rejects
-      *     transactions spending several own-script UTxOs
-      *     (e.g. two bets settled in one tx) that the source
-      *     would validate per input — a recorded
-      *     strengthening (CU-007 same).
-      *   - Payout proxy: out.address ==
-      *     from_verification_key(pkh) with lovelace >= pot
-      *     (price_bet.ak 119-122, 155-158) is spelled as
-      *     value-paid-to-pubkey(pkh, "", "") >= pot: payments
-      *     summed across several outputs to the owner/player
-      *     payment credential are accepted where the source's
-      *     single-output test rejects, and a matching
-      *     credential on any stake variant counts where the
-      *     source compares the full address (CU-007 same).
-      *
-      * Time mapping (CBL-27): the source uses no vodka/cocktail
-      * helper here — it pattern-matches the raw interval
-      * bounds (Finite(t) -> compare t; _ -> False). TIMEOUT's
-      * lower-bound fence (tx_lower > deadline, price_bet.ak
-      * 145-146) is spelled IS AFTER on the effective lower
-      * bound: exact on closed bounds, one tick weaker on open
-      * bounds (accepts an open lower bound at the deadline
-      * where the raw comparison rejects); a non-finite lower
-      * bound rejects in both. JOIN/WIN's upper-bound fence
-      * (tx_upper <= deadline, price_bet.ak 79-82, 133-136) has
-      * no AT-OR-BEFORE spelling on the locked surface, so it
-      * is materialized with CALL "tx-valid-to" (closure-
-      * normalized effective upper: closed t, open t - 1; an
-      * infinite bound errors at runtime, matching the
-      * source's _ -> False leg): exact on closed bounds, one
-      * tick weaker on open bounds (accepts an open upper
-      * bound at deadline + 1). The stronger IS BEFORE
-      * alternative was rejected because CBL-26 forbids
-      * strengthening a deadline check beyond the source.
-      *
-      * Net acceptance relation (CBL-28): JOIN is exact on
-      * twelve of its thirteen source legs; the own-input
-      * census leg is stronger when several own-script UTxOs
-      * are spent in one transaction, and the deadline leg is
-      * weaker by one tick on open upper bounds (closed and
-      * non-finite bounds exact). WIN is strictly stronger
-      * than the source: it accepts no win at all (rung b), so
-      * every win the source would pay is rejected here, and
-      * no transaction the source rejects is accepted. TIMEOUT
-      * is weaker than the source on the payout proxy and the
-      * open-lower corner and otherwise neither weaker nor
-      * stronger. Unknown redeemers and missing datums reject
-      * exactly as the source's expects do; non-spending
-      * purposes never reach this artifact (the source
-      * declares spend only).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -143,56 +66,119 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    This validator's own script hash. Disclosed placeholder
-      *    (CBL-30(3)); VALUE SPACES defers initialization to
-      *    deployment (the compiler rejects a VALUE literal
-      *    narrower than the PIC X(28) width; CU-084/CU-007).
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
-      *    ADA operands for the value probes: empty bytestrings
-      *    select lovelace (CU-040 idiom).
        01 WS-ADA.
           05 WS-ADA-POL         PIC X(1) VALUE x"".
           05 WS-ADA-NAME        PIC X(1) VALUE x"".
-       01 WS-CENSUS.
-          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-VALUE.
-          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DOUBLE          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Shape-check scratch.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BYTES           PIC X(64) VALUE SPACES.
+          05 WS-INT             USAGE INTEGER.
+          05 WS-KIND            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Datum (the spent state) fields.
+       01 WS-DAT.
+          05 WS-D-OWNER         USAGE DATA.
+          05 WS-D-PLAYER        USAGE DATA.
+          05 WS-D-PLAYER-TAG    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D-PLAYER-B      USAGE DATA.
+          05 WS-D-ORACLE        USAGE DATA.
+          05 WS-D-TARGET        USAGE DATA.
+          05 WS-D-DEADLINE      USAGE DATA.
+          05 WS-D-BET           USAGE DATA.
+          05 WS-TARGET          USAGE INTEGER.
+          05 WS-DEADLINE        USAGE INTEGER.
+          05 WS-BET             USAGE INTEGER.
+      *    Updated datum (Join continuation).
+       01 WS-UPD.
+          05 WS-U-IN            USAGE DATA.
+          05 WS-U-OWNER         USAGE DATA.
+          05 WS-U-PLAYER        USAGE DATA.
+          05 WS-U-PLAYER-TAG    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-U-PLAYER-B      USAGE DATA.
+          05 WS-U-ORACLE        USAGE DATA.
+          05 WS-U-TARGET        USAGE DATA.
+          05 WS-U-DEADLINE      USAGE DATA.
+          05 WS-U-BET           USAGE DATA.
+      *    Option decode scratch.
+       01 WS-OPT.
+          05 WS-O-IN            USAGE DATA.
+          05 WS-O-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-PAYLOAD       USAGE DATA.
+      *    Own input.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-POT             USAGE INTEGER.
+      *    Table walk scratch.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-LOVE      USAGE INTEGER.
+      *    Raw validity bounds.
+       01 WS-CLOCK.
+          05 WS-LB              USAGE DATA.
+          05 WS-UB              USAGE DATA.
+          05 WS-EXT             USAGE DATA.
+          05 WS-EXT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HI-FIN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HI              USAGE INTEGER.
+          05 WS-LO-FIN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LO              USAGE INTEGER.
+      *    Continuing output (Join) and payout scans.
+       01 WS-CONT.
+          05 WS-C-COUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-DATUM         USAGE DATA.
+          05 WS-C-DATUM-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-LOVE          USAGE INTEGER.
+          05 WS-KEY-ADDR        USAGE DATA.
+          05 WS-KEY-CRED        USAGE DATA.
+          05 WS-NO-STAKE        USAGE DATA.
           05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-SCRATCH.
-          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-UPPER           PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Per-arm bind targets (FC05/CU-007 idiom): raw Data hops
-      *    for the oracle walk and the Option<pkh> fields, bytes
-      *    for extracted payment-key hashes, integers for the
-      *    unchanged-field comparisons.
-       01 WS-BET-BINDS.
+      *    Oracle.
+       01 WS-ORC.
+          05 WS-SCRIPT-CRED     USAGE DATA.
+          05 WS-ORC-FOUND       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-OUT         USAGE DATA.
+          05 WS-REF-CRED        USAGE DATA.
+          05 WS-REF-DATUM       USAGE DATA.
+          05 WS-REF-DATUM-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ORACLE-DATA     USAGE DATA.
           05 WS-PRICE-DATA      USAGE DATA.
-          05 WS-PRICE-MAP       USAGE DATA.
-          05 WS-NEW-PLAYER      USAGE DATA.
-          05 WS-PLAYER          PIC X(28).
-          05 WS-NEW-OWNER       PIC X(28).
-          05 WS-NEW-ORACLE      PIC X(28).
-          05 WS-NEW-RATE        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NEW-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-NEW-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PMAP            USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-PKEY            USAGE DATA.
+          05 WS-PVAL            USAGE INTEGER.
+          05 WS-KEY0            USAGE DATA.
+          05 WS-KEY2            USAGE DATA.
+          05 WS-PRICE-SEEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPIRY-SEEN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE           USAGE INTEGER.
+          05 WS-EXPIRY          USAGE INTEGER.
+      *    Signatures.
+       01 WS-SIG.
+          05 WS-SIGNER-B        PIC X(28).
       *
        LINKAGE SECTION.
-
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (own-input census)
-             03 FILLER         USAGE DATA. *> reference inputs (oracle)
-             03 FILLER         USAGE DATA. *> outputs (census, payout)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 REF-INPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 VALIDITY       USAGE DATA. *> raw interval
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -203,224 +189,420 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-
-      * PriceBetRedeemer = Join Constr 0 | Win Constr 1 |
-      * Timeout Constr 2 (all fieldless)
           02 REDEEMER          USAGE DATA.
-
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-
-      * OPTIONAL = Nothing | Just PriceBetDatum (Constr 0, six
-      * positional fields; the banner documents the field order)
-             03 BET-DATUM      USAGE DATA TAG 0 OPTIONAL.
-                04 OWNER       PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 PLAYER
-                   USAGE DATA. *> Option<pkh>: Some Constr 0, None 1
-                04 ORACLE-VKH  PIC X(28) USAGE BYTE-STRING.
-                04 TARGET-RATE USAGE INTEGER.
-                04 DEADLINE    USAGE POSIX-TIME.
-                04 BET-AMOUNT  USAGE INTEGER.
-
+             03 BET-DATUM      USAGE DATA OPTIONAL.
+      *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-BET.
+           IF BET-DATUM IS OMITTED
+               REJECT BECAUSE "DATUM REQUIRED"
+           END-IF
+           MOVE BET-DATUM TO WS-U-IN
+           PERFORM DECODE-BET
+           MOVE WS-U-OWNER TO WS-D-OWNER
+           MOVE WS-U-PLAYER TO WS-D-PLAYER
+           MOVE WS-U-PLAYER-TAG TO WS-D-PLAYER-TAG
+           MOVE WS-U-PLAYER-B TO WS-D-PLAYER-B
+           MOVE WS-U-ORACLE TO WS-D-ORACLE
+           MOVE WS-U-TARGET TO WS-D-TARGET
+           MOVE WS-U-DEADLINE TO WS-D-DEADLINE
+           MOVE WS-U-BET TO WS-D-BET
+           CALL "data-as-integer" USING WS-D-TARGET
+               RETURNING WS-TARGET
+           CALL "data-as-integer" USING WS-D-DEADLINE
+               RETURNING WS-DEADLINE
+           CALL "data-as-integer" USING WS-D-BET RETURNING WS-BET
+           PERFORM READ-CLOCK
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   MOVE 0 TO WS-KIND
+                   PERFORM CHECK-REDEEMER-REBUILT
+                   PERFORM CHECK-JOIN
+               WHEN CONSTR 1 ()
+                   MOVE 1 TO WS-KIND
+                   PERFORM CHECK-REDEEMER-REBUILT
+                   PERFORM CHECK-WIN
+               WHEN CONSTR 2 ()
+                   MOVE 2 TO WS-KIND
+                   PERFORM CHECK-REDEEMER-REBUILT
+                   PERFORM CHECK-TIMEOUT
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    A spending datum is required on every source path (the
-      *    thin entry point's expect Some(datum), bet.ak 15); the
-      *    redeemer then drives the bet lifecycle.
-      *
-           IF BET-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-      *    JOIN (price_bet.ak 53-84). The bet must still be
-      *    unjoined: the datum's player is None (price_bet.ak
-      *    54; Some = Constr 0, None = Constr 1).
-                       CALL "data-constr-tag"
-                          USING PLAYER OF BET-DATUM
-                             RETURNING WS-TAG
-                       IF WS-TAG IS NOT EQUAL TO 1
-                           REJECT BECAUSE "BET ALREADY HAS A PLAYER"
-                       END-IF
-      *    The spending input exists and exactly one output
-      *    stays at the script address (price_bet.ak 56-61);
-      *    the == 1 censuses are the recorded strengthening.
-                       CALL "count-tx-inputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
-                       IF WS-IN-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE "OWN INPUT NOT FOUND"
-                       END-IF
-                       CALL "count-tx-outputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE
-                              "NOT EXACTLY ONE CONTINUING OUTPUT"
-                       END-IF
-      *    The continuing output's inline datum must decode as a
-      *    PriceBetDatum (price_bet.ak 63-64): the field reads
-      *    below fail closed on a missing output, a missing
-      *    inline datum, or a foreign datum shape. The new
-      *    player field must be Some (price_bet.ak 67).
-                       CALL "read-output-datum-field-data"
-                          USING WS-OWN-HASH 1 RETURNING WS-NEW-PLAYER
-                       CALL "data-constr-tag"
-                          USING WS-NEW-PLAYER RETURNING WS-TAG
-                       IF WS-TAG IS NOT EQUAL TO 0
-                           REJECT BECAUSE "JOIN MUST SET THE PLAYER"
-                       END-IF
-                       CALL "data-constr-field-bytes"
-                          USING WS-NEW-PLAYER 0 RETURNING WS-PLAYER
-      *    The joining signer is literally the new player
-      *    (price_bet.ak 70).
-                       VALIDATE SIGNATURE OF WS-PLAYER
-      *    Owner and oracle are unchanged (price_bet.ak 71-72).
-                       CALL "read-output-datum-field-bytes"
-                          USING WS-OWN-HASH 0 RETURNING WS-NEW-OWNER
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-OWNER, OWNER OF BET-DATUM)
-                           REJECT BECAUSE "BET OWNER MUST NOT CHANGE"
-                       END-IF
-                       CALL "read-output-datum-field-bytes"
-                          USING WS-OWN-HASH 2 RETURNING WS-NEW-ORACLE
-                       IF NOT FUNCTION EQUALS-BYTES(
-                              WS-NEW-ORACLE, ORACLE-VKH OF BET-DATUM)
-                           REJECT BECAUSE "BET ORACLE MUST NOT CHANGE"
-                       END-IF
-      *    Target rate, deadline and amount are unchanged
-      *    (price_bet.ak 73-75).
-                       CALL "read-output-datum-field-int"
-                          USING WS-OWN-HASH 3 RETURNING WS-NEW-RATE
-                       IF WS-NEW-RATE IS NOT EQUAL TO
-                              TARGET-RATE OF BET-DATUM
-                           REJECT BECAUSE "TARGET RATE MUST NOT CHANGE"
-                       END-IF
-                       CALL "read-output-datum-field-int"
-                          USING WS-OWN-HASH 4 RETURNING WS-NEW-DEADLINE
-                       IF WS-NEW-DEADLINE IS NOT EQUAL TO
-                              DEADLINE OF BET-DATUM
-                           REJECT BECAUSE "BET DEADLINE MUST NOT CHANGE"
-                       END-IF
-                       CALL "read-output-datum-field-int"
-                          USING WS-OWN-HASH 5 RETURNING WS-NEW-AMOUNT
-                       IF WS-NEW-AMOUNT IS NOT EQUAL TO
-                              BET-AMOUNT OF BET-DATUM
-                           REJECT BECAUSE "BET AMOUNT MUST NOT CHANGE"
-                       END-IF
-      *    The pot must reach twice the stake (price_bet.ak 76);
-      *    the censuses make the output sum the continuing
-      *    output's lovelace.
-                       CALL "sum-output-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-OUT-LOVELACE
-                       COMPUTE WS-DOUBLE = BET-AMOUNT OF BET-DATUM * 2
-                       IF WS-OUT-LOVELACE IS LESS THAN WS-DOUBLE
-                           REJECT BECAUSE "POT MUST AT LEAST DOUBLE"
-                       END-IF
-      *    The join happens entirely before the deadline
-      *    (price_bet.ak 79-82; see the time-mapping note).
-                       CALL "tx-valid-to" RETURNING WS-UPPER
-                       IF WS-UPPER IS GREATER THAN
-                              DEADLINE OF BET-DATUM
-                           REJECT BECAUSE "JOIN PAST THE BET DEADLINE"
-                       END-IF
-                   WHEN CONSTR 1 ()
-      *    WIN (price_bet.ak 91-138). The bet must have been
-      *    joined (Some player, price_bet.ak 92).
-                       CALL "data-constr-tag"
-                          USING PLAYER OF BET-DATUM
-                             RETURNING WS-TAG
-                       IF WS-TAG IS NOT EQUAL TO 0
-                           REJECT BECAUSE "BET HAS NO PLAYER"
-                       END-IF
-                       CALL "data-constr-field-bytes"
-                          USING PLAYER OF BET-DATUM 0
-                             RETURNING WS-PLAYER
-                       VALIDATE SIGNATURE OF WS-PLAYER
-      *    The oracle UTxO is consulted as a reference input
-      *    identified by the datum's oracle script hash
-      *    (price_bet.ak 96-110): the probe scans the reference
-      *    inputs for the first script credential matching
-      *    ORACLE-VKH and requires an inline datum, failing
-      *    closed exactly where the source's expects fail. The
-      *    datum must be GenericData (Constr 2; oracle_datum.ak
-      *    32-41) and must carry the price map (field 0). Its
-      *    ENTRIES are unreadable on this surface (see the
-      *    banner): the price and freshness legs are the
-      *    recorded gap.
-                       CALL "read-reference-input-datum-field-data"
-                          USING ORACLE-VKH OF BET-DATUM 0
-                             RETURNING WS-PRICE-DATA
-                       CALL "data-constr-tag"
-                          USING WS-PRICE-DATA RETURNING WS-TAG
-                       IF WS-TAG IS NOT EQUAL TO 2
-                           REJECT BECAUSE "ORACLE PRICE DATA NOT GENERIC"
-                       END-IF
-                       CALL "data-constr-field-data"
-                          USING WS-PRICE-DATA 0 RETURNING WS-PRICE-MAP
-      *    Expressible payout legs: the pot is well-defined
-      *    (price_bet.ak 114-115) and the player is paid at
-      *    least the pot (price_bet.ak 119-122, the recorded
-      *    aggregate proxy); the settlement is still inside the
-      *    bet window (price_bet.ak 133-136).
-                       CALL "count-tx-inputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
-                       IF WS-IN-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE "OWN INPUT NOT FOUND"
-                       END-IF
-                       CALL "sum-input-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-IN-LOVELACE
-                       CALL "value-paid-to-pubkey"
-                          USING WS-PLAYER WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-PAID
-                       IF WS-PAID IS LESS THAN WS-IN-LOVELACE
-                           REJECT BECAUSE "POT MUST GO TO THE PLAYER"
-                       END-IF
-                       CALL "tx-valid-to" RETURNING WS-UPPER
-                       IF WS-UPPER IS GREATER THAN
-                              DEADLINE OF BET-DATUM
-                           REJECT BECAUSE "WIN PAST THE BET DEADLINE"
-                       END-IF
-      *    Fail closed on the unreadable oracle legs (CBL-28
-      *    rung b): current_price >= target_rate
-      *    (price_bet.ak 130) and oracle expiry >= tx upper
-      *    (price_bet.ak 124-127) cannot be verified, and both
-      *    gate the payout.
-                       REJECT BECAUSE
-                           "ORACLE PRICE CANNOT BE VERIFIED"
-                   WHEN CONSTR 2 ()
-      *    TIMEOUT (price_bet.ak 143-165). The validity range
-      *    starts strictly after the deadline (price_bet.ak
-      *    144-148; IS AFTER on the effective lower bound, see
-      *    the time-mapping note) and the owner signs
-      *    (price_bet.ak 150).
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS AFTER DEADLINE OF BET-DATUM
-                       VALIDATE SIGNATURE OF OWNER OF BET-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-      *    The owner is paid at least the pot (price_bet.ak
-      *    152-158; the recorded aggregate proxy).
-                       CALL "count-tx-inputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
-                       IF WS-IN-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE "OWN INPUT NOT FOUND"
-                       END-IF
-                       CALL "sum-input-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-IN-LOVELACE
-                       CALL "value-paid-to-pubkey"
-                          USING OWNER OF BET-DATUM WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-PAID
-                       IF WS-PAID IS LESS THAN WS-IN-LOVELACE
-                           REJECT BECAUSE "POT MUST GO TO THE OWNER"
-                       END-IF
-                   WHEN OTHER
-                       REJECT BECAUSE "BET ACTION NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+       CHECK-REDEEMER-REBUILT.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-KIND, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "REDEEMER SHAPE WRONG"
            END-IF.
+      *
+       DECODE-BET.
+      *    Strict PriceBetDatum decode (19-26): WS-U-IN in, WS-U-*
+      *    out. The player Option is Constr 0 [bytes] | Constr 1 [].
+           CALL "data-constr-field-data"
+               USING WS-U-IN 0 RETURNING WS-U-OWNER
+           CALL "data-constr-field-data"
+               USING WS-U-IN 1 RETURNING WS-U-PLAYER
+           CALL "data-constr-field-data"
+               USING WS-U-IN 2 RETURNING WS-U-ORACLE
+           CALL "data-constr-field-data"
+               USING WS-U-IN 3 RETURNING WS-U-TARGET
+           CALL "data-constr-field-data"
+               USING WS-U-IN 4 RETURNING WS-U-DEADLINE
+           CALL "data-constr-field-data"
+               USING WS-U-IN 5 RETURNING WS-U-BET
+           MOVE FUNCTION LIST-DATA(WS-U-OWNER, WS-U-PLAYER,
+               WS-U-ORACLE, WS-U-TARGET, WS-U-DEADLINE, WS-U-BET)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-U-IN WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-U-OWNER
+               RETURNING WS-BYTES
+           CALL "data-as-bytestring" USING WS-U-ORACLE
+               RETURNING WS-BYTES
+           CALL "data-as-integer" USING WS-U-TARGET
+               RETURNING WS-INT
+           CALL "data-as-integer" USING WS-U-DEADLINE
+               RETURNING WS-INT
+           CALL "data-as-integer" USING WS-U-BET RETURNING WS-INT
+           CALL "data-constr-tag"
+               USING WS-U-PLAYER RETURNING WS-U-PLAYER-TAG
+           EVALUATE WS-U-PLAYER-TAG
+               WHEN 1
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-U-PLAYER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "PLAYER OPTION SHAPE WRONG"
+                   END-IF
+               WHEN 0
+                   CALL "data-constr-field-data"
+                       USING WS-U-PLAYER 0 RETURNING WS-U-PLAYER-B
+                   MOVE FUNCTION LIST-DATA(WS-U-PLAYER-B)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-U-PLAYER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "PLAYER OPTION SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-bytestring" USING WS-U-PLAYER-B
+                       RETURNING WS-BYTES
+               WHEN OTHER
+                   REJECT BECAUSE "PLAYER OPTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       READ-CLOCK.
+      *    Raw bounds (79-82, 124-136, 144-148): finite flag + value.
+           CALL "data-constr-field-data"
+               USING VALIDITY 0 RETURNING WS-LB
+           CALL "data-constr-field-data"
+               USING VALIDITY 1 RETURNING WS-UB
+           MOVE 0 TO WS-LO-FIN
+           MOVE 0 TO WS-LO
+           CALL "data-constr-field-data"
+               USING WS-LB 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS EQUAL TO 1
+               MOVE 1 TO WS-LO-FIN
+               CALL "data-constr-field-int"
+                   USING WS-EXT 0 RETURNING WS-LO
+           END-IF
+           MOVE 0 TO WS-HI-FIN
+           MOVE 0 TO WS-HI
+           CALL "data-constr-field-data"
+               USING WS-UB 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS EQUAL TO 1
+               MOVE 1 TO WS-HI-FIN
+               CALL "data-constr-field-int"
+                   USING WS-EXT 0 RETURNING WS-HI
+           END-IF.
+      *
+       FIND-OWN-INPUT.
+      *    find_input (56, 114, 152): first input named by the
+      *    spent out-ref; its address and lovelace (the pot).
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-FOUND IS EQUAL TO 0
+                   IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                       IF FUNCTION EQUALS-BYTES(
+                              WS-IN-TXID, TX-ID OF SPENDING-REF)
+                           MOVE WS-IDX TO WS-OWN-IDX
+                           CALL "data-constr-field-data"
+                               USING TX-INPUTS(WS-IDX) 1
+                                  RETURNING WS-OWN-OUT
+                           MOVE 1 TO WS-FOUND
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-POT.
+      *
+       CHECK-JOIN.
+      *    Join (53-84).
+           IF WS-D-PLAYER-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET ALREADY JOINED"
+           END-IF
+           PERFORM FIND-OWN-INPUT
+           MOVE 0 TO WS-C-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-OWN-ADDRESS RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-C-COUNT
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 2
+                          RETURNING WS-C-DATUM
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-C-LOVE
+               END-IF
+           END-PERFORM
+           IF WS-C-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED EXACTLY ONE CONTINUING OUTPUT"
+           END-IF
+           CALL "data-constr-tag"
+               USING WS-C-DATUM RETURNING WS-C-DATUM-TAG
+           IF WS-C-DATUM-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "CONTINUING DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-C-DATUM 0 RETURNING WS-U-IN
+           PERFORM DECODE-BET
+           IF WS-U-PLAYER-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PLAYER NOT SET"
+           END-IF
+           CALL "data-as-bytestring" USING WS-U-PLAYER-B
+               RETURNING WS-SIGNER-B
+           VALIDATE SIGNATURE OF WS-SIGNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "data-equals"
+               USING WS-U-OWNER WS-D-OWNER RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWNER CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-U-ORACLE WS-D-ORACLE RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-U-TARGET WS-D-TARGET RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "TARGET RATE CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-U-DEADLINE WS-D-DEADLINE RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEADLINE CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-U-BET WS-D-BET RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "BET AMOUNT CHANGED"
+           END-IF
+           IF WS-C-LOVE IS LESS THAN 2 * WS-BET
+               REJECT BECAUSE "POT BELOW TWICE THE BET AMOUNT"
+           END-IF
+           IF WS-HI-FIN IS NOT EQUAL TO 1
+               REJECT BECAUSE "JOIN UPPER BOUND NOT FINITE"
+           END-IF
+           IF WS-HI IS GREATER THAN WS-DEADLINE
+               REJECT BECAUSE "JOIN AFTER THE DEADLINE"
+           END-IF.
+      *
+       CHECK-WIN.
+      *    Win (91-138).
+           IF WS-D-PLAYER-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "NO PLAYER JOINED"
+           END-IF
+           CALL "data-as-bytestring" USING WS-D-PLAYER-B
+               RETURNING WS-SIGNER-B
+           VALIDATE SIGNATURE OF WS-SIGNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           PERFORM FIND-OWN-INPUT
+           PERFORM FIND-ORACLE
+           PERFORM READ-ORACLE
+           IF WS-PRICE IS LESS THAN WS-TARGET
+               REJECT BECAUSE "PRICE BELOW TARGET"
+           END-IF
+           IF WS-HI-FIN IS NOT EQUAL TO 1
+               REJECT BECAUSE "WIN UPPER BOUND NOT FINITE"
+           END-IF
+           IF WS-HI IS GREATER THAN WS-EXPIRY
+               REJECT BECAUSE "ORACLE PRICE EXPIRED"
+           END-IF
+           MOVE WS-D-PLAYER-B TO WS-U-OWNER
+           PERFORM CHECK-PAYOUT
+           IF WS-HI IS GREATER THAN WS-DEADLINE
+               REJECT BECAUSE "WIN AFTER THE DEADLINE"
+           END-IF.
+      *
+       FIND-ORACLE.
+      *    list.find over the reference inputs (96-108): the first
+      *    whose payment credential is the script credential named
+      *    by the datum; none rejects.
+           MOVE FUNCTION LIST-DATA(WS-D-ORACLE) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-SCRIPT-CRED
+           MOVE 0 TO WS-ORC-FOUND
+           COMPUTE WS-LEN = LENGTH OF REF-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-ORC-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING REF-INPUTS(WS-IDX) 1 RETURNING WS-REF-OUT
+                   CALL "data-constr-field-data"
+                       USING WS-REF-OUT 0 RETURNING WS-ENTRY-ADDR
+                   CALL "data-constr-field-data"
+                       USING WS-ENTRY-ADDR 0 RETURNING WS-REF-CRED
+                   CALL "data-equals"
+                       USING WS-REF-CRED WS-SCRIPT-CRED
+                          RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-ORC-FOUND
+                       CALL "data-constr-field-data"
+                           USING WS-REF-OUT 2 RETURNING WS-REF-DATUM
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-ORC-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE REFERENCE INPUT NOT FOUND"
+           END-IF.
+      *
+       READ-ORACLE.
+      *    Inline OracleDatum (109-112; oracle_datum.ak 10-71): the
+      *    GenericData price map, first pair with key 0 (price) and
+      *    key 2 (expiry).
+           CALL "data-constr-tag"
+               USING WS-REF-DATUM RETURNING WS-REF-DATUM-TAG
+           IF WS-REF-DATUM-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "ORACLE DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-REF-DATUM 0 RETURNING WS-ORACLE-DATA
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-DATA 0 RETURNING WS-PRICE-DATA
+           CALL "data-constr-tag"
+               USING WS-PRICE-DATA RETURNING WS-PRICE-TAG
+           IF WS-PRICE-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "ORACLE PRICE DATA NOT GENERIC"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-PRICE-DATA 0 RETURNING WS-PMAP
+           MOVE FUNCTION I-DATA(0) TO WS-KEY0
+           MOVE FUNCTION I-DATA(2) TO WS-KEY2
+           MOVE 0 TO WS-PRICE-SEEN
+           MOVE 0 TO WS-EXPIRY-SEEN
+           PERFORM VARYING WS-PKEY, WS-PVAL IN WS-PMAP
+               CALL "data-equals"
+                   USING WS-PKEY WS-KEY0 RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   IF WS-PRICE-SEEN IS EQUAL TO 0
+                       MOVE WS-PVAL TO WS-PRICE
+                       MOVE 1 TO WS-PRICE-SEEN
+                   END-IF
+               END-IF
+               CALL "data-equals"
+                   USING WS-PKEY WS-KEY2 RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   IF WS-EXPIRY-SEEN IS EQUAL TO 0
+                       MOVE WS-PVAL TO WS-EXPIRY
+                       MOVE 1 TO WS-EXPIRY-SEEN
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-PRICE-SEEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE PRICE NOT FOUND"
+           END-IF
+           IF WS-EXPIRY-SEEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE EXPIRY NOT FOUND"
+           END-IF.
+      *
+       CHECK-PAYOUT.
+      *    payout (117-122, 155-158): some output at the stake-less
+      *    key address of the key in WS-U-OWNER (Data) carries at
+      *    least the pot in lovelace.
+           MOVE FUNCTION LIST-DATA(WS-U-OWNER) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-KEY-CRED
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-NO-STAKE
+           MOVE FUNCTION LIST-DATA(WS-KEY-CRED, WS-NO-STAKE)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-KEY-ADDR
+           MOVE 0 TO WS-PAID
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-KEY-ADDR RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   IF WS-ENTRY-LOVE IS NOT LESS THAN WS-POT
+                       MOVE 1 TO WS-PAID
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-PAID IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYOUT NOT FOUND"
+           END-IF.
+      *
+       CHECK-TIMEOUT.
+      *    Timeout (143-165): raw lower bound finite and > deadline,
+      *    the owner signed, the owner is paid the pot.
+           IF WS-LO-FIN IS NOT EQUAL TO 1
+               REJECT BECAUSE "TIMEOUT LOWER BOUND NOT FINITE"
+           END-IF
+           IF WS-LO IS NOT GREATER THAN WS-DEADLINE
+               REJECT BECAUSE "DEADLINE NOT PASSED"
+           END-IF
+           CALL "data-as-bytestring" USING WS-D-OWNER
+               RETURNING WS-SIGNER-B
+           VALIDATE SIGNATURE OF WS-SIGNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           PERFORM FIND-OWN-INPUT
+           MOVE WS-D-OWNER TO WS-U-OWNER
+           PERFORM CHECK-PAYOUT.
        END CONTRACT CU-027-PRICE-BET.

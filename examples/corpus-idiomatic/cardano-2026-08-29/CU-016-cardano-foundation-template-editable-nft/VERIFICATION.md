@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-016-cardano-foundation-template-editable-nft` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.cabol | Contract: CU-016-EDITABLE-NFT | Author: W3-CU-0016-CABOL
+- mechanical state: 33-row wire battery PASS (12 accept/accept, 21 reject/reject, 0 disclosed; spend and mint legs), 66 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-016-EDITABLE-NFT compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

@@ -8,31 +8,30 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: pilot-cu-029-cabol
-      * reviewer: queued (a senior review is pending; self-accept barred)
+      * lane: w3e-cu-029-cabol
+      * reviewer: queued (a senior review is pending)
       *
       * CABOL implementation of the Cardano Foundation Aiken
       * simple-transfer template (simple-transfer.ak, validator
       * simpleTransfer/spend): a minimal signature-gated transfer.
-      * The receiver's payment-key hash is baked into the script as
-      * a validator parameter, so each receiver deploys a distinct
-      * script address; a spend is authorised exactly when that
-      * receiver is among the transaction's signatories (Aiken:
-      * key_signed over self.extra_signatories, the non-vendored
-      * cocktail/vodka helper). No datum is required, no time-lock
-      * applies, and the redeemer is ignored.
+      * The receiver's payment-key hash is a validator parameter
+      * (simple-transfer.ak 8), so each receiver deploys a distinct
+      * script; a spend is authorised exactly when that receiver is
+      * among the transaction's signatories (Aiken: key_signed over
+      * self.extra_signatories, the non-vendored cocktail/vodka
+      * helper; simple-transfer.ak 11). No time-lock applies.
       *
-      * Recorded surface limit (per CBL-26, not silenced): the
-      * locked CABOL entry consumes one raw ScriptContext argument
-      * (LD-C3) and has no validator-parameter construct, so the
-      * applied receiver is carried as a named WORKING-STORAGE
-      * constant with the CBL-30(3) disclosed-placeholder
-      * spelling (VALUE SPACES defers initialization to
-      * deployment; a narrower VALUE literal is refused); the
-      * concrete 28 bytes are fixed per deployed instance and do
-      * not occur in the source template. TxInfo field 7 keeps the
-      * locked anchor's typed TIME-RANGE view, but no policy
-      * references it (the source performs no time check).
+      * Validator parameter (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1):
+      * the receiver is declared in source order and supplied at
+      * compile time from the deployment sidecar
+      * CU-029-*.params.json (Plutus Data CBOR), never carried in
+      * the datum. Both the spending datum and the redeemer are
+      * ignored by the source (underscore parameters, 10), so
+      * neither is read here: datum-less spends and datums or
+      * redeemers of ANY shape validate exactly like the source.
+      * Non-spending purposes reject at the tagged LINKAGE
+      * boundary (SPENDING-INFO TAG 1), the locked surface's
+      * spelling of the Aiken implicit else fail.
       *
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-029-SIMPLE-TRANSFER.
@@ -45,13 +44,10 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 RECEIVER USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    The applied validator parameter (see banner): the
-      *    receiver's payment-key hash, fixed per deployed instance.
-       01 WS-RECEIVER.
-          05 RECEIVER
-             PIC X(28) USAGE PAYMENT-KEY-HASH
-             VALUE SPACES.
+       01 WS-RECEIVER-B PIC X(28).
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -76,20 +72,21 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
-      *    source ignores both (underscore parameters), so they
-      *    stay opaque FILLER positions.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The datum
+      * is declared OPTIONAL with no TAG and never read (10).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 FILLER         USAGE DATA. *> output reference
-             03 FILLER         USAGE DATA. *> optional datum (unused)
+             03 SPENDING-DATUM USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-TRANSFER.
       *
       *    Signature gate (Aiken: key_signed over
-      *    self.extra_signatories): the receiver's key hash must be
-      *    among the transaction signatories (TxInfo field 8).
-           VALIDATE SIGNATURE OF RECEIVER
+      *    self.extra_signatories, 11): the receiver parameter must
+      *    be among the transaction signatories (TxInfo field 8).
+           CALL "data-as-bytestring" USING RECEIVER
+               RETURNING WS-RECEIVER-B
+           VALIDATE SIGNATURE OF WS-RECEIVER-B
                USING TX-INFO OF SCRIPT-CONTEXT.
            ACCEPT.
       *

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-131-littercoin --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.cabol | Contract: CU-131-LITTERCOIN | Author: W3-CU-0131-CABOL
+- mechanical state: 65-row wire battery PASS (15 accept/accept, 50 reject/reject, 0 disclosed) at default and -O1
+- diagnostic: contract CU-131-LITTERCOIN compiles clean at default and -O1
 
 ## pascard
 

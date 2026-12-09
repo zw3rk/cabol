@@ -8,85 +8,56 @@
       * purpose: minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0104-cabol
+      * lane: w3e-cu-104-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-104-LP-MINTING-POLICY.
-       AUTHOR. "W3-CU-0104-CABOL".
+       AUTHOR. "W3E-CU-0104-CABOL".
        DATE-WRITTEN. "2026-09-27".
-       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
       *
       * CABOL implementation of the OpShin LP minting policy
       * (examples/smart_contracts/lp_minting_policy.py, validator
       * 20-31): a parameterized minting policy for liquidity-pool
-      * LP tokens. The deployment-time parameter pool_nft_cs
-      * (pool_nft_cs_raw, applied to the compiled script by
-      * opshin's apply_parameters; the pinned opshin CLI requires
-      * V3 validators to take only the ScriptContext on-chain, so
-      * every earlier argument is a parameter) names the pool-NFT
-      * policy. Each LP token may be minted only when its pool
-      * NFT is consumed: for every token name minted under this
-      * policy, some spent input must hold exactly one token of
-      * (pool_nft_cs, that name) (spends_pool_nft 11-17; has_nft
-      * 5-8: resolved.value[pool_nft_cs][name] == 1). The pool
-      * NFT's token name must equal the minted LP token name —
-      * that name match ties one pool NFT to one LP token.
+      * LP tokens. Each token name minted (or burnt) under this
+      * policy requires a spent input holding exactly one token of
+      * (pool_nft_cs, that name): the pool NFT of the same name
+      * must be consumed (spends_pool_nft 11-17; has_nft 5-8:
+      * resolved.value[pool_nft_cs][name] == 1).
       *
-      * OpShin dict indexing errors on a missing key (the DictType
-      * subscript lowers to FindList + TraceError("KeyError"),
-      * opshin compiler.py; Value is Dict[PolicyId, Dict[TokenName,
-      * int]], ledger/api_v3.py 203-206), so the source also
-      * rejects: (a) transactions minting nothing under this
-      * policy — tx.mint[own_symbol] (29) raises KeyError — the
-      * rejection the guard below reproduces; and (b) any input
-      * the scan reaches that lacks the checked (pool_nft_cs,
-      * name) entry (has_nft, 8). The scan returns at the first
-      * input holding exactly one, so later inputs are never
-      * probed. Non-minting purposes fail the source's isinstance
-      * assert (24-27); on this LINKAGE MINTING-INFO TAG 0 is the
-      * one purpose declaration (LD-C3; no SCRIPT-PURPOSE on the
-      * locked tagged LINKAGE, CBL-04), so a non-mint invocation
-      * rejects at the boundary decode.
+      * Validator parameter (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1):
+      * pool_nft_cs (pool_nft_cs_raw, line 20; opshin's
+      * apply_parameters curries it into the compiled script) is
+      * the leading Data binder POOL-NFT-CS, supplied at compile
+      * time from the deployment sidecar CU-104-*.params.json
+      * (Plutus Data CBOR). The validator never reads a redeemer
+      * (its signature carries only the parameter and the
+      * context), so any redeemer shape is accepted.
       *
-      * Recorded gaps (CBL-26; CBL-25). The per-name proof has no
-      * locked spelling; the V3 ScriptContext probe CALL table
-      * (src/cps/transform.ml dispatch table at the base pin) has
-      * no route for any of its legs:
-      *   - Minted-name enumeration (29-30): the locked map
-      *     iteration (the CU-084 form) binds the top-level
-      *     policy entries of the mint Value; the inner
-      *     per-policy token map arrives as a loop-bound raw Data
-      *     value, and no intrinsic enumerates the names of a map
-      *     held in Data (the CBL-25 catalogue has LENGTH-BYTES
-      *     only). Not restated.
-      *   - Per-input NFT check (5-8, 14-16): value-of-input-asset
-      *     requires an integer literal index (src/cps/transform.ml,
-      *     "value-of-input-asset N must be an integer literal"),
-      *     so it cannot quantify over the spent inputs, and there
-      *     is no input-count intrinsic (CBL-25). Not restated.
-      *   - Sum substitute refused (A2): value-spent-of-asset
-      *     folds a cross-input SUM of (policy, name); its
-      *     acceptance is incomparable to the source's per-input
-      *     ==1 test — it accepts 2 + (-1) splits the source
-      *     rejects and rejects 1 + 1 spreads the source accepts —
-      *     so substituting it would silently change the policy.
-      *     Not restated.
+      * Per-name scan (lines 11-17, 29-31), restated exactly:
+      *   - the policy's own mint entry is located by walking the
+      *     mint Value; tx.mint[own_symbol] (29) raises KeyError
+      *     when the policy is absent, so a transaction minting
+      *     nothing under this policy rejects (empty mint and
+      *     foreign-only mint); foreign policies are never read;
+      *   - every name under the own entry is checked, whatever
+      *     its quantity (a burn of a backed name passes; the
+      *     minted quantity is never read);
+      *   - for each name the inputs are scanned in order and the
+      *     scan ends at the first input holding exactly one
+      *     (spends_pool_nft returns True, 15-16): later inputs
+      *     are never probed;
+      *   - an input the scan reaches whose value lacks the pool
+      *     policy or the name raises KeyError in opshin (the
+      *     DictType subscript, has_nft 8), so it rejects here;
+      *     a present quantity other than one continues the scan;
+      *   - a scan that ends without a backing input (including
+      *     an empty input list) returns False (17) and rejects.
       *
-      * Validator parameter (CBL-30(3)): pool_nft_cs has no locked
-      * construct and a minting policy has no datum to relocate it
-      * to, so it takes the disclosed-placeholder spelling below;
-      * the deployer substitutes the pool NFT's 28-byte policy id
-      * at deployment. Its consumers are the recorded gaps above.
-      *
-      * Net acceptance relation (CBL-28): the artifact accepts
-      * nothing — strictly stronger than the source, which accepts
-      * LP mints (and burns) whose every minted name carries its
-      * pool NFT, exactly one unit, first among the scanned
-      * inputs; every such transaction rejects here (fail-closed
-      * posture, CBL-28(b), the CU-095/CU-052 shape): accepting
-      * after only the purpose and policy-presence checks would
-      * authorise unverified minting under this policy — the
-      * exact transition the source policy exists to gate.
+      * Non-minting purposes fail the source's isinstance assert
+      * (24-27); here MINTING-INFO TAG MINTING is the one purpose
+      * declaration, so a non-mint invocation rejects at the
+      * boundary decode. The source message 'Invalid purpose' is
+      * not carried (REJECT reasons are branch-distinct literals).
       *
        SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
@@ -94,35 +65,51 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 POOL-NFT-CS USAGE DATA.
        WORKING-STORAGE SECTION.
-       01 WS-POOL-NFT-PARAM.
-      *    The source's pool_nft_cs parameter (CBL-30(3)): the
-      *    pool-NFT policy id this mint policy is parameterised
-      *    on. VALUE SPACES defers initialization: the compiler
-      *    rejects a VALUE literal narrower than the PIC X(28)
-      *    width (#151 VALUE-width check), and a policy id is
-      *    28 bytes (CBL-22).
-          05 WS-POOL-NFT-CS PIC X(28) VALUE SPACES.
-       01 WS-MINT-COUNTERS.
-          05 WS-MINT-POLICY       PIC X(28).
-          05 WS-POLICY-TOKENS     USAGE DATA.
-          05 WS-POLICY-HITS       PIC 9(2) VALUE 0.
+       01 WS-POOL-B              PIC X(28) VALUE SPACES.
+       01 WS-MINT-STATE.
+          05 WS-MINT-POLICY      PIC X(28).
+          05 WS-POLICY-TOKENS    USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-NAME             PIC X(32) VALUE SPACES.
+          05 WS-QTY              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POLICY-HITS      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Pool-NFT scan state for one minted name.
+       01 WS-SCAN.
+          05 WS-IDX              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BACKED           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-OUT           USAGE DATA.
+          05 WS-IN-VALUE         USAGE DATA
+                                 MAP-OF BYTESTRING TO DATA.
+          05 WS-IN-TOKENS        USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-POL-KEY          PIC X(28) VALUE SPACES.
+          05 WS-POL-VAL          USAGE DATA.
+          05 WS-TOK-KEY          PIC X(32) VALUE SPACES.
+          05 WS-TOK-VAL          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POOL-SEEN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NAME-SEEN        PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (pool-NFT scan; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    TxInfo mint (position 4) - a Plutus Value: a map from
       *    policy id to the per-asset token map of that policy.
-             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 MINT-VALUE     USAGE DATA
+                               MAP-OF BYTESTRING TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range; unused
-             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -130,45 +117,78 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    The source never reads a redeemer (its signature
-      *    carries only the parameter and the context), so any
-      *    redeemer is accepted exactly as in the source.
+      *    The redeemer is never read (any shape is accepted).
           02 REDEEMER          USAGE DATA.
-      *
-      * ScriptPurpose Mint = Constr 0 [PolicyId]; the tag on this
-      * group is the one purpose declaration (LD-C3) and binds the
-      * policy's own currency symbol as CURRENT-POLICY-ID — the
-      * source's own_symbol (25).
+      * ScriptPurpose Mint = Constr 0 [PolicyId]; binds the own
+      * currency symbol as CURRENT-POLICY-ID (the source's
+      * own_symbol, line 25).
           02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-LP-MINT.
+           CALL "data-as-bytestring" USING POOL-NFT-CS
+               RETURNING WS-POOL-B
       *
-      *    1. The transaction must mint under this policy at all
-      *       (OpShin: tx.mint[own_symbol] raises KeyError when
-      *       the policy is absent, rejecting the transaction).
-      *       Serializers emit no empty token maps, so the policy
-      *       being present means at least one of its names is
-      *       being minted or burnt (CU-084 precedent).
-           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS IN MINT-VALUE
-              IF WS-MINT-POLICY IS EQUAL TO CURRENT-POLICY-ID
-                 ADD 1 TO WS-POLICY-HITS
-              END-IF
-           END-PERFORM.
+      *    tx.mint[own_symbol].keys() (29-30): every name under the
+      *    own entry must be backed (31).
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS
+                   IN MINT-VALUE
+               IF WS-MINT-POLICY IS EQUAL TO CURRENT-POLICY-ID
+                   ADD 1 TO WS-POLICY-HITS
+                   PERFORM VARYING WS-NAME, WS-QTY
+                           IN WS-POLICY-TOKENS
+                       PERFORM CHECK-NAME-BACKED
+                   END-PERFORM
+               END-IF
+           END-PERFORM
            IF WS-POLICY-HITS IS LESS THAN 1
-              REJECT BECAUSE "NO MINT ENTRY UNDER THIS POLICY ID"
+               REJECT BECAUSE "NO MINT ENTRY UNDER THIS POLICY ID"
+           END-IF
+           ACCEPT.
+      *
+       CHECK-NAME-BACKED.
+      *    spends_pool_nft (11-17) for the current name: scan the
+      *    inputs in order; stop at the first input holding exactly
+      *    one; reaching an input lacking the entry rejects.
+           MOVE 0 TO WS-BACKED
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN OR WS-BACKED IS EQUAL TO 1
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-IN-OUT
+               CALL "data-constr-field-data"
+                   USING WS-IN-OUT 1 RETURNING WS-IN-VALUE
+               MOVE 0 TO WS-POOL-SEEN
+               MOVE 0 TO WS-NAME-SEEN
+               PERFORM VARYING WS-POL-KEY, WS-POL-VAL IN WS-IN-VALUE
+                   IF WS-POOL-SEEN IS EQUAL TO 0
+                       IF FUNCTION EQUALS-BYTES(
+                              WS-POL-KEY, WS-POOL-B)
+                           MOVE 1 TO WS-POOL-SEEN
+                           MOVE WS-POL-VAL TO WS-IN-TOKENS
+                           PERFORM VARYING WS-TOK-KEY, WS-TOK-VAL
+                                   IN WS-IN-TOKENS
+                               IF WS-NAME-SEEN IS EQUAL TO 0
+                                   IF FUNCTION EQUALS-BYTES(
+                                          WS-TOK-KEY, WS-NAME)
+                                       MOVE 1 TO WS-NAME-SEEN
+                                       IF WS-TOK-VAL IS EQUAL TO 1
+                                           MOVE 1 TO WS-BACKED
+                                       END-IF
+                                   END-IF
+                               END-IF
+                           END-PERFORM
+                       END-IF
+                   END-IF
+               END-PERFORM
+               IF WS-NAME-SEEN IS EQUAL TO 0
+                   REJECT BECAUSE
+                       "PROBED INPUT LACKS THE POOL NFT ENTRY"
+               END-IF
+           END-PERFORM
+           IF WS-BACKED IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED NAME HAS NO POOL NFT INPUT"
            END-IF.
-      *
-      *    2. For every name minted under this policy — mint or
-      *       burn — some spent input must hold exactly one
-      *       (pool_nft_cs, name) token (spends_pool_nft /
-      *       has_nft). The enumeration and the per-input probe
-      *       are recorded gaps; the entry fails closed rather
-      *       than authorise an unverified mint or burn
-      *       (CBL-28(b)). No ACCEPT path exists by policy.
-      *
-           REJECT BECAUSE "POOL-NFT PROOF NOT VERIFIABLE HERE".
       *
        END CONTRACT CU-104-LP-MINTING-POLICY.

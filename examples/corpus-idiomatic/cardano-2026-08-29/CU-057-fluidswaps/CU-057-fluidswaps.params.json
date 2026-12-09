@@ -1,0 +1,24 @@
+{
+  "params": [
+    {
+      "name": "HASHED-PASSWORD",
+      "data": "582015e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225"
+    },
+    {
+      "name": "OWNER-PKH",
+      "data": "581c07070707070707070707070707070707070707070707070707070707"
+    },
+    {
+      "name": "OWNER-EXT-PUBKEY",
+      "data": "582103b965b721e56c9cb4148fd25476484c43a94efbba97a8ab70df37b6f6ac7f5be2"
+    },
+    {
+      "name": "DEADLINE",
+      "data": "1b0000018bcfe56800"
+    },
+    {
+      "name": "EXT-PUBKEY",
+      "data": "582103b965b721e56c9cb4148fd25476484c43a94efbba97a8ab70df37b6f6ac7f5be2"
+    }
+  ]
+}

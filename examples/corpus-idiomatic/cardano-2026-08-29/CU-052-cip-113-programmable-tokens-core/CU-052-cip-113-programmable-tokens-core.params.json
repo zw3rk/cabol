@@ -1,0 +1,20 @@
+{
+  "params": [
+    {
+      "name": "PLB",
+      "data": "d87a81581cabababababababababababababababababababababababababababab"
+    },
+    {
+      "name": "REGISTRY-NODE-CS",
+      "data": "581cc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+    },
+    {
+      "name": "MINTING-LOGIC-CRED",
+      "data": "d87a81581ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "name": "PARAMS-POLICY",
+      "data": "581cc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+    }
+  ]
+}

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-028-cardano-foundation-template-price-bet-sc` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.cabol | Contract: CU-028-PRICEBET | Author: W5-CU-028-CABOL
+- mechanical state: 59-row wire battery PASS (14 accept/accept, 45 reject/reject, 0 disclosed) at default and -O1, `failures: 0`
+- diagnostic: contract CU-028-PRICEBET compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

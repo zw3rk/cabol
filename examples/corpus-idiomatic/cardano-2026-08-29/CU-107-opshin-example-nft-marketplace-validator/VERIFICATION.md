@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.cabol | Contract: CU-107-NFT-MARKETPLACE | Author: W3-CU-107-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-107-opshin-example-nft-marketplace-validator --workdir <workdir>` (default -O3 and -O1; approved pluc)
+- exit: 0 (`rows: 80 failures: 0`)
+- mechanical state: 40-row original-wire battery PASS (14 accept/accept, 26 reject/reject, 0 disclosed gap) at default and -O1, expect_cabol == expect_original on every row
+- diagnostic: contract CU-107-NFT-MARKETPLACE compiles clean at default and -O1
 
 ## pascard
 

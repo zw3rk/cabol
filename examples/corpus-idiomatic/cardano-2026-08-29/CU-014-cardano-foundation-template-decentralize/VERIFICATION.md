@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-014-cardano-foundation-template-decentralize --compile-timeout 900` (approved pluc, PARAMETERS via CU-014-*.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.cabol | Contract: CU-014-DECENTRALIZED-IDENTITY | Author: W3-CU-0014-CABOL
+- mechanical state: 83-row wire battery PASS at default and -O1 (166 results, 0 failures, 0 disclosed gaps; 17 accept/accept, 66 reject/reject)
+- diagnostic: contract CU-014-DECENTRALIZED-IDENTITY compiles clean at default and -O1
 
 ## pascard
 

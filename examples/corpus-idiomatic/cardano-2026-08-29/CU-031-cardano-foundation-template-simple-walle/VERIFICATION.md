@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-031-cardano-foundation-template-simple-walle --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.cabol | Contract: CU-031-SIMPLE-WALLET | Author: W1-CU-0031-CABOL
+- mechanical state: 22-row wire battery PASS at default and -O1 with dflt/O1 agreement (5 accept/accept-original, 17 reject-original, 0 gap)
+- diagnostic: contract CU-031-SIMPLE-WALLET compiles clean at default and -O1 with the params sidecar
 
 ## cardalog
 

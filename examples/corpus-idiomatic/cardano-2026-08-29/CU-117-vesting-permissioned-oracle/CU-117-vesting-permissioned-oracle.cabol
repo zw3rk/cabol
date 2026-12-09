@@ -8,90 +8,114 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-117-cabol
+      * lane: w3e-cu-117-cabol
       * reviewer: queued
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-117-VESTING-ORACLE.
-       AUTHOR. "W1-CU-0117-CABOL".
-       DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the opshin vesting + permissioned
       * oracle spending validator (vesting_oracle_fee/vesting/
-      * contract.py). A vesting UTxO whose beneficiary may claim
-      * after the deadline, but only while a permissioning oracle
-      * — read from a reference input — publishes info above the
-      * datum limit, and only against a fee paid to the datum's
-      * fee address. The publisher may reclaim the UTxO at any
-      * time (refund).
+      * contract.py). Wave 3e-1 re-expression of the whole validator
+      * on the original wire shape (the retired fail-closed CLAIM
+      * form is gone). A vesting UTxO whose beneficiary may claim
+      * after the deadline, but only against a fee paid to the
+      * datum's fee address and while a permissioning oracle, read
+      * from a reference input, publishes info above the datum
+      * limit. The publisher may reclaim the UTxO at any time
+      * (refund).
       *
-      * Spending datum (VestingParams, Constr 0, six fields):
-      *   0 source         publisher's payment-key hash; may
-      *                    reclaim (refund) at any time
-      *   1 beneficiary    claimant's payment-key hash
-      *   2 fee_address    credential hash the fee must be paid to
-      *   3 fee            minimum fee in lovelace
-      *   4 deadline       vesting deadline (POSIX time)
-      *   5 limit          minimum oracle info permitting a claim
+      * Spending datum VestingParams (contract.py 4-22, an opshin
+      * PlutusData dataclass without CONSTR_ID, so its constructor
+      * tag is a field-hash number, not 0): [source pkh, beneficiary
+      * pkh, fee_address bytes, fee int, deadline int, limit int].
+      * The source casts the datum positionally and never checks
+      * the tag or the arity, so this artifact does not either: each
+      * arm reads only the fields it needs, by position, through the
+      * strict Data accessors (a field of the wrong type aborts, as
+      * the source's typed read does). Redeemer: ClaimRedeemer =
+      * Constr 0, RefundRedeemer = Constr 1 (39-48); any other
+      * redeemer rejects (94-95).
       *
-      * Oracle datum (PublishParams, never decoded here): owner
-      * (payment-key hash), deadline (refund fence for the oracle
-      * UTxO, enforced by the separate oracle contract, not in
-      * this file), info (int). Only info enters this policy.
+      * CLAIM (56-91): the beneficiary signed (61-63); the validity
+      * range is contained in make_from(deadline) (64-66), i.e. its
+      * RAW lower bound is not below the deadline, closure unread
+      * (a finite bound t passes iff t >= deadline for a closed and
+      * an open bound alike; a negative-infinity bound rejects; a
+      * positive-infinity bound passes), read straight off the
+      * interval Data; some output whose payment credential hash,
+      * key or script alike, equals fee_address carries at least
+      * fee lovelace (70-78); and some reference input without a
+      * reference script and with an inline datum has an integer
+      * third field above limit (82-91). A qualifying reference
+      * input whose datum has no integer third field aborts the
+      * whole read, as the source's positional read does. REFUND
+      * (92-93): the source key signed; no other field is read.
+      * Non-spending purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1); a spend without a datum rejects.
       *
-      * Redeemer: CLAIM = Constr 0, REFUND = Constr 1.
-      *
-      * Policy: CLAIM requires the beneficiary's signature, the
-      * whole validity range at or after the deadline (opshin
-      * contains(make_from(deadline), valid_range) is inclusive,
-      * spelled IS AT OR AFTER per CBL-27), a fee output to
-      * fee_address of at least fee lovelace, and a reference
-      * input whose inline oracle datum has info > limit. REFUND
-      * requires the source's signature alone (the source puts no
-      * time fence on the refund branch). Any other redeemer
-      * rejects.
-      *
-      * Capability gaps on the locked surface (per CBL-26) and
-      * posture (per CBL-28). The fee leg and the oracle leg
-      * cannot be expressed:
-      *   - scanning TxInfo outputs / reference inputs needs list
-      *     iteration beyond VALIDATE SIGNATURE (CBL-25 records
-      *     dynamic-count context scans as a gap);
-      *   - the payment credential is a union (PubKeyHash Constr 0
-      *     / ScriptHash Constr 1); one LINKAGE item takes one
-      *     TAG, and pinning either arm would reject at decode
-      *     what the source skips — a strengthening CBL-26 forbids;
-      *   - the lovelace amount lives inside the Map-kind Value at
-      *     key "": no locked construct reads a Map-kind field.
-      * Both legs gate the claim on an unverified transfer, so
-      * accepting without them would authorize unverified state
-      * transitions; the CLAIM arm therefore FAILS CLOSED after
-      * the expressible signature and deadline checks (rung b).
-      * REFUND keeps the source's exact semantics, so value is
-      * never stranded (the publisher can always reclaim). Net
-      * acceptance relation: strictly stronger than the source on
-      * CLAIM (rejects claims the source would accept);
-      * identical on REFUND and on unknown redeemers; the
-      * artifact never accepts a transaction the source would
-      * reject.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-117-VESTING-ORACLE.
+       AUTHOR. "W3E-CU-0117-CABOL".
+       DATE-WRITTEN. "2026-09-22".
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Claim datum fields (read by position).
+       01 WS-CLAIM.
+          05 WS-BEN-B           PIC X(28).
+          05 WS-FEE-ADDR        USAGE DATA.
+          05 WS-FEE             USAGE INTEGER.
+          05 WS-DEADLINE        USAGE INTEGER.
+          05 WS-LIMIT           USAGE INTEGER.
+          05 WS-SOURCE-B        PIC X(28).
+      *    Clock.
+       01 WS-CLOCK.
+          05 WS-LB              USAGE DATA.
+          05 WS-EXT             USAGE DATA.
+          05 WS-EXT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-T               USAGE INTEGER.
+      *    Walk scratch.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-CRED      USAGE DATA.
+          05 WS-ENTRY-HASH      USAGE DATA.
+          05 WS-ENTRY-LOVE      USAGE INTEGER.
+          05 WS-FEE-PAID        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Oracle scan.
+       01 WS-ORACLE.
+          05 WS-ORACLE-OK       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-OUT         USAGE DATA.
+          05 WS-REF-SCRIPT      USAGE DATA.
+          05 WS-REF-SCRIPT-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-DATUM       USAGE DATA.
+          05 WS-REF-DATUM-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ORACLE-DATA     USAGE DATA.
+          05 WS-INFO            USAGE INTEGER.
+      *
        LINKAGE SECTION.
-
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
              03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> reference inputs (gap)
-             03 FILLER         USAGE DATA. *> outputs (fee scan; gap)
+             03 REF-INPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 VALIDITY       USAGE DATA. *> raw interval
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -102,55 +126,144 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-
           02 REDEEMER          USAGE DATA.
-
-      * SpendingScript = Constr 1 [TxOutRef, Maybe VestingParams]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The datum
+      * carries no TAG: the source ignores the constructor tag, so
+      * any tag flows and only positional reads apply.
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-
-      * OPTIONAL = Nothing | Just VestingParams (Constr 0, six
-      * fields; the banner documents the field order)
-             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                04 SOURCE-PKH   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 BENEFICIARY  PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 FEE-ADDRESS  PIC X(28) USAGE BYTE-STRING.
-                04 FEE-AMOUNT   USAGE INTEGER.
-                04 DEADLINE     USAGE POSIX-TIME.
-                04 ORACLE-LIMIT USAGE INTEGER.
-
+             03 VESTING-DATUM  USAGE DATA OPTIONAL.
+      *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-VESTING.
-      *
-      *    A spending datum is required (opshin decodes the
-      *    VestingParams datum before the policy runs); the
-      *    redeemer then selects CLAIM or REFUND.
-      *
-           IF VESTING-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                  WHEN CONSTR 0 ()
-      *    CLAIM. Signature and deadline are the expressible
-      *    subset; the fee-payment and oracle-permission legs are
-      *    unverifiable on this surface, so the claim fails
-      *    closed (see banner: capability gaps, posture rung b).
-                     VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
-                         USING TX-INFO OF SCRIPT-CONTEXT
-                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                         IS AT OR AFTER DEADLINE OF VESTING-DATUM
-                     REJECT BECAUSE
-                         "FEE AND ORACLE CONDITION CANNOT BE VERIFIED"
-                  WHEN CONSTR 1 ()
-      *    REFUND. The source may reclaim at any time; the source
-      *    refund branch carries no deadline check.
-                     VALIDATE SIGNATURE OF SOURCE-PKH OF VESTING-DATUM
-                         USING TX-INFO OF SCRIPT-CONTEXT
-                  WHEN OTHER
-                     REJECT BECAUSE "WRONG REDEEMER"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF VESTING-DATUM IS OMITTED
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-CLAIM
+               WHEN CONSTR 1 ()
+                   PERFORM CHECK-REFUND
+               WHEN OTHER
+                   REJECT BECAUSE "WRONG REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-REFUND.
+      *    REFUND (92-93): datum.source among the signatories;
+      *    field 0 only.
+           CALL "data-constr-field-bytes"
+               USING VESTING-DATUM 0 RETURNING WS-SOURCE-B
+           VALIDATE SIGNATURE OF WS-SOURCE-B
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       CHECK-CLAIM.
+      *    CLAIM (56-91), in source order.
+           CALL "data-constr-field-bytes"
+               USING VESTING-DATUM 1 RETURNING WS-BEN-B
+           VALIDATE SIGNATURE OF WS-BEN-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "data-constr-field-int"
+               USING VESTING-DATUM 4 RETURNING WS-DEADLINE
+           PERFORM CHECK-DEADLINE
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 2 RETURNING WS-FEE-ADDR
+           CALL "data-constr-field-int"
+               USING VESTING-DATUM 3 RETURNING WS-FEE
+           PERFORM CHECK-FEE-PAID
+           CALL "data-constr-field-int"
+               USING VESTING-DATUM 5 RETURNING WS-LIMIT
+           PERFORM CHECK-ORACLE.
+      *
+       CHECK-DEADLINE.
+      *    contains(make_from(deadline), valid_range) (64-66): the
+      *    upper bound of make_from is +inf, so only the raw lower
+      *    bound matters. NegInf (tag 0) rejects, Finite (tag 1)
+      *    needs t >= deadline whatever the closure, PosInf (tag 2)
+      *    is contained.
+           CALL "data-constr-field-data"
+               USING VALIDITY 0 RETURNING WS-LB
+           CALL "data-constr-field-data"
+               USING WS-LB 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS EQUAL TO 0
+               REJECT BECAUSE "TX SUBMITTED TOO EARLY"
+           END-IF
+           IF WS-EXT-TAG IS EQUAL TO 1
+               CALL "data-constr-field-int"
+                   USING WS-EXT 0 RETURNING WS-T
+               IF WS-T IS LESS THAN WS-DEADLINE
+                   REJECT BECAUSE "TX SUBMITTED TOO EARLY"
+               END-IF
+           END-IF.
+      *
+       CHECK-FEE-PAID.
+      *    Fee scan (70-78): some output whose payment credential
+      *    hash (key or script alike) equals fee_address carries at
+      *    least fee lovelace.
+           MOVE 0 TO WS-FEE-PAID
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-CRED 0 RETURNING WS-ENTRY-HASH
+               CALL "data-equals"
+                   USING WS-ENTRY-HASH WS-FEE-ADDR RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   IF WS-ENTRY-LOVE IS NOT LESS THAN WS-FEE
+                       MOVE 1 TO WS-FEE-PAID
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FEE-PAID IS NOT EQUAL TO 1
+               REJECT BECAUSE "FEE NOT PAID TO THE FEE ADDRESS"
+           END-IF.
+      *
+       CHECK-ORACLE.
+      *    Oracle permission (82-91): over every reference input
+      *    with no reference script (Nothing, tag 1) and an inline
+      *    datum (SomeOutputDatum, tag 2), the oracle info (third
+      *    field of the inline datum, any constructor tag) is read
+      *    as an integer and compared with limit; a malformed
+      *    qualifying datum aborts the whole read.
+           MOVE 0 TO WS-ORACLE-OK
+           COMPUTE WS-LEN = LENGTH OF REF-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING REF-INPUTS(WS-IDX) 1 RETURNING WS-REF-OUT
+               CALL "data-constr-field-data"
+                   USING WS-REF-OUT 3 RETURNING WS-REF-SCRIPT
+               CALL "data-constr-tag"
+                   USING WS-REF-SCRIPT RETURNING WS-REF-SCRIPT-TAG
+               IF WS-REF-SCRIPT-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING WS-REF-OUT 2 RETURNING WS-REF-DATUM
+                   CALL "data-constr-tag"
+                       USING WS-REF-DATUM RETURNING WS-REF-DATUM-TAG
+                   IF WS-REF-DATUM-TAG IS EQUAL TO 2
+                       CALL "data-constr-field-data"
+                           USING WS-REF-DATUM 0
+                              RETURNING WS-ORACLE-DATA
+                       CALL "data-constr-field-int"
+                           USING WS-ORACLE-DATA 2 RETURNING WS-INFO
+                       IF WS-INFO IS GREATER THAN WS-LIMIT
+                           MOVE 1 TO WS-ORACLE-OK
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-ORACLE-OK IS NOT EQUAL TO 1
+               REJECT BECAUSE "CLAIM CONDITION NOT MET"
            END-IF.
        END CONTRACT CU-117-VESTING-ORACLE.

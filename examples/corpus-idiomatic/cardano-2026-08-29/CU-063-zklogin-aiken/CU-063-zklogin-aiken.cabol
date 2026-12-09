@@ -8,121 +8,56 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-29
-      * lane: wave-cu-063-zklogin-aiken-cabol
+      * lane: w3e-cu-063-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-063-ZKLOGIN-AIKEN.
-       AUTHOR. "WAVE-CU-063-ZKLOGIN-AIKEN-CABOL".
+       AUTHOR. "W3E-CU-0063-CABOL".
        DATE-WRITTEN. "2026-09-29".
       *
       * CABOL implementation of the eryxcoop zkLogin spending
-      * validator (backend/validators/zk_login.ak). The validator
-      * is parameterized by zk_login_id (an Int baked in at
-      * deployment) and takes a redeemer ZK<ZkLoginRedeemer> =
-      * Constr 0 [login_redeemer, proofs] whose login_redeemer is
-      * types.ak ZkLoginRedeemer = Constr 0 [max_epoch,
-      * ephemeral_public_key] and whose proofs is a list of
-      * Groth16 Proof = Constr 0 [pi_a, pi_b, pi_c] records. The
-      * spend accepts only when (1) a proof is present
-      * (list.head expect, zk_login.ak 65), (2) that proof
-      * verifies under groth_verify against the pinned
-      * SnarkVerificationKey over public inputs [eph_pk_high,
-      * eph_pk_low, zk_login_id, max_epoch] (zk_login.ak 32,
-      * 43-84), (3) the blake2b_224 digest of the ephemeral
-      * public key is among the transaction's extra signatories
-      * (verify_ephemeral_signature, ephemeral_auth.ak 6-9), and
-      * (4) the validity range equals entirely_before(max_epoch)
-      * (zk_login.ak 30).
+      * validator (backend/validators/zk_login.ak, validator
+      * zk_login(zk_login_id), handler spend). The redeemer is
+      * ZK<ZkLoginRedeemer> = Constr 0 [login_redeemer, proofs]
+      * with login_redeemer = Constr 0 [max_epoch,
+      * ephemeral_public_key] (types.ak 11-14) and proofs a list
+      * of Groth16 Proof = Constr 0 [pi_a, pi_b, pi_c] (zk_login.ak
+      * 10-13, 87-91). The spend accepts exactly when all four
+      * legs hold (zk_login.ak 32-34):
+      *   (1) the blake2b_224 digest of the ephemeral public key
+      *       is among the extra signatories (verify_ephemeral_
+      *       signature, ephemeral_auth.ak 6-9);
+      *   (2) the validity range equals entirely_before(max_epoch)
+      *       (30): lower bound NegativeInfinity, inclusive; upper
+      *       bound Finite(max_epoch), exclusive. The range is
+      *       compared STRUCTURALLY on the Interval Data (bound
+      *       extended-type tags, the inclusive flags and the
+      *       finite epoch), so every other bound shape rejects;
+      *   (3) the first proof exists (list.head expect, 65);
+      *   (4) the Groth16 equation holds over the public inputs
+      *       [eph_pk_high, eph_pk_low, zk_login_id, max_epoch]
+      *       (32, 43-84), the key split into two 16-byte
+      *       big-endian field elements (22-26: take / drop and
+      *       to_int_big_endian): vk_x = IC0 + sum(input_i *
+      *       IC_i) and e(A,B) = e(alpha,beta) e(vk_x,gamma)
+      *       e(C,delta) with the pinned SnarkVerificationKey
+      *       (48-63) as bytestring constants, built from the
+      *       BLS12-381 builtins. groth_verify itself lives in the
+      *       ak_381 dependency outside the pinned source; the
+      *       standard Groth16 form is corroborated by the
+      *       upstream test_example proof verifying (battery
+      *       accept row).
       *
-      * Signer leg wire note: the source reads
-      * tx.extra_signatories on Aiken's full-Transaction view;
-      * on the V3 wire the same set is TxInfo field 8
-      * (signatories), which VALIDATE SIGNATURE reads
-      * (src/cps/transform_validate.ml 165-206).
-      *
-      * Capability gaps on the locked surface (CBL-26; never
-      * silenced):
-      *   - Groth16 verification has no composite spelling. The
-      *     CALL registry ships raw BLS12-381 prims only
-      *     (src/cps/transform.ml 3581-3591); composing them into
-      *     the ak-381 groth_verify call (point decompression of
-      *     the pinned vk, Fr reduction of the public inputs, G1
-      *     accumulation of the IC sum, pairing-product check)
-      *     would be an invented derivation, not a translation
-      *     (CBL-25). Posture rung (b) fail-closed (CBL-28):
-      *     accepting without it would authorize logins whose
-      *     OAuth-credential link is unverified, so the artifact
-      *     ends in a terminal REJECT and its acceptance set is
-      *     empty.
-      *   - The 16-byte take/drop split and to_int_big_endian of
-      *     the ephemeral key (zk_login.ak 22-26) feed only the
-      *     Groth16 public inputs; no bytestring slice intrinsic
-      *     exists (CBL-25) and the halves have no consumer on
-      *     this surface. Not rendered.
-      *   - The pinned SnarkVerificationKey constants
-      *     (zk_login.ak 48-63) and the zk_login_id parameter
-      *     participate only in the inexpressible Groth16 leg, so
-      *     neither is declared: a CBL-30(3) datum relocation or
-      *     VALUE SPACES placeholder would be dead policy here.
-      *   - entirely_before(max_epoch) is a structural interval
-      *     EQUALITY (stdlib v2.2.0 pin, backend/aiken.lock;
-      *     definition per the corpus stdlib copy
-      *     repositories/WingRiders/parsing-education/017b4c25a9dd/
-      *     aiken/build/packages/aiken-lang-stdlib/lib/aiken/
-      *     interval.ak 127-144: lower bound NegativeInfinity,
-      *     upper bound open Finite). No interval-equality
-      *     construct exists. The upper half renders exactly:
-      *     CALL "tx-valid-to" returns the last contained
-      *     millisecond (open upper u becomes u - 1,
-      *     transform_v3_helpers.ml 2100-2131), so WS-VALID-TO =
-      *     max_epoch - 1 holds iff the upper bound is open
-      *     Finite(max_epoch); the one-tick fail-open corner is a
-      *     CLOSED upper bound at max_epoch - 1, which the source
-      *     rejects. The lower half (NegativeInfinity) is
-      *     inexpressible: no probe names or tests it and CALL
-      *     "tx-valid-from" faults on exactly that bound (the
-      *     CU-089 forced-tightening note), so finite-lower
-      *     transactions are left unconstrained here — a fail-open
-      *     half dominated by the terminal fail-closed reject.
-      *   - The redeemer's ephemeral_public_key is pinned PIC
-      *     X(32) (the LOCK TX-ID byte-string leaf spelling). The
-      *     source type is an unbounded ByteArray, so a key of a
-      *     different length rejects at the boundary decode where
-      *     the source would hash it and (absent a signatory
-      *     collision) fail the membership leg — a fail-closed
-      *     corner, reject either way except for that collision.
-      *   - Proof elements carry opaque untyped pi_a/pi_b/pi_c
-      *     leaves (ByteArray is unbounded on the source type; no
-      *     variable-length PIC exists, CBL-25), so the boundary
-      *     decode checks each element's Constr-0 tag and
-      *     three-field arity exactly as the source's typed decode
-      *     does, but pins no byte lengths (groth_verify would
-      *     reject wrong lengths). The head-existence expect
-      *     (list.head, zk_login.ak 65) has no list-length
-      *     intrinsic (CBL-25); it is materialized by a
-      *     self-equality probe on the head leaf: the subscript
-      *     faults on the empty list — the expect's rejection —
-      *     and the returned self-match (always 1 when reached)
-      *     is the expect's success arm (CU-085 probe idiom).
-      *   - Ordering: the source runs zk_verify_or_fail before
-      *     its final conjunction (zk_login.ak 32-34); this
-      *     artifact places the terminal Groth16 reject last so
-      *     the three expressible legs stay reachable for
-      *     diagnostics. The placement has no acceptance effect:
-      *     every input rejects either way.
-      *   - The source's test harness (test_example /
-      *     test_proof_is_valid, zk_login.ak 86-126) is off-chain
-      *     scaffolding and is not translated.
-      *
-      * Net acceptance relation (CBL-28): the artifact is
-      * strictly stronger than the source — its acceptance set is
-      * empty (the terminal Groth16 fail-closed reject), while
-      * the source accepts a transaction only when its four legs
-      * hold; it never accepts anything the source would accept,
-      * and the per-leg fail-open corners above are dominated by
-      * that terminal reject. Non-spending purposes reject at the
-      * TAG 1 boundary (LD-C3), the locked spelling of the
-      * source's own typed decode.
+      * Validator parameter (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1):
+      * zk_login_id (zk_login.ak 15) is declared here and supplied
+      * at compile time from the deployment sidecar
+      * CU-063-*.params.json (Plutus Data CBOR integer). The spend
+      * datum (Option<Data>, 17) is never read, so datum-less and
+      * datum-carrying spends validate alike. Non-spending
+      * purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG SPENDING), the source's one handler.
+      * The trace statements (73, 76) and the Aiken test block
+      * (86-126) have no on-chain effect and are not translated.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -130,120 +65,221 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 ZK-LOGIN-ID USAGE DATA.
        WORKING-STORAGE SECTION.
-       01 WS-LOGIN-CHECK.
-      *    Head-of-proofs materialization (the list.head expect's
-      *    subscript probe) and the resolved epoch ceiling.
-          05 WS-HEAD-PROBE       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-VALID-TO         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-EPOCH-CEILING    PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-EPH-KEY.
-      *    blake2b_224 of the redeemer's ephemeral public key
-      *    (ephemeral_auth.ak 7); 28-byte digest, CBL-22.
-          05 WS-EPH-KEY-HASH     PIC X(28).
+      *    The pinned SnarkVerificationKey (48-63), compressed
+      *    BLS12-381 points (G1 48 bytes, G2 96 bytes).
+       01 WS-VK.
+          05 VK-ALPHA     PIC X(48) USAGE BYTE-STRING
+             VALUE x"80b1bf6930d14b52fa03f6e4db586b8919df657b7a07f7b58931667caed3397b3466d55dde3eab193eca46e686dd6d50".
+          05 VK-BETA      PIC X(96) USAGE BYTE-STRING
+             VALUE x"aace77a76ed46078db19b14185743d3eb8414b8e5e0b70c9eeca91ff625a7578b7ef6cbe98320048185b56e57579821b06385bb3a753ad0b10013543c6baee66f8bb344b3b76f197cf49faa8927c8a33d73d22c665c5e8593e23cfe5f315c133".
+          05 VK-GAMMA     PIC X(96) USAGE BYTE-STRING
+             VALUE x"93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8".
+          05 VK-DELTA     PIC X(96) USAGE BYTE-STRING
+             VALUE x"8a605555988296912649b55949ab4e25385fa65805f783cb20b03aaf73de3e2d5ab78e266bb8cc9d2d07f8d2b31784bb09aa935888d4f6b6c9d75fecd42f37ede49b3e75495364a0351db8b363a420b12b4897635b44b259cd8285b71f14df7f".
+          05 VK-IC0       PIC X(48) USAGE BYTE-STRING
+             VALUE x"871957692225a1fd2ad5feb698f5f6aabe3d7000a353cf3b66737eabb61608a94554daa648d05f1b9eac5d6094c87cd1".
+          05 VK-IC1       PIC X(48) USAGE BYTE-STRING
+             VALUE x"8f74073cb85f049bc821b56b67a8c6d0a98fef401c900009b0196f0c463f69570c11135d103766a61e275a46204d0b87".
+          05 VK-IC2       PIC X(48) USAGE BYTE-STRING
+             VALUE x"8326bc07e571fdb90fa69bb7b882e34296839a232963b7a1fb45eaa416022ce1bc67bbf3a199e21d9843ba7ec2280af1".
+          05 VK-IC3       PIC X(48) USAGE BYTE-STRING
+             VALUE x"a9b7f6296c364085fcb4311cf6b9967786e58dc07877830d041c959b3a1c12ee6710d7009d14dbef39ad85b1dfc1171b".
+          05 VK-IC4       PIC X(48) USAGE BYTE-STRING
+             VALUE x"957b682d8afde21ae3a6455d0d47fe34d4d1a249e518994ed9b5c3b6e4d8b66c71feaf3e2b055256760bb047eeb33d66".
+       01 WS-EPH.
+          05 WS-KEY             PIC X(64) USAGE BYTE-STRING.
+          05 WS-KEY-LEN         USAGE INTEGER.
+          05 WS-KEY-HASH        PIC X(28).
+          05 WS-HIGH-B          PIC X(16) USAGE BYTE-STRING.
+          05 WS-LOW-B           PIC X(48) USAGE BYTE-STRING.
+          05 WS-HIGH            USAGE INTEGER.
+          05 WS-LOW             USAGE INTEGER.
+          05 WS-ZK-ID           USAGE INTEGER.
+      *    Validity range structural check.
+       01 WS-VAL.
+          05 WS-LO              USAGE DATA.
+          05 WS-HI              USAGE DATA.
+          05 WS-LO-EXT          USAGE DATA.
+          05 WS-HI-EXT          USAGE DATA.
+          05 WS-LO-CLOSED       USAGE DATA.
+          05 WS-HI-CLOSED       USAGE DATA.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UPPER           USAGE INTEGER.
+          05 WS-N               PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Head proof bytes and curve terms (nominal carriers).
+       01 WS-PROOF.
+          05 WS-PI-A            PIC X(48) USAGE BYTE-STRING.
+          05 WS-PI-B            PIC X(96) USAGE BYTE-STRING.
+          05 WS-PI-C            PIC X(48) USAGE BYTE-STRING.
+       01 WS-CURVE.
+          05 WS-VKX             PIC X(1).
+          05 WS-TERM            PIC X(1).
+          05 WS-ML-LHS          PIC X(1).
+          05 WS-ML-1            PIC X(1).
+          05 WS-ML-2            PIC X(1).
+          05 WS-ML-3            PIC X(1).
+          05 WS-ML-12           PIC X(1).
+          05 WS-ML-RHS          PIC X(1).
       *
        LINKAGE SECTION.
-      *
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          05 TX-INFO           USAGE DATA TAG 0.
-             10 FILLER         USAGE DATA. *> inputs
-             10 FILLER         USAGE DATA. *> reference inputs
-             10 FILLER         USAGE DATA. *> outputs
-             10 FILLER         USAGE DATA. *> fee
-             10 FILLER         USAGE DATA. *> mint
-             10 FILLER         USAGE DATA. *> certificates
-             10 FILLER         USAGE DATA. *> withdrawals
-             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             10 SIGNATORY
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 VALIDITY       USAGE DATA.
+             03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             10 FILLER         USAGE DATA. *> redeemers
-             10 FILLER         USAGE DATA. *> datums
-             10 FILLER         USAGE DATA. *> transaction ID
-             10 FILLER         USAGE DATA. *> votes
-             10 FILLER         USAGE DATA. *> proposals
-             10 FILLER         USAGE DATA. *> treasury amount
-             10 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    The redeemer is ZK<ZkLoginRedeemer> (single-
-      *    constructor Aiken record): Constr 0
-      *    [login_redeemer, proofs].
-          05 REDEEMER          USAGE DATA TAG 0.
-             10 LOGIN-REDEEMER USAGE DATA TAG 0.
-      *       types.ak ZkLoginRedeemer = Constr 0
-      *       [max_epoch, ephemeral_public_key].
-                15 MAX-EPOCH            USAGE INTEGER.
-                15 EPHEMERAL-PUBLIC-KEY PIC X(32) USAGE BYTE-STRING.
-      *    proofs: a list of Proof = Constr 0 [pi_a, pi_b, pi_c]
-      *    records (ByteArray x 3, unbounded on the source type).
-             10 PROOFS         OCCURS DYNAMIC.
-                15 PROOF       USAGE DATA TAG 0. *> pair-less record
-                   20 PROOF-PI-A USAGE DATA.  *> ByteArray
-                   20 PROOF-PI-B USAGE DATA.  *> ByteArray
-                   20 PROOF-PI-C USAGE DATA.  *> ByteArray
-      *
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             10 SPENDING-REF   USAGE DATA TAG 0.
-                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                15 TX-INDEX    USAGE INTEGER.
-      *    The source's spend datum is Option<Data>, unused
-      *    (Aiken Spend(_, Option<Data>); carried opaque exactly
-      *    as CU-084 carries its ignored datum slot).
-             10 SPENDING-DATUM USAGE DATA.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * ZK<ZkLoginRedeemer> = Constr 0 [login_redeemer, proofs].
+          02 REDEEMER          USAGE DATA TAG 0.
+             03 LOGIN-REDEEMER USAGE DATA TAG 0.
+                04 MAX-EPOCH   USAGE INTEGER.
+                04 EPH-KEY-D   USAGE DATA.
+             03 PROOFS         USAGE DATA OCCURS DYNAMIC.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * datum is opaque and never read (17).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 SPENDING-DATUM USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        CHECK-ZK-LOGIN.
+           PERFORM CHECK-SIGNER
+           PERFORM CHECK-VALIDITY
+           PERFORM CHECK-GROTH16
+           ACCEPT.
       *
-      *    1. The proofs list must be non-empty: the source takes
-      *       the head with an expect (zk_login.ak 65), which
-      *       rejects the empty list. No list-length intrinsic
-      *       exists (CBL-25); the head leaf is materialized by a
-      *       self-equality probe — the subscript faults on the
-      *       empty list (the expect's rejection) and the
-      *       returned self-match is the expect's success arm
-      *       (CU-085 probe idiom).
-           CALL "data-equals"
-              USING PROOF-PI-A (1) PROOF-PI-A (1)
-                 RETURNING WS-HEAD-PROBE
+       CHECK-SIGNER.
+      *    ephemeral_auth.ak 6-9: blake2b_224(key) is a signatory.
+           CALL "data-as-bytestring" USING EPH-KEY-D OF LOGIN-REDEEMER
+               RETURNING WS-KEY
+           CALL "blake2b_224" USING WS-KEY RETURNING WS-KEY-HASH
+           VALIDATE SIGNATURE OF WS-KEY-HASH
+               USING TX-INFO OF SCRIPT-CONTEXT.
       *
-      *    2. The ephemeral key must have signed this transaction
-      *       (verify_ephemeral_signature, ephemeral_auth.ak 6-9:
-      *       blake2b_224 of the redeemer's ephemeral public key
-      *       held among the extra signatories — TxInfo
-      *       signatories, wire field 8).
-           CALL "blake2b_224"
-              USING EPHEMERAL-PUBLIC-KEY OF LOGIN-REDEEMER
-                 RETURNING WS-EPH-KEY-HASH
-           VALIDATE SIGNATURE OF WS-EPH-KEY-HASH
-      *
-      *    3. The validity range must be exactly
-      *       entirely_before(max_epoch) (zk_login.ak 30). The
-      *       upper pin renders exactly: CALL "tx-valid-to"
-      *       returns the last contained millisecond (an open
-      *       upper bound u as u - 1), so equality holds iff
-      *       WS-VALID-TO equals max_epoch - 1 (the pinned
-      *       open-Finite(max_epoch) upper bound; the closed
-      *       max_epoch - 1 corner is disclosed in the banner).
-      *       The NegativeInfinity lower half is a recorded gap.
-           CALL "tx-valid-to" RETURNING WS-VALID-TO
-           COMPUTE WS-EPOCH-CEILING =
-               MAX-EPOCH OF LOGIN-REDEEMER - 1
-           IF WS-VALID-TO IS NOT EQUAL TO WS-EPOCH-CEILING
-               REJECT BECAUSE
-                   "VALIDITY RANGE IS NOT ENTIRELY BEFORE MAX EPOCH"
+       CHECK-VALIDITY.
+      *    entirely_before(max_epoch) (30): Interval [lower, upper]
+      *    with lower = NegInf (Constr 0) inclusive (True, Constr
+      *    1) and upper = Finite(max_epoch) (Constr 1 [epoch])
+      *    exclusive (False, Constr 0).
+           CALL "data-constr-field-data"
+               USING VALIDITY 0 RETURNING WS-LO
+           CALL "data-constr-field-data"
+               USING VALIDITY 1 RETURNING WS-HI
+           CALL "data-constr-field-data"
+               USING WS-LO 0 RETURNING WS-LO-EXT
+           CALL "data-constr-field-data"
+               USING WS-LO 1 RETURNING WS-LO-CLOSED
+           CALL "data-constr-field-data"
+               USING WS-HI 0 RETURNING WS-HI-EXT
+           CALL "data-constr-field-data"
+               USING WS-HI 1 RETURNING WS-HI-CLOSED
+           CALL "data-constr-tag" USING WS-LO-EXT RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "LOWER BOUND MUST BE NEGATIVE INFINITY"
            END-IF
+           CALL "data-constr-tag" USING WS-LO-CLOSED RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOWER BOUND MUST BE INCLUSIVE"
+           END-IF
+           CALL "data-constr-tag" USING WS-HI-EXT RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "UPPER BOUND MUST BE FINITE"
+           END-IF
+           CALL "data-constr-tag" USING WS-HI-CLOSED RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "UPPER BOUND MUST BE EXCLUSIVE"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-HI-EXT 0 RETURNING WS-UPPER
+           IF WS-UPPER IS NOT EQUAL TO MAX-EPOCH OF LOGIN-REDEEMER
+               REJECT BECAUSE "UPPER BOUND IS NOT MAX EPOCH"
+           END-IF.
       *
-      *    4. Groth16 proof verification (zk_verify_or_fail,
-      *       zk_login.ak 43-84: groth_verify of the head proof
-      *       against the pinned verification key over the
-      *       public inputs [eph_pk_high, eph_pk_low,
-      *       zk_login_id, max_epoch]) has no composite spelling
-      *       on this surface (CBL-25/26). Posture rung (b)
-      *       fail-closed (CBL-28): every input that reaches
-      *       this point rejects.
-           REJECT BECAUSE
-               "GROTH16 PROOF IS NOT VERIFIABLE ON THIS SURFACE".
-      *
+       CHECK-GROTH16.
+      *    The first proof must exist (65: expect Some(proof) =
+      *    list.head(proofs)).
+           COMPUTE WS-N = LENGTH OF PROOFS
+           IF WS-N IS LESS THAN 1
+               REJECT BECAUSE "PROOF LIST IS EMPTY"
+           END-IF
+           CALL "data-constr-field-bytes"
+               USING PROOFS (1) 0 RETURNING WS-PI-A
+           CALL "data-constr-field-bytes"
+               USING PROOFS (1) 1 RETURNING WS-PI-B
+           CALL "data-constr-field-bytes"
+               USING PROOFS (1) 2 RETURNING WS-PI-C
+      *    Public inputs (22-26, 32): the key as two 16-byte
+      *    big-endian field elements.
+           COMPUTE WS-KEY-LEN = FUNCTION LENGTH-BYTESTRING(WS-KEY)
+           MOVE FUNCTION SLICE-BYTES(0, 16, WS-KEY) TO WS-HIGH-B
+           MOVE FUNCTION SLICE-BYTES(16, WS-KEY-LEN, WS-KEY)
+               TO WS-LOW-B
+           COMPUTE WS-HIGH =
+               FUNCTION BYTESTRING-TO-INTEGER(TRUE, WS-HIGH-B)
+           COMPUTE WS-LOW =
+               FUNCTION BYTESTRING-TO-INTEGER(TRUE, WS-LOW-B)
+           CALL "data-as-integer" USING ZK-LOGIN-ID
+               RETURNING WS-ZK-ID
+      *    vk_x = IC0 + sum(input_i * IC_i) (67-72).
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(VK-IC0) TO WS-VKX
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(VK-IC1) TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-SCALARMUL(WS-HIGH, WS-TERM)
+               TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-ADD(WS-VKX, WS-TERM) TO WS-VKX
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(VK-IC2) TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-SCALARMUL(WS-LOW, WS-TERM)
+               TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-ADD(WS-VKX, WS-TERM) TO WS-VKX
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(VK-IC3) TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-SCALARMUL(WS-ZK-ID, WS-TERM)
+               TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-ADD(WS-VKX, WS-TERM) TO WS-VKX
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(VK-IC4) TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-SCALARMUL(
+                   MAX-EPOCH OF LOGIN-REDEEMER, WS-TERM)
+               TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-ADD(WS-VKX, WS-TERM) TO WS-VKX
+      *    e(A,B) = e(alpha,beta) e(vk_x,gamma) e(C,delta).
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                   FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PI-A),
+                   FUNCTION BLS12-381-G2-UNCOMPRESS(WS-PI-B))
+               TO WS-ML-LHS
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                   FUNCTION BLS12-381-G1-UNCOMPRESS(VK-ALPHA),
+                   FUNCTION BLS12-381-G2-UNCOMPRESS(VK-BETA))
+               TO WS-ML-1
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                   WS-VKX,
+                   FUNCTION BLS12-381-G2-UNCOMPRESS(VK-GAMMA))
+               TO WS-ML-2
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                   FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PI-C),
+                   FUNCTION BLS12-381-G2-UNCOMPRESS(VK-DELTA))
+               TO WS-ML-3
+           MOVE FUNCTION BLS12-381-MULMLRESULT(WS-ML-1, WS-ML-2)
+               TO WS-ML-12
+           MOVE FUNCTION BLS12-381-MULMLRESULT(WS-ML-12, WS-ML-3)
+               TO WS-ML-RHS
+           IF NOT FUNCTION BLS12-381-FINALVERIFY(WS-ML-LHS, WS-ML-RHS)
+               REJECT BECAUSE "GROTH16 VERIFICATION FAILED"
+           END-IF.
        END CONTRACT CU-063-ZKLOGIN-AIKEN.

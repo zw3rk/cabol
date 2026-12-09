@@ -8,271 +8,409 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-011-cabol
+      * lane: w3e-cu-011-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-011-CROWDFUND.
-       AUTHOR. "W2-CU-011-CABOL".
-       DATE-WRITTEN. "2026-09-24".
+       AUTHOR. "W3E-CU-0011-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
       * CABOL implementation of the Cardano Foundation Aiken
-      * crowdfund template (crowdfund.ak, validator crowdfund/spend).
-      * All-or-nothing crowdfunding: donors accumulate lovelace into
-      * a single script UTxO whose datum is the per-donor ledger;
-      * after the deadline the beneficiary withdraws iff the goal
-      * was met (WITHDRAW), donors recover exactly their stake
-      * (RECLAIM, batched by multiple signers in one transaction),
-      * and anyone may append to the ledger at any time (DONATE,
-      * no deadline check — the outcome gates handle lateness).
-      * Datum-less UTxOs at the address unlock unconditionally
-      * (the dust rescue, 119-121).
+      * crowdfund template (crowdfund.ak, validator crowdfund
+      * (beneficiary, goal, deadline), spend handler 32-123): an
+      * all-or-nothing crowdfund. Donors accumulate into one script
+      * UTxO whose datum is a per-donor ledger CrowdfundDatum
+      * { wallets: Pairs<VerificationKeyHash, Int> } (Constr 0
+      * [Map]). The Action redeemer is DONATE = Constr 0, WITHDRAW =
+      * Constr 1, RECLAIM = Constr 2, all nullary: it is decoded
+      * strictly BEFORE the datum match, so an unknown tag or a
+      * redeemer with fields rejects even a datum-less spend
+      * (17-21).
       *
-      * Datum (CrowdfundDatum, Constr 0, one field: wallets — a
-      * list of (key hash, lovelace) pairs, each pair the pair-Data
-      * Constr 0 [key, value]). Redeemer (Action, Aiken declaration
-      * order): DONATE = Constr 0, WITHDRAW = Constr 1, RECLAIM =
-      * Constr 2, all fieldless (crowdfund.ak 17-21).
+      * Datum-less spends (None -> True, 119-121) accept
+      * unconditionally, including a hash datum the transaction does
+      * not supply (the ledger then gives the script no datum). A
+      * datum that is present is decoded strictly as a
+      * CrowdfundDatum (Constr 0 with exactly the wallets field, a
+      * Map): a malformed datum rejects whatever the action (23-25).
+      * The spent input is located by the spending out-ref (42).
       *
-      * Parameter relocation (CBL-30(3) default; CU-039/CU-025
-      * precedent): beneficiary, goal and deadline are validator
-      * parameters, fixed at script-hash time in the source
-      * (crowdfund.ak 27-31). The locked entry consumes one raw
-      * ScriptContext argument (LD-C3) and has no validator-
-      * parameter construct, so they relocate into the spending
-      * datum in source order ahead of the payload: Constr 0
-      * [beneficiary, goal, deadline, wallets]. Instance/trust-
-      * model change: one script address now hosts many campaign
-      * instances and campaign-term selection moves to deposit-
-      * datum configuration.
+      *   WITHDRAW (46-50): the validity range starts strictly after
+      *     the deadline (vodka valid_after, IS AFTER, CBL-27), the
+      *     own lovelace is at least goal, and the beneficiary is an
+      *     extra signatory.
+      *   RECLAIM (53-95): donated = the sum of the wallet amounts of
+      *     the donors that are signatories; lovelace_in_script = own
+      *     lovelace. donated == lovelace_in_script is the draining
+      *     branch (valid_after and lovelace_in_script <= goal).
+      *     Otherwise a partial reclaim: the FIRST output at the full
+      *     own address (get_output_by_address) must carry an inline
+      *     Some(CrowdfundDatum) whose wallets contain no signatory;
+      *     lovelace_in_script <= output lovelace + donated; valid
+      *     after the deadline; lovelace_in_script < goal. The
+      *     continuing datum is Option-wrapped here (77).
+      *   DONATE (100-116): the first output at the own address
+      *     carries an inline BARE CrowdfundDatum (105); own lovelace
+      *     < output lovelace and the ledger sum == output lovelace.
+      * Any other purpose rejects (else(_) fail, 125-127). Wallet
+      * maps hold distinct keys; duplicate-key handling of
+      * dict.from_pairs is not exercised.
       *
-      * Expressibility basis (CU-040 round-1 F-1): the shipped
-      * "V3 ScriptContext probes" CALL table (compiler sources,
-      * src/cps/transform.ml dispatch table) is the shipped
-      * intrinsic catalogue, so CBL-25's gap line leaves everything
-      * inside it on the expressible side; accepted precedents
-      * CU-040/CU-201 spell probe CALLs inside a locked tagged
-      * LINKAGE. Under CBL-28(a) — the default — every expressible
-      * leg is translated:
-      *   - censuses: CALL "count-tx-inputs-at-script" == 1
-      *     (find_input, crowdfund.ak 42) and CALL "count-tx-
-      *     outputs-at-script" == 1 (get_output_by_address,
-      *     crowdfund.ak 74, 102);
-      *   - values: CALL "sum-input-value-at-script" / "sum-
-      *     output-value-at-script" with the empty ADA literals
-      *     (x"", lovelace) — the lovelace_of reads at the script
-      *     address (crowdfund.ak 48, 61, 89, 91, 111-114);
-      *   - signers: VALIDATE SIGNATURE (key_signed,
-      *     crowdfund.ak 49);
-      *   - time: VALIDATE TIME-RANGE ... IS AFTER (vodka
-      *     valid_after is STRICT on the effective lower bound,
-      *     CBL-27; crowdfund.ak 47, 66, 90; CU-005/CU-039/CU-041).
+      * Parameters (CBL-41 SCRIPT-PARAMETERS): beneficiary, goal and
+      * deadline are supplied at compile time from the sidecar
+      * CU-011-*.params.json.
       *
-      * Posture (CBL-28): the OMITTED arm accepts — exact (None ->
-      * True, crowdfund.ak 121). WITHDRAW translates all three
-      * source legs (47-49) — the exact conjunction, strengthened
-      * only by the ==1 census. DONATE translates the continuing-
-      * output census and the pot-grows leg (111-113). RECLAIM
-      * fails closed (CBL-28(b)): its per-signer ledger fold
-      * (56-60), the donated==lovelace branch selection (62), the
-      * anti-replay donor-removal walk (80-86) and the continuing-
-      * datum rebuild (73-77) need a list fold with no probe
-      * spelling (CBL-25); deadline+goal alone would let any
-      * signer drain the pot, so the arm rejects every spend
-      * (reject-all is the CU-017/CU-025 posture).
-      *
-      * Recorded gaps and disclosed deviations (CBL-26/CBL-28);
-      * this is the true residual set:
-      *   - DONATE's ledger-sum==new-balance leg (crowdfund.ak
-      *     114) and the continuing output's inline-datum decode
-      *     (104-105) are not restated: a donation may leave an
-      *     arbitrary datum while the pot must still strictly
-      *     grow (111-113), so lovelace cannot leave the script
-      *     through DONATE.
-      *   - The ==1 censuses strengthen the source when several
-      *     script UTxOs are spent in one transaction (the source
-      *     resolves ownRef per input, crowdfund.ak 42; the
-      *     accumulate-into-a-single-UTxO design makes this a
-      *     corner).
-      *   - get_output_by_address is first-match-at-address; the
-      *     census==1 spelling is exact there and stricter at the
-      *     multi-output corner.
-      *   - WS-OWN-HASH is this validator's own script hash: a
-      *     spending validator has no self-hash binding, so the
-      *     CU-084 r2 disclosed-placeholder spelling (CBL-30(3),
-      *     TO_BE_FILLED_BY_COMPILER + VALUE SPACES) defers
-      *     initialization to deployment (CU-040 banner); if
-      *     unresolved, the censuses read 0 and DONATE/WITHDRAW
-      *     reject — a fail-closed direction.
-      *   - WALLETS is a group OCCURS DYNAMIC whose element is
-      *     the pair Constr 0 [DONOR, AMOUNT] — the locked law's
-      *     self-delimiting ledger list over a record element
-      *     (LD-C3); the per-element decode checks each
-      *     (28-byte key, integer) pair.
-      *   - Non-spending purposes reject at the TAG 1 boundary
-      *     (LD-C3), the locked spelling of the source else(_)
-      *     fail arm (crowdfund.ak 125-127).
-      *
-      * Net acceptance relation (CBL-28): datum-less spends accept
-      * exactly as the source; WITHDRAW accepts exactly its source
-      * conjunction, strengthened only by reject-only census legs
-      * and keyed to the relocated parameters (the trust-model
-      * change above); DONATE is weaker than the source on the
-      * ledger-integrity leg and stronger at the census corners;
-      * RECLAIM is strictly stronger — it accepts nothing where
-      * the source conditionally accepts compliant reclaims;
-      * non-spending purposes reject where the source fails.
-      *
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 BENEFICIARY USAGE DATA.
+       05 GOAL        USAGE DATA.
+       05 DEADLINE    USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    This validator's own script hash (= the campaign
-      *    script's credential). Disclosed placeholder
-      *    (CBL-30(3)); VALUE SPACES defers initialization: the
-      *    compiler rejects a VALUE literal narrower than the
-      *    PIC X(28) width (CU-084 round-1 #151 lesson).
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
-      *    ADA operands for the value probes: empty bytestrings
-      *    select lovelace (CU-040 idiom).
-       01 WS-ADA.
-          05 WS-ADA-POL         PIC X(1) VALUE x"".
-          05 WS-ADA-NAME        PIC X(1) VALUE x"".
-       01 WS-CENSUS.
-          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-VALUE.
-          05 WS-POT-IN          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-POT-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-EMPTY-B            PIC X(1) VALUE x"".
+       01 WS-EMPTY-D            USAGE DATA.
+       01 WS-GOAL-I             USAGE INTEGER.
+       01 WS-DEADLINE           USAGE POSIX-TIME.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+       01 WS-INFO.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF             USAGE DATA.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-MAYBE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D               USAGE DATA.
+          05 WS-ACT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDR        USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA.
+          05 WS-OWN-LOVE        USAGE INTEGER.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIG-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIG-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-LEDGER.
+          05 WS-WALLETS         USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-KEY             USAGE DATA.
+          05 WS-AMT             USAGE INTEGER.
+          05 WS-DONATED         USAGE INTEGER.
+          05 WS-DATUM-CHECK     USAGE DATA.
+       01 WS-OUT.
+          05 WS-O-COUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-OUT           USAGE DATA.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-O-VALUE         USAGE DATA.
+          05 WS-O-LOVE          USAGE INTEGER.
+          05 WS-O-DATUM         USAGE DATA.
+          05 WS-O-DTAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-INLINE        USAGE DATA.
+          05 WS-NEW-REC         USAGE DATA.
+          05 WS-NEW-WALLETS     USAGE DATA.
+       01 WS-QTY.
+          05 WS-Q-VAL           USAGE DATA.
+          05 WS-Q-INNER         USAGE DATA.
+          05 WS-Q-D             USAGE DATA.
+          05 WS-Q-HAS           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q-RES           USAGE INTEGER.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          05 TX-INFO           USAGE DATA TAG 0.
-             10 FILLER         USAGE DATA. *> inputs (census probe)
-             10 FILLER         USAGE DATA. *> reference inputs
-             10 FILLER         USAGE DATA. *> outputs (census probe)
-             10 FILLER         USAGE DATA. *> fee
-             10 FILLER         USAGE DATA. *> mint
-             10 FILLER         USAGE DATA. *> certificates
-             10 FILLER         USAGE DATA. *> withdrawals
-             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             10 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
-             10 FILLER         USAGE DATA. *> redeemers
-             10 FILLER         USAGE DATA. *> datums
-             10 FILLER         USAGE DATA. *> transaction ID
-             10 FILLER         USAGE DATA. *> votes
-             10 FILLER         USAGE DATA. *> proposals
-             10 FILLER         USAGE DATA. *> treasury amount
-             10 FILLER         USAGE DATA. *> treasury donation
-      * Action = Constr 0 DONATE | Constr 1 WITHDRAW | Constr 2 RECLAIM
-          05 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe CrowdfundDatum]
-          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             10 SPENDING-REF   USAGE DATA TAG 0.
-                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                15 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just CrowdfundDatum
-      *   Constr 0 [beneficiary, goal, deadline, wallets] — the
-      *   first three fields are the relocated validator
-      *   parameters (see banner); wallets is the donor ledger.
-             10 CROWDFUND-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                15 BENEFICIARY
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                15 GOAL          USAGE INTEGER.
-                15 DEADLINE      USAGE POSIX-TIME.
-                15 WALLETS       OCCURS DYNAMIC.
-                 20 DONATION   USAGE DATA TAG 0. *> pair Constr 0
-                   25 DONOR   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                   25 AMOUNT  USAGE INTEGER.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 TX-SIGNERS     USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * ScriptInfo is opaque: Spending = Constr 1 [TxOutRef,
+      * Maybe datum]; every other purpose rejects (125-127).
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-CROWDFUND.
+           MOVE FUNCTION B-DATA(WS-EMPTY-B) TO WS-EMPTY-D
+           CALL "data-as-integer" USING GOAL RETURNING WS-GOAL-I
+           CALL "data-as-integer" USING DEADLINE
+               RETURNING WS-DEADLINE
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           IF WS-SI-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "NOT A SPEND"
+           END-IF
+           PERFORM DECODE-ACTION
+           CALL "data-constr-field-data"
+               USING WS-SI 0 RETURNING WS-REF
+           CALL "data-constr-field-data"
+               USING WS-SI 1 RETURNING WS-MAYBE
+           CALL "data-constr-tag"
+               USING WS-MAYBE RETURNING WS-MAYBE-TAG
+           EVALUATE WS-MAYBE-TAG
+               WHEN 1
+      *            None -> True (119-121).
+                   ACCEPT
+               WHEN 0
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "SPENDING DATUM NOT RECOGNISED"
+           END-EVALUATE
+           CALL "data-constr-field-data"
+               USING WS-MAYBE 0 RETURNING WS-D
+           MOVE WS-D TO WS-NEW-REC
+           PERFORM DECODE-LEDGER
+           CALL "data-constr-field-data"
+               USING WS-D 0 RETURNING WS-WALLETS
+           PERFORM FIND-OWN-INPUT
+           EVALUATE WS-ACT
+               WHEN 0
+                   PERFORM ACT-DONATE
+               WHEN 1
+                   PERFORM ACT-WITHDRAW
+               WHEN OTHER
+                   PERFORM ACT-RECLAIM
+           END-EVALUATE
+           ACCEPT.
       *
-      *    1. Datum-less UTxOs at the script address unlock
-      *       unconditionally (the dust rescue, crowdfund.ak
-      *       119-121; LD-C3 sanctions explicit acceptance of
-      *       absence).
-      *    2. DONATE (Constr 0): exactly one continuing output at
-      *       the script and a strictly larger pot.
-      *    3. WITHDRAW (Constr 1): after the deadline, pot at
-      *       least the goal, beneficiary signed.
-      *    4. RECLAIM (Constr 2): fail-closed (see banner).
+       DECODE-ACTION.
+      *    Action: DONATE 0 | WITHDRAW 1 | RECLAIM 2, all nullary.
+           CALL "data-constr-tag"
+               USING REDEEMER RETURNING WS-ACT
+           IF WS-ACT IS LESS THAN 0
+               REJECT BECAUSE "ACTION NOT RECOGNISED"
+           END-IF
+           IF WS-ACT IS GREATER THAN 2
+               REJECT BECAUSE "ACTION NOT RECOGNISED"
+           END-IF
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           EVALUATE WS-ACT
+               WHEN 0
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+               WHEN 1
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+               WHEN OTHER
+                   MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS)
+                       TO WS-REBUILT
+           END-EVALUATE
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACTION SHAPE WRONG"
+           END-IF.
       *
-           IF CROWDFUND-DATUM IS OMITTED
-               ACCEPT
+       DECODE-LEDGER.
+      *    CrowdfundDatum { wallets } (23-25): Constr 0 with exactly
+      *    the wallets field, a Map. WS-NEW-REC holds the datum.
+           CALL "data-constr-field-data"
+               USING WS-NEW-REC 0 RETURNING WS-NEW-WALLETS
+           MOVE FUNCTION LIST-DATA(WS-NEW-WALLETS) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-NEW-REC WS-REBUILT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "CROWDFUND DATUM SHAPE WRONG"
+           END-IF
+           CALL "map-entry-count"
+               USING WS-NEW-WALLETS RETURNING WS-AMT.
+      *
+       FIND-OWN-INPUT.
+      *    find_input (42): the input at the spending out-ref; its
+      *    address and lovelace drive every branch.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF WS-REF RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 1 RETURNING WS-OWN-OUT
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDR
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-Q-VAL
+           PERFORM LOVELACE-OF
+           MOVE WS-Q-RES TO WS-OWN-LOVE.
+      *
+       LOVELACE-OF.
+      *    assets.lovelace_of(WS-Q-VAL) -> WS-Q-RES (0 if absent).
+           MOVE 0 TO WS-Q-RES
+           CALL "map-contains-key"
+               USING WS-Q-VAL WS-EMPTY-D RETURNING WS-Q-HAS
+           IF WS-Q-HAS IS EQUAL TO 1
+               CALL "map-value-of-key"
+                   USING WS-Q-VAL WS-EMPTY-D RETURNING WS-Q-INNER
+               CALL "map-contains-key"
+                   USING WS-Q-INNER WS-EMPTY-D RETURNING WS-Q-HAS
+               IF WS-Q-HAS IS EQUAL TO 1
+                   CALL "map-value-of-key"
+                       USING WS-Q-INNER WS-EMPTY-D RETURNING WS-Q-D
+                   CALL "data-as-integer"
+                       USING WS-Q-D RETURNING WS-Q-RES
+               END-IF
+           END-IF.
+      *
+       IS-SIGNER.
+      *    WS-SIGNED = 1 when WS-KEY is among the extra signatories.
+           MOVE 0 TO WS-SIGNED
+           COMPUTE WS-SIG-LEN = LENGTH OF TX-SIGNERS
+           PERFORM VARYING WS-SIG-IDX FROM 1 BY 1
+               UNTIL WS-SIG-IDX > WS-SIG-LEN
+               CALL "data-equals"
+                   USING TX-SIGNERS(WS-SIG-IDX) WS-KEY
+                      RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED
+               END-IF
+           END-PERFORM.
+      *
+       FIND-SCRIPT-OUTPUT.
+      *    get_output_by_address (utils.ak): the FIRST output at the
+      *    full own address, else the source expect Some fails.
+           MOVE 0 TO WS-O-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-O-COUNT IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-O-ADDR
+                   CALL "data-equals"
+                       USING WS-O-ADDR WS-OWN-ADDR RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-O-COUNT
+                       CALL "data-constr-field-data"
+                           USING TX-OUTPUTS(WS-IDX) 1
+                              RETURNING WS-O-VALUE
+                       CALL "data-constr-field-data"
+                           USING TX-OUTPUTS(WS-IDX) 2
+                              RETURNING WS-O-DATUM
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-O-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "SCRIPT OUTPUT NOT FOUND"
+           END-IF
+           MOVE WS-O-VALUE TO WS-Q-VAL
+           PERFORM LOVELACE-OF
+           MOVE WS-Q-RES TO WS-O-LOVE
+      *    expect InlineDatum(current_datum_data).
+           CALL "data-constr-tag"
+               USING WS-O-DATUM RETURNING WS-O-DTAG
+           IF WS-O-DTAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "SCRIPT OUTPUT NEEDS AN INLINE DATUM"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-O-DATUM 0 RETURNING WS-O-INLINE.
+      *
+       ACT-WITHDRAW.
+      *    46-50: valid_after, lovelace >= goal, beneficiary signs.
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DEADLINE
+           IF WS-OWN-LOVE IS LESS THAN WS-GOAL-I
+               REJECT BECAUSE "GOAL NOT REACHED"
+           END-IF
+           MOVE BENEFICIARY TO WS-KEY
+           PERFORM IS-SIGNER
+           IF WS-SIGNED IS NOT EQUAL TO 1
+               REJECT BECAUSE "BENEFICIARY DID NOT SIGN"
+           END-IF.
+      *
+       ACT-RECLAIM.
+      *    53-95.
+           MOVE 0 TO WS-DONATED
+           PERFORM VARYING WS-KEY, WS-AMT IN WS-WALLETS
+               PERFORM IS-SIGNER
+               IF WS-SIGNED IS EQUAL TO 1
+                   ADD WS-AMT TO WS-DONATED
+               END-IF
+           END-PERFORM
+      *    donated == own lovelace: last reclaimers drain (62-68).
+           IF WS-DONATED IS EQUAL TO WS-OWN-LOVE
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AFTER WS-DEADLINE
+               IF WS-OWN-LOVE IS GREATER THAN WS-GOAL-I
+                   REJECT BECAUSE "GOAL REACHED, NO RECLAIM"
+               END-IF
            ELSE
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-      *    DONATE (crowdfund.ak 100-116). The source also requires
-      *    the continuing output to carry an inline CrowdfundDatum
-      *    whose wallet-sum equals the new balance (104-105, 114)
-      *    — a recorded gap; the pot itself must strictly grow
-      *    (111-113), so no lovelace can leave the script as a
-      *    donation.
-                       CALL "count-tx-inputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
-                       IF WS-IN-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE "OWN INPUT NOT FOUND"
-                       END-IF
-                       CALL "count-tx-outputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
-                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE
-                              "NOT EXACTLY ONE CONTINUING OUTPUT"
-                       END-IF
-                       CALL "sum-input-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-POT-IN
-                       CALL "sum-output-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-POT-OUT
-                       IF WS-POT-IN IS GREATER THAN OR EQUAL TO
-                              WS-POT-OUT
-                           REJECT BECAUSE "DONATION MUST GROW THE POT"
-                       END-IF
-                   WHEN CONSTR 1 ()
-      *    WITHDRAW (crowdfund.ak 44-50). The ==1 census keys the
-      *    pot read (find_input, 42); then the source legs in
-      *    order: the validity range starts strictly after the
-      *    deadline (vodka valid_after, 47), the pot reaches the
-      *    goal (48), and the beneficiary signed (49).
-                       CALL "count-tx-inputs-at-script"
-                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
-                       IF WS-IN-COUNT IS NOT EQUAL TO 1
-                           REJECT BECAUSE "OWN INPUT NOT FOUND"
-                       END-IF
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS AFTER DEADLINE OF CROWDFUND-DATUM
-                       CALL "sum-input-value-at-script"
-                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                             RETURNING WS-POT-IN
-                       IF WS-POT-IN IS LESS THAN
-                              GOAL OF CROWDFUND-DATUM
-                           REJECT BECAUSE "FUNDING GOAL NOT REACHED"
-                       END-IF
-                       VALIDATE SIGNATURE OF BENEFICIARY
-                           OF CROWDFUND-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                   WHEN CONSTR 2 ()
-      *    RECLAIM (crowdfund.ak 51-94). The ledger fold over the
-      *    signing donors' contributions (56-60), the
-      *    donated==lovelace branch selection (62), the anti-replay
-      *    donor-removal walk (80-86) and the continuing-datum
-      *    rebuild (73-77) need list folds with no probe spelling
-      *    (CBL-25); deadline+goal alone would let any signer drain
-      *    the pot, so the arm fails closed (CBL-28(b)).
-                       REJECT BECAUSE
-                          "RECLAIM LEDGER POLICY NOT EXPRESSIBLE"
-                   WHEN OTHER
-                       REJECT BECAUSE
-                          "CROWDFUND ACTION NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
+               PERFORM RECLAIM-PARTIAL
+           END-IF.
+      *
+       RECLAIM-PARTIAL.
+      *    Partial reclaim (72-92): continuing Some(CrowdfundDatum).
+           PERFORM FIND-SCRIPT-OUTPUT
+           CALL "data-constr-field-data"
+               USING WS-O-INLINE 0 RETURNING WS-NEW-REC
+           PERFORM DECODE-LEDGER
+      *    Anti-replay: no signatory may remain in the new ledger.
+           COMPUTE WS-SIG-LEN = LENGTH OF TX-SIGNERS
+           PERFORM VARYING WS-SIG-IDX FROM 1 BY 1
+               UNTIL WS-SIG-IDX > WS-SIG-LEN
+               CALL "map-contains-key"
+                   USING WS-NEW-WALLETS TX-SIGNERS(WS-SIG-IDX)
+                      RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   REJECT BECAUSE "DONOR NOT REMOVED FROM LEDGER"
+               END-IF
+           END-PERFORM
+           COMPUTE WS-AMT = WS-O-LOVE + WS-DONATED
+           IF WS-OWN-LOVE IS GREATER THAN WS-AMT
+               REJECT BECAUSE "CONTINUING LOVELACE TOO LOW"
+           END-IF
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DEADLINE
+           IF WS-OWN-LOVE IS NOT LESS THAN WS-GOAL-I
+               REJECT BECAUSE "GOAL REACHED, NO PARTIAL RECLAIM"
+           END-IF.
+      *
+       ACT-DONATE.
+      *    100-116: the first script output carries a bare
+      *    CrowdfundDatum; the pot grows and the ledger sum equals
+      *    the new pot.
+           PERFORM FIND-SCRIPT-OUTPUT
+           MOVE WS-O-INLINE TO WS-NEW-REC
+           PERFORM DECODE-LEDGER
+           CALL "data-constr-field-data"
+               USING WS-O-INLINE 0 RETURNING WS-WALLETS
+           MOVE 0 TO WS-DONATED
+           PERFORM VARYING WS-KEY, WS-AMT IN WS-WALLETS
+               ADD WS-AMT TO WS-DONATED
+           END-PERFORM
+           IF WS-OWN-LOVE IS NOT LESS THAN WS-O-LOVE
+               REJECT BECAUSE "POT DID NOT GROW"
+           END-IF
+           IF WS-DONATED IS NOT EQUAL TO WS-O-LOVE
+               REJECT BECAUSE "LEDGER SUM DIFFERS FROM POT"
            END-IF.
        END CONTRACT CU-011-CROWDFUND.

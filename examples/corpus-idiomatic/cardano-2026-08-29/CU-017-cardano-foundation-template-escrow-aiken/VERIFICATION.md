@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-017-cardano-foundation-template-escrow-aiken --compile-timeout 1200` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.cabol | Contract: CU-017-ESCROW | Author: PILOT-CU-0017-CABOL
+- mechanical state: 55-row wire battery PASS (15 accept/accept, 40 reject/reject, 0 disclosed) at default and -O1, `failures: 0`
+- diagnostic: contract CU-017-ESCROW compiles clean at default and -O1 (slow compile, minutes on a loaded host: inline PERFORM expansion)
 
 ## cardalog
 

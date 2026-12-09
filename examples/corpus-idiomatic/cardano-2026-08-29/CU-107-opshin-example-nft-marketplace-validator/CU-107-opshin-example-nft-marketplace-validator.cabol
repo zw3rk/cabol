@@ -8,77 +8,46 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0107-cabol
+      * lane: w3e-cu-107-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-107-NFT-MARKETPLACE.
-       AUTHOR. "W3-CU-107-CABOL".
+       AUTHOR. "W3E-CU-107-CABOL".
        DATE-WRITTEN. "2026-09-27".
       *
       * CABOL implementation of the OpShin NFT marketplace
       * validator (examples/smart_contracts/
       * nft_marketplace_validator.py): a fixed-price NFT sale
-      * escrow. The spending datum carries (price, seller
-      * address, cancel key); the integer redeemer picks Buy (0)
-      * or Cancel (1).
+      * escrow. The spending datum is the OpShin Tuple
+      * NftMarketplaceDatum = Tuple[Value, Address, PubKeyHash]
+      * (:11): on the wire a bare Plutus LIST [price, address,
+      * cancel_key], not a Constr, unpacked by position (:39).
+      * The integer redeemer picks Buy (0) or Cancel (1) (:7-9);
+      * any other value asserts "Invalid redeemer" (:46-47).
       *
-      * Datum NftMarketplaceDatum = Tuple[Value, Address,
-      * PubKeyHash] (nft_marketplace_validator.py:11):
-      *   0 price      sale price as a full Value
-      *   1 address    seller Address the Buy leg must pay
-      *   2 cancel_key PubKeyHash allowed to cancel the sale
+      * Source policy (validator, :29-47): the purpose must be
+      * Spending (:32-35); the datum is required (own_datum_unsafe,
+      * :37). Buy (:42, has_valid_payment :14-26): some output of
+      * tx.outputs has (a) the datum's whole Address, (b) a Value
+      * data-equal to the price (equals_data, exact), and (c) an
+      * inline datum (SomeOutputDatum) data-equal to the spent
+      * TxOutRef; the scan returns at the first match and
+      * otherwise continues, payments are not summed, every
+      * output counts. Buy reads no signature. Cancel (:43-45):
+      * the datum's cancel_key is among the signatories.
       *
-      * Redeemer NftMarketplaceRedeemer = int
-      * (nft_marketplace_validator.py:7-9): Buy = 0 |
-      * Cancel = 1; any other value asserts "Invalid redeemer".
-      *
-      * Source policy (validator, nft_marketplace_validator.py:
-      * 29-47): the purpose must be Spending (isinstance assert,
-      * lines 32-35; own_input = purpose.tx_out_ref); the datum
-      * is resolved with own_datum_unsafe (line 37); Buy
-      * requires has_valid_payment over tx.outputs (lines 14-26,
-      * 42): some output must (a) go to the seller address, (b)
-      * carry a value equals_data-equal to the price Value, and
-      * (c) carry an inline datum (SomeOutputDatum) whose datum
-      * is equals_data-equal to the own input's TxOutRef, which
-      * links the payment to this exact sale UTxO; Cancel
-      * requires cancel_key among tx.signatories (lines 43-45);
-      * any other redeemer asserts "Invalid redeemer" (lines
-      * 46-47).
-      *
-      * Surface mapping. The Spending assert is the TAG 1
-      * purpose declaration (LD-C3; SCRIPT-PURPOSE cannot
-      * accompany a tagged LINKAGE, CBL-04); own_datum_unsafe is
-      * the OPTIONAL + IS OMITTED reject branch; the integer
-      * redeemer is typed USAGE INTEGER and dispatched with
-      * EVALUATE ... WHEN OTHER (CBL-09, CBL-14); the cancel key
-      * is PIC X(28) USAGE PAYMENT-KEY-HASH and the Cancel leg
-      * is VALIDATE SIGNATURE OF ... USING TX-INFO (CBL-17).
-      * Only the signatories view of TxInfo is decoded (field
-      * 8); every other position stays an opaque FILLER.
-      *
-      * Capability gaps on the locked surface (per CBL-26). The
-      * translated subset keeps: spending datum required,
-      * redeemer dispatch, and the cancel-key-signed Cancel leg.
-      *   - Transaction outputs (TxInfo field 2) stay opaque:
-      *     the locked surface has no spelling for a dynamic
-      *     list of structured output records, no whole-Value or
-      *     whole-Address Data equality (equals_data), no
-      *     inline-datum introspection (SomeOutputDatum test),
-      *     and no runtime list count (all CBL-25), so
-      *     has_valid_payment cannot be restated. SPENDING-REF
-      *     (the own input's TxOutRef) is decoded per the locked
-      *     profile, but its payment-datum equality use is part
-      *     of the same gap.
-      *   - Posture (CBL-28): the Buy leg cannot be expressed
-      *     and accepting it would authorize consuming the sale
-      *     UTxO without a verified payment, so Buy fails
-      *     closed. Net acceptance relation: strictly stronger
-      *     than the source — every transaction this artifact
-      *     accepts the source accepts (Cancel leg exact; same
-      *     datum-shape, redeemer and purpose rejections), and
-      *     every valid Buy the source accepts is rejected here
-      *     (fail-closed, never fail-open).
+      * Wire notes. The price, the address and the spent
+      * TxOutRef stay raw Data and are only compared whole
+      * (DATA-EQUALS, the source's equals_data and ==); the
+      * outputs are walked as Data with HEAD-LIST/TAIL-LIST
+      * over the output count. The datum list is unpacked with
+      * HEAD-LIST/TAIL-LIST and must have exactly three items
+      * (a shorter or longer list, or a Constr datum, rejects);
+      * the cancel key is decoded as bytes only on the Cancel
+      * leg. The redeemer is typed USAGE INTEGER: a Constr or
+      * bytes redeemer rejects. Decoding is strict where the
+      * source reads lazily; ledger-built transactions never
+      * carry the malformed shapes.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -86,18 +55,40 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-DATUM.
+          05 WS-LIST             USAGE DATA.
+          05 WS-PRICE            USAGE DATA.
+          05 WS-ADDR             USAGE DATA.
+          05 WS-KEY-DATA         USAGE DATA.
+          05 WS-KEY              PIC X(28) VALUE SPACES.
+          05 WS-SER              PIC X(2).
+          05 WS-SER-B0           PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SCAN.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-IDX          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTS             USAGE DATA.
+          05 WS-OUT              USAGE DATA.
+          05 WS-OUT-ADDR         USAGE DATA.
+          05 WS-OUT-VALUE        USAGE DATA.
+          05 WS-OUT-DATUM        USAGE DATA.
+          05 WS-OUT-LINK         USAGE DATA.
+          05 WS-OUT-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
              03 FILLER         USAGE DATA. *> inputs
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (Buy payment; gap)
+             03 TX-OUTPUTS     USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> validity range
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -109,55 +100,93 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE INTEGER.
-      * int redeemer: Buy = 0 | Cancel = 1 (not a Constr union)
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just NftMarketplaceDatum (Constr 0)
-             03 MARKETPLACE-DATUM USAGE DATA TAG 0 OPTIONAL.
-                04 PRICE          USAGE DATA. *> Value; opaque (gap)
-                04 SELLER-ADDRESS USAGE DATA. *> Address; opaque (gap)
-                04 CANCEL-KEY     PIC X(28) USAGE PAYMENT-KEY-HASH.
+             03 SPENDING-REF   USAGE DATA.
+      * OPTIONAL = Nothing | Just datum (the Tuple, a bare list)
+             03 MARKETPLACE-DATUM USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-MARKETPLACE.
-      *
-      *    A spending datum is required: it carries the sale
-      *    terms (own_datum_unsafe raises when the datum cannot
-      *    be resolved, nft_marketplace_validator.py:37).
-      *
-           IF MARKETPLACE-DATUM IS NOT OMITTED
-               EVALUATE REDEEMER
-                  WHEN 0
-      *    Buy. Source runs has_valid_payment over
-      *    tx.outputs (nft_marketplace_validator.py:14-26,
-      *    42): a seller-address output whose value equals_data
-      *    the price and whose inline datum equals_data the own
-      *    input's TxOutRef. Outputs, Data equality,
-      *    inline-datum introspection and list counts are gaps
-      *    (see banner); accepting this leg unverified would
-      *    let the sale UTxO be consumed without payment, so
-      *    Buy fails closed (CBL-28 rung b).
-                     REJECT BECAUSE
-                        "SALE PAYMENT CHECK NOT EXPRESSIBLE"
-                  WHEN 1
-      *    Cancel. The cancel key must have signed
-      *    (cancel_key in tx.signatories,
-      *    nft_marketplace_validator.py:43-45); VALIDATE
-      *    SIGNATURE tests exactly that list membership
-      *    (Phase 8 LD-C3).
-                     VALIDATE SIGNATURE OF CANCEL-KEY
-                         OF MARKETPLACE-DATUM
-                         USING TX-INFO OF SCRIPT-CONTEXT
-                  WHEN OTHER
-      *    The source asserts "Invalid redeemer"
-      *    (nft_marketplace_validator.py:46-47).
-                     REJECT BECAUSE "INVALID REDEEMER"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF MARKETPLACE-DATUM IS OMITTED
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           PERFORM UNPACK-DATUM
+           EVALUATE REDEEMER
+               WHEN 0
+                   PERFORM VALIDATE-BUY
+               WHEN 1
+      *            Cancel: the cancel key is among the signatories
+      *            (:43-45).
+                   CALL "data-as-bytestring" USING WS-KEY-DATA
+                       RETURNING WS-KEY
+                   VALIDATE SIGNATURE OF WS-KEY
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN OTHER
+                   REJECT BECAUSE "INVALID REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       UNPACK-DATUM.
+      *    price, address, cancel_key = datum (:39): exactly three
+      *    list items by position.
+           MOVE MARKETPLACE-DATUM TO WS-LIST
+           MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-PRICE
+           MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-LIST
+           MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-ADDR
+           MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-LIST
+           MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-KEY-DATA
+           MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-LIST
+           MOVE FUNCTION SERIALISE-DATA(WS-LIST) TO WS-SER
+           COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE "DATUM MUST HAVE THREE ITEMS"
            END-IF.
+      *
+       VALIDATE-BUY.
+      *    has_valid_payment (:14-26): the first output with the
+      *    datum address, the exact price Value and an inline
+      *    datum equal to the spent TxOutRef.
+           CALL "count-tx-outputs" RETURNING WS-OUT-COUNT
+           MOVE TX-OUTPUTS TO WS-OUTS
+           MOVE 0 TO WS-OUT-IDX
+           MOVE 0 TO WS-FOUND
+           PERFORM UNTIL WS-OUT-IDX IS NOT LESS THAN WS-OUT-COUNT
+                      OR WS-FOUND IS EQUAL TO 1
+               MOVE FUNCTION HEAD-LIST(WS-OUTS) TO WS-OUT
+               MOVE FUNCTION TAIL-LIST(WS-OUTS) TO WS-OUTS
+               CALL "data-constr-field-data" USING WS-OUT 0
+                   RETURNING WS-OUT-ADDR
+               CALL "data-constr-field-data" USING WS-OUT 1
+                   RETURNING WS-OUT-VALUE
+               CALL "data-equals" USING WS-OUT-ADDR WS-ADDR
+                   RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   CALL "data-equals" USING WS-OUT-VALUE WS-PRICE
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       CALL "data-constr-field-data" USING WS-OUT 2
+                           RETURNING WS-OUT-DATUM
+                       CALL "data-constr-tag" USING WS-OUT-DATUM
+                           RETURNING WS-OUT-TAG
+      *                OutputDatum tag 2 = inline (SomeOutputDatum)
+                       IF WS-OUT-TAG IS EQUAL TO 2
+                           CALL "data-constr-field-data"
+                               USING WS-OUT-DATUM 0
+                               RETURNING WS-OUT-LINK
+                           CALL "data-equals"
+                               USING WS-OUT-LINK SPENDING-REF
+                               RETURNING WS-EQ
+                           IF WS-EQ IS EQUAL TO 1
+                               MOVE 1 TO WS-FOUND
+                           END-IF
+                       END-IF
+                   END-IF
+               END-IF
+               ADD 1 TO WS-OUT-IDX
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO VALID PAYMENT OUTPUT"
+           END-IF.
+      *
        END CONTRACT CU-107-NFT-MARKETPLACE.

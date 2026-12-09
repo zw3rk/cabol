@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol | Contract: CU-167-VOTING | Author: W5-CU-0167-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-167-plinth-plutarch-comparison-voting-hot-co --workdir <dir>` (approved pluc, default and -O1; the runner passes the unit's `.params.json` sidecar via `--params`)
+- exit: 0 (`rows: 48 failures: 0`, 24 battery rows x 2 levels)
+- mechanical state: 24-row wire battery PASS (9 accept/accept, 15 reject/reject, 0 disclosed, 0 gap) at default and -O1
+- diagnostic: contract CU-167-VOTING compiles clean at default and -O1 (Wave 3e-1)
 
 ## pascard
 

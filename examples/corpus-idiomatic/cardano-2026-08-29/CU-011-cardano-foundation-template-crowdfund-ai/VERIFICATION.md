@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-011-cardano-foundation-template-crowdfund-ai --levels default,O1` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.cabol | Contract: CU-011-CROWDFUND | Author: W2-CU-011-CABOL
+- mechanical state: 54-row wire battery PASS (17 accept/accept, 37 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-011-CROWDFUND compiles clean at default and -O1 with the params sidecar applied
 
 ## cardalog
 

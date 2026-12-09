@@ -940,9 +940,12 @@ let canonical_call_names : string list =
       "bytestring-to-integer";
       "value-of-output-asset";
       "value-of-input-asset";
+      "value-of-reference-input-asset";
       "value-of-mint-asset";
       "value-spent-of-asset";
       "value-paid-to-pubkey";
+      "value-geq";
+      "value-entry-count";
       "sum-output-value-of-asset";
       "sum-reference-input-value-of-asset";
       "sum-input-lovelace";
@@ -955,6 +958,7 @@ let canonical_call_names : string list =
       "count-mint-assets-under-policy";
       "value-of-nth-input-asset";
       "value-of-nth-output-asset";
+      "value-of-nth-reference-input-asset";
       "tx-valid-from";
       "tx-valid-to";
       "validate-time-at-or-before";
@@ -970,8 +974,10 @@ let canonical_call_names : string list =
       "own-script-hash";
       "script-credential-equals";
       "count-tx-outputs-at-own-script";
+      "count-tx-inputs-at-own-address";
       "value-paid-to-own-script";
       "reward-credential";
+      "count-tx-votes";
       "count-tx-withdrawals";
       "count-tx-withdrawals-at-credential";
       "sum-withdrawal-lovelace";
@@ -984,6 +990,8 @@ let canonical_call_names : string list =
       "read-output-datum-field-int";
       "read-output-datum-field-bytes";
       "read-output-datum-field-data";
+      "read-output-datum";
+      "read-attested-datum-field-int";
       "read-reference-input-datum-field-int";
       "read-reference-input-datum-field-bytes";
       "read-reference-input-datum-field-data";

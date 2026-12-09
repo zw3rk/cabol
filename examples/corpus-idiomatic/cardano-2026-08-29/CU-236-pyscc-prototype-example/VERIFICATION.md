@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-236-pyscc-prototype-example --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.cabol | Contract: CU-236-PYSCC-CANCEL | Author: W7-CU-0236-CABOL
+- mechanical state: 16-row wire battery PASS at default and -O1 with dflt/O1 agreement (8 accept/accept-original, 8 reject-original, 0 gap)
+- diagnostic: contract CU-236-PYSCC-CANCEL compiles clean at default and -O1
 
 ## pascard
 

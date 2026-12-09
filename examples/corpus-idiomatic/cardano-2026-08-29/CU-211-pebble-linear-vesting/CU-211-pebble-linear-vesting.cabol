@@ -8,81 +8,56 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-211-cabol
+      * lane: w3e-cu-211-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-211-LINEAR-VESTING.
+       AUTHOR. "W3E-CU-0211-CABOL".
+       DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the HarmonicLabs pebble linear-vesting
       * example (src/index.pebble, state Vesting / spend claim). Funds
-      * vest CONTINUOUSLY between start and end rather than unlocking in
-      * one step at a deadline: at time t the beneficiary is entitled to
-      * vested(t) = total * (t - start) / (end - start), clamped to
-      * [0, total], with truncating integer division that rounds down in
-      * the contract's favour, and a withdrawal may take at most
-      * vested(t) - claimed.
+      * vest CONTINUOUSLY between start and end. Wave 3e-1
+      * re-expression of the whole claim on the original wire shape
+      * (the retired reject-all form is gone).
       *
-      * Wire shapes are pinned by the repo's own off-chain driver
-      * (offchain/vesting.ts 5-12, 39-49): datum = Constr 0 [beneficiary
-      * (byte string), start, end, total, claimed (ints)] (states are
-      * numbered in declaration order; there is one state), redeemer =
-      * Constr 0 [amount (int)] (spend endpoints are numbered per state,
-      * in declaration order; there is one endpoint). The contract takes
-      * no validator parameters (vesting.ts 26), so no parameter
-      * relocation (CBL-30(3)) arises.
+      * Datum Vesting = Constr 0 [beneficiary, start, end, total,
+      * claimed] (34-39); the only endpoint claim(amount) is the
+      * redeemer Constr 0 [amount] (42). Both decode strictly: each
+      * field is unwrapped by its strict Data accessor, then the whole
+      * Data is rebuilt from the fields (LIST-DATA + CONSTR-DATA, the
+      * CU-005 idiom) and compared with the original, so an extra
+      * field, a missing field, a wrong field type and a wrong tag all
+      * reject. The spending datum is required (43).
       *
-      * Time mapping: the source destructures the validity interval's
-      * LOWER bound as Finite and reads txEarliest (index.pebble 48-52):
-      * if the transaction cannot be on-chain before txEarliest, at
-      * least that much time has certainly passed, and an open lower
-      * bound proves nothing about elapsed time so it must not claim.
-      * The locked surface's documented lower-bound view is the
-      * "tx-valid-from" CALL (LD-C4 registry; FC05 ref.cabol 70; CU-204
-      * precedent); the source's clamp arithmetic then runs against it.
-      * The source states no hard time fence, so none is added (A2).
+      * claim legs, in source order:
+      *   - the beneficiary signed (45) and amount > 0 (46);
+      *   - the validity lower bound is read RAW (52, Finite{n}): a
+      *     finite bound t is used whatever its closure flag (an open
+      *     bound at t is still t), and a NegInf or PosInf bound
+      *     rejects. TIME-RANGE is therefore kept as whole Data
+      *     (the effective-bound read would give L + 1 for an open
+      *     bound);
+      *   - vested = 0 up to start, total from end on, else
+      *     total * elapsed / duration, truncating (55-59), and
+      *     amount <= vested - claimed (61);
+      *   - the spent input is found by the spending out-ref (64) and
+      *     exactly one input carries its PAYMENT credential, the
+      *     stake part ignored (68-73);
+      *   - remaining = locked lovelace - amount (66,75); when
+      *     remaining > 0 (81) exactly one output carries the WHOLE own
+      *     address (82,101), holds at least remaining lovelace (83)
+      *     and an inline datum with the schedule unchanged and
+      *     claimed advanced by exactly amount (85-98); when remaining
+      *     is zero or negative nothing more is required (a source
+      *     quirk, kept).
       *
-      * Expressed policy, in source order (index.pebble 45-61): the
-      * beneficiary signature; amount > 0; vested(txEarliest) via the
-      * source's three-arm clamp (elapsed <= 0 gives 0; elapsed >=
-      * duration gives total; otherwise total * elapsed / duration,
-      * where the surface's integers-only division, CBL-25, is the
-      * truncating division the source relies on); and
-      * amount <= vested - claimed.
-      *
-      * Recorded surface limits (per CBL-26, not silenced): the
-      * balance/continuation half of the source has no attested
-      * construct on the locked surface (no list traversal or length,
-      * no TxOut/Value typing, no output scanning, no inline-datum
-      * read-back, no whole-record comparison; CBL-25):
-      *   1. Own-input lookup and locked balance (tx.inputs.find by
-      *      spendingRef, resolved.value.lovelaces(); index.pebble
-      *      64-66, 75): `remaining` is never formed here.
-      *   2. Double-satisfaction guard (exactly one spent input may
-      *      share the own payment credential; index.pebble 68-73): no
-      *      filter/count, no address.payment projection.
-      *   3. Continuation leg (while anything remains, exactly one
-      *      output must return to the script address carrying an
-      *      inline datum that restates the schedule unchanged with
-      *      claimed advanced by exactly amount, and no second output
-      *      may target the script; index.pebble 77-102).
-      *
-      * Posture (CBL-28 rung (a), expressible-subset faithful
-      * translation; fail-closed rung (b) was not taken: rejecting
-      * every claim would disable the partial-claim purpose that is
-      * the contract's core, a stronger deviation than the disclosed
-      * weaker relation, per the CU-039/CU-025 reasoning). Net
-      * acceptance relation: WEAKER than the source - the artifact
-      * accepts exactly the beneficiary-signed claims with
-      * 0 < amount <= vested(txEarliest) - claimed, a strict superset
-      * of the source's accepts: every source-accepted transaction
-      * passes these gates, while a claim inside the vested bound that
-      * would fail the source's balance, double-satisfaction, or
-      * continuation legs may accept here. Non-spending purposes
-      * reject at the TAG 1 boundary (LD-C3); malformed datum/redeemer
-      * shapes reject at the LINKAGE decode and the WHEN OTHER arm.
-      *
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-211-LINEAR-VESTING.
-       AUTHOR. "W1-CU-0211-CABOL".
-       DATE-WRITTEN. "2026-09-22".
+      * Library reads assumed: lovelaces() is the ADA entry of the
+      * Value (value-of-nth-*-asset with the empty policy and name);
+      * integer division on a positive product truncates. Non-spending
+      * purposes reject at the tagged LINKAGE boundary (SPENDING-INFO
+      * TAG 1), the source having only spend endpoints. Error strings
+      * are not carried.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -91,30 +66,89 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-VESTING-WORK.
-          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DURATION        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-ELAPSED         PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-VESTED          PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-AVAILABLE       PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    Per-arm bind target (FC05): the claim redeemer's amount;
-      *    declarations live in DATA DIVISION, the WHEN CONSTR clause
-      *    rebinds it.
-       01 WS-BIND-CLAIM.
-          05 WS-AMOUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Strict-decode scratch.
+       01 WS-SHAPE.
+          05 WS-F-BEN           USAGE DATA.
+          05 WS-F-START         USAGE DATA.
+          05 WS-F-END           USAGE DATA.
+          05 WS-F-TOTAL         USAGE DATA.
+          05 WS-F-CLAIMED       USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-AMOUNT-D        USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Decoded datum and redeemer.
+       01 WS-CONFIG.
+          05 WS-START           USAGE INTEGER.
+          05 WS-END             USAGE INTEGER.
+          05 WS-TOTAL           USAGE INTEGER.
+          05 WS-CLAIMED         USAGE INTEGER.
+          05 WS-BEN-B           PIC X(28).
+          05 WS-AMOUNT          USAGE INTEGER.
+      *    Raw validity lower bound.
+       01 WS-RANGE.
+          05 WS-LOWER-BOUND     USAGE DATA.
+          05 WS-LOWER-EXT       USAGE DATA.
+          05 WS-LOWER-KIND      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EARLIEST        USAGE INTEGER.
+      *    Vesting arithmetic.
+       01 WS-VEST.
+          05 WS-DURATION        USAGE INTEGER.
+          05 WS-ELAPSED         USAGE INTEGER.
+          05 WS-VESTED          USAGE INTEGER.
+      *    Own input and credential census.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-OWN-LOVELACE    USAGE INTEGER.
+          05 WS-OWN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REMAINING       USAGE INTEGER.
+      *    Table walk scratch.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-CRED      USAGE DATA.
+      *    Continuation.
+       01 WS-CONT.
+          05 WS-CONT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-LOVE       USAGE INTEGER.
+          05 WS-CONT-DATUM      USAGE DATA.
+          05 WS-CONT-RAW        USAGE DATA.
+          05 WS-N-BEN           USAGE DATA.
+          05 WS-N-START         USAGE DATA.
+          05 WS-N-END           USAGE DATA.
+          05 WS-N-TOTAL         USAGE DATA.
+          05 WS-N-CLAIMED       USAGE DATA.
+          05 WS-N-CLAIMED-I     USAGE INTEGER.
+          05 WS-WANT-CLAIMED    USAGE INTEGER.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (lookup; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 RAW-RANGE      USAGE DATA. *> raw validity interval
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -126,80 +160,269 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The datum
+      * stays whole Data: it is decoded strictly in the procedure.
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe VestingDatum = Nothing | Constr 0 [beneficiary, start,
-      *   end, total, claimed] (offchain/vesting.ts 39-46)
-             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 VEST-START  USAGE POSIX-TIME.
-                04 VEST-END    USAGE POSIX-TIME.
-                04 VEST-TOTAL  USAGE INTEGER.
-                04 VEST-CLAIMED USAGE INTEGER.
+             03 VESTING-DATUM  USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       CLAIM.
+       VALIDATE-CLAIM.
+           IF VESTING-DATUM IS OMITTED
+               REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF
+           PERFORM DECODE-DATUM
+           PERFORM DECODE-REDEEMER
+           VALIDATE SIGNATURE OF WS-BEN-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+               REJECT BECAUSE "CLAIM AMOUNT MUST BE POSITIVE"
+           END-IF
+           PERFORM READ-EARLIEST
+           PERFORM COMPUTE-VESTED
+           COMPUTE WS-ELAPSED = WS-VESTED - WS-CLAIMED
+           IF WS-AMOUNT IS GREATER THAN WS-ELAPSED
+               REJECT BECAUSE "CLAIM EXCEEDS THE VESTED AMOUNT"
+           END-IF
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-SINGLE-VESTING-INPUT
+           COMPUTE WS-REMAINING = WS-OWN-LOVELACE - WS-AMOUNT
+           IF WS-REMAINING IS GREATER THAN 0
+               PERFORM CHECK-CONTINUATION
+           END-IF
+           ACCEPT.
       *
-      *    A spending datum is required (the source's context
-      *    destructure of the state, index.pebble 43).
+       DECODE-DATUM.
+      *    Strict Vesting decode (34-39): five fields, rebuilt whole.
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 0 RETURNING WS-F-BEN
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 1 RETURNING WS-F-START
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 2 RETURNING WS-F-END
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 3 RETURNING WS-F-TOTAL
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 4 RETURNING WS-F-CLAIMED
+           MOVE FUNCTION LIST-DATA(WS-F-BEN, WS-F-START, WS-F-END,
+               WS-F-TOTAL, WS-F-CLAIMED) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING VESTING-DATUM WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "VESTING DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-F-BEN
+               RETURNING WS-BEN-B
+           CALL "data-as-integer" USING WS-F-START
+               RETURNING WS-START
+           CALL "data-as-integer" USING WS-F-END
+               RETURNING WS-END
+           CALL "data-as-integer" USING WS-F-TOTAL
+               RETURNING WS-TOTAL
+           CALL "data-as-integer" USING WS-F-CLAIMED
+               RETURNING WS-CLAIMED.
       *
-           IF VESTING-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 (WS-AMOUNT)
-      *    CLAIM (the one spend endpoint). The beneficiary must
-      *    sign (index.pebble 45).
-                       VALIDATE SIGNATURE OF BENEFICIARY
-                           OF VESTING-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-      *    The withdrawal must be positive (index.pebble 46).
-                       IF WS-AMOUNT IS NOT GREATER THAN 0
-                           REJECT BECAUSE
-                               "CLAIM AMOUNT MUST BE POSITIVE"
-                       END-IF
-      *    How much time has certainly passed: the validity range's
-      *    lower bound (index.pebble 48-52; see banner).
-                       CALL "tx-valid-from" RETURNING WS-NOW
-      *    vested(txEarliest), clamped (index.pebble 54-59): elapsed
-      *    <= 0 gives 0; elapsed >= duration gives total; otherwise
-      *    total * elapsed / duration (truncating).
-                       COMPUTE WS-DURATION =
-                           VEST-END OF VESTING-DATUM -
-                           VEST-START OF VESTING-DATUM
-                       COMPUTE WS-ELAPSED =
-                           WS-NOW -
-                           VEST-START OF VESTING-DATUM
-                       IF WS-ELAPSED IS LESS THAN OR EQUAL TO 0
-                           MOVE ZERO TO WS-VESTED
-                       ELSE
-                           IF WS-ELAPSED IS GREATER THAN OR EQUAL TO
-                                   WS-DURATION
-                               MOVE VEST-TOTAL OF VESTING-DATUM
-                                   TO WS-VESTED
-                           ELSE
-                               COMPUTE WS-VESTED =
-                                   ( VEST-TOTAL OF VESTING-DATUM *
-                                   WS-ELAPSED ) / WS-DURATION
-                           END-IF
-                       END-IF
-      *    The claim may not exceed the unclaimed vested balance
-      *    (index.pebble 61). The source's remaining checks (own
-      *    input balance, double-satisfaction guard, continuation
-      *    leg) are recorded surface limits; see banner.
-                       COMPUTE WS-AVAILABLE =
-                           WS-VESTED -
-                           VEST-CLAIMED OF VESTING-DATUM
-                       IF WS-AMOUNT IS GREATER THAN WS-AVAILABLE
-                           REJECT BECAUSE
-                               "CLAIM EXCEEDS UNCLAIMED VESTED BALANCE"
-                       END-IF
-                   WHEN OTHER
-                       REJECT BECAUSE "VESTING REDEEMER NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
+       DECODE-REDEEMER.
+      *    Strict claim decode (42): Constr 0 [amount], rebuilt whole.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-AMOUNT-D)
+                   MOVE FUNCTION LIST-DATA(WS-AMOUNT-D) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "CLAIM REDEEMER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-integer" USING WS-AMOUNT-D
+                       RETURNING WS-AMOUNT
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER NOT A CLAIM"
+           END-EVALUATE.
+      *
+       READ-EARLIEST.
+      *    Interval = Constr 0 [LowerBound, UpperBound]; LowerBound =
+      *    Constr 0 [Extended, closure]; Extended = NegInf (0) |
+      *    Finite t (1) | PosInf (2). Finite{n} (52) binds only the
+      *    finite case; the closure flag is not consulted.
+           CALL "data-constr-field-data"
+               USING RAW-RANGE 0 RETURNING WS-LOWER-BOUND
+           CALL "data-constr-field-data"
+               USING WS-LOWER-BOUND 0 RETURNING WS-LOWER-EXT
+           CALL "data-constr-tag"
+               USING WS-LOWER-EXT RETURNING WS-LOWER-KIND
+           IF WS-LOWER-KIND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO FINITE VALIDITY LOWER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-LOWER-EXT 0 RETURNING WS-EARLIEST.
+      *
+       COMPUTE-VESTED.
+      *    vested(earliest), clamped (55-59).
+           COMPUTE WS-DURATION = WS-END - WS-START
+           COMPUTE WS-ELAPSED = WS-EARLIEST - WS-START
+           IF WS-ELAPSED IS NOT GREATER THAN 0
+               MOVE 0 TO WS-VESTED
            ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+               IF WS-ELAPSED IS NOT LESS THAN WS-DURATION
+                   MOVE WS-TOTAL TO WS-VESTED
+               ELSE
+                   COMPUTE WS-VESTED =
+                       WS-TOTAL * WS-ELAPSED / WS-DURATION
+               END-IF
+           END-IF.
+      *
+       FIND-OWN-INPUT.
+      *    The input whose out-ref equals the spending ref (64); its
+      *    address, payment credential and lovelace anchor the rest.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-FOUND IS EQUAL TO 0
+                   IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                       IF FUNCTION EQUALS-BYTES(
+                              WS-IN-TXID, TX-ID OF SPENDING-REF)
+                           MOVE WS-IDX TO WS-OWN-IDX
+                           CALL "data-constr-field-data"
+                               USING TX-INPUTS(WS-IDX) 1
+                                  RETURNING WS-OWN-OUT
+                           MOVE 1 TO WS-FOUND
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN VESTING INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OWN-ADDRESS 0 RETURNING WS-OWN-CRED
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-OWN-LOVELACE.
+      *
+       CHECK-SINGLE-VESTING-INPUT.
+      *    Double-satisfaction guard (68-73): exactly one input at the
+      *    own PAYMENT credential, the stake part ignored.
+           MOVE 0 TO WS-OWN-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-OWN-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-OWN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ONLY ONE VESTING INPUT MAY BE SPENT"
+           END-IF.
+      *
+       CHECK-CONTINUATION.
+      *    Remaining > 0 (81-102): exactly one output at the WHOLE own
+      *    address (82,101), at least remaining lovelace (83), an
+      *    inline datum (85) holding the same Vesting with claimed
+      *    advanced by exactly amount (86-98).
+           MOVE 0 TO WS-CONT-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-OWN-ADDRESS RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-CONT-COUNT
+                   IF WS-CONT-COUNT IS EQUAL TO 1
+                       MOVE WS-IDX TO WS-CONT-IDX
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-CONT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED EXACTLY ONE CONTRACT OUTPUT"
+           END-IF
+           COMPUTE WS-NTH = WS-CONT-IDX - 1
+           CALL "value-of-nth-output-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-CONT-LOVE
+           IF WS-CONT-LOVE IS LESS THAN WS-REMAINING
+               REJECT BECAUSE "CONTINUATION HOLDS LESS THAN REMAINING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-CONT-IDX) 2
+                  RETURNING WS-CONT-DATUM
+           EVALUATE MATCHING WS-CONT-DATUM
+               WHEN CONSTR 2 (WS-CONT-RAW)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "CONTINUATION DATUM NOT INLINE"
+           END-EVALUATE
+           PERFORM CHECK-CONTINUING-DATUM.
+      *
+       CHECK-CONTINUING-DATUM.
+      *    contData as LinearVesting (86-92): strict five-field
+      *    decode, then the schedule fields equal the spent ones
+      *    (94-97) and claimed advances by exactly amount (98).
+           CALL "data-constr-field-data"
+               USING WS-CONT-RAW 0 RETURNING WS-N-BEN
+           CALL "data-constr-field-data"
+               USING WS-CONT-RAW 1 RETURNING WS-N-START
+           CALL "data-constr-field-data"
+               USING WS-CONT-RAW 2 RETURNING WS-N-END
+           CALL "data-constr-field-data"
+               USING WS-CONT-RAW 3 RETURNING WS-N-TOTAL
+           CALL "data-constr-field-data"
+               USING WS-CONT-RAW 4 RETURNING WS-N-CLAIMED
+           MOVE FUNCTION LIST-DATA(WS-N-BEN, WS-N-START, WS-N-END,
+               WS-N-TOTAL, WS-N-CLAIMED) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-CONT-RAW WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-equals"
+               USING WS-N-BEN WS-F-BEN RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "BENEFICIARY CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-N-START WS-F-START RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "START CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-N-END WS-F-END RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "END CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-N-TOTAL WS-F-TOTAL RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "TOTAL CHANGED"
+           END-IF
+           CALL "data-as-integer" USING WS-N-CLAIMED
+               RETURNING WS-N-CLAIMED-I
+           COMPUTE WS-WANT-CLAIMED = WS-CLAIMED + WS-AMOUNT
+           IF WS-N-CLAIMED-I IS NOT EQUAL TO WS-WANT-CLAIMED
+               REJECT BECAUSE "CLAIMED NOT ADVANCED BY AMOUNT"
            END-IF.
        END CONTRACT CU-211-LINEAR-VESTING.

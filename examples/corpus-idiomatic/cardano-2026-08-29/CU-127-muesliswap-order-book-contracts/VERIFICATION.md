@@ -8,10 +8,9 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.cabol | Contract: CU-127-MUESLISWAP-ORDERBOOK | Author: W7-CU-0127-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-127-muesliswap-order-book-contracts`
+- exit: 0 (rows: 136 failures: 0 = 68 battery rows x default -O3 and -O1, approved pluc)
+- mechanical state: compiled clean; 68 rows (24 ACCEPT / 43 REJECT wire rows, 1 purpose row), expect_cabol == expect_original on every row, 0 gap rows
 
 ## pascard
 

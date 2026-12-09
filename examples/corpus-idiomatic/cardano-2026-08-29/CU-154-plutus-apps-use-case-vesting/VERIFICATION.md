@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-154-plutus-apps-use-case-vesting --levels default,O1` (approved pluc, sidecar `--params`)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.cabol | Contract: CU-154-VESTING | Author: W1-CU-0154-CABOL
+- mechanical state: 38-row wire battery PASS (15 accept/accept, 23 reject/reject, 0 disclosed) at default and -O1
+- diagnostic: contract CU-154-VESTING compiles clean at default and -O1
 
 ## cardalog
 

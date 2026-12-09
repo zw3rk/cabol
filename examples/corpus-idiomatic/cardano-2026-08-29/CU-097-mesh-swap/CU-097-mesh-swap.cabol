@@ -8,71 +8,52 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-097-cabol
+      * lane: w3e-cu-097-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-097-MESH-SWAP.
-       AUTHOR. "W2-CU-097-CABOL".
+       AUTHOR. "W3E-CU-097-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
-      * CABOL implementation of the MeshJS mesh swap validator
-      * (swap.ak, validator swap/spend): a peer-to-peer atomic
-      * swap. The initiator locks to_provide under a SwapDatum at
-      * the script address; a counterparty completes the trade
-      * with the Swap redeemer, or the initiator unwinds the
-      * locked value with Cancel.
+      * CABOL implementation of the Mesh swap validator (swap.ak,
+      * spend handler 30-61). The spent UTxO escrows the
+      * initiator's offer: SwapDatum = Constr 0 [initiator Address,
+      * to_provide MValue, to_receive MValue] with MValue =
+      * Pairs<PolicyId, Pairs<AssetName, Int>> (17-22); the
+      * redeemer SwapRedeemer = Cancel (Constr 0) | Swap (Constr 1)
+      * (24-27). The datum is required (expect Some, 36); every
+      * other purpose reaches else(_) { fail } (63-65), restated by
+      * the tagged SPENDING-INFO boundary.
       *
-      * Datum (Just payload, Constr 0, three positional fields):
-      *   0 initiator  Address of the party that locked the
-      *                provided value
-      *   1 to_provide MValue = list of (PolicyId, list of
-      *                (AssetName, Int)) the initiator locks
-      *   2 to_receive MValue the initiator demands in return
-      * Redeemer: Cancel = Constr 0, Swap = Constr 1.
+      * Swap (38-55): the own input is found by its output
+      * reference (find_input, 39); exactly one input sits at the
+      * own input's whole Address (inputs_at matching [_], 41-46);
+      * the value of that input covers to_provide (51-53, vodka
+      * get_all_value_from + value_geq); the outputs paid to the
+      * initiator's whole Address cover to_receive (48-50,
+      * get_all_value_to + value_geq, outputs summed per asset so a
+      * payment split over several outputs counts). Both bundles
+      * pass through assets.from_asset_list (stdlib v2), which
+      * fails on a repeated policy, an empty token list, token
+      * names that are not strictly ascending, or a zero quantity;
+      * the contract applies those preconditions to both bundles
+      * on the Swap leg. Name order is lexicographic (a shorter
+      * prefix orders first), which is what bytearray comparison
+      * by zero-padded big-endian integers amounts to.
       *
-      * Source policy, Swap (swap.ak 38-55): the spent reference
-      * must resolve among the inputs and the transaction must
-      * carry exactly one input at the script address
-      * (is_only_one_input_from_script); the value of those
-      * script inputs must cover datum.to_provide
-      * (is_token_unlocked, get_all_value_from + value_geq); and
-      * the outputs must pay the initiator at least
-      * datum.to_receive (is_proceed_paid, get_all_value_to +
-      * value_geq).
-      * Source policy, Cancel (swap.ak 56-59): the initiator
-      * address must carry a payment-key credential
-      * (address_pub_key, expect Some) and that key must be among
-      * the transaction signatories (key_signed over
-      * extra_signatories, TxInfo field 8).
+      * Cancel (56-59): the initiator Address must carry a payment
+      * KEY credential (address_pub_key, expect Some) and that key
+      * must be among the signatories (key_signed); the staking
+      * part and the bundles are not read.
       *
-      * Capability gaps on the locked surface (per CBL-26). The
-      * translated subset keeps: spending datum required, redeemer
-      * dispatch, and the signed-initiator Cancel leg.
-      *   - Transaction inputs (TxInfo field 0) stay opaque: no
-      *     input-address resolution, no address equality, and no
-      *     dynamic list-length count (CBL-25), so find_input,
-      *     inputs_at and is_only_one_input_from_script cannot be
-      *     restated.
-      *   - Transaction outputs (TxInfo field 2) stay opaque: no
-      *     spelling for a dynamic list of structured output
-      *     records, and no multi-asset value aggregation or
-      *     value-map introspection (CBL-25), so is_proceed_paid
-      *     and is_token_unlocked cannot be restated; the datum's
-      *     MValue fields are carried opaque for the same reason.
-      *   - Instance model: source parties are full Addresses;
-      *     the artifact declares the initiator as a payment-key
-      *     hash, address_pub_key's only success path. A script
-      *     credential rejects the Cancel leg at decode exactly as
-      *     the source's expect rejects it.
-      *   - Posture (CBL-28): the Swap leg cannot be expressed and
-      *     accepting it would let any transaction consume the
-      *     escrowed swap funds unverified, so Swap fails closed.
-      *     Net acceptance relation: strictly stronger than the
-      *     source. Cancel accepts exactly when a payment-key
-      *     initiator signed (the source's only Cancel success
-      *     path); every Swap the source accepts is rejected
-      *     here, and no transaction the source rejects is
-      *     accepted.
+      * The vodka helpers (inputs_at, get_all_value_to,
+      * get_all_value_from, value_geq, address_pub_key, key_signed)
+      * are outside the pinned snapshot and are read as their
+      * documented meaning. The redeemer dispatches on the
+      * constructor id alone. The datum is read positionally and
+      * tag-blind; a malformed initiator Address on the Swap leg
+      * can match no ledger output address, so it rejects there
+      * too (not battery-witnessed).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -80,13 +61,48 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BAD             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKENS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HAVE-PREV       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-OWN-ADDR        USAGE DATA.
+       01 WS-SWAP.
+          05 WS-INITIATOR       USAGE DATA.
+          05 WS-PROVIDE         USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-RECEIVE         USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-BUNDLE          USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-POL2            USAGE DATA.
+          05 WS-POL2-TOKENS     USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-GOT             USAGE INTEGER.
+          05 WS-LOVE            USAGE INTEGER.
+          05 WS-NAME-B          PIC X(64).
+          05 WS-PREV-B          PIC X(64).
+          05 WS-CRED            USAGE DATA.
+          05 WS-KEY             USAGE DATA.
+          05 WS-KEY-B           PIC X(28).
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (address scan; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (proceeds; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
@@ -103,51 +119,196 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * Redeemer: Cancel = Constr 0, Swap = Constr 1
+      * Cancel = Constr 0 | Swap = Constr 1
       * SpendingScript = Constr 1 [TxOutRef, Maybe SwapDatum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just SwapDatum (Constr 0, three
-      * fields); initiator modeled as its payment-key hash
-             03 SWAP-DATUM     USAGE DATA TAG 0 OPTIONAL.
-                04 SW-INITIATOR
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 SW-TO-PROVIDE
-                   USAGE DATA. *> MValue (value map; gap)
-                04 SW-TO-RECEIVE
-                   USAGE DATA. *> MValue (value map; gap)
+             03 SPENDING-REF   USAGE DATA.
+             03 SWAP-DATUM     USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-SWAP.
-      *
-      *    A spending datum is required (Aiken: expect Some(datum)
-      *    = datum_opt). The redeemer constructor then picks the
-      *    action.
-      *
-           IF SWAP-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-      *    Cancel. The initiator's payment key must have signed
-      *    (key_signed over extra_signatories).
-                       VALIDATE SIGNATURE OF SW-INITIATOR
-                           OF SWAP-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                   WHEN CONSTR 1 ()
-      *    Swap. Source checks the single script input, the value
-      *    leaving the script and the proceeds paid to the
-      *    initiator; input, output and value scans are gaps (see
-      *    banner), and accepting this leg unverified would let
-      *    anyone consume the escrowed funds, so Swap fails
-      *    closed.
-                       REJECT BECAUSE
-                          "SWAP VALUE VERIFICATION NOT EXPRESSIBLE"
-                   WHEN OTHER
-                       REJECT BECAUSE "UNRECOGNISED SWAP REDEEMER"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF SWAP-DATUM IS OMITTED
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 1 ()
+                   PERFORM SWAP-LEG
+               WHEN CONSTR 0 ()
+                   PERFORM CANCEL-LEG
+               WHEN OTHER
+                   REJECT BECAUSE "UNRECOGNISED SWAP REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CANCEL-LEG.
+      *    address_pub_key(datum.initiator) must be Some (a key
+      *    credential, Constr 0) and key_signed (56-59).
+           CALL "data-constr-field-data"
+               USING SWAP-DATUM 0 RETURNING WS-INITIATOR
+           CALL "data-constr-field-data"
+               USING WS-INITIATOR 0 RETURNING WS-CRED
+           EVALUATE MATCHING WS-CRED
+               WHEN CONSTR 0 (WS-KEY)
+                   CALL "data-as-bytestring" USING WS-KEY
+                       RETURNING WS-KEY-B
+               WHEN OTHER
+                   REJECT BECAUSE "INITIATOR HAS NO KEY CREDENTIAL"
+           END-EVALUATE
+           VALIDATE SIGNATURE OF WS-KEY-B
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       SWAP-LEG.
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-SINGLE-SCRIPT-INPUT
+           CALL "data-constr-field-data"
+               USING SWAP-DATUM 0 RETURNING WS-INITIATOR
+           CALL "data-constr-field-data"
+               USING SWAP-DATUM 2 RETURNING WS-RECEIVE
+           CALL "data-constr-field-data"
+               USING SWAP-DATUM 1 RETURNING WS-PROVIDE
+           MOVE WS-RECEIVE TO WS-BUNDLE
+           PERFORM CHECK-BUNDLE
+           MOVE WS-PROVIDE TO WS-BUNDLE
+           PERFORM CHECK-BUNDLE
+           PERFORM CHECK-PROCEEDS-PAID
+           PERFORM CHECK-TOKENS-UNLOCKED.
+      *
+       FIND-OWN-INPUT.
+      *    find_input (39): the input whose TxOutRef equals the
+      *    spending ref; none found fails.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+                   CALL "data-equals"
+                       USING WS-IN-REF SPENDING-REF OF SPENDING-INFO
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-FOUND
+                       MOVE WS-IDX TO WS-OWN-IDX
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                           RETURNING WS-ENTRY-OUT
+                       CALL "data-constr-field-data"
+                           USING WS-ENTRY-OUT 0
+                           RETURNING WS-OWN-ADDR
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
            END-IF.
+      *
+       CHECK-SINGLE-SCRIPT-INPUT.
+      *    inputs_at(inputs, own_address) must be exactly [_]
+      *    (41-46): one input at the own whole Address.
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-OWN-ADDR RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ONLY ONE INPUT FROM THE SCRIPT ALLOWED"
+           END-IF.
+      *
+       CHECK-BUNDLE.
+      *    assets.from_asset_list preconditions on WS-BUNDLE: no
+      *    repeated policy, every policy a non-empty token list of
+      *    strictly ascending names with no zero quantity.
+           MOVE 0 TO WS-BAD
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-BUNDLE
+               MOVE 0 TO WS-COUNT
+               PERFORM VARYING WS-POL2, WS-POL2-TOKENS IN WS-BUNDLE
+                   CALL "data-equals"
+                       USING WS-POL2 WS-POL RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       ADD 1 TO WS-COUNT
+                   END-IF
+               END-PERFORM
+               IF WS-COUNT IS GREATER THAN 1
+                   ADD 1 TO WS-BAD
+               END-IF
+               MOVE 0 TO WS-TOKENS
+               MOVE 0 TO WS-HAVE-PREV
+               PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                   ADD 1 TO WS-TOKENS
+                   IF WS-QTY IS EQUAL TO 0
+                       ADD 1 TO WS-BAD
+                   END-IF
+                   CALL "data-as-bytestring" USING WS-TOK
+                       RETURNING WS-NAME-B
+                   IF WS-HAVE-PREV IS EQUAL TO 1
+                       IF FUNCTION LT-BYTES(WS-PREV-B, WS-NAME-B)
+                           CONTINUE
+                       ELSE
+                           ADD 1 TO WS-BAD
+                       END-IF
+                   END-IF
+                   MOVE WS-NAME-B TO WS-PREV-B
+                   MOVE 1 TO WS-HAVE-PREV
+               END-PERFORM
+               IF WS-TOKENS IS EQUAL TO 0
+                   ADD 1 TO WS-BAD
+               END-IF
+           END-PERFORM
+           IF WS-BAD IS NOT EQUAL TO 0
+               REJECT BECAUSE "MALFORMED ASSET BUNDLE (from_asset_list)"
+           END-IF.
+      *
+       CHECK-PROCEEDS-PAID.
+      *    is_proceed_paid (48-50): every asset of to_receive is
+      *    covered by the sum over the outputs at the initiator's
+      *    whole Address.
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-RECEIVE
+               PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                   MOVE 0 TO WS-GOT
+                   COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+                   PERFORM VARYING WS-IDX FROM 1 BY 1
+                       UNTIL WS-IDX > WS-LEN
+                       CALL "data-constr-field-data"
+                           USING TX-OUTPUTS(WS-IDX) 0
+                           RETURNING WS-ENTRY-ADDR
+                       CALL "data-equals"
+                           USING WS-ENTRY-ADDR WS-INITIATOR
+                           RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           COMPUTE WS-NTH = WS-IDX - 1
+                           CALL "value-of-nth-output-asset"
+                               USING WS-NTH WS-POL WS-TOK
+                               RETURNING WS-LOVE
+                           ADD WS-LOVE TO WS-GOT
+                       END-IF
+                   END-PERFORM
+                   IF WS-GOT IS LESS THAN WS-QTY
+                       REJECT BECAUSE "PROCEEDS NOT PAID TO INITIATOR"
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
+      *
+       CHECK-TOKENS-UNLOCKED.
+      *    is_token_unlocked (51-53): the (single) input at the own
+      *    Address covers every asset of to_provide.
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-PROVIDE
+               PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                   CALL "value-of-nth-input-asset"
+                       USING WS-NTH WS-POL WS-TOK
+                       RETURNING WS-GOT
+                   IF WS-GOT IS LESS THAN WS-QTY
+                       REJECT BECAUSE "SCRIPT INPUT DOES NOT COVER OFFER"
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
        END CONTRACT CU-097-MESH-SWAP.

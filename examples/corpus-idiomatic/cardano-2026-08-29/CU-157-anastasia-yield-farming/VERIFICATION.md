@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-157-anastasia-yield-farming` (approved pluc, `--params` from the sidecar)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.cabol | Contract: CU-157-YIELD-FARMING | Author: W4-CU-0157-CABOL
+- mechanical state: 59-row wire battery PASS at default and -O1 (118 results, 0 failures, 0 disclosed gaps)
+- diagnostic: contract CU-157-YIELD-FARMING compiles clean at default and -O1
 
 ## pascard
 

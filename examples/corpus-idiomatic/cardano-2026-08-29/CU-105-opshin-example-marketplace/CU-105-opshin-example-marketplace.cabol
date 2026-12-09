@@ -8,76 +8,42 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-105-cabol
+      * lane: w3e-cu-105-cabol
       * reviewer: queued
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-105-MARKETPLACE.
-       AUTHOR. "W2-CU-105-CABOL".
-       DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the OpShin marketplace example
       * (examples/smart_contracts/marketplace.py, validator): a
-      * fixed-price listing escrow. The spending datum is a
-      * Listing record; the redeemer picks Buy (the listing is
-      * purchased) or Unlist (the owner withdraws the listing).
+      * fixed-price listing escrow. Wave 3e-1 re-expression of the
+      * whole validator on the original wire shape (the fail-closed
+      * Buy stub is retired).
       *
-      * Datum Listing (Constr 0, three positional fields,
-      * marketplace.py:6-14):
-      *   0 price  lovelace price (Int)
-      *   1 vendor vendor Address; the Buy leg pays it >= price
-      *   2 owner  PubKeyHash allowed to withdraw the listing
+      * Datum Listing = Constr 0 [price, vendor, owner] (4-11); the
+      * spending datum is required (own_datum_unsafe) and
+      * check_integrity rejects any other shape, so it is rebuilt
+      * from its three unwrapped fields and compared whole (wrong
+      * tag, wrong arity or a non-Constr datum reject). Redeemer
+      * ListingAction: Buy = Constr 0 [], Unlist = Constr 1 [],
+      * both nullary (14-26); a payload or another tag rejects
+      * (check_integrity, "Wrong redeemer").
       *
-      * Redeemer ListingAction: Buy = Constr 0 [] |
-      * Unlist = Constr 1 [] (marketplace.py:17-29).
+      * Body (56-75), in source order: the purpose is Spending (the
+      * tagged SPENDING-INFO boundary); the spent input is resolved
+      * by the spending out-ref (resolve_spent_utxo, fails when
+      * missing); exactly ONE input sits at that input's WHOLE
+      * address (check_single_utxo_spent, 41-47); Buy: some output
+      * at the vendor's whole address carries >= price lovelace
+      * (check_paid, 32-38, a per-output scan, no summing); Unlist:
+      * the owner is in the signatories (50-53).
       *
-      * Source policy (validator, marketplace.py:56-75): the
-      * datum is resolved with own_datum_unsafe and shape-checked
-      * with check_integrity; the purpose must be Spending
-      * (shebang line 1 plus the isinstance assert, line 64);
-      * and check_single_utxo_spent requires exactly one spent
-      * input from the contract's own address (lines 41-47, the
-      * double-spend guard). Buy then requires some output worth
-      * at least price lovelace to the vendor address (check_paid,
-      * lines 32-38: value map .get(b"", {b"": 0}).get(b"", 0)
-      * >= price plus whole-address equality); Unlist requires
-      * the owner key hash among the signatories
-      * (check_owner_signed, lines 50-53); any other redeemer
-      * asserts "Wrong redeemer" (lines 74-75).
+      * Disclosed: the vendor Address inside the datum is compared
+      * as opaque Data (check_integrity's deep Address structure
+      * check is not repeated); the owner is any bytestring, as in
+      * the source.
       *
-      * Surface mapping. opshin check_integrity checks the
-      * constructor id, the presence of the declared fields and
-      * that no extra fields are present (std/integrity.py:10-17).
-      * The LINKAGE TAG/arity decode restates it for the datum
-      * (Listing TAG 0 with exactly three fields; the vendor
-      * Address TAG 0 with exactly its two fields, credential
-      * alternatives left opaque because the source compares
-      * whole addresses and never inspects the credential sort),
-      * and EVALUATE MATCHING with WHEN OTHER restates it for the
-      * redeemer union together with the final assert. The
-      * Spending assert is the TAG 1 purpose declaration; the
-      * own_datum_unsafe raise is the IS OMITTED reject branch.
-      *
-      * Capability gaps on the locked surface (per CBL-26). The
-      * translated subset keeps: spending datum required,
-      * redeemer dispatch, and the owner-signed Unlist leg.
-      *   - Transaction inputs and outputs (TxInfo fields 0 and
-      *     2) stay opaque: the locked surface has no spelling
-      *     for a dynamic list of structured input/output
-      *     records, no value-map introspection or lovelace
-      *     extraction, no whole-address structural equality,
-      *     and no runtime list count (CBL-25), so check_paid
-      *     and check_single_utxo_spent cannot be restated.
-      *   - Posture (CBL-28): the Buy leg cannot be expressed
-      *     and accepting it would authorize an unverified sale,
-      *     so Buy fails closed. The single-own-UTxO guard is
-      *     lost on both legs. Net acceptance relation: neither
-      *     weaker nor stronger overall. Every Buy rejects here
-      *     (strictly stronger than the source); Unlist is exact
-      *     wherever the transaction spends at most one
-      *     own-address UTxO and weaker exactly where more than
-      *     one own-address UTxO is spent (the source's
-      *     count == 1 guard would reject; the owner-signature
-      *     policy still holds).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-105-MARKETPLACE.
+       AUTHOR. "W3E-CU-105-CABOL".
+       DATE-WRITTEN. "2026-09-24".
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -85,81 +51,195 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    ADA operands for the lovelace probe (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-SHAPE.
+          05 WS-F-PRICE         USAGE DATA.
+          05 WS-F-VENDOR        USAGE DATA.
+          05 WS-F-OWNER         USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-EMPTY           USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-LISTING.
+          05 WS-PRICE           USAGE INTEGER.
+          05 WS-OWNER-B         PIC X(28).
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDR        USAGE DATA.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-LOVE            USAGE INTEGER.
+      *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          05 TX-INFO           USAGE DATA TAG 0.
-             10 FILLER         USAGE DATA. *> inputs (count guard; gap)
-             10 FILLER         USAGE DATA. *> reference inputs
-             10 FILLER         USAGE DATA. *> outputs (payment; gap)
-             10 FILLER         USAGE DATA. *> fee
-             10 FILLER         USAGE DATA. *> mint
-             10 FILLER         USAGE DATA. *> certificates
-             10 FILLER         USAGE DATA. *> withdrawals
-             10 FILLER         USAGE DATA. *> validity range (unused)
-             10 SIGNATORY
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             10 FILLER         USAGE DATA. *> redeemers
-             10 FILLER         USAGE DATA. *> datums
-             10 FILLER         USAGE DATA. *> transaction ID
-             10 FILLER         USAGE DATA. *> votes
-             10 FILLER         USAGE DATA. *> proposals
-             10 FILLER         USAGE DATA. *> treasury amount
-             10 FILLER         USAGE DATA. *> treasury donation
-          05 REDEEMER          USAGE DATA.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
       * Buy = Constr 0 [] | Unlist = Constr 1 []
+          02 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe Listing]
-          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             10 SPENDING-REF   USAGE DATA TAG 0.
-                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                15 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just Listing (Constr 0)
-             10 LISTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                15 PRICE        USAGE INTEGER.
-      * Address = Constr 0 [Credential, Maybe StakingCredential]
-      * (opshin ledger api_v3:186-194); shape-checked at decode,
-      * credential and stake alternatives stay opaque
-                15 VENDOR       USAGE DATA TAG 0.
-                   20 VENDOR-CREDENTIAL USAGE DATA.
-                   20 VENDOR-STAKE      USAGE DATA.
-                15 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 LISTING-DATUM  USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-MARKETPLACE.
-      *
-      *    A spending datum is required: it carries the Listing
-      *    record (opshin own_datum_unsafe raises when the datum
-      *    cannot be resolved); decode enforces the Listing and
-      *    Address shapes (check_integrity) and the Spending
-      *    purpose (line 64) before the body runs.
-      *
-           IF LISTING-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                  WHEN CONSTR 0 ()
-      *    Buy. Source runs check_paid over tx_info.outputs:
-      *    some output must carry >= price lovelace to the
-      *    vendor address (marketplace.py:32-38, 70-71).
-      *    Outputs, value introspection and whole-address
-      *    equality are gaps (see banner); accepting this leg
-      *    unverified would authorize an unverified sale, so
-      *    Buy fails closed (CBL-28 rung b).
-                     REJECT BECAUSE
-                        "VENDOR PAYMENT CHECK NOT EXPRESSIBLE"
-                  WHEN CONSTR 1 ()
-      *    Unlist. The owner payment key must have signed
-      *    (check_owner_signed: owner in tx_info.signatories,
-      *    marketplace.py:50-53, 72-73); VALIDATE SIGNATURE
-      *    tests exactly that list membership (Phase 8 LD-C3).
-                     VALIDATE SIGNATURE OF OWNER OF LISTING-DATUM
-                         USING TX-INFO OF SCRIPT-CONTEXT
-                  WHEN OTHER
-      *    The source asserts "Wrong redeemer" after the
-      *    Buy/Unlist isinstance chain (marketplace.py:74-75).
-                     REJECT BECAUSE "WRONG REDEEMER"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF LISTING-DATUM IS OMITTED
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           PERFORM DECODE-LISTING
+           PERFORM CHECK-NULLARY-ACTION
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-SINGLE-UTXO
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-PAID
+               WHEN CONSTR 1 ()
+                   VALIDATE SIGNATURE OF WS-OWNER-B
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN OTHER
+                   REJECT BECAUSE "WRONG REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *>
+       DECODE-LISTING.
+      *>   check_integrity(datum): Listing = Constr 0 of exactly
+      *>   [price Int, vendor Address, owner bytes], rebuilt whole.
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 0 RETURNING WS-F-PRICE
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 1 RETURNING WS-F-VENDOR
+           CALL "data-constr-field-data"
+               USING LISTING-DATUM 2 RETURNING WS-F-OWNER
+           MOVE FUNCTION LIST-DATA(WS-F-PRICE, WS-F-VENDOR,
+               WS-F-OWNER) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING LISTING-DATUM WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "LISTING DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-F-PRICE
+               RETURNING WS-PRICE
+           CALL "data-as-bytestring" USING WS-F-OWNER
+               RETURNING WS-OWNER-B.
+      *>
+       CHECK-NULLARY-ACTION.
+      *>   check_integrity(redeemer): ListingAction constructors are
+      *>   nullary, so a payload-carrying redeemer rejects.
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-TAG
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY
+           MOVE FUNCTION CONSTR-DATA(WS-TAG, WS-EMPTY) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "LISTING ACTION MUST BE NULLARY"
+           END-IF.
+      *>
+       FIND-OWN-INPUT.
+      *>   resolve_spent_utxo (59): the input whose out-ref equals
+      *>   the spending ref; its address anchors the count guard.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN LISTING INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDR.
+      *>
+       CHECK-SINGLE-UTXO.
+      *>   check_single_utxo_spent (41-47): exactly one input at the
+      *>   own WHOLE address.
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-OWN-ADDR RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ONLY ONE CONTRACT UTXO ALLOWED"
+           END-IF.
+      *>
+       CHECK-PAID.
+      *>   check_paid (32-38): SOME output at the vendor's whole
+      *>   address carries >= price lovelace (a per-output scan).
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-equals"
+                   USING WS-ENTRY-ADDR WS-F-VENDOR RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-LOVE
+                   IF WS-LOVE IS NOT LESS THAN WS-PRICE
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "VENDOR NOT PAID THE LISTING PRICE"
            END-IF.
        END CONTRACT CU-105-MARKETPLACE.

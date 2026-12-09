@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-022-cabol
+      * lane: w3e-cu-022-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-022-HTLC.
-       AUTHOR. "W1-CU-0022-CABOL".
+       AUTHOR. "W3E-CU-0022-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Scalus HTLC
@@ -22,43 +22,34 @@
       * image (SHA3-256 digest), and timeout; the redeemer Action
       * selects:
       *
-      *   Constr 0 TIMEOUT (no fields): the committer reclaims; the
-      *     transaction validity range must start at or after the
-      *     timeout and the committer must have signed
-      *     (HtlcValidator.scala 57-60; the source compares the
-      *     inclusive lower endpoint, "validFrom is inclusive, hence
-      *     10 <= 10 is correct", so IS AT OR AFTER per STYLE-GUIDE
-      *     CBL-27, the LOCK FC01 spelling; this source is not the
-      *     vodka valid_after STRICT helper that CU-021 spelled
-      *     IS AFTER).
+      *   Constr 0 TIMEOUT: the committer reclaims; the validity
+      *     range lower bound must be at or after the timeout and
+      *     the committer must have signed (HtlcValidator.scala
+      *     57-60).
       *   Constr 1 REVEAL (field 0 preimage, byte array): the
       *     receiver claims; the validity range must end by the
       *     timeout, the receiver must have signed, and
       *     SHA3-256(preimage) must equal the committed image
       *     (HtlcValidator.scala 62-66).
       *
-      * Time-fence mapping: the REVEAL arm requires the validity
-      * range's effective inclusive upper endpoint to be strictly
-      * before the timeout (VALIDATE TIME-RANGE OF TX-INFO IS
-      * BEFORE TIMEOUT-AT, the checked view), exactly matching the
-      * source's validTo <= timeout fence (line 64) under the
-      * ledger's always-exclusive finite upper bounds ("Always
-      * exclusive", Scalus Interop.scala 490-492; the source's own
-      * comment, line 63, "validTo is exclusive"); an unbounded
-      * upper bound rejects when the checked view is evaluated,
-      * the source's finiteOrFail ("ValidTo must be set", line 72).
-      *
-      * Non-spending purposes reject at the tagged LINKAGE boundary
-      * (SPENDING-INFO TAG 1), the locked surface's spelling of the
-      * source else(_) fail arm ("Must be a spending script"). Datum
-      * absence rejects in the ELSE branch (source getOrFail,
-      * "Invalid Datum"); malformed datum or redeemer shapes reject
-      * at the boundary or in WHEN OTHER.
-      *
-      * Recorded surface limits (unit limitations, not silenced): the
-      * REVEAL preimage binds to PIC X(32) (FC05/FC06 bind convention;
-      * the locked surface has no variable-length byte-array leaf),
-      * where the source accepts arbitrary-length preimages.
+      * Wave 3e-1 faithful rewrite (ADDENDUM 13(3)/16): the source
+      * reads the validity range by RAW endpoints (from.finite(0),
+      * to.finiteOrFail) and never reads a bound closure, so the
+      * validity range is declared USAGE DATA and walked here
+      * (interval -> bound -> extended -> payload) instead of using
+      * the effective-bound VALIDATE TIME-RANGE view; open/closed
+      * lower and upper bounds therefore agree with the source on
+      * every shape, including a non-finite lower bound (finite(0)
+      * default). The Config datum and the Action redeemer are
+      * decoded the way the derived Scalus decoders do: Config
+      * positionally (field kinds enforced, constructor tag and
+      * trailing fields ignored, key hashes of ANY width) and
+      * Action by tag alone (the nullary Timeout ignores its
+      * fields, Reveal reads the first field only, as a strict
+      * byte array of ANY length). Non-spending purposes reject at
+      * the tagged LINKAGE boundary (SPENDING-INFO TAG 1), the
+      * spelling of the source else(_) fail arm; an absent datum
+      * rejects (getOrFail, "Invalid Datum").
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -67,10 +58,20 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-HASH PIC X(32) VALUE SPACES.
-      *    Per-arm bind targets (FC05 pattern).
-       01 WS-BIND-REVEAL.
-          05 RL-PREIMAGE        PIC X(32).
+       01 WS-CONFIG.
+          05 WS-COMMITTER       PIC X(28).
+          05 WS-RECEIVER        PIC X(28).
+          05 WS-IMAGE           PIC X(32).
+          05 WS-TIMEOUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PREIMAGE           USAGE DATA.
+       01 WS-PREIMAGE-B         PIC X(64) VALUE SPACES.
+       01 WS-HASH               PIC X(32) VALUE SPACES.
+       01 WS-RANGE.
+          05 WS-BOUND           USAGE DATA.
+          05 WS-EXT             USAGE DATA.
+          05 WS-EXT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -83,10 +84,11 @@
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 VALIDITY       USAGE DATA. *> raw validity interval
+      *       Untyped signatory list: the source PubKeyHash is a
+      *       plain ByteString, so a key hash of any width is a
+      *       valid signer (PAYMENT-KEY-HASH would demand 28 bytes).
+             03 SIGNATORY      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -95,61 +97,92 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Config]. The
+      * Config payload carries no TAG: the derived decoder ignores
+      * the constructor tag (rows pin tag-1 and extra-field datums).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe Config = Nothing | Just; the payload is the source
-      * Config datum (committer, receiver, image, timeout) in
-      * source order.
-             03 CONFIG-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 COMMITTER-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 RECEIVER-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 IMAGE      PIC X(32) USAGE BYTE-STRING.
-                04 TIMEOUT-AT USAGE POSIX-TIME.
+             03 CONFIG-DATUM   USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-HTLC.
       *
-      *    1. A spending datum is required: it carries the committed
-      *       Config (source getOrFail, "Invalid Datum").
-      *    2. TIMEOUT (Constr 0): the validity range must start at
-      *       or after the timeout (line 59) and the committer must
-      *       have signed (line 60).
-      *    3. REVEAL (Constr 1): the validity range must end by the
-      *       timeout (line 64), the receiver must have signed
-      *       (line 65), and SHA3-256(preimage) must equal the
-      *       committed image (line 66).
+      *    getOrFail: an absent datum rejects. The Config decode is
+      *    strict on field kinds (all four fields are read up front,
+      *    as the derived decoder does): committer, receiver, image
+      *    bytes and the timeout integer, positionally.
       *
-           IF CONFIG-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS AT OR AFTER TIMEOUT-AT OF CONFIG-DATUM
-                       VALIDATE SIGNATURE OF COMMITTER-PKH
-                           OF CONFIG-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                   WHEN CONSTR 1 (RL-PREIMAGE)
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS BEFORE TIMEOUT-AT OF CONFIG-DATUM
-                       VALIDATE SIGNATURE OF RECEIVER-PKH
-                           OF CONFIG-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                       CALL "sha3_256" USING RL-PREIMAGE
-                           RETURNING WS-HASH
-                       IF WS-HASH IS NOT EQUAL TO IMAGE
-                               OF CONFIG-DATUM
-                           REJECT BECAUSE "INVALID PREIMAGE"
-                       END-IF
-                   WHEN OTHER
-                       REJECT BECAUSE
-                           "HTLC ACTION NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF CONFIG-DATUM IS OMITTED
                REJECT BECAUSE "INVALID DATUM"
+           END-IF
+           CALL "data-constr-field-bytes"
+               USING CONFIG-DATUM 0 RETURNING WS-COMMITTER
+           CALL "data-constr-field-bytes"
+               USING CONFIG-DATUM 1 RETURNING WS-RECEIVER
+           CALL "data-constr-field-bytes"
+               USING CONFIG-DATUM 2 RETURNING WS-IMAGE
+           CALL "data-constr-field-int"
+               USING CONFIG-DATUM 3 RETURNING WS-TIMEOUT
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-TIMEOUT
+               WHEN CONSTR 1 (WS-PREIMAGE)
+                   PERFORM CHECK-REVEAL
+               WHEN OTHER
+                   REJECT BECAUSE "HTLC ACTION NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-TIMEOUT.
+      *
+      *    validFrom = from.finite(0): the raw lower endpoint, 0 for
+      *    a non-finite bound; the closure flag is never read
+      *    (line 57-59). Requires timeout <= validFrom and the
+      *    committer's signature (lines 59-60).
+      *
+           CALL "data-constr-field-data"
+               USING VALIDITY 0 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           MOVE 0 TO WS-FROM
+           IF WS-EXT-TAG IS EQUAL TO 1
+               CALL "data-constr-field-int"
+                   USING WS-EXT 0 RETURNING WS-FROM
+           END-IF
+           IF WS-TIMEOUT IS GREATER THAN WS-FROM
+               REJECT BECAUSE "MUST BE AFTER TIMEOUT"
+           END-IF
+           VALIDATE SIGNATURE OF WS-COMMITTER
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       CHECK-REVEAL.
+      *
+      *    validTo = to.finiteOrFail: the raw upper endpoint, a
+      *    non-finite upper bound fails (line 62-64); the receiver
+      *    signs (line 65); sha3_256(preimage) = image (line 66).
+      *
+           CALL "data-constr-field-data"
+               USING VALIDITY 1 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "VALID TO MUST BE SET"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXT 0 RETURNING WS-TO
+           IF WS-TO IS GREATER THAN WS-TIMEOUT
+               REJECT BECAUSE "MUST BE BEFORE TIMEOUT"
+           END-IF
+           VALIDATE SIGNATURE OF WS-RECEIVER
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "data-as-bytestring" USING WS-PREIMAGE
+               RETURNING WS-PREIMAGE-B
+           CALL "sha3_256" USING WS-PREIMAGE-B RETURNING WS-HASH
+           IF WS-HASH IS NOT EQUAL TO WS-IMAGE
+               REJECT BECAUSE "INVALID PREIMAGE"
            END-IF.
        END CONTRACT CU-022-HTLC.

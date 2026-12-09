@@ -8,90 +8,60 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-031-cabol
+      * lane: w3e-cu-031-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CU-031-SIMPLE-WALLET.
-       AUTHOR. "W1-CU-0031-CABOL".
-       DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Aiken
       * simple-wallet template (funds.ak, validator funds): a
       * lovelace vault paired with the template's intent and
-      * wallet scripts. Two redeemer paths: ExecuteTx (Constr 0)
-      * consumes exactly one intent UTxO carrying the wallet's
-      * INTENT_MARKER, pays the intent's recipient exactly the
-      * intent's lovelace amount, and burns the marker so the
-      * intent cannot be replayed; Withdraw (Constr 1) is an
-      * unconditional owner-only sweep. The redeemer encoding
-      * (Constr 0 ExecuteTx, Constr 1 Withdraw) is the pinned
-      * template's own off-chain driver
-      * (offchain/pycardano/simple_wallet.py lines 171-178).
+      * wallet scripts. Wave 3e-1 re-expression of the whole
+      * validator on the original wire shape (the fail-closed
+      * ExecuteTx stub is retired).
       *
-      * Validator parameters (CBL-30(3)). The source validator is
-      * parameterised by owner: VerificationKeyHash and
-      * wallet_script_hash: ScriptHash (funds.ak line 20); the
-      * locked surface has no validator-parameter construct. The
-      * spending datum cannot carry them: the source leaves it
-      * unshaped and unread (Option<Data>, funds.ak line 22), so
-      * datum relocation would add a shape constraint the source
-      * lacks and move owner selection to whoever creates the
-      * output. Both take the CU-084 VALUE SPACES placeholder
-      * spelling instead: VALUE SPACES defers initialisation to
-      * deployment (the compiler rejects a VALUE literal narrower
-      * than the PIC X(28) width), and the deployer substitutes
-      * the applied parameter values. An unfilled SPACES hash
-      * matches no real signatory, so an unconfigured deployment
-      * fails closed.
+      * Validator parameters (CBL-41 SCRIPT-PARAMETERS): the source
+      * is parameterised by owner: VerificationKeyHash and
+      * wallet_script_hash: ScriptHash (funds.ak 20); both are
+      * declared in source order and supplied at compile time from
+      * the sidecar CU-031-*.params.json (Plutus Data CBOR hex per
+      * entry). The spending datum is never read (Option<Data>,
+      * funds.ak 22), so datum-less spends and any datum shape
+      * validate alike.
       *
-      * Locked-surface mapping. Purpose: spending (SPENDING-INFO
-      * TAG 1 is the one purpose declaration; no SCRIPT-PURPOSE
-      * on the tagged LINKAGE, CBL-04). The spending-datum
-      * position stays an opaque FILLER: the source binds
-      * _datum_opt and never reads it, and any typed or OPTIONAL
-      * view would reject datum shapes the source accepts. The
-      * redeemer dispatches via EVALUATE MATCHING (CBL-15); WHEN
-      * OTHER covers the shapes Aiken's else(_) fail rejects
-      * (funds.ak lines 79-81). key_signed (vodka 0.1.23,
-      * cocktail/vodka_extra_signatories.ak: list.has over
-      * tx.extra_signatories) is membership of the owner hash in
-      * TxInfo signatories field 8, which is exactly the locked
-      * VALIDATE SIGNATURE ... USING TX-INFO OF SCRIPT-CONTEXT
-      * form (CBL-17).
+      * Redeemer Action (funds.ak 15-18): ExecuteTx = Constr 0,
+      * Withdraw = Constr 1, both nullary; any other shape rejects
+      * (WHEN OTHER; the else(_) fail arm, 79-81, is the tagged
+      * SPENDING-INFO boundary for non-spending purposes).
       *
-      * Capability gaps and fail-closed posture (CBL-26,
-      * CBL-28(b)). The ExecuteTx arm's continuation legs need
-      * input, output, value, and mint introspection the locked
-      * boundary does not construct (those TxInfo positions stay
-      * FILLER; there is no Input, TxOut, Address, Value, or
-      * asset typed view): the exactly-one marked intent input
-      * (funds.ak lines 35-36; vodka inputs_with filters on a
-      * marker quantity of exactly 1 and the expect demands a
-      * single element), its inline PaymentIntent decode
-      * (lines 37-38),
-      * the marker re-bind under the parameterised wallet policy
-      * (lines 41-48), the exact lovelace payout to the
-      * recipient, exact equality rather than a floor (lines
-      * 49-67), and the marker
-      * burn at quantity -1 (token_minted, lines 62-63).
-      * Accepting without these legs would authorise draining
-      * the vault with no verified payout or burn, so the arm
-      * ends in a fail-closed REJECT after its one expressible
-      * leg, the owner co-signature (line 67).
+      * Withdraw (75): owner in the extra signatories.
+      * ExecuteTx (34-70), every leg executed on the original wire:
+      *   - exactly ONE input holds the (wallet_script_hash,
+      *     "INTENT_MARKER") asset with quantity exactly 1
+      *     (inputs_with, 35-36; a second such input, quantity 2 or
+      *     a foreign policy reject);
+      *   - that input's datum is an InlineDatum (Constr 2 [d], 37)
+      *     holding a PaymentIntent = Constr 0 [recipient, lovelace_amt,
+      *     data] (38); recipient is the whole Address Data and
+      *     lovelace_amt an Int; the trailing data field is not
+      *     read (`..`);
+      *   - the marker re-bind (41-48): the FIRST flatten entry of
+      *     that input's Value whose asset name is "INTENT_MARKER"
+      *     must sit under the wallet policy;
+      *   - the lovelace summed over every output whose WHOLE
+      *     address equals the recipient equals lovelace_amt
+      *     exactly (49-67);
+      *   - the marker is minted at quantity exactly -1
+      *     (token_minted, 62-63);
+      *   - the owner signed (67-70).
       *
-      * Net acceptance relation (CBL-28): strictly stronger than
-      * the source. The Withdraw arm equals the source's Withdraw
-      * leg (only an owner-signed sweep passes); the ExecuteTx
-      * arm accepts nothing where the source accepts correctly
-      * executed intents, so the artifact accepts a strict
-      * subset of the source's language.
+      * Disclosed: the recipient Address structure is not deep-
+      * checked beyond equality with output addresses (the source
+      * cast would also type-check it); key_signed is membership
+      * of the owner in TxInfo signatories (field 8).
       *
-      * Recorded surface limits (not silenced). TxInfo field 7
-      * keeps the locked anchor's typed TIME-RANGE view, but no
-      * policy references it (the source performs no time
-      * check). The intent datum's opaque data: ByteArray field
-      * drops with the rest of the PaymentIntent decode (gap
-      * above).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-031-SIMPLE-WALLET.
+       AUTHOR. "W3E-CU-0031-CABOL".
+       DATE-WRITTEN. "2026-09-22".
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -99,23 +69,61 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 OWNER                USAGE DATA.
+       05 WALLET-SCRIPT-HASH   USAGE DATA.
        WORKING-STORAGE SECTION.
-       01 WS-VAULT-PARAMS.
-      *    funds.ak line 20 parameters; deployment fills both
-      *    placeholders (see banner).
-          05 WS-OWNER             PIC X(28) VALUE SPACES.
-          05 WS-WALLET-SCRIPT-HASH
-             PIC X(28) VALUE SPACES.
+       01 WS-KEYS.
+          05 WS-OWNER-B         PIC X(28).
+          05 WS-WALLET-B        PIC X(28).
+      *    "INTENT_MARKER" (funds.ak 36, 44, 62).
+          05 WS-MARKER          PIC X(13) VALUE
+             x"494e54454e545f4d41524b4552".
+      *    ADA operands for the lovelace probes (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-SHAPE.
+          05 WS-EMPTY           USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-INTENT-INPUT.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-INT-OUT         USAGE DATA.
+          05 WS-INT-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-OD              USAGE DATA.
+          05 WS-INTENT          USAGE DATA.
+          05 WS-RECIPIENT       USAGE DATA.
+          05 WS-AMT             USAGE INTEGER.
+       01 WS-MARKER-SCAN.
+          05 WS-SEEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-TQTY            USAGE INTEGER.
+          05 WS-TOK-B           PIC X(13).
+          05 WS-POL-B           PIC X(28).
+       01 WS-PAY.
+          05 WS-OUT-ADDR        USAGE DATA.
+          05 WS-PAID            USAGE INTEGER.
+          05 WS-ENTRY-LOVE      USAGE INTEGER.
+          05 WS-MINTED          USAGE INTEGER.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (intent leg; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (payout; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (burn; gap)
+             03 FILLER         USAGE DATA. *> mint (probe reads)
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
@@ -143,26 +151,145 @@
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-VAULT.
-      *
-      *    The redeemer selects the path; each arm runs its
-      *    expressible legs in source order (see banner).
-      *
+           CALL "data-as-bytestring" USING OWNER
+               RETURNING WS-OWNER-B
+           CALL "data-as-bytestring" USING WALLET-SCRIPT-HASH
+               RETURNING WS-WALLET-B
+      *>    The redeemer selects the path (funds.ak 33).
            EVALUATE MATCHING REDEEMER
                WHEN CONSTR 0 ()
-      *    ExecuteTx. Owner co-authorisation is the one
-      *    expressible leg; the payout/burn continuation fails
-      *    closed (see banner).
-                       VALIDATE SIGNATURE OF WS-OWNER
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                       REJECT BECAUSE
-                           "EXECUTE CONTINUATION CANNOT BE VERIFIED"
+                   PERFORM CHECK-NULLARY-ACTION
+                   PERFORM EXECUTE-TX
                WHEN CONSTR 1 ()
-      *    Withdraw - unconditional owner-only sweep (line 75).
-                       VALIDATE SIGNATURE OF WS-OWNER
-                           USING TX-INFO OF SCRIPT-CONTEXT
+                   PERFORM CHECK-NULLARY-ACTION
+      *>            Withdraw: unconditional owner-only sweep (75).
+                   VALIDATE SIGNATURE OF WS-OWNER-B
+                       USING TX-INFO OF SCRIPT-CONTEXT
                WHEN OTHER
-                       REJECT BECAUSE "UNRECOGNISED VAULT ACTION"
-           END-EVALUATE.
-      *
+                   REJECT BECAUSE "UNRECOGNISED VAULT ACTION"
+           END-EVALUATE
            ACCEPT.
+      *>
+       CHECK-NULLARY-ACTION.
+      *>   Strict Action cast (15-18): both constructors are
+      *>   nullary, so a payload-carrying Constr 0/1 rejects. The
+      *>   redeemer is rebuilt from its own tag with no fields.
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-TAG
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY
+           MOVE FUNCTION CONSTR-DATA(WS-TAG, WS-EMPTY) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACTION REDEEMER MUST BE NULLARY"
+           END-IF.
+      *>
+       EXECUTE-TX.
+           PERFORM FIND-INTENT-INPUT
+           PERFORM READ-INTENT
+           PERFORM CHECK-MARKER-REBIND
+           PERFORM CHECK-PAYOUT
+           PERFORM CHECK-MARKER-BURN
+           VALIDATE SIGNATURE OF WS-OWNER-B
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *>
+       FIND-INTENT-INPUT.
+      *>   expect [intent_refin] = inputs_with(wallet, MARKER) (35-36):
+      *>   exactly one input whose marker quantity is exactly 1.
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-NTH = WS-IDX - 1
+               CALL "value-of-nth-input-asset"
+                   USING WS-NTH WS-WALLET-B WS-MARKER
+                      RETURNING WS-QTY
+               IF WS-QTY IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 1
+                          RETURNING WS-INT-OUT
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED EXACTLY ONE INTENT INPUT"
+           END-IF.
+      *>
+       READ-INTENT.
+      *>   expect InlineDatum(intent_datum) (37), then
+      *>   PaymentIntent { recipient, lovelace_amt, .. } (38).
+           CALL "data-constr-field-data"
+               USING WS-INT-OUT 2 RETURNING WS-OD
+           CALL "data-constr-tag" USING WS-OD RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "INTENT DATUM IS NOT INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OD 0 RETURNING WS-INTENT
+           CALL "data-constr-tag" USING WS-INTENT RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "MALFORMED PAYMENT INTENT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-INTENT 0 RETURNING WS-RECIPIENT
+           CALL "data-constr-field-int"
+               USING WS-INTENT 1 RETURNING WS-AMT.
+      *>
+       CHECK-MARKER-REBIND.
+      *>   flatten |> list.find(asset_name == MARKER) must sit under
+      *>   the wallet policy (41-48): the first marker-named entry.
+           CALL "data-constr-field-data"
+               USING WS-INT-OUT 1 RETURNING WS-INT-VALUE
+           MOVE 0 TO WS-SEEN
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-INT-VALUE
+               PERFORM VARYING WS-TOK, WS-TQTY IN WS-POL-TOKENS
+                   IF WS-SEEN IS EQUAL TO 0
+                       CALL "data-as-bytestring" USING WS-TOK
+                           RETURNING WS-TOK-B
+                       IF FUNCTION EQUALS-BYTES(WS-TOK-B, WS-MARKER)
+                           CALL "data-as-bytestring" USING WS-POL
+                               RETURNING WS-POL-B
+                           IF FUNCTION EQUALS-BYTES(
+                                  WS-POL-B, WS-WALLET-B)
+                               MOVE 1 TO WS-SEEN
+                           ELSE
+                               MOVE 2 TO WS-SEEN
+                           END-IF
+                       END-IF
+                   END-IF
+               END-PERFORM
+           END-PERFORM
+           IF WS-SEEN IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARKER NOT UNDER THE WALLET POLICY"
+           END-IF.
+      *>
+       CHECK-PAYOUT.
+      *>   Exact equality (49-67): the lovelace summed over every
+      *>   output at the recipient address equals lovelace_amt.
+           MOVE 0 TO WS-PAID
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-OUT-ADDR
+               CALL "data-equals"
+                   USING WS-OUT-ADDR WS-RECIPIENT RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   ADD WS-ENTRY-LOVE TO WS-PAID
+               END-IF
+           END-PERFORM
+           IF WS-PAID IS NOT EQUAL TO WS-AMT
+               REJECT BECAUSE "PAYOUT DOES NOT MATCH THE INTENT"
+           END-IF.
+      *>
+       CHECK-MARKER-BURN.
+      *>   token_minted(mint, wallet, MARKER, -1) (62-63).
+           CALL "value-of-mint-asset"
+               USING WS-WALLET-B WS-MARKER RETURNING WS-MINTED
+           IF WS-MINTED IS NOT EQUAL TO -1
+               REJECT BECAUSE "INTENT MARKER NOT BURNED"
+           END-IF.
        END CONTRACT CU-031-SIMPLE-WALLET.

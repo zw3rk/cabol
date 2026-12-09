@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-053-cip-113-programmable-tokens-platform` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol | Contract: CU-053-BLACKLIST-MINT | Author: W3-CU-0053-CABOL
+- mechanical state: 45-row wire battery PASS (9 accept/accept, 36 reject/reject, 0 disclosed), 90 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-053-BLACKLIST-MINT compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

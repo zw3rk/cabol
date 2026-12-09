@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-001-cardano-foundation-template-anonymous-da --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.cabol | Contract: CU-001-ANONYMOUS-DATA | Author: W1-CU-0001-CABOL
+- mechanical state: 31-row wire battery PASS (11 accept/accept, 20 reject/reject, 0 gap) at default and -O1, `failures: 0`
+- diagnostic: contract CU-001-ANONYMOUS-DATA compiles clean at default and -O1 (no sidecar: the source carries no validator parameters)
 
 ## cardalog
 

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-231-pluto-assembler-examples --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.cabol | Contract: CU-231-PLUTO-SAMPLE-VALIDATOR | Author: WAVE-CU-231-PLUTO-ASSEMBLER-EXAMPLES-CABOL
+- mechanical state: 12-row wire battery PASS (4 accept/accept, 8 reject/reject, 0 disclosed) at default and -O1 with dflt/O1 agreement
+- diagnostic: contract CU-231-PLUTO-SAMPLE-VALIDATOR compiles clean at default and -O1
 
 ## pascard
 

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-029-cardano-foundation-template-simple-trans` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.cabol | Contract: CU-029-SIMPLE-TRANSFER | Author: PILOT-CU-0029-CABOL
+- mechanical state: 12-row wire battery PASS (8 accept/accept, 4 reject/reject, 0 disclosed), 24 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-029-SIMPLE-TRANSFER compiles clean at default and -O1 with the params sidecar applied
 
 ## cardalog
 

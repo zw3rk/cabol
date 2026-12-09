@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-038-cabol
+      * lane: w3e-cu-038-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-038-UPGRADABLE-PROXY.
-       AUTHOR. "W1-CU-0038-CABOL".
+       AUTHOR. "W3E-CU-0038-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Scalus
@@ -21,66 +21,39 @@
       * ProxyDatum pointing at the CURRENT logic script and its
       * owner. The spending validator forces the pointed logic
       * stake script to run by requiring a withdrawal from its
-      * known script address, and Upgrade rotates the stored
-      * pointer; only the owner may upgrade (source docstring,
-      * lines 10-24).
+      * known script credential (Call), and Upgrade rotates the
+      * stored pointer; only the owner may upgrade (source
+      * docstring, lines 10-24).
       *
-      * Datum (Constr 0, two positional fields):
-      *   0 logicHash   script hash of the live logic script
-      *                 (named LOGIC-HASH here, a 28-byte
-      *                 BYTE-STRING like CU-037's SCRIPT-POINTER)
-      *   1 owner       payment-key hash of the proxy owner
-      *                 (named OWNER-PKH, CU-021/CU-037 convention)
-      *
-      * Redeemers: ProxyRedeemer Call = Constr 0 (no fields),
-      * Upgrade = Constr 1 carrying field 0 newLogicHash, bound to
-      * UP-LOGIC-HASH (FC05/CU-022 bind convention; Scalus enum
-      * declaration order). Malformed datum or redeemer shapes
-      * reject at the tagged LINKAGE boundary or in WHEN OTHER.
-      *
-      * One LINKAGE boundary declares exactly one ScriptInfo
-      * constructor (LD-C3: SPENDING-INFO TAG 1 is the one purpose
-      * declaration); the source implements only this spending
-      * validator, so there is no purpose divergence. The source's
-      * own-input binding (findOwnInputOrFail, line 51) is carried
-      * by that SPENDING-INFO boundary.
-      *
-      * Shared-prefix legs (recorded, not silenced): the
-      * single-proxy-input guard (findOwnInputsByCredential
-      * length === 1, lines 56-59; the double-satisfaction
-      * defense), the continuation output lookup at the proxy
-      * address (lines 61-65), and the continuation inline-datum
-      * requirement (lines 67-69) have attested constructs (lane
-      * 53 r2 count walks, full-address data-equals, output-datum
-      * reads) but the arms using them are unbuilt; the
-      * value-preservation equality (lines 71-74) over unbounded
-      * asset shapes has an attested extensional spelling
-      * (bidirectional keyed policy/token map walks with
-      * data-equals in both directions — demonstrated by the
-      * lane 53 r3 focused review), but the arms using it
-      * are unbuilt.
-      *
-      * The Call arm's withdrawal-from-logic-credential check
-      * (lines 79-80) has an attested Script-credential
-      * membership spelling (split LIST-DATA/CONSTR-DATA MOVEs
-      * build the Script Credential Constr for the count probe
-      * — demonstrated by the lane 53 r3 focused review's
-      * closed_docs credential probe); the continuation-datum legs (lines
-      * 83-84) and the Upgrade arm's continuation-datum legs
-      * (lines 91-92) have attested datum-compare constructs but
-      * share the unbuilt arms; UP-LOGIC-HASH therefore binds the
-      * upgrade target but has no live policy consumer on this
-      * surface.
-      *
-      * Net acceptance relation (CBL-28, lane 53 r2): strictly
-      * stronger than source on Upgrade (every owner-signed upgrade
-      * rejects — the value-preservation leg over unbounded shapes
-      * is the hard block, CBL-28 rung b; the remaining legs have
-      * attested but unbuilt constructs); stronger on Call
-      * (rejects all — the source sets no signer check on this
-      * path to fall back on, and its withdrawal delegation leg
-      * cannot be verified, so the arm fails closed rather than
-      * authorize unverified state transitions).
+      * Wave 3e-1 (ADDENDUM 16): the whole spend entry is stated,
+      * no fail-closed tails and no deployment placeholder.
+      *   - Datum (26, 49): Just ProxyDatum, required. The derived
+      *     Scalus decoder reads the case class positionally, so
+      *     the fields (logicHash, owner: bytes) are read by strict
+      *     accessors; a missing field or wrong field type rejects.
+      *   - Redeemer (28-31, 50): Call = Constr 0, Upgrade =
+      *     Constr 1 [newLogicHash]; EVALUATE MATCHING binds the
+      *     positional fields and any other constructor rejects.
+      *   - Own input (51): the transaction input named by the
+      *     spending out-ref; its full address and Value are kept.
+      *   - Single proxy input (56-59): exactly one input at the own
+      *     payment credential (double-satisfaction defence).
+      *   - Continuation (61-65): the FIRST output whose whole
+      *     address (staking part included) equals the own address;
+      *     none rejects. Its datum must be inline (67-69) and
+      *     decode as a ProxyDatum; its Value equals the spent Value
+      *     (71-74, whole-Value Data equality: the ledger encodes
+      *     Values canonically, so entry sets are equal exactly
+      *     when the encodings are equal).
+      *   - Call (77-84): a withdrawal keyed by Script(logicHash)
+      *     (map-contains-key over the withdrawals), and the
+      *     continuation keeps logicHash and owner.
+      *   - Upgrade (86-92): the owner signed, the continuation
+      *     carries newLogicHash and the unchanged owner; no
+      *     withdrawal is required.
+      * Non-spending purposes reject at the tagged LINKAGE
+      * boundary (SPENDING-INFO TAG SPENDING). Error strings are
+      * not carried.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -89,24 +62,61 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    Per-arm bind target (FC05 pattern): the Upgrade
-      *    redeemer field newLogicHash; it has no expressible
-      *    policy consumer on this surface (see banner).
-       01 WS-BIND-UPGRADE.
-          05 UP-LOGIC-HASH      PIC X(28).
+      *    Decoded spent datum.
+       01 WS-D.
+          05 WS-D-LOGIC-D       USAGE DATA.
+          05 WS-D-LOGIC         PIC X(28) USAGE BYTE-STRING.
+          05 WS-D-OWNER-D       USAGE DATA.
+          05 WS-D-OWNER         PIC X(28) USAGE BYTE-STRING.
+      *    Own input and walks.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-OUT          USAGE DATA.
+          05 WS-IN-ADDR         USAGE DATA.
+          05 WS-IN-CRED         USAGE DATA.
+      *    Continuation output.
+       01 WS-CONT.
+          05 WS-C-FOUND         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-OUT           USAGE DATA.
+          05 WS-C-DATUM         USAGE DATA.
+          05 WS-C-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-INLINE        USAGE DATA.
+          05 WS-C-LOGIC-D       USAGE DATA.
+          05 WS-C-LOGIC         PIC X(28) USAGE BYTE-STRING.
+          05 WS-C-OWNER-D       USAGE DATA.
+          05 WS-C-OWNER         PIC X(28) USAGE BYTE-STRING.
+          05 WS-C-VALUE         USAGE DATA.
+      *    Redeemer payload and the Script credential key.
+       01 WS-ARM.
+          05 WS-NEW-D           USAGE DATA.
+          05 WS-NEW             PIC X(28) USAGE BYTE-STRING.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-LOGIC-CRED      USAGE DATA.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> continuation scan; gap
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> logic invocation; gap
-             03 FILLER         USAGE DATA. *> validity range; unused
+             03 WITHDRAWALS    USAGE DATA.
+             03 FILLER         USAGE DATA. *> validity range
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -118,58 +128,181 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * datum is read positionally as raw Data (derived decoder).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just ProxyDatum (Constr 0, two fields)
-             03 PROXY-DATUM    USAGE DATA TAG 0 OPTIONAL.
-                04 LOGIC-HASH  PIC X(28) USAGE BYTE-STRING.
-                04 OWNER-PKH
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+             03 PROXY-DATUM    USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-PROXY.
-      *
-      *    1. A spending datum is required: the proxy UTxO carries
-      *       the live logic hash and owner (source getOrFail,
-      *       line 49).
-      *    2. Call (Constr 0): the source verifies a withdrawal
-      *       from the pointed logic script credential (lines
-      *       79-80) and that the continuation output preserves
-      *       the datum (lines 83-84), after the shared
-      *       single-input, continuation-output, inline-datum and
-      *       value checks (lines 56-74). None of these has an
-      *       attested locked construct, and the source sets no
-      *       signer check on this path to fall back on, so the
-      *       arm fails closed (CBL-28 rung b) instead of
-      *       accepting unverified delegation.
-      *    3. Upgrade (Constr 1, lane 53 fail-closed, CBL-28
-      *       rung b): the current owner must sign (line 88), but
-      *       the remaining Upgrade legs — the shared single-input,
-      *       continuation-output, inline-datum and value checks
-      *       (lines 56-74) and the continuation datum carrying the
-      *       new logic hash with the owner unchanged (lines 91-92)
-      *       — need input/output/value introspection with no
-      *       attested locked construct (CBL-25). Accepting on the
-      *       owner signature alone would authorize unverified
-      *       pointer rotation, so the arm rejects.
-      *
-           IF PROXY-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 ()
-                       REJECT BECAUSE
-                           "CALL DELEGATION CANNOT BE VERIFIED"
-                   WHEN CONSTR 1 (UP-LOGIC-HASH)
-                       REJECT BECAUSE
-                           "UPGRADE CHECKS CANNOT BE VERIFIED"
-                   WHEN OTHER
-                       REJECT BECAUSE
-                           "PROXY REDEEMER NOT RECOGNISED"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF PROXY-DATUM IS OMITTED
                REJECT BECAUSE "PROXY DATUM MUST BE PRESENT"
+           END-IF
+           PERFORM DECODE-DATUM
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-SINGLE-INPUT
+           PERFORM FIND-CONTINUATION
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-CALL
+               WHEN CONSTR 1 (WS-NEW-D)
+                   PERFORM CHECK-UPGRADE
+               WHEN OTHER
+                   REJECT BECAUSE "PROXY REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       DECODE-DATUM.
+      *    ProxyDatum(logicHash, owner) (26, 49): strict positional
+      *    byte fields.
+           CALL "data-constr-field-data"
+               USING PROXY-DATUM 0 RETURNING WS-D-LOGIC-D
+           CALL "data-as-bytestring" USING WS-D-LOGIC-D
+               RETURNING WS-D-LOGIC
+           CALL "data-constr-field-data"
+               USING PROXY-DATUM 1 RETURNING WS-D-OWNER-D
+           CALL "data-as-bytestring" USING WS-D-OWNER-D
+               RETURNING WS-D-OWNER.
+      *
+       FIND-OWN-INPUT.
+      *    findOwnInputOrFail (51): the input named by the
+      *    spending out-ref.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN PROXY INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OWN-ADDRESS 0 RETURNING WS-OWN-CRED
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-OWN-VALUE.
+      *
+       CHECK-SINGLE-INPUT.
+      *    Exactly one input at the own payment credential
+      *    (56-59).
+           MOVE 0 TO WS-COUNT
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-IN-OUT
+               CALL "data-constr-field-data"
+                   USING WS-IN-OUT 0 RETURNING WS-IN-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-IN-ADDR 0 RETURNING WS-IN-CRED
+               CALL "data-equals"
+                   USING WS-IN-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ONLY ONE PROXY INPUT MAY BE SPENT"
+           END-IF.
+      *
+       FIND-CONTINUATION.
+      *    First output at the whole own address (61-65), inline
+      *    ProxyDatum (67-69), Value preserved (71-74).
+           MOVE 0 TO WS-C-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-C-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 0
+                          RETURNING WS-IN-ADDR
+                   CALL "data-equals"
+                       USING WS-IN-ADDR WS-OWN-ADDRESS
+                          RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-C-FOUND
+                       CALL "data-constr-field-data"
+                           USING TX-OUTPUTS(WS-IDX) 1
+                              RETURNING WS-C-VALUE
+                       CALL "data-constr-field-data"
+                           USING TX-OUTPUTS(WS-IDX) 2
+                              RETURNING WS-C-DATUM
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-C-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "PROXY CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-tag"
+               USING WS-C-DATUM RETURNING WS-C-TAG
+           IF WS-C-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "CONTINUATION MUST HAVE AN INLINE DATUM"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-C-DATUM 0 RETURNING WS-C-INLINE
+           CALL "data-constr-field-data"
+               USING WS-C-INLINE 0 RETURNING WS-C-LOGIC-D
+           CALL "data-as-bytestring" USING WS-C-LOGIC-D
+               RETURNING WS-C-LOGIC
+           CALL "data-constr-field-data"
+               USING WS-C-INLINE 1 RETURNING WS-C-OWNER-D
+           CALL "data-as-bytestring" USING WS-C-OWNER-D
+               RETURNING WS-C-OWNER
+           CALL "data-equals"
+               USING WS-C-VALUE WS-OWN-VALUE RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PROXY VALUE MUST BE PRESERVED"
+           END-IF.
+      *
+       CHECK-CALL.
+      *    Withdrawal from Script(logicHash) (79-80); datum kept
+      *    (83-84).
+           MOVE FUNCTION LIST-DATA(WS-D-LOGIC-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-LOGIC-CRED
+           CALL "map-contains-key"
+               USING WITHDRAWALS WS-LOGIC-CRED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOGIC STAKE VALIDATOR NOT INVOKED"
+           END-IF
+           CALL "data-equals" USING WS-C-LOGIC-D WS-D-LOGIC-D RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOGIC HASH MUST NOT CHANGE ON CALL"
+           END-IF
+           CALL "data-equals" USING WS-C-OWNER-D WS-D-OWNER-D RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWNER MUST NOT CHANGE"
+           END-IF.
+      *
+       CHECK-UPGRADE.
+      *    Owner signed (88); continuation carries newLogicHash
+      *    (91) and the unchanged owner (92).
+           CALL "data-as-bytestring" USING WS-NEW-D
+               RETURNING WS-NEW
+           VALIDATE SIGNATURE OF WS-D-OWNER
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "data-equals" USING WS-C-LOGIC-D WS-NEW-D RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOGIC HASH MISMATCH"
+           END-IF
+           CALL "data-equals" USING WS-C-OWNER-D WS-D-OWNER-D RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWNER MUST NOT CHANGE"
            END-IF.
        END CONTRACT CU-038-UPGRADABLE-PROXY.

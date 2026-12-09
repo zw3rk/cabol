@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-134-plutus-scaffold` (approved pluc, `--params` from the sidecar)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-134-plutus-scaffold/CU-134-plutus-scaffold.cabol | Contract: CU-134-NFT-MP | Author: W7-CU-0134-CABOL
+- mechanical state: 15-row wire battery PASS at default and -O1 (30 results, 0 failures, 0 disclosed gaps)
+- diagnostic: contract CU-134-NFT-MP compiles clean at default and -O1
 
 ## pascard
 

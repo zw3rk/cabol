@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-234-hebi-example-contracts` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.cabol | Contract: CU-234-HEBI-MARKETPLACE | Author: WAVE-CU-234-HEBI-EXAMPLE-CONTRACTS-CABOL
+- mechanical state: 26-row wire battery PASS (8 accept/accept, 18 reject/reject, 0 disclosed), 52 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-234-HEBI-MARKETPLACE compiles clean at default and -O1; CAP-08 probe and `buy-shaped` gap row retired
 
 ## pascard
 

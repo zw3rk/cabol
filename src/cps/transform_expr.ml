@@ -12432,9 +12432,15 @@ let check_cbl88_builtin_operands ctx ~surface name args =
     [ _; p; n ] ->
       pair (tag "") p n
   | ( "VALUE-OF-INPUT-ASSET" | "VALUE-OF-OUTPUT-ASSET"
-    | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-OUTPUT-ASSET" ),
+    | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-OUTPUT-ASSET"
+    | "VALUE-OF-REFERENCE-INPUT-ASSET"
+    | "VALUE-OF-NTH-REFERENCE-INPUT-ASSET" ),
     [ _; p; n ] ->
       pair (tag "") p n
+  | "READ-OUTPUT-DATUM", [ h ] ->
+      hash (tag " script hash (28 bytes)") h
+  | "VALUE-GEQ", [ k; _ ] ->
+      hash (tag " payment key hash (28 bytes)") k
   | ( "VALUE-OF-MINT-ASSET" | "VALUE-SPENT-OF-ASSET"
     | "SUM-OUTPUT-VALUE-OF-ASSET" | "SUM-REFERENCE-INPUT-VALUE-OF-ASSET" ),
     [ p; n ] ->

@@ -1,0 +1,16 @@
+{
+  "params": [
+    {
+      "name": "TOKEN-POLICY-ID",
+      "data": "581cae810731b5d21c0d182d89c60a1eff7095dffd1c0dce8707a8611099"
+    },
+    {
+      "name": "TOKEN-NAME",
+      "data": "444d494c4b"
+    },
+    {
+      "name": "WRAPPING-FACTOR",
+      "data": "1a000f4240"
+    }
+  ]
+}

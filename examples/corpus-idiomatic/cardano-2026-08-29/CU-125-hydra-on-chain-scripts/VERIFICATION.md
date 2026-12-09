@@ -21,10 +21,10 @@ Round-2 binaries, used for every command in the round-2 section:
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-125-hydra-on-chain-scripts --levels default,O1` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.cabol | Contract: CU-125-HYDRA-ON-CHAIN-SCRIPTS | Author: RC-CC0125-CABOL
+- mechanical state: 53-row wire battery PASS at default and -O1 with dflt/O1 agreement (19 accept/accept-original, 34 reject-original, 0 gap)
+- diagnostic: contract CU-125-HYDRA-ON-CHAIN-SCRIPTS compiles clean at default and -O1
 
 ## pascard
 

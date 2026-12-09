@@ -8,103 +8,76 @@
       * purpose: minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0052-cabol
+      * lane: w3e-cu-052-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-052-CIP-113-ISSUANCE-MINT.
-       AUTHOR. "W3-CU-0052-CABOL".
-       DATE-WRITTEN. "2026-09-27".
-       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       AUTHOR. "W3E-CU-052-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
       * CABOL implementation of the CIP-113 programmable-token
       * issuance minting policy (validators/issuance_mint.ak,
-      * validator issuance_mint, 20-141). The policy gates minting
-      * and burning of registered programmable tokens: it requires
-      * (1) the withdraw-0 minting-logic validator to be invoked
-      * (45-51, 128-135), and (2) a registry proof — redeemer
-      * RefInput (subsequent mint) or OutputIndex (first mint) —
-      * that either names a verified registry node for own_policy
-      * or hands custody to a live delegate validator whose own
-      * redeemer names the same registry node; either way every
-      * minted own_policy unit is pinned at the programmable-logic
-      * base (no_escape, 157-176). Any non-mint purpose fails
-      * (else(_), 138-140).
+      * validator issuance_mint, mint handler 38-139): minting and
+      * burning of registered programmable tokens.
       *
-      * Redeemer shape (lib/types.ak 115-118):
-      * MintingRegistryProof is RefInput = Constr 0 { index: Int }
-      * and OutputIndex = Constr 1 { index: Int } — declaration
-      * order, not the validator's match order (87-126 lists
-      * OutputIndex first).
+      * Validator parameters (CBL-41 SCRIPT-PARAMETERS, Wave
+      * 3e-1), in source order: PLB (programmable_logic_base,
+      * Credential), REGISTRY-NODE-CS, MINTING-LOGIC-CRED
+      * (Credential), PARAMS-POLICY; supplied from the sidecar
+      * CU-052-*.params.json (Plutus Data CBOR per entry).
       *
-      * Translated subset (CBL-28(a)) — the boundary contract:
-      * the LINKAGE decodes ScriptContext = Constr 0 [TxInfo,
-      * Redeemer, ScriptInfo] with MintingScript = Constr 0
-      * [CurrencySymbol] as the one purpose declaration (LD-C3;
-      * no SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04),
-      * so a non-mint invocation rejects at the atomic boundary
-      * decode — the source's else(_) fail (138-140). The
-      * two-constructor redeemer dispatches via EVALUATE MATCHING
-      * (CBL-15, the FC05 idiom); each arm binds the constructor's
-      * single Int index, stating the source's destructuring shape
-      * (the CU-051 shape reasoning); any other shape rejects at
-      * WHEN OTHER, as the source's exhaustive match does.
+      * Policy (and { minting_logic_invoked, valid_minting },
+      * 132-135):
+      *   1. minting_logic_invoked (45-51): some withdrawal key
+      *      equals MINTING-LOGIC-CRED (whole Credential Data).
+      *   2. valid_minting by the redeemer MintingRegistryProof
+      *      (RefInput = Constr 0 [index], OutputIndex = Constr 1
+      *      [index], types.ak 115-118; exact arity, integer
+      *      index):
+      *      OutputIndex (87-105): the output at the index (a
+      *        negative or out-of-range index rejects, list.at)
+      *        is the registry node (verify_registry_node); then
+      *        no_escape custody.
+      *      RefInput (107-124): the reference input at the index
+      *        is the registry node; then or { delegate covers,
+      *        no_escape custody }: custody is skipped only when
+      *        a delegate covers this node.
+      *   verify_registry_node (178-198): the node Value passes
+      *      has_nft_strict(registry_node_cs, own_policy) (exactly
+      *      one non-ADA policy with exactly one token, that
+      *      name, quantity 1); the datum is inline (OutputDatum
+      *      tag 2) and a strict RegistryNode (Constr 0, seven
+      *      fields: key, next, four Credentials, state; byte and
+      *      Credential fields type-forced); key == own_policy.
+      *   no_escape (157-176): every output at the PLB payment
+      *      credential carries an inline stake credential
+      *      (Some(Inline(_)): a missing or pointer stake
+      *      rejects) and a seizable shape (no datum hash, no
+      *      reference script); every other output carries no
+      *      token under own_policy.
+      *   delegate_covers (222-264): the FIRST reference input
+      *      whose Value passes has_nft_strict(params_policy,
+      *      "ProtocolParams") is the coordination UTxO (none:
+      *      no delegation). Its datum must be inline and a
+      *      Constr; field 2 (transfer credential) is decoded as
+      *      a Credential and the Withdraw redeemer of that
+      *      credential (the first match, 305-330) decoded as
+      *      TransferRedeemer (Constr 0 [params_idx,
+      *      List RegistryProof], each proof Constr 0|1 [int]);
+      *      it covers iff proofs hold TokenExists(index). Only
+      *      when that does not cover is field 3 (third-party
+      *      credential) decoded and its Withdraw redeemer
+      *      decoded as ThirdPartyRedeemer (Constr 0 of three
+      *      integers); it covers iff registry_node_idx == index.
+      *      Decoding is eager within the evaluated branch and
+      *      lazy across it, as the source (a malformed third
+      *      party redeemer is never read when transfer covers).
       *
-      * Recorded gaps (CBL-26; every policy leg beyond the
-      * boundary is inexpressible, CBL-25):
-      *   - Withdraw-0 invocation proof (45-51, 128-135): the
-      *     scan compares each withdrawal's credential with the
-      *     minting_logic_cred parameter; withdrawals are
-      *     (Credential, Int) pairs and no typed script-credential
-      *     identity usage or whole-Data equality exists. Not
-      *     restated.
-      *   - verify_registry_node (178-198): assets.has_nft_strict
-      *     binds the registry NFT's asset name to own_policy, an
-      *     inline datum decodes to RegistryNode (registry_node.ak
-      *     51), and datum key == own_policy (197). No NFT probe,
-      *     no inline-datum extraction from an output, no Data
-      *     equality. Not restated.
-      *   - no_escape custody (157-176): every output must sit at
-      *     the programmable_logic_base credential with an inline
-      *     stake credential and a seizable shape (no datum hash,
-      *     no reference script — lib/assets.ak 230-236), or
-      *     carry zero own_policy tokens (dict.is_empty of
-      *     tokens(value, own_policy), 172). No address
-      *     introspection, output-shape predicate, or token-map
-      *     emptiness spelling. Not restated.
-      *   - Delegation (107-125, 222-350): locate the coordination
-      *     UTxO among reference inputs by the params_policy NFT
-      *     (params.ak 9 "ProtocolParams"), read the live delegate
-      *     credentials from its datum (transfer_cred field 2,
-      *     third_party_cred field 3 — params.ak 131-141), find
-      *     the delegate's Withdraw redeemer in tx.redeemers, and
-      *     check it names our node (TokenExists(idx) in
-      *     TransferRedeemer.proofs, types.ak 10-15;
-      *     ThirdPartyRedeemer.registry_node_idx, types.ak 53-59).
-      *     No reference-input value probe, no redeemers-map
-      *     lookup, no list-of-constructor membership. Not
-      *     restated.
-      *   - The source never inspects the mint delta itself
-      *     (custody is output-side, via no_escape plus ledger
-      *     value conservation, 143-156); no mint census is added
-      *     here — that would strengthen beyond the source (A2).
-      *
-      * Validator parameters (CBL-30(3)): programmable_logic_base,
-      * registry_node_cs, minting_logic_cred and params_policy
-      * have no locked construct; a minting policy has no datum
-      * to relocate them to, and the disclosed-placeholder route
-      * (CU-084/CU-086 VALUE SPACES) was not taken because every
-      * parameter's only consumer is itself a recorded gap (the
-      * CU-051/CU-048 precedent), so declaring them would
-      * fabricate unused deployment values.
-      *
-      * Net acceptance relation (CBL-28): the artifact accepts
-      * nothing — strictly stronger than the source, which accepts
-      * custody-proven, delegate-covered programmable-token mints;
-      * every such mint rejects here (reject-all posture, the
-      * CU-001 shape). Fail-closed: accepting after only the
-      * redeemer-shape check would authorize unverified issuance
-      * of programmable tokens — the exact transition the source
-      * policy exists to gate.
+      * Non-minting purposes reject at the tagged LINKAGE boundary
+      * (MINTING-INFO TAG MINTING), the else(_) fail arm (141-143).
+      * The registry_node.ak / types.ak / params.ak / assets.ak
+      * helper bodies are outside the pinned snapshot; their
+      * shapes are read as in the sibling batteries.
       *
        SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
@@ -112,77 +85,575 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 PLB                USAGE DATA.
+       05 REGISTRY-NODE-CS   USAGE DATA.
+       05 MINTING-LOGIC-CRED USAGE DATA.
+       05 PARAMS-POLICY      USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Per-arm bind target for the registry-proof index (the
-      *    FC05 pattern); both constructors carry exactly one Int
-      *    field. The bind states the destructuring shape only —
-      *    the indexed list accesses that consume it are the
-      *    recorded gaps.
-       01 WS-BIND-PROOF.
-          05 PROOF-INDEX        PIC S9(18) USAGE COMP-5.
+      *    Constants: the empty bytestring (ADA policy/name) and
+      *    the protocol-params token name (params.protocol_params_token).
+       01 WS-EMPTY             PIC X(1) VALUE x"".
+       01 WS-PTOKEN            PIC X(14)
+                               VALUE x"50726f746f636f6c506172616d73".
+       01 WS-CONSTS.
+          05 WS-EMPTY-D         USAGE DATA.
+          05 WS-PTOKEN-D        USAGE DATA.
+      *    Shared scratch.
+       01 WS-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-F               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F2              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F3              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TMP-I           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MODE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WHICH           PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-LOGIC.
+          05 WS-WK              USAGE DATA.
+          05 WS-WV              USAGE DATA.
+          05 WS-INVOKED         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-INDEXING.
+          05 WS-PIDX-D          USAGE DATA.
+          05 WS-PIDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POS             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-I               PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NODE.
+          05 WS-NODE-ENTRY      USAGE DATA.
+          05 WS-NODE-OUT        USAGE DATA.
+          05 WS-N-DATUM         USAGE DATA.
+          05 WS-N-DTAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-INLINE        USAGE DATA.
+          05 WS-N0              USAGE DATA.
+          05 WS-N1              USAGE DATA.
+          05 WS-N2              USAGE DATA.
+          05 WS-N3              USAGE DATA.
+          05 WS-N4              USAGE DATA.
+          05 WS-N5              USAGE DATA.
+          05 WS-N6              USAGE DATA.
+       01 WS-NFT.
+          05 WS-NV-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-NV-CS           USAGE DATA.
+          05 WS-NV-NAME         USAGE DATA.
+          05 WS-NV-K            USAGE DATA.
+          05 WS-NV-V            USAGE DATA.
+          05 WS-NV-INNER        USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-NV-TK           USAGE DATA.
+          05 WS-NV-TQ           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NV-POLICIES     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NV-NAMES        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NV-LOCAL        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NV-HIT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NV-OK           PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CRED-SCRATCH.
+          05 WS-CRED            USAGE DATA.
+          05 WS-CB              USAGE DATA.
+       01 WS-CUSTODY.
+          05 WS-ADDR            USAGE DATA.
+          05 WS-PAY             USAGE DATA.
+          05 WS-STAKE           USAGE DATA.
+          05 WS-STAKE-IN        USAGE DATA.
+          05 WS-C-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-OUT           USAGE DATA.
+          05 WS-C-VALUE         USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-C-K             USAGE DATA.
+          05 WS-C-V             USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-C-TK            USAGE DATA.
+          05 WS-C-TV            USAGE DATA.
+          05 WS-C-ESCAPED       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DELEGATE.
+          05 WS-RI-ENTRY        USAGE DATA.
+          05 WS-RI-OUT          USAGE DATA.
+          05 WS-COORD-FOUND     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COORD-OUT       USAGE DATA.
+          05 WS-COORD-DATUM     USAGE DATA.
+          05 WS-COORD-INLINE    USAGE DATA.
+          05 WS-COVERED         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RD-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RD-K            USAGE DATA.
+          05 WS-RD-V            USAGE DATA.
+          05 WS-RD              USAGE DATA.
+          05 WS-PCRED           USAGE DATA.
+          05 WS-PTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-T0              USAGE DATA.
+          05 WS-T1              USAGE DATA.
+          05 WS-T2              USAGE DATA.
+          05 WS-LST             USAGE DATA.
+          05 WS-CL              USAGE DATA.
+          05 WS-EL              USAGE DATA.
+          05 WS-PX              USAGE DATA.
+          05 WS-PXI             PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
              03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> ref inputs (gap)
-             03 FILLER         USAGE DATA. *> outputs (custody; gap)
+             03 RINPUT-ENTRY   USAGE DATA OCCURS DYNAMIC.
+             03 OUTPUT-ENTRY   USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (never inspected)
+             03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals (proof; gap)
-             03 FILLER         USAGE DATA. *> validity range; unused
-             03 FILLER         USAGE DATA. *> signatories; unused
-             03 FILLER         USAGE DATA. *> redeemers (delegate; gap)
+             03 WITHDRAWALS    USAGE DATA MAP-OF DATA TO DATA.
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 REDEEMER-MAP   USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
              03 FILLER         USAGE DATA. *> votes
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    MintingRegistryProof (lib/types.ak 115-118): RefInput
-      *    = Constr 0 { index: Int }, OutputIndex = Constr 1
-      *    { index: Int }. Kept opaque; the constructor dispatch
-      *    happens in the procedure below (CBL-15).
           02 REDEEMER          USAGE DATA.
-      *
-      * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
-      * group is the one purpose declaration (LD-C3) and binds the
-      * policy's own currency symbol as CURRENT-POLICY-ID — the
-      * source's own_policy, whose consumers (no_escape,
-      * verify_registry_node) are the recorded gaps above.
+      *    ScriptInfo Minting = Constr 0 [PolicyId].
           02 MINTING-INFO      USAGE DATA TAG MINTING.
-             03 POLICY-SYMBOL  USAGE DATA.
+             03 OWN-POLICY     USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ISSUANCE-MINT.
-      *
-      *    The registry proof drives the source's two arms
-      *    (87-126). Both arms reject: every leg they run — the
-      *    registry-node verification and the custody/delegation
-      *    decision — has no locked spelling (banner gaps), and
-      *    the entry fails closed rather than authorize an
-      *    unverified mint (CBL-28(b)). No ACCEPT path exists by
-      *    policy.
-      *
+           MOVE FUNCTION B-DATA(WS-EMPTY) TO WS-EMPTY-D
+           MOVE FUNCTION B-DATA(WS-PTOKEN) TO WS-PTOKEN-D
+           PERFORM CHECK-LOGIC-INVOKED
+      *    MintingRegistryProof: RefInput = Constr 0 [index]
+      *    (mode 0), OutputIndex = Constr 1 [index] (mode 1).
            EVALUATE MATCHING REDEEMER
-              WHEN CONSTR 0 (PROOF-INDEX)
-      *    RefInput: subsequent mint — the node is verified at
-      *    reference-input index (109-112), then delegate-covers
-      *    OR local custody (114-124). All legs inexpressible.
-                 REJECT BECAUSE
-                    "REF-INPUT ISSUANCE PROOF NOT VERIFIABLE HERE"
-              WHEN CONSTR 1 (PROOF-INDEX)
-      *    OutputIndex: first mint — the node is verified at
-      *    output index (101-103), then local custody (104). All
-      *    legs inexpressible.
-                 REJECT BECAUSE
-                    "OUTPUT-INDEX ISSUANCE PROOF NOT VERIFIABLE HERE"
-              WHEN OTHER
-                 REJECT BECAUSE
-                    "REGISTRY PROOF SHAPE NOT RECOGNISED"
-           END-EVALUATE.
+               WHEN CONSTR 0 (WS-PIDX-D)
+                   MOVE 0 TO WS-MODE
+               WHEN CONSTR 1 (WS-PIDX-D)
+                   MOVE 1 TO WS-MODE
+               WHEN OTHER
+                   REJECT BECAUSE "REGISTRY PROOF NOT RECOGNISED"
+           END-EVALUATE
+           MOVE FUNCTION LIST-DATA(WS-PIDX-D) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-MODE, WS-FIELDS)
+               TO WS-REBUILT
+           CALL "data-equals"
+               USING REDEEMER WS-REBUILT RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 1
+               REJECT BECAUSE "REGISTRY PROOF SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-PIDX-D
+               RETURNING WS-PIDX
+           PERFORM SELECT-NODE
+           PERFORM VERIFY-NODE
+      *    OutputIndex: custody only. RefInput: or { delegate
+      *    covers, custody_ok() } (107-124).
+           MOVE 0 TO WS-COVERED
+           IF WS-MODE IS EQUAL TO 0
+               PERFORM FIND-COORDINATION
+               IF WS-COORD-FOUND IS EQUAL TO 1
+                   PERFORM DELEGATE-COVERS
+               END-IF
+           END-IF
+           IF WS-COVERED IS NOT EQUAL TO 1
+               PERFORM CHECK-CUSTODY
+           END-IF
+           ACCEPT.
+      *
+       CHECK-LOGIC-INVOKED.
+      *    minting_logic_invoked (45-51): list.any over withdrawals.
+           MOVE 0 TO WS-INVOKED
+           PERFORM VARYING WS-WK, WS-WV IN WITHDRAWALS
+               CALL "data-equals"
+                   USING WS-WK MINTING-LOGIC-CRED RETURNING WS-F
+               IF WS-F IS EQUAL TO 1
+                   MOVE 1 TO WS-INVOKED
+               END-IF
+           END-PERFORM
+           IF WS-INVOKED IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTING LOGIC NOT INVOKED"
+           END-IF.
+      *
+       SELECT-NODE.
+      *    list.at(outputs | reference_inputs, index): a negative
+      *    or out-of-range index rejects (101-102, 109-110).
+           IF WS-PIDX IS LESS THAN 0
+               REJECT BECAUSE "REGISTRY INDEX NEGATIVE"
+           END-IF
+           COMPUTE WS-POS = WS-PIDX + 1
+           IF WS-MODE IS EQUAL TO 1
+               COMPUTE WS-LEN = LENGTH OF OUTPUT-ENTRY
+               IF WS-PIDX IS NOT LESS THAN WS-LEN
+                   REJECT BECAUSE "OUTPUT INDEX OUT OF RANGE"
+               END-IF
+               MOVE OUTPUT-ENTRY(WS-POS) TO WS-NODE-OUT
+           ELSE
+               COMPUTE WS-LEN = LENGTH OF RINPUT-ENTRY
+               IF WS-PIDX IS NOT LESS THAN WS-LEN
+                   REJECT BECAUSE "REFERENCE INDEX OUT OF RANGE"
+               END-IF
+               MOVE RINPUT-ENTRY(WS-POS) TO WS-RI-ENTRY
+               CALL "data-constr-field-data" USING WS-RI-ENTRY 1
+                   RETURNING WS-NODE-OUT
+           END-IF.
+      *
+       VERIFY-NODE.
+      *    The four Credential fields run through one CHECK-CRED
+      *    site (a loop over the list keeps the continuation
+      *    unduplicated).
+      *    verify_registry_node (178-198) on WS-NODE-OUT.
+           CALL "data-constr-field-data" USING WS-NODE-OUT 1
+               RETURNING WS-NV-VALUE
+           MOVE REGISTRY-NODE-CS TO WS-NV-CS
+           MOVE OWN-POLICY TO WS-NV-NAME
+           PERFORM NFT-STRICT
+           IF WS-NV-OK IS NOT EQUAL TO 1
+               REJECT BECAUSE "REGISTRY NODE NFT NOT STRICT"
+           END-IF
+      *    expect_inline_datum (195): OutputDatum tag 2.
+           CALL "data-constr-field-data" USING WS-NODE-OUT 2
+               RETURNING WS-N-DATUM
+           CALL "data-constr-tag" USING WS-N-DATUM
+               RETURNING WS-N-DTAG
+           IF WS-N-DTAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "REGISTRY NODE DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data" USING WS-N-DATUM 0
+               RETURNING WS-N-INLINE
+      *    expect registry: RegistryNode (196): strict decode.
+           CALL "data-constr-field-data" USING WS-N-INLINE 0
+               RETURNING WS-N0
+           CALL "data-constr-field-data" USING WS-N-INLINE 1
+               RETURNING WS-N1
+           CALL "data-constr-field-data" USING WS-N-INLINE 2
+               RETURNING WS-N2
+           CALL "data-constr-field-data" USING WS-N-INLINE 3
+               RETURNING WS-N3
+           CALL "data-constr-field-data" USING WS-N-INLINE 4
+               RETURNING WS-N4
+           CALL "data-constr-field-data" USING WS-N-INLINE 5
+               RETURNING WS-N5
+           CALL "data-constr-field-data" USING WS-N-INLINE 6
+               RETURNING WS-N6
+           MOVE FUNCTION LIST-DATA(WS-N0, WS-N1, WS-N2, WS-N3,
+               WS-N4, WS-N5, WS-N6) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-N-INLINE WS-REBUILT RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 1
+               REJECT BECAUSE "REGISTRY NODE SHAPE WRONG"
+           END-IF
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-N0))
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-N1))
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-N6))
+           MOVE FUNCTION LIST-DATA(WS-N2, WS-N3, WS-N4, WS-N5)
+               TO WS-CL
+           MOVE 0 TO WS-DONE
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               IF FUNCTION NULL-LIST(WS-CL)
+                   MOVE 1 TO WS-DONE
+               ELSE
+                   MOVE FUNCTION HEAD-LIST(WS-CL) TO WS-CRED
+                   MOVE FUNCTION TAIL-LIST(WS-CL) TO WS-CL
+                   PERFORM CHECK-CRED
+               END-IF
+           END-PERFORM
+      *    registry.key == own_policy (197).
+           CALL "data-equals"
+               USING WS-N0 OWN-POLICY RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 1
+               REJECT BECAUSE "REGISTRY NODE KEY IS NOT THE POLICY"
+           END-IF.
+      *
+       NFT-STRICT.
+      *    assets.has_nft_strict (194) on WS-NV-VALUE: exactly one
+      *    non-ADA policy, that policy WS-NV-CS holds exactly one
+      *    token, named WS-NV-NAME, quantity 1.
+           MOVE 0 TO WS-NV-POLICIES
+           MOVE 0 TO WS-NV-HIT
+           PERFORM VARYING WS-NV-K, WS-NV-V IN WS-NV-VALUE
+               CALL "data-equals"
+                   USING WS-NV-K WS-EMPTY-D RETURNING WS-F2
+               IF WS-F2 IS NOT EQUAL TO 1
+                   ADD 1 TO WS-NV-POLICIES
+                   CALL "data-equals"
+                       USING WS-NV-K WS-NV-CS RETURNING WS-F2
+                   IF WS-F2 IS EQUAL TO 1
+                       MOVE WS-NV-V TO WS-NV-INNER
+                       MOVE 0 TO WS-NV-NAMES
+                       MOVE 0 TO WS-NV-LOCAL
+                       PERFORM VARYING WS-NV-TK, WS-NV-TQ
+                               IN WS-NV-INNER
+                           ADD 1 TO WS-NV-NAMES
+                           CALL "data-equals"
+                               USING WS-NV-TK WS-NV-NAME
+                                   RETURNING WS-F3
+                           IF WS-F3 IS EQUAL TO 1
+                               IF WS-NV-TQ IS EQUAL TO 1
+                                   MOVE 1 TO WS-NV-LOCAL
+                               END-IF
+                           END-IF
+                       END-PERFORM
+                       IF WS-NV-NAMES IS EQUAL TO 1
+                           IF WS-NV-LOCAL IS EQUAL TO 1
+                               MOVE 1 TO WS-NV-HIT
+                           END-IF
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           MOVE 0 TO WS-NV-OK
+           IF WS-NV-HIT IS EQUAL TO 1
+               IF WS-NV-POLICIES IS EQUAL TO 1
+                   MOVE 1 TO WS-NV-OK
+               END-IF
+           END-IF.
+      *
+       CHECK-CRED.
+      *    A Credential (Constr 0|1 [bytes]) decoded strictly: tag
+      *    0 or 1, exactly one bytes field.
+           CALL "data-constr-tag" USING WS-CRED RETURNING WS-C-TAG
+           IF WS-C-TAG IS NOT EQUAL TO 0
+               IF WS-C-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "CREDENTIAL NOT RECOGNISED"
+               END-IF
+           END-IF
+           CALL "data-constr-field-data" USING WS-CRED 0
+               RETURNING WS-CB
+           MOVE FUNCTION LIST-DATA(WS-CB) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-C-TAG, WS-FIELDS)
+               TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-CRED WS-REBUILT RETURNING WS-F
+           IF WS-F IS NOT EQUAL TO 1
+               REJECT BECAUSE "CREDENTIAL SHAPE WRONG"
+           END-IF
+           COMPUTE WS-TMP-I =
+               FUNCTION LENGTH-BYTESTRING(FUNCTION UN-B-DATA(WS-CB)).
+      *
+       CHECK-CUSTODY.
+      *    no_escape (157-176) over every output.
+           COMPUTE WS-LEN = LENGTH OF OUTPUT-ENTRY
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-LEN
+               MOVE OUTPUT-ENTRY(WS-I) TO WS-C-OUT
+               CALL "data-constr-field-data" USING WS-C-OUT 0
+                   RETURNING WS-ADDR
+               CALL "data-constr-field-data" USING WS-ADDR 0
+                   RETURNING WS-PAY
+               CALL "data-equals"
+                   USING WS-PAY PLB RETURNING WS-F
+               IF WS-F IS EQUAL TO 1
+                   PERFORM CHECK-PLB-OUTPUT
+               ELSE
+                   PERFORM CHECK-NO-OWN-TOKENS
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-PLB-OUTPUT.
+      *    expect Some(Inline(_)) = output.address.stake_credential
+      *    (166): Maybe tag 0, StakingCredential tag 0 (Inline).
+           CALL "data-constr-field-data" USING WS-ADDR 1
+               RETURNING WS-STAKE
+           CALL "data-constr-tag" USING WS-STAKE RETURNING WS-C-TAG
+           IF WS-C-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PLB OUTPUT HAS NO STAKE CREDENTIAL"
+           END-IF
+           CALL "data-constr-field-data" USING WS-STAKE 0
+               RETURNING WS-STAKE-IN
+           CALL "data-constr-tag" USING WS-STAKE-IN
+               RETURNING WS-C-TAG
+           IF WS-C-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PLB OUTPUT STAKE NOT INLINE"
+           END-IF
+      *    is_seizable_output_shape (170): no datum hash, no
+      *    reference script.
+           CALL "data-constr-field-data" USING WS-C-OUT 2
+               RETURNING WS-N-DATUM
+           CALL "data-constr-tag" USING WS-N-DATUM
+               RETURNING WS-C-TAG
+           IF WS-C-TAG IS EQUAL TO 1
+               REJECT BECAUSE "PLB OUTPUT CARRIES A DATUM HASH"
+           END-IF
+           CALL "data-constr-field-data" USING WS-C-OUT 3
+               RETURNING WS-N-DATUM
+           CALL "data-constr-tag" USING WS-N-DATUM
+               RETURNING WS-C-TAG
+           IF WS-C-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "PLB OUTPUT CARRIES A REFERENCE SCRIPT"
+           END-IF.
+      *
+       CHECK-NO-OWN-TOKENS.
+      *    dict.is_empty(assets.tokens(output.value, own_policy))
+      *    (171-173).
+           CALL "data-constr-field-data" USING WS-C-OUT 1
+               RETURNING WS-C-VALUE
+           MOVE 0 TO WS-C-ESCAPED
+           PERFORM VARYING WS-C-K, WS-C-V IN WS-C-VALUE
+               CALL "data-equals"
+                   USING WS-C-K OWN-POLICY RETURNING WS-F2
+               IF WS-F2 IS EQUAL TO 1
+                   PERFORM VARYING WS-C-TK, WS-C-TV IN WS-C-V
+                       MOVE 1 TO WS-C-ESCAPED
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-C-ESCAPED IS EQUAL TO 1
+               REJECT BECAUSE "POLICY TOKENS ESCAPE THE PLB"
+           END-IF.
+      *
+       FIND-COORDINATION.
+      *    list.find over reference_inputs (230-240): the first
+      *    whose Value passes has_nft_strict(params_policy,
+      *    protocol_params_token). Reads stop at the first hit.
+      *    The coordination datum is then expect_inline_datum (242)
+      *    and unconstr_fields: it must be an inline Constr.
+           MOVE 0 TO WS-COORD-FOUND
+           COMPUTE WS-LEN = LENGTH OF RINPUT-ENTRY
+           PERFORM VARYING WS-I FROM 1 BY 1
+               UNTIL WS-I > WS-LEN
+               IF WS-COORD-FOUND IS EQUAL TO 0
+                   MOVE RINPUT-ENTRY(WS-I) TO WS-RI-ENTRY
+                   CALL "data-constr-field-data"
+                       USING WS-RI-ENTRY 1 RETURNING WS-RI-OUT
+                   CALL "data-constr-field-data"
+                       USING WS-RI-OUT 1 RETURNING WS-NV-VALUE
+                   MOVE PARAMS-POLICY TO WS-NV-CS
+                   MOVE WS-PTOKEN-D TO WS-NV-NAME
+                   PERFORM NFT-STRICT
+                   IF WS-NV-OK IS EQUAL TO 1
+                       MOVE 1 TO WS-COORD-FOUND
+                       MOVE WS-RI-OUT TO WS-COORD-OUT
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-COORD-FOUND IS EQUAL TO 1
+               CALL "data-constr-field-data" USING WS-COORD-OUT 2
+                   RETURNING WS-COORD-DATUM
+               CALL "data-constr-tag" USING WS-COORD-DATUM
+                   RETURNING WS-C-TAG
+               IF WS-C-TAG IS NOT EQUAL TO 2
+                   REJECT BECAUSE "COORDINATION DATUM MUST BE INLINE"
+               END-IF
+               CALL "data-constr-field-data" USING WS-COORD-DATUM 0
+                   RETURNING WS-COORD-INLINE
+               CALL "data-constr-tag" USING WS-COORD-INLINE
+                   RETURNING WS-C-TAG
+           END-IF.
+      *
+       DELEGATE-COVERS.
+      *    or { (a) transfer, (b) third party } (247-262), lazy:
+      *    pass 0 reads the transfer credential (field 2) and its
+      *    Withdraw redeemer; pass 1 (only when pass 0 did not
+      *    cover) the third-party credential (field 3) and its
+      *    Withdraw redeemer (the first match of that credential,
+      *    305-330). Each redeemer is decoded eagerly.
+           MOVE 0 TO WS-WHICH
+           PERFORM VARYING WS-WHICH FROM 0 BY 1
+               UNTIL WS-WHICH > 1
+               IF WS-COVERED IS NOT EQUAL TO 1
+                   IF WS-WHICH IS EQUAL TO 0
+                       CALL "data-constr-field-data"
+                           USING WS-COORD-INLINE 2 RETURNING WS-CRED
+                   ELSE
+                       CALL "data-constr-field-data"
+                           USING WS-COORD-INLINE 3 RETURNING WS-CRED
+                   END-IF
+                   PERFORM CHECK-CRED
+                   MOVE 0 TO WS-RD-FOUND
+                   PERFORM VARYING WS-RD-K, WS-RD-V IN REDEEMER-MAP
+                       IF WS-RD-FOUND IS EQUAL TO 0
+                           CALL "data-constr-tag" USING WS-RD-K
+                               RETURNING WS-PTAG
+                           IF WS-PTAG IS EQUAL TO 2
+                               CALL "data-constr-field-data"
+                                   USING WS-RD-K 0
+                                       RETURNING WS-PCRED
+                               CALL "data-equals"
+                                   USING WS-PCRED WS-CRED
+                                       RETURNING WS-F2
+                               IF WS-F2 IS EQUAL TO 1
+                                   MOVE 1 TO WS-RD-FOUND
+                                   MOVE WS-RD-V TO WS-RD
+                                   PERFORM DECODE-REDEEMER
+                               END-IF
+                           END-IF
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM.
+      *
+       DECODE-REDEEMER.
+      *    Pass 0: expect TransferRedeemer (321): Constr 0
+      *    [params_idx, proofs: List RegistryProof], each proof
+      *    TokenExists = Constr 0 [int] | TokenDoesNotExist =
+      *    Constr 1 [int]; covers iff TokenExists(index)
+      *    (343-350). Pass 1: expect ThirdPartyRedeemer (298):
+      *    Constr 0 of three integers; covers iff
+      *    registry_node_idx (field 1) == index (280-281).
+           IF WS-WHICH IS EQUAL TO 0
+               CALL "data-constr-field-data" USING WS-RD 0
+                   RETURNING WS-T0
+               CALL "data-constr-field-data" USING WS-RD 1
+                   RETURNING WS-T1
+               MOVE FUNCTION LIST-DATA(WS-T0, WS-T1) TO WS-FIELDS
+           ELSE
+               CALL "data-constr-field-data" USING WS-RD 0
+                   RETURNING WS-T0
+               CALL "data-constr-field-data" USING WS-RD 1
+                   RETURNING WS-T1
+               CALL "data-constr-field-data" USING WS-RD 2
+                   RETURNING WS-T2
+               MOVE FUNCTION LIST-DATA(WS-T0, WS-T1, WS-T2)
+                   TO WS-FIELDS
+           END-IF
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-RD WS-REBUILT RETURNING WS-F3
+           IF WS-F3 IS NOT EQUAL TO 1
+               REJECT BECAUSE "DELEGATE REDEEMER SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-T0 RETURNING WS-TMP-I
+           IF WS-WHICH IS EQUAL TO 1
+               CALL "data-as-integer" USING WS-T1 RETURNING WS-PXI
+               CALL "data-as-integer" USING WS-T2 RETURNING WS-TMP-I
+               IF WS-PXI IS EQUAL TO WS-PIDX
+                   MOVE 1 TO WS-COVERED
+               END-IF
+           ELSE
+               MOVE WS-T1 TO WS-LST
+               MOVE 0 TO WS-DONE
+               PERFORM UNTIL WS-DONE IS EQUAL TO 1
+                   IF FUNCTION NULL-LIST(WS-LST)
+                       MOVE 1 TO WS-DONE
+                   ELSE
+                       MOVE FUNCTION HEAD-LIST(WS-LST) TO WS-EL
+                       MOVE FUNCTION TAIL-LIST(WS-LST) TO WS-LST
+                       PERFORM DECODE-PROOF
+                   END-IF
+               END-PERFORM
+           END-IF.
+      *
+       DECODE-PROOF.
+      *    A RegistryProof: tag 0 (TokenExists) or 1, exactly one
+      *    integer field.
+           CALL "data-constr-tag" USING WS-EL RETURNING WS-C-TAG
+           IF WS-C-TAG IS NOT EQUAL TO 0
+               IF WS-C-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "PROOF NOT RECOGNISED"
+               END-IF
+           END-IF
+           CALL "data-constr-field-data" USING WS-EL 0
+               RETURNING WS-PX
+           MOVE FUNCTION LIST-DATA(WS-PX) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-C-TAG, WS-FIELDS)
+               TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-EL WS-REBUILT RETURNING WS-F3
+           IF WS-F3 IS NOT EQUAL TO 1
+               REJECT BECAUSE "PROOF SHAPE WRONG"
+           END-IF
+           CALL "data-as-integer" USING WS-PX RETURNING WS-PXI
+           IF WS-C-TAG IS EQUAL TO 0
+               IF WS-PXI IS EQUAL TO WS-PIDX
+                   MOVE 1 TO WS-COVERED
+               END-IF
+           END-IF.
       *
        END CONTRACT CU-052-CIP-113-ISSUANCE-MINT.

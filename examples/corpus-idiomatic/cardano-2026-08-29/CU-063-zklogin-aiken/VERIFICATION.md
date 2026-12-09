@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-063-zklogin-aiken` (approved pluc, default and -O1; sidecar CU-063-zklogin-aiken.params.json via --params)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.cabol | Contract: CU-063-ZKLOGIN-AIKEN | Author: WAVE-CU-063-ZKLOGIN-AIKEN-CABOL
+- mechanical state: 25-row wire battery PASS (5 accept/accept, 20 reject/reject, 0 gap) at default and -O1
+- diagnostic: contract CU-063-ZKLOGIN-AIKEN compiles clean at default and -O1 (no longer UNCOMPILABLE); failures: 0
 
 ## pascard
 

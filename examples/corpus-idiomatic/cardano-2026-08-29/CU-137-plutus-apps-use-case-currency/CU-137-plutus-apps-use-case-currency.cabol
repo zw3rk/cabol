@@ -8,121 +8,44 @@
       * purpose: minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0137-cabol
+      * lane: w3e-cu-137-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-137-ONE-SHOT-CURRENCY.
-       AUTHOR. "W3-CU-0137-CABOL".
-       DATE-WRITTEN. "2026-09-27".
-       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       AUTHOR. "W3E-CU-0137-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
-      * CABOL implementation of the plutus-apps Currency contract
-      * (plutus-use-cases/src/Plutus/Contracts/Currency.hs): "a
-      * custom currency with a minting policy that allows the
-      * minting of a fixed amount of units" (14-15). The on-chain
-      * subject is the one-shot minting policy curPolicy /
-      * checkPolicy (86-113); the module's remaining exports
-      * (mintContract 153-171, SimpleMPS 175-179, CurrencySchema
-      * 183-184, mintCurrency 187-193) are off-chain wallet code
-      * with no on-chain form and are dropped here, not silenced
-      * (subject note below).
+      * CABOL implementation of the plutus-apps one-shot currency
+      * minting policy (Currency.hs, curPolicy / checkPolicy,
+      * 87-112). A OneShotCurrency { curRefTransactionOutput,
+      * curAmounts } is lifted into the script at deployment; the
+      * policy accepts a transaction iff BOTH:
+      *   mintOK (92-99): the transaction mints exactly the
+      *     expected value, currencyValue ownSymbol c, the
+      *     designated tokens under the own currency symbol and
+      *     nothing else (a short, long, burned, extra-token,
+      *     foreign-policy or empty mint all fail);
+      *   txOutputSpent (101-108): spendsOutput txinfo refHash
+      *     refIdx, some input spends the designated output
+      *     (existential over the inputs; duplicates hold).
+      * The redeemer is never read (87), so any redeemer value
+      * behaves alike. Other purposes reject at the tagged
+      * LINKAGE boundary (MINTING-INFO TAG MINTING; 108-112).
       *
-      * Policy decisions restated. The policy is parameterised over
-      * OneShotCurrency (60-67, lifted at 71): curRefTransactionOutput
-      * :: (TxId, Integer) (61), the transaction output that must be
-      * spent, and curAmounts :: Map TokenName Integer (64), how many
-      * units of each token to mint. expected is the fold of
-      * Value.singleton ownSymbol tn i over the amounts (currencyValue
-      * 73-77) under the policy's own currency symbol (90). The
-      * pending transaction passes only when BOTH legs hold (107):
-      * C0 — the tx mint equals expected exactly (traceIfFalse "C0",
-      * 97-99) — and C1 — the tx spends the output designated by the
-      * parameter (V2.spendsOutput, traceIfFalse "C1", 103-105).
-      * Because the designated output can be spent only once, the
-      * policy mints the fixed amounts exactly once ever ("no more
-      * units of the currency can be minted afterwards", mintContract
-      * haddock 148-152).
+      * Parameters (CBL-41 SCRIPT-PARAMETERS): the lifted
+      * OneShotCurrency is four Plutus Data parameters supplied at
+      * compile time from the sidecar CU-137-*.params.json: the
+      * designated TxId bytes, its output index, the single token
+      * name and its amount (the deployed currency mints one token
+      * name, the SimpleMPS shape of mintCurrency, 168-175).
       *
-      * Purpose (A9): the source builds a Plutus V2 minting policy
-      * (mkMintingPolicyScript, 109-113); on the locked tagged
-      * LINKAGE the MintingScript = Constr 0 [CurrencySymbol]
-      * declaration (LD-C3) is the one purpose declaration and a
-      * non-minting invocation rejects at the boundary decode — no
-      * SCRIPT-PURPOSE here (CBL-04). The compiler binds the minting
-      * payload as CURRENT-POLICY-ID (the CU-084/CU-104/CU-113
-      * idiom) — the source's ownSymbol (90). MINTING-POLICY-OF
-      * takes the FC04 placeholder, filled at deployment. The
-      * artifact declares the campaign's V3 TxInfo surface; the
-      * source is a V2 ScriptContext (37, 87) — the standard family
-      * upgrade — and the only context field the policy reads
-      * (txInfoMint, 92) is TxInfo position 4 on both surfaces.
-      *
-      * Redeemer: the policy never reads its redeemer (checkPolicy's
-      * unit argument `_`, 87), so any redeemer is accepted exactly
-      * as in the source.
-      *
-      * Parameters (CBL-30(3)): both OneShotCurrency fields are
-      * compile-time parameters with no locked construct. Datum
-      * relocation would change the policy (a minting policy has no
-      * datum — the CU-104 finding), so they take the
-      * disclosed-placeholder spelling: the ref's tx id and index
-      * are VALUE-declared scalars below; the amounts MAP has no
-      * VALUE or parameter spelling at all (no map literal or
-      * map-holding PIC exists on this surface), so it is declared
-      * as a raw USAGE DATA item and its deployment binding is a
-      * recorded gap. The placeholders' consumers are the recorded
-      * gaps below.
-      *
-      * Expressibility basis (CBL-25; CBL-26; never silenced): the
-      * shipped V3 probe CALL table (src/cps/transform.ml dispatch
-      * table at the base pin) and the reviewed sibling idioms are
-      * the expressible side. Recorded gaps:
-      *   - C0 exact equality (97-99): expected is a parameterised
-      *     token map. No locked construct binds a deployment-time
-      *     map (above), no intrinsic enumerates the names of a
-      *     Data-held token map (the CU-104/CU-108 gap class; the
-      *     MAP-OF iteration binds only the top-level policy
-      *     entries), and value-of-mint-asset (transform.ml 2672)
-      *     needs a per-name operand, so the exact per-name
-      *     quantities and the exact name set cannot be compared.
-      *     Only two necessary fragments of C0 are spelled, as
-      *     guards 1-2: (a) at least one token entry under this
-      *     policy (whenever curAmounts is non-empty the source's
-      *     expected == minted fails when nothing is minted here);
-      *     (b) no entry under any other policy (expected carries
-      *     own-symbol entries only, so any foreign entry makes
-      *     minted != expected — a reject in the source too).
-      *     Serializers emit no empty token maps (the CU-084
-      *     precedent), so an entry is mint activity.
-      *   - C1 designated spend (103-105): the CALL table has no
-      *     spends-output probe, and INSPECT TALLYING projects an
-      *     input's TxOutRef only when the tally identifier is a
-      *     SELECT UTXO-REFERENCE-bound constant
-      *     (transform_validate.ml 1184, project_input_ref — the
-      *     CU-020/CU-108 finding); a comparison against a WS
-      *     placeholder runs over whole TxInInfo Data and never
-      *     matches. The parameterised ref is therefore not
-      *     checkable on this surface.
-      *   - Off-chain wallet code (148-193): tx building, endpoint
-      *     and schema — not an on-chain policy; dropped per the
-      *     campaign's on-chain subject rule. Its ref selection
-      *     (getUnspentOutput, 161) is what becomes the policy
-      *     parameter represented by the placeholders.
-      *
-      * Posture (CBL-28(b); the CU-104/CU-095/CU-052 shape): the
-      * residual of guards 1-2 would accept any transaction minting
-      * arbitrary quantities of arbitrary names under this policy,
-      * repeatedly — exactly the unverified minting this one-shot
-      * fixed-supply policy exists to gate — so no ACCEPT path
-      * exists by policy.
-      *
-      * Net acceptance relation (CBL-28): the artifact accepts
-      * nothing — strictly stronger than the source, which accepts
-      * the one transaction that spends the designated output and
-      * mints exactly the curAmounts units (and, for a k == 0
-      * deployment, a mint-nothing transaction — the degenerate
-      * empty-currency corner of the 148-152 haddock — which guard 1
-      * also rejects).
+      * mintOK is read on the mint Value as raw Data: the mint map
+      * has exactly one policy entry, it is the own symbol, whose
+      * token map has exactly one entry, the configured name with
+      * exactly the configured amount. For ledger-canonical Values
+      * (no zero-quantity entries) this is the source Value
+      * equality; non-canonical zero entries (ledger-unreachable)
+      * reject here where Value equality would ignore them.
       *
        SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
@@ -130,44 +53,36 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 REF-TXID    USAGE DATA.
+       05 REF-IDX     USAGE DATA.
+       05 TOKEN-NAME  USAGE DATA.
+       05 TOKEN-AMOUNT USAGE DATA.
        WORKING-STORAGE SECTION.
-       01 WS-CURRENCY-PARAM.
-      *    curRefTransactionOutput (61): the TxOutRef whose spend
-      *    authorises the mint. Disclosed placeholders (CBL-30(3));
-      *    VALUE SPACES defers initialization: the compiler rejects
-      *    a VALUE literal narrower than the PIC width (#151
-      *    VALUE-width check), and a V3 TxId is 32 bytes (CBL-22).
-          05 WS-REF-TX-ID     PIC X(32) VALUE SPACES.
-      *    The TxOutRef index. VALUE 0 is indistinguishable from a
-      *    real index 0, so no unconfigured guard is spelled; the
-      *    field's only consumer is the recorded C1 gap.
-          05 WS-REF-TX-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
-      *    curAmounts (64): Map TokenName Integer. No map literal or
-      *    VALUE spelling exists on this surface; declared raw and
-      *    unbound (banner; recorded gap).
-          05 WS-CUR-AMOUNTS   USAGE DATA.
-       01 WS-MINT-COUNTERS.
-          05 WS-MINT-POLICY       PIC X(28).
-          05 WS-POLICY-TOKENS     USAGE DATA.
-          05 WS-POLICY-HITS       PIC 9(2) VALUE 0.
-          05 WS-FOREIGN-HITS      PIC 9(2) VALUE 0.
+       01 WS-FIELDS             USAGE DATA.
+       01 WS-REF                USAGE DATA.
+       01 WS-IN-REF             USAGE DATA.
+       01 WS-OWN-TOKENS         USAGE DATA.
+       01 WS-ENTRY-D            USAGE DATA.
+       01 WS-FLAG               PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-COUNT              PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-IDX                PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-LEN                PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-FOUND              PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (designated-spend scan; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-      *    TxInfo mint (position 4) — a Plutus Value: a map from
-      *    policy id to the per-asset token map of that policy; the
-      *    source's txInfoMint (92).
-             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 MINT-VALUE     USAGE DATA. *> mint (Value map)
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range; unused
-             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -175,55 +90,64 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *
-      *    The source never reads a redeemer (its signature carries
-      *    only the parameter and the context), so any redeemer is
-      *    accepted exactly as in the source.
           02 REDEEMER          USAGE DATA.
-      *
-      * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
-      * group is the one purpose declaration (LD-C3) and binds the
-      * policy's own currency symbol as CURRENT-POLICY-ID — the
-      * source's ownSymbol (90).
+      * MintingScript = Constr 0 [CurrencySymbol]: ownSymbol.
           02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-ONE-SHOT-MINT.
+       VALIDATE-CURRENCY.
       *
-      *    Guards 1-2: the two expressible necessary fragments of
-      *    C0 (banner), scanned over the mint entries exactly as
-      *    the CU-084/CU-104 idiom.
-           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS IN MINT-VALUE
-              IF WS-MINT-POLICY IS EQUAL TO CURRENT-POLICY-ID
-                 ADD 1 TO WS-POLICY-HITS
-              ELSE
-                 ADD 1 TO WS-FOREIGN-HITS
-              END-IF
-           END-PERFORM.
+      *    mintOK (92-99): the mint is exactly {own: {name: amount}}.
+           CALL "map-entry-count"
+               USING MINT-VALUE RETURNING WS-COUNT
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "C0 VALUE MINTED DIFFERENT FROM EXPECTED"
+           END-IF
+           CALL "map-contains-key"
+               USING MINT-VALUE POLICY-SYMBOL RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "C0 VALUE MINTED DIFFERENT FROM EXPECTED"
+           END-IF
+           CALL "map-value-of-key"
+               USING MINT-VALUE POLICY-SYMBOL RETURNING WS-OWN-TOKENS
+           CALL "map-entry-count"
+               USING WS-OWN-TOKENS RETURNING WS-COUNT
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "C0 VALUE MINTED DIFFERENT FROM EXPECTED"
+           END-IF
+           CALL "map-contains-key"
+               USING WS-OWN-TOKENS TOKEN-NAME RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "C0 VALUE MINTED DIFFERENT FROM EXPECTED"
+           END-IF
+           CALL "map-value-of-key"
+               USING WS-OWN-TOKENS TOKEN-NAME RETURNING WS-ENTRY-D
+           CALL "data-equals"
+               USING WS-ENTRY-D TOKEN-AMOUNT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "C0 VALUE MINTED DIFFERENT FROM EXPECTED"
+           END-IF
       *
-      *    1. The tx must mint under this policy at all (C0
-      *       fragment (a); with curAmounts non-empty the source's
-      *       expected == minted fails when nothing is minted here).
-           IF WS-POLICY-HITS IS LESS THAN 1
-              REJECT BECAUSE "NO MINT ENTRY UNDER THIS POLICY ID"
-           END-IF.
-      *
-      *    2. The tx must mint nothing under any other policy (C0
-      *       fragment (b): expected carries own-symbol entries
-      *       only, so a foreign entry fails the source's equality).
-           IF WS-FOREIGN-HITS IS GREATER THAN ZERO
-              REJECT BECAUSE "MINT MOVES FOREIGN POLICY TOKENS"
-           END-IF.
-      *
-      *    3. The inexpressible legs — C0's exact per-name amounts
-      *       against the parameterised map (97-99) and C1's
-      *       designated-output spend (103-105) — are recorded in
-      *       the banner and the unit limitations, not restated
-      *       here (CBL-26); the unit fails closed rather than
-      *       authorise unverified minting (CBL-28(b)). No ACCEPT
-      *       path exists by policy.
-      *
-           REJECT BECAUSE "ONE-SHOT PROOF NOT VERIFIABLE HERE".
-      *
+      *    txOutputSpent (101-108): some input spends the
+      *    designated TxOutRef (Constr 0 [txid, index]).
+           MOVE FUNCTION LIST-DATA(REF-TXID, REF-IDX) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REF
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF WS-REF RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "C1 DESIGNATED TRANSACTION OUTPUT NOT SPENT"
+           END-IF
+           ACCEPT.
        END CONTRACT CU-137-ONE-SHOT-CURRENCY.

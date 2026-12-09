@@ -8,175 +8,159 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-29
-      * lane: w5-cu-064-cabol
+      * lane: w3e-cu-064-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-064-PROPOSAL-SPEND.
-       AUTHOR. "W5-CU-064-CABOL".
+       AUTHOR. "W3E-CU-064-CABOL".
        DATE-WRITTEN. "2026-09-29".
       *
       * CABOL implementation of the Cardano Ambassador Tool
-      * proposal spend validator (on-chain/validators/
-      * proposal/spend.ak): spending a proposal UTxO is
-      * authorised only to burn the proposal token. The source
-      * is parameterized by oracle_nft (spend.ak 7); the pin's
-      * own spec states the single action "Proposal token in
-      * own input is burnt" (spec/5_proposal/spend.md 16-18)
-      * and the repo's tests pin the shapes (validators/tests/
-      * proposal/spend.ak 19-123).
+      * proposal spend validator (on-chain/validators/proposal/
+      * spend.ak, validator proposal(oracle_nft: PolicyId)): a
+      * proposal UTxO is spent only when its proposal token is
+      * burnt in the same transaction. Wave 3e-1 re-expression of
+      * the whole spend entry on the original wire shape (the
+      * retired total-reject form is gone).
       *
-      * Source policy (spend.ak 8-24), in order:
-      *   1. The oracle datum is read from a REFERENCE input:
-      *      get_oracle_nft_datum (utils.ak 13-33) finds the
-      *      first reference input holding exactly 1 of
-      *      (oracle_nft, "") (17-23), requires its output
-      *      datum to be inline (25-30), and decodes it as
-      *      OracleDatum (types.ak 19-39, a 19-field record);
-      *      proposal_token (field 13, 0-based, a PolicyId) is
-      *      projected (spend.ak 18, types.ak 33).
-      *   2. The own input is found by its out-ref (spend.ak
-      *      19, find_input) and value_policy_info extracts
-      *      the (policy_id, asset_name) of the FIRST asset
-      *      under proposal_token in the own input's value
-      *      (spend.ak 21-22); None fails.
-      *   3. policy_only_minted_token(mint, policy_id,
-      *      asset_name, -1) (spend.ak 23) requires the mint
-      *      under that policy to be exactly {asset_name:
-      *      -1} — burn exactly one proposal token and
-      *      nothing else under the policy.
-      * The spending datum and the redeemer are bound but
-      * never read (spend.ak 9-10).
+      * Validator parameter (CBL-41 SCRIPT-PARAMETERS): oracle_nft
+      * (spend.ak 7) is Plutus Data supplied at compile time from
+      * the sidecar CU-064-*.params.json. The handler reads neither
+      * its datum (Option<ProposalDatum>) nor its redeemer
+      * (spend.ak 8-13): both flow as raw Data, so a datum-less
+      * spend and any redeemer shape validate. Non-spending
+      * purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1), the else(_) fail arm (26-28).
       *
-      * Purpose boundary (LD-C3; CBL-04): SPENDING-INFO TAG 1
-      * is the one purpose declaration; a minting invocation
-      * rejects at the boundary decode. No SCRIPT-PURPOSE on
-      * the locked tagged LINKAGE.
+      * Source policy, in source order:
+      *   - Oracle lookup (spend.ak 16-17; utils.ak 13-33
+      *     get_oracle_nft_datum): the FIRST reference input that
+      *     holds exactly one oracle_nft token under the empty
+      *     asset name; its datum must be inline (no datum and a
+      *     datum hash fail) and cast to OracleDatum (types.ak
+      *     19-39). The cast is strict: the datum is rebuilt from
+      *     its nineteen fields and compared whole (an extra or
+      *     missing field rejects) and every field is checked by
+      *     type - ByteArray fields, the Int threshold, the admin
+      *     Address list and the eight Address fields, each
+      *     Address as Constr 0 [Credential, Option<Stake>] with
+      *     Credential Constr 0|1 [bytes] and Stake Inline
+      *     Constr 0 [Credential] or Pointer Constr 1 [Int, Int,
+      *     Int]. A later reference input never rescues a first
+      *     match that fails; proposal_token is the field kept
+      *     (spend.ak 18).
+      *   - Own input (spend.ak 19): the first input named by the
+      *     spending out-ref.
+      *   - Token identification (spend.ak 21-22): the own input
+      *     Value holds exactly one asset name under the
+      *     proposal_token policy (value_policy_info; the
+      *     quantity is not read).
+      *   - Burn (spend.ak 23): policy_only_minted_token: under
+      *     that policy the mint holds exactly that one name, at
+      *     quantity -1 (other policies are unconstrained).
       *
-      * Expressibility basis (CBL-25): the shipped V3 probe
-      * CALL registry (src/cps/transform.ml dispatch table at
-      * the base pin) carries read-reference-input-datum-
-      * field-bytes (transform.ml 3323-3343; the helper
-      * transform_v3_helpers.ml 2576-2709 selects the first
-      * reference input whose address payment credential is
-      * ScriptCredential == the supplied hash, asserts the
-      * inline OutputDatum, and reads the requested field of
-      * the inner Constr, erroring on no match or a
-      * non-inline datum) and count-tx-inputs-at-script
-      * (transform.ml 2799-2815). Every value probe is
-      * (policy, name)-keyed (transform.ml 2645-2731,
-      * 2758-2775); there is no value/mint key enumeration —
-      * the locked ordered-children LINKAGE keeps mint as
-      * opaque Data (the CU-116 banner finding).
-      *
-      * Recorded surface limits (CBL-26/CBL-28; unit
-      * limitations, not silenced):
-      *   - Reference-input selection (utils.ak 17-23): the
-      *     source keys on NFT membership; the probe keys on
-      *     the input's script credential, so WS-ORACLE-REF-
-      *     HASH (deployment-filled) names the oracle UTxO's
-      *     address payment credential (the CU-132 WS-FEE-
-      *     REF-HASH convention) and the NFT-membership leg
-      *     is not restated: a reference input at that
-      *     address WITHOUT the NFT is read here where the
-      *     source fails (fail-open corner). The inline-
-      *     datum requirement is probe-enforced (aligned);
-      *     field 13 is checked as bytes only, the full
-      *     OracleDatum shape is not (a wrong-shape inline
-      *     datum whose Constr carries bytes at 13 is read
-      *     here where the source's typed decode fails; the
-      *     CU-116 wrong-shape note).
-      *   - oracle_nft (spend.ak 7) has no validator-
-      *     parameter construct; relocation to the datum
-      *     would put the trust anchor in attacker-reachable
-      *     data, so the disclosed-placeholder spelling
-      *     applies (CBL-30(3), the CU-084/CU-086
-      *     convention): WS-ORACLE-NFT PIC X(28) VALUE
-      *     SPACES. Its single source use is the replaced
-      *     selection leg above, so the placeholder is
-      *     declared for provenance and deployment and is
-      *     not consumed in the procedure.
-      *   - Own input by oref (spend.ak 19) has no oref-keyed
-      *     input probe; the census count-tx-inputs-at-script
-      *     == 1 at WS-OWN-HASH stands in (the CU-132/CU-007
-      *     convention; a spending validator has no self-hash
-      *     binding): a second script input at the same
-      *     credential rejects here where the source's
-      *     per-oref lookup tolerates it (stronger corner).
-      *   - Token presence + exact burn (spend.ak 21-23):
-      *     inexpressible. The (policy, name) pair is derived
-      *     at runtime from the own input's value; every
-      *     value probe needs both parts (no name-free or
-      *     enumeration spelling; mint stays opaque Data),
-      *     and the name is recorded nowhere else reachable —
-      *     the oracle carries only the PolicyId (types.ak
-      *     33) and the spending datum carries
-      *     fund_requested/receiver/member/metadata (types.ak
-      *     102-107). The "only that asset under the policy"
-      *     half of policy_only_minted_token would likewise
-      *     need mint-key enumeration. Both legs gate the
-      *     burn authorization, so accepting without them
-      *     would authorize unverified state transitions;
-      *     the artifact FAILS CLOSED after the expressible
-      *     oracle and census checks (rung b; the CU-117
-      *     shape).
-      *
-      * Net acceptance relation (CBL-28): the artifact is
-      * total — it rejects every invocation — so it is
-      * strictly stronger than the source, which accepts
-      * exactly the well-formed single-token burns; the
-      * artifact never accepts a transaction the source
-      * would reject, and the recorded fail-open corners
-      * govern only which failure fires first, never an
-      * acceptance. As shipped (placeholders unfilled) and
-      * in every deployment it accepts nothing.
-      *
-
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 ORACLE-NFT USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Compile-time parameter oracle_nft (spend.ak 7): the
-      *    oracle NFT's minting policy id. Disclosed placeholder
-      *    (CBL-30(3)); VALUE SPACES defers initialization to
-      *    deployment (the CU-084 spelling). Declared for
-      *    provenance; its single source use is the replaced
-      *    reference-input selection leg (see banner).
-       01 WS-ORACLE-PARAM.
-          05 WS-ORACLE-NFT      PIC X(28) VALUE SPACES.
-      *    The oracle UTxO's address payment credential — the
-      *    reference-datum probe's selection key (the CU-132
-      *    WS-FEE-REF-HASH stand-in for an NFT-membership scan).
-       01 WS-ORACLE-REF.
-          05 WS-ORACLE-REF-HASH PIC X(28) VALUE SPACES.
-      *    This validator's own script hash (spend.ak 19
-      *    find_input stand-in; a spending validator has no
-      *    self-hash binding, the CU-007/CU-132 convention).
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
-      *    Own-input census and the oracle-read proposal token
-      *    (OracleDatum field 13, a PolicyId).
-       01 WS-CENSUS.
-          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PROPOSAL-TOKEN  PIC X(28).
+       01 WS-CONST.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+       01 WS-SCRATCH.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SCRATCH-B       PIC X(32).
+          05 WS-SCRATCH-I       USAGE INTEGER.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-NIL             USAGE DATA.
+          05 WS-DONE            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Reference-input walk (oracle lookup).
+       01 WS-ORACLE.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT             USAGE DATA.
+          05 WS-VALUE           USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-NFT-QTY         USAGE INTEGER.
+          05 WS-ORACLE-DATUM    USAGE DATA.
+          05 WS-ORACLE-RAW      USAGE DATA.
+      *    The nineteen OracleDatum fields.
+       01 WS-DATUM.
+          05 WS-F00            USAGE DATA.
+          05 WS-F01            USAGE DATA.
+          05 WS-F02            USAGE DATA.
+          05 WS-F03            USAGE DATA.
+          05 WS-F04            USAGE DATA.
+          05 WS-F05            USAGE DATA.
+          05 WS-F06            USAGE DATA.
+          05 WS-F07            USAGE DATA.
+          05 WS-F08            USAGE DATA.
+          05 WS-F09            USAGE DATA.
+          05 WS-F10            USAGE DATA.
+          05 WS-F11            USAGE DATA.
+          05 WS-F12            USAGE DATA.
+          05 WS-F13            USAGE DATA.
+          05 WS-F14            USAGE DATA.
+          05 WS-F15            USAGE DATA.
+          05 WS-F16            USAGE DATA.
+          05 WS-F17            USAGE DATA.
+          05 WS-F18            USAGE DATA.
+      *    Address / credential / stake shape scratch.
+       01 WS-ADDR.
+          05 WS-ADDR-D          USAGE DATA.
+          05 WS-A-CRED          USAGE DATA.
+          05 WS-A-STAKE         USAGE DATA.
+          05 WS-CRED-D          USAGE DATA.
+          05 WS-CRED-INNER      USAGE DATA.
+          05 WS-CRED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STAKE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SINNER          USAGE DATA.
+          05 WS-SINNER-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SI1             USAGE DATA.
+          05 WS-SI2             USAGE DATA.
+          05 WS-SI3             USAGE DATA.
+          05 WS-LIST            USAGE DATA.
+          05 WS-LIST8           USAGE DATA.
+          05 WS-PASS            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ITEM            USAGE DATA.
+      *    Own input and the token census.
+       01 WS-OWN.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-NAMES           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NAME            USAGE DATA.
+      *    Burn census.
+       01 WS-MINT.
+          05 WS-MINT-NAMES      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-HIT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-POL        USAGE DATA.
+          05 WS-MINT-TOKENS     USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-MINT-TOK        USAGE DATA.
+          05 WS-MINT-QTY        USAGE INTEGER.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (census;
-      *                          no oref-keyed probe, banner)
-             03 FILLER         USAGE DATA. *> reference inputs
-      *                          (oracle read; banner)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 TX-REF-INPUTS  USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (burn leg; gap)
+             03 TX-MINT        USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range;
-      *                          unused
+             03 FILLER         USAGE DATA. *> validity range
              03 FILLER         USAGE DATA. *> signatories
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
@@ -185,51 +169,349 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      *    The redeemer is unconstrained: the source never
-      *    inspects it (spend.ak 10).
-          02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 FILLER            USAGE DATA. *> redeemer (never read)
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the datum
+      * is never read (spend.ak 8-13).
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      *    The spending datum is unconstrained: the source binds
-      *    _datum and never reads it (spend.ak 9); carried
-      *    opaque (the CU-084/CU-086 ignored-datum spelling).
-             03 SPENDING-DATUM USAGE DATA.
+             03 FILLER         USAGE DATA. *> datum (ignored)
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-PROPOSAL-BURN.
+       VALIDATE-PROPOSAL.
+           PERFORM FIND-ORACLE
+           PERFORM CHECK-ORACLE-DATUM
+           PERFORM FIND-OWN-INPUT
+           PERFORM IDENTIFY-TOKEN
+           PERFORM CHECK-BURN
+           ACCEPT.
       *
-      *    1. The oracle read (spend.ak 16-18): the reference
-      *       input at the oracle address (WS-ORACLE-REF-HASH)
-      *       must carry an inline datum whose field 13
-      *       (proposal_token) is bytes. The probe fails closed
-      *       on a missing reference input, a hash-only datum,
-      *       or a non-bytes field (see banner for the
-      *       address-keyed and wrong-shape corners).
-      *
-           CALL "read-reference-input-datum-field-bytes"
-              USING WS-ORACLE-REF-HASH 13
-                 RETURNING WS-PROPOSAL-TOKEN
-      *
-      *    2. Own-input census (spend.ak 19 stand-in; the CU-132
-      *       convention): exactly one input at the own
-      *       credential, so the spent UTxO is the counted one.
-      *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-IN-COUNT
-           IF WS-IN-COUNT IS NOT EQUAL TO 1
-               REJECT BECAUSE "OWN PROPOSAL INPUT NOT FOUND"
+       FIND-ORACLE.
+      *    get_oracle_nft_datum (utils.ak 13-33): the first
+      *    reference input holding exactly one oracle_nft token
+      *    under the empty asset name; later inputs never rescue.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-REF-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-REF-INPUTS(WS-IDX) 1
+                          RETURNING WS-OUT
+                   CALL "data-constr-field-data"
+                       USING WS-OUT 1 RETURNING WS-VALUE
+                   MOVE 0 TO WS-NFT-QTY
+                   PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-VALUE
+                       CALL "data-equals"
+                           USING WS-POL ORACLE-NFT RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           PERFORM VARYING WS-TOK, WS-QTY
+                                   IN WS-POL-TOKENS
+                               CALL "data-equals"
+                                   USING WS-TOK WS-EMPTY
+                                      RETURNING WS-EQ
+                               IF WS-EQ IS EQUAL TO 1
+                                   ADD WS-QTY TO WS-NFT-QTY
+                               END-IF
+                           END-PERFORM
+                       END-IF
+                   END-PERFORM
+                   IF WS-NFT-QTY IS EQUAL TO 1
+                       CALL "data-constr-field-data"
+                           USING WS-OUT 2 RETURNING WS-ORACLE-DATUM
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE NFT REFERENCE INPUT MISSING"
            END-IF
+           EVALUATE MATCHING WS-ORACLE-DATUM
+               WHEN CONSTR 2 (WS-ORACLE-RAW)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "ORACLE DATUM NOT INLINE"
+           END-EVALUATE.
       *
-      *    3. Token presence and exact burn (spend.ak 21-23)
-      *       have no locked spelling (banner: the (policy,
-      *       name) pair is runtime-derived; no value/mint key
-      *       enumeration). The legs gate the burn
-      *       authorization, so the artifact fails closed
-      *       (CBL-28 rung b).
+       CHECK-ORACLE-DATUM.
+      *    Strict OracleDatum cast (utils.ak 31, types.ak 19-39).
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 0 RETURNING WS-F00
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 1 RETURNING WS-F01
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 2 RETURNING WS-F02
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 3 RETURNING WS-F03
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 4 RETURNING WS-F04
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 5 RETURNING WS-F05
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 6 RETURNING WS-F06
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 7 RETURNING WS-F07
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 8 RETURNING WS-F08
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 9 RETURNING WS-F09
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 10 RETURNING WS-F10
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 11 RETURNING WS-F11
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 12 RETURNING WS-F12
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 13 RETURNING WS-F13
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 14 RETURNING WS-F14
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 15 RETURNING WS-F15
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 16 RETURNING WS-F16
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 17 RETURNING WS-F17
+           CALL "data-constr-field-data"
+               USING WS-ORACLE-RAW 18 RETURNING WS-F18
+           MOVE FUNCTION LIST-DATA(WS-F00, WS-F01, WS-F02, WS-F03,
+               WS-F04, WS-F05, WS-F06, WS-F07,
+               WS-F08, WS-F09, WS-F10, WS-F11,
+               WS-F12, WS-F13, WS-F14, WS-F15,
+               WS-F16, WS-F17, WS-F18)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-ORACLE-RAW WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-F01
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F03
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F05
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F07
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F09
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F11
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F13
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F15
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-bytestring" USING WS-F18
+               RETURNING WS-SCRATCH-B
+           CALL "data-as-integer" USING WS-F02
+               RETURNING WS-SCRATCH-I
+      *    One shared walk checks the eight Address fields (pass
+      *    1) and then the admin Address list (pass 2).
+           MOVE FUNCTION LIST-DATA(WS-F04, WS-F06, WS-F08, WS-F10,
+               WS-F12, WS-F14, WS-F16, WS-F17) TO WS-LIST8
+           PERFORM VARYING WS-PASS FROM 1 BY 1 UNTIL WS-PASS > 2
+               IF WS-PASS IS EQUAL TO 1
+                   MOVE WS-LIST8 TO WS-LIST
+               ELSE
+                   MOVE WS-F00 TO WS-LIST
+               END-IF
+               MOVE 0 TO WS-DONE
+               PERFORM UNTIL WS-DONE IS EQUAL TO 1
+                   IF FUNCTION NULL-LIST(WS-LIST)
+                       MOVE 1 TO WS-DONE
+                   ELSE
+                       MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-ADDR-D
+                       MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-LIST
+                       PERFORM CHECK-ADDRESS
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
       *
-           REJECT BECAUSE "PROPOSAL TOKEN BURN CANNOT BE VERIFIED".
+       CHECK-ADDRESS.
+      *    Address = Constr 0 [Credential, Option<StakeCredential>].
+           CALL "data-constr-field-data"
+               USING WS-ADDR-D 0 RETURNING WS-A-CRED
+           CALL "data-constr-field-data"
+               USING WS-ADDR-D 1 RETURNING WS-A-STAKE
+           MOVE FUNCTION LIST-DATA(WS-A-CRED, WS-A-STAKE)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-ADDR-D WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "ADDRESS SHAPE WRONG"
+           END-IF
+           MOVE WS-A-CRED TO WS-CRED-D
+           PERFORM CHECK-CREDENTIAL
+      *    Option: None = Constr 1 [], Some = Constr 0 [stake].
+           CALL "data-constr-tag" USING WS-A-STAKE
+               RETURNING WS-STAKE-TAG
+           IF WS-STAKE-TAG IS EQUAL TO 1
+               MOVE FUNCTION B-DATA(WS-EMPTY) TO WS-SINNER
+               MOVE FUNCTION LIST-DATA(WS-SINNER) TO WS-FIELDS
+               MOVE FUNCTION TAIL-LIST(WS-FIELDS) TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-REBUILT
+               CALL "data-equals"
+                   USING WS-A-STAKE WS-REBUILT RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "STAKE OPTION SHAPE WRONG"
+               END-IF
+           ELSE
+               IF WS-STAKE-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "STAKE OPTION TAG WRONG"
+               END-IF
+               CALL "data-constr-field-data"
+                   USING WS-A-STAKE 0 RETURNING WS-SINNER
+               MOVE FUNCTION LIST-DATA(WS-SINNER) TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+               CALL "data-equals"
+                   USING WS-A-STAKE WS-REBUILT RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "STAKE OPTION SHAPE WRONG"
+               END-IF
+               PERFORM CHECK-STAKE-CREDENTIAL
+           END-IF.
       *
+       CHECK-STAKE-CREDENTIAL.
+      *    StakeCredential = Inline Constr 0 [Credential] | Pointer
+      *    Constr 1 [Int, Int, Int] (WS-SINNER).
+           CALL "data-constr-tag" USING WS-SINNER
+               RETURNING WS-SINNER-TAG
+           IF WS-SINNER-TAG IS EQUAL TO 0
+               CALL "data-constr-field-data"
+                   USING WS-SINNER 0 RETURNING WS-CRED-D
+               MOVE FUNCTION LIST-DATA(WS-CRED-D) TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+               CALL "data-equals"
+                   USING WS-SINNER WS-REBUILT RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "STAKE CREDENTIAL SHAPE WRONG"
+               END-IF
+               PERFORM CHECK-CREDENTIAL
+           ELSE
+               IF WS-SINNER-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "STAKE CREDENTIAL TAG WRONG"
+               END-IF
+               CALL "data-constr-field-data"
+                   USING WS-SINNER 0 RETURNING WS-SI1
+               CALL "data-constr-field-data"
+                   USING WS-SINNER 1 RETURNING WS-SI2
+               CALL "data-constr-field-data"
+                   USING WS-SINNER 2 RETURNING WS-SI3
+               MOVE FUNCTION LIST-DATA(WS-SI1, WS-SI2, WS-SI3)
+                   TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-REBUILT
+               CALL "data-equals"
+                   USING WS-SINNER WS-REBUILT RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "STAKE POINTER SHAPE WRONG"
+               END-IF
+               CALL "data-as-integer" USING WS-SI1
+                   RETURNING WS-SCRATCH-I
+               CALL "data-as-integer" USING WS-SI2
+                   RETURNING WS-SCRATCH-I
+               CALL "data-as-integer" USING WS-SI3
+                   RETURNING WS-SCRATCH-I
+           END-IF.
+      *
+       CHECK-CREDENTIAL.
+      *    Credential = VerificationKey Constr 0 [hash] | Script
+      *    Constr 1 [hash] (WS-CRED-D).
+           CALL "data-constr-tag" USING WS-CRED-D
+               RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS GREATER THAN 1
+               REJECT BECAUSE "CREDENTIAL TAG WRONG"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-CRED-D 0 RETURNING WS-CRED-INNER
+           MOVE FUNCTION LIST-DATA(WS-CRED-INNER) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(WS-CRED-TAG, WS-FIELDS)
+               TO WS-REBUILT
+           CALL "data-equals"
+               USING WS-CRED-D WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CREDENTIAL SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-CRED-INNER
+               RETURNING WS-SCRATCH-B.
+      *
+       FIND-OWN-INPUT.
+      *    find_input (19): the first input named by the spending
+      *    out-ref.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+                   CALL "data-constr-field-bytes"
+                       USING WS-IN-REF 0 RETURNING WS-IN-TXID
+                   CALL "data-constr-field-int"
+                       USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+                   IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                       IF FUNCTION EQUALS-BYTES(
+                              WS-IN-TXID, TX-ID OF SPENDING-REF)
+                           CALL "data-constr-field-data"
+                               USING TX-INPUTS(WS-IDX) 1
+                                  RETURNING WS-OWN-OUT
+                           MOVE 1 TO WS-FOUND
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-OWN-VALUE.
+      *
+       IDENTIFY-TOKEN.
+      *    value_policy_info(own value, proposal_token) (21-22):
+      *    exactly one asset name under the proposal_token policy.
+           MOVE 0 TO WS-NAMES
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-OWN-VALUE
+               CALL "data-equals"
+                   USING WS-POL WS-F13 RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       ADD 1 TO WS-NAMES
+                       MOVE WS-TOK TO WS-NAME
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-NAMES IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT HOLDS NO UNIQUE PROPOSAL TOKEN"
+           END-IF.
+      *
+       CHECK-BURN.
+      *    policy_only_minted_token(mint, policy, name, -1) (23):
+      *    under the proposal policy the mint is exactly that one
+      *    name at quantity -1.
+           MOVE 0 TO WS-MINT-NAMES
+           MOVE 0 TO WS-MINT-HIT
+           PERFORM VARYING WS-MINT-POL, WS-MINT-TOKENS IN TX-MINT
+               CALL "data-equals"
+                   USING WS-MINT-POL WS-F13 RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   PERFORM VARYING WS-MINT-TOK, WS-MINT-QTY
+                           IN WS-MINT-TOKENS
+                       ADD 1 TO WS-MINT-NAMES
+                       CALL "data-equals"
+                           USING WS-MINT-TOK WS-NAME RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           IF WS-MINT-QTY IS EQUAL TO -1
+                               ADD 1 TO WS-MINT-HIT
+                           END-IF
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-MINT-NAMES IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINT MUST BURN EXACTLY THE PROPOSAL TOKEN"
+           END-IF
+           IF WS-MINT-HIT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINT MUST BURN EXACTLY THE PROPOSAL TOKEN"
+           END-IF.
        END CONTRACT CU-064-PROPOSAL-SPEND.

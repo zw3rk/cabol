@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-108-opshin-example-nft-minting-policy` (approved pluc, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.cabol | Contract: CU-108-NFT-MINTING-POLICY | Author: W3-CU-0108-CABOL
+- mechanical state: 14-row wire battery PASS (3 accept/accept, 11 reject/reject, 0 gap) at default and -O1
+- diagnostic: contract CU-108-NFT-MINTING-POLICY compiles clean at default and -O1; failures: 0
 
 ## pascard
 

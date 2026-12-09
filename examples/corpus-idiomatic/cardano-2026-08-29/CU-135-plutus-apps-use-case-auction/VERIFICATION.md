@@ -15,10 +15,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-135-plutus-apps-use-case-auction --workdir <workdir>` (approved pluc; `--params` from CU-135-plutus-apps-use-case-auction.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.cabol | Contract: CU-135-PLUTUS-AUCTION | Author: W2-CU-135-CABOL
+- mechanical state: 30-row wire battery PASS (8 accept/accept, 21 reject/reject, 1 purpose reject/reject, 0 gap) at default and -O1, 60 runs, 0 failures
+- diagnostic: contract CU-135-PLUTUS-AUCTION compiles clean at default and -O1
 
 ## cardalog
 

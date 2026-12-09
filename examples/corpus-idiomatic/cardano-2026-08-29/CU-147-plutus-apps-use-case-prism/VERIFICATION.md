@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.cabol | Contract: CU-147-PRISM-CREDENTIAL | Author: W3-CU-147-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-147-plutus-apps-use-case-prism --workdir <workdir>` (compiles with `--params` from the unit sidecar at default -O3 and -O1; approved pluc)
+- exit: 0 (`rows: 66 failures: 0`)
+- mechanical state: 33-row original-wire battery PASS (7 accept/accept, 26 reject/reject, 0 disclosed gap) at default and -O1, expect_cabol == expect_original on every row
+- diagnostic: contract CU-147-PRISM-CREDENTIAL compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

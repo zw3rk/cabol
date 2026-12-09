@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-201-nft-mint` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol | Contract: CU-201-NFT-MINT | Author: PILOT-CU-0201-CABOL
+- mechanical state: 26-row wire battery PASS (6 accept/accept, 20 reject/reject, 0 disclosed), 52 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-201-NFT-MINT compiles clean at default and -O1 with the params sidecar applied
 
 ## cardalog
 

@@ -8,11 +8,11 @@
       * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-061-cabol
+      * lane: w3e-cu-061-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-061-UPGRADABLE-MULTISIG.
-       AUTHOR. "W1-CU-0061-CABOL".
+       AUTHOR. "W3E-CU-0061-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Anastasia-Labs Aiken upgradable
@@ -21,120 +21,190 @@
       * {types,multisig/validation,multisig/utils}.ak). An
       * NFT-authenticated multisig state machine: a singleton token
       * minted by this policy anchors the multisig UTxO, and the
-      * inline MultisigDatum carries the spending policy.
+      * inline MultisigDatum carries the spending policy. Wave 3e-1
+      * re-expression of the whole validator on the original wire
+      * shape: SCRIPT-PURPOSE ANY, the mint handler (Init/End) and
+      * the spend handler (Sign/Update/Remove) both rendered; every
+      * other purpose is the source else(_) fail (38-40).
       *
-      * MultisigDatum (Constr 0, five positional fields; types.ak
-      * 7-13): 0 signers (pkh list), 1 threshold, 2 fund_policy_id,
-      * 3 fund_asset_name, 4 spending_limit.
-      * Mint redeemer (MintMultisig): InitMultiSig = Constr 0
-      * {input_index, output_index}, EndMultiSig = Constr 1 [].
-      * Spend redeemer (MultisigRedeemer): Sign = Constr 0
-      * {input_index, output_index}, Update = Constr 1
-      * {input_index, output_index}, Remove = Constr 2
-      * {input_index} (types.ak 15-24).
+      * MultisigDatum = Constr 0 [signers (List B), threshold I,
+      * fund_policy_id B, fund_asset_name B, spending_limit I]
+      * (types.ak 7-13), decoded strictly. Mint redeemer:
+      * InitMultiSig Constr 0 [input_index, output_index] |
+      * EndMultiSig Constr 1 []. Spend redeemer: Sign Constr 0
+      * [input_index, output_index] | Update Constr 1 [input_index,
+      * output_index] | Remove Constr 2 [input_index] (types.ak
+      * 15-24). Every redeemer is rebuilt whole and compared, so an
+      * extra or missing field, an unknown tag and a non-integer
+      * index reject.
       *
-      * The source validator carries both purposes (mint = Init/
-      * End, spend = Sign/Update/Remove; multisig.ak 12-36). One
-      * LINKAGE boundary declares exactly one ScriptInfo
-      * constructor (LD-C3: TAG 1 is the one purpose declaration),
-      * so this artifact renders the spending entry; minting
-      * invocations reject at the boundary decode, as does every
-      * other non-spending purpose (the source's else(_) fail,
-      * multisig.ak 38-40). The mint arm is unrendered with it:
-      * Init derives the token name as
-      * blake2b_256(cbor(inputs[input_index].output_reference))
-      * (utils.ak 90-98), mints exactly that token with quantity 1
-      * into an output at output_index locked by the script whose
-      * inline datum validates (every datum signer signed,
-      * threshold > 0, signers count >= threshold; validation.ak
-      * 14-50, utils.ak 23-54), and End burns every token under
-      * the policy at amount -1 (validation.ak 52-57).
+      * Mint (validation.ak 14-57). Init: list.at selects the input
+      * and the output (out of range or negative rejects); the
+      * output sits at the script credential of the own policy with
+      * an inline MultisigDatum; the minted token name is
+      * blake2b_256(serialise_data(output ref)) of the selected
+      * input (utils.ak 90-92); the own policy mints exactly that
+      * one token at +1 and the output holds it once; the datum
+      * validates (validate_multisig_datum, utils.ak 23-54: signers
+      * in the order of the ledger-sorted extra signatories, an
+      * ordered sweep taking the first signatory not below each
+      * signer, count at least the positive threshold). End: every
+      * own-policy mint entry is -1 (vacuous without one).
       *
-      * Expressed on the locked surface: the spending datum is
-      * required (multisig.ak 27), the three-way redeemer dispatch
-      * with an explicit reject for other shapes, and each arm's
-      * signer threshold — signed_within_threshold (utils.ak
-      * 56-81) as the FC03 canonical CONTAINS + counted PERFORM:
-      * the count of datum signers present among the tx
-      * signatories must reach THRESHOLD.
+      * Spend (multisig.ak 21-36): the datum is required. The input
+      * at input_index must be the own reference and the output at
+      * output_index its continuation (singular_utxo_indexer, read
+      * from validate_remove, which spells the pattern out). Sign:
+      * has_enough_signers counts the datum signers among the extra
+      * signatories (utils.ak 56-74, at least one and at least the
+      * threshold); the continuing output keeps the script
+      * credential, the same datum and exactly one own-policy token
+      * that the input also holds; in_funds - out_funds <=
+      * spending_limit. Update: the same signature, credential and
+      * token checks, a new datum with the same fund asset and a
+      * valid signer set, the policy entries after the first
+      * unchanged and the first entry's quantity not lower. Remove:
+      * the own input at the script, the signatures, the input
+      * holding exactly one own-policy token at 1 and the mint
+      * exactly one own-policy token at -1 (the burned name is not
+      * compared).
       *
-      * Capability gaps on the locked surface (per CBL-25/CBL-28),
-      * recorded not silenced:
-      *   - Sign (validation.ak 59-116): the continuation output
-      *     at output_index returning to the script credential, its
-      *     inline datum equal to the spent datum (whole-record
-      *     equality), the singleton multisig token on both sides
-      *     (quantity 1 each), and the spending limit in_funds -
-      *     out_funds <= spending_limit measured on the
-      *     datum-carried fund policy and asset name — output and
-      *     value introspection have no attested construct.
-      *   - Update (validation.ak 118-187): the same envelope
-      *     legs, plus the new datum's fund_policy_id and
-      *     fund_asset_name immutability, the full datum
-      *     validation on the new datum (every signer signed —
-      *     needs a list length the surface lacks), and the value
-      *     unchanged except ada.
-      *   - Remove (validation.ak 189-223): the input at
-      *     input_index being this script's own input, one token
-      *     held, and the token burned (mint amount -1).
-      *   - The redeemer's input_index/output_index select the
-      *     legs above; the binds document the redeemer shape only
-      *     (CU-019 pattern).
-      *   - The datum signer table is OCCURS 5 TIMES (FC03's
-      *     canonical bound; CBL-25 has no list-length intrinsic);
-      *     the source allows any n. Under-counting can only
-      *     reduce the present count, so on this account the
-      *     artifact accepts a subset of the source's spends
-      *     (fail-closed direction).
-      *   - TxInfo field 7 keeps the locked anchor's typed
-      *     TIME-RANGE view; no policy references it (the source
-      *     performs no time check).
-      * Net acceptance relation (CBL-28): neither weaker nor
-      * stronger. Strictly weaker on the dropped legs — accepts
-      * source-rejected Sign/Update/Remove spends that satisfy
-      * only the signer threshold; strictly stronger on the
-      * signatory cap — rejects source-accepted spends whose
-      * signer list exceeds the five-slot bound; and the mint
-      * purpose accepts nothing where the source accepts
-      * well-formed Init/End invocations.
+      * Disclosed: the aiken_design_patterns singular_utxo_indexer is
+      * not vendored in the pinned snapshot; the ledger sorts the
+      * extra signatories, so an unsorted signatory list is
+      * unreachable on chain; the first-entry reads treat the value
+      * Map in ledger order. Error strings are not carried.
       *
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-COUNTERS.
-          05 WS-PRESENT       PIC 9(2) VALUE 0.
-          05 WS-IDX           PIC 9(2) VALUE 0.
-      *
-      *    Per-arm bind targets (FC05 pattern); the checks that
-      *    would consume the bound indexes are the recorded gaps.
-       01 WS-BIND-SIGN.
-          05 SIGN-INPUT-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 SIGN-OUTPUT-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-BIND-UPDATE.
-          05 UPDATE-INPUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 UPDATE-OUTPUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-BIND-REMOVE.
-          05 REMOVE-INPUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CONST.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+      *    Script info.
+       01 WS-SI-AREA.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POLICY          USAGE DATA.
+          05 WS-REF             USAGE DATA.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-DTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RAWD            USAGE DATA.
+      *    Redeemer decode.
+       01 WS-RED.
+          05 WS-RED-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IX-IN-D         USAGE DATA.
+          05 WS-IX-OUT-D        USAGE DATA.
+          05 WS-IX-IN           USAGE INTEGER.
+          05 WS-IX-OUT          USAGE INTEGER.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Datum decode (WS-DD in, WS-F0..F4 out) and the spent datum.
+       01 WS-DATUM.
+          05 WS-DD              USAGE DATA.
+          05 WS-F0              USAGE DATA.
+          05 WS-F1              USAGE DATA.
+          05 WS-F2              USAGE DATA.
+          05 WS-F3              USAGE DATA.
+          05 WS-F4              USAGE DATA.
+          05 WS-F-THR           USAGE INTEGER.
+          05 WS-F-LIMIT         USAGE INTEGER.
+          05 WS-TMP-B           PIC X(64) USAGE BYTE-STRING.
+          05 WS-D-SIGNERS       USAGE DATA.
+          05 WS-D-THR           USAGE INTEGER.
+          05 WS-D-FPOL          USAGE DATA.
+          05 WS-D-FNAME         USAGE DATA.
+          05 WS-D-LIMIT         USAGE INTEGER.
+          05 WS-N-SIGNERS       USAGE DATA.
+          05 WS-N-THR           USAGE INTEGER.
+          05 WS-N-FPOL          USAGE DATA.
+          05 WS-N-FNAME         USAGE DATA.
+      *    Index selection.
+       01 WS-SEL.
+          05 WS-SEL-IX          USAGE INTEGER.
+          05 WS-SEL-POS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-REF         USAGE DATA.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDR        USAGE DATA.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-CRED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-POL          USAGE DATA.
+          05 WS-O-POS           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-ADDR        USAGE DATA.
+          05 WS-OUT-CRED        USAGE DATA.
+          05 WS-OUT-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-OUT-DATUM       USAGE DATA.
+          05 WS-OUT-RAW         USAGE DATA.
+          05 WS-WANT-CRED       USAGE DATA.
+      *    Signatory and signer scans.
+       01 WS-SIG.
+          05 WS-SIGLIST         USAGE DATA.
+          05 WS-SIGNER          USAGE DATA.
+          05 WS-DONE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SWEEP-OK        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ALL-OK          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POS0            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-POS0        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-S-B             PIC X(64) USAGE BYTE-STRING.
+          05 WS-G-B             PIC X(64) USAGE BYTE-STRING.
+          05 WS-HEAD-B          PIC X(64) USAGE BYTE-STRING.
+          05 WS-SIG-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED-OK       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-THR             USAGE INTEGER.
+      *    Value helpers.
+       01 WS-VAL.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-OT-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-OT-POL          USAGE DATA.
+          05 WS-OT-WANT         USAGE INTEGER.
+          05 WS-OT-NAME         USAGE DATA.
+          05 WS-OT-N            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OT-Q            USAGE INTEGER.
+          05 WS-LK-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-LK-POL          USAGE DATA.
+          05 WS-LK-NAME         USAGE DATA.
+          05 WS-LK-QTY          USAGE INTEGER.
+          05 WS-FQ-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-FQ-QTY          USAGE INTEGER.
+          05 WS-FQ-HAVE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-E-IDX           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-T-IDX           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TP-VALUE        USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-TP-OUT          PIC X(4000) USAGE BYTE-STRING.
+          05 WS-TP-IN           PIC X(4000) USAGE BYTE-STRING.
+          05 WS-SER-K           PIC X(200) USAGE BYTE-STRING.
+          05 WS-SER-V           PIC X(2000) USAGE BYTE-STRING.
+          05 WS-QOUT            USAGE INTEGER.
+          05 WS-QIN             USAGE INTEGER.
+          05 WS-NAME-B          PIC X(32) USAGE BYTE-STRING.
+          05 WS-MINT-OK         PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (index selection; gap)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (continuation; gap)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (exactness/burn; gap)
+             03 TX-MINT        USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 SIGNATORIES    USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -143,85 +213,614 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just MultisigDatum (Constr 0, five
-      *   positional fields)
-             03 MULTISIG-DATUM USAGE DATA TAG 0 OPTIONAL.
-                04 MULTISIG-SIGNATORY
-                   PIC X(28) USAGE PAYMENT-KEY-HASH
-                   OCCURS 5 TIMES.
-                04 THRESHOLD   USAGE INTEGER.
-                04 FUND-POLICY-ID PIC X(28) USAGE BYTE-STRING.
-                04 FUND-ASSET-NAME
-                   USAGE DATA. *> variable-length bytes
-                04 SPENDING-LIMIT USAGE INTEGER.
+      * ScriptInfo is opaque: Minting = Constr 0 [policy],
+      * Spending = Constr 1 [TxOutRef, Maybe datum].
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-MULTISIG.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           CALL "data-constr-tag" USING REDEEMER RETURNING WS-RED-TAG
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM VALIDATE-MINT
+               WHEN 1
+                   PERFORM VALIDATE-SPEND
+               WHEN OTHER
+                   REJECT BECAUSE "MULTISIG PURPOSE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    A spending datum is required (Aiken: expect Some(d));
-      *    the redeemer then drives the state machine.
+      * ---------------------------------------------------------------
+      * Mint handler (multisig.ak 12-19, validation.ak 14-57).
+      * ---------------------------------------------------------------
+       VALIDATE-MINT.
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-POLICY
+           EVALUATE WS-RED-TAG
+               WHEN 0
+                   PERFORM DECODE-INDEX-PAIR
+                   PERFORM VALIDATE-INIT
+               WHEN 1
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "ENDMULTISIG SHAPE WRONG"
+                   END-IF
+                   PERFORM VALIDATE-END
+               WHEN OTHER
+                   REJECT BECAUSE "MINT REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
       *
-           IF MULTISIG-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                  WHEN CONSTR 0 (SIGN-INPUT-IDX, SIGN-OUTPUT-IDX)
-      *    SIGN. The source also requires the continuation output
-      *    at output_index to return to the script credential with
-      *    the datum unchanged, the singleton multisig token on
-      *    both sides, and in_funds - out_funds <= spending_limit
-      *    on the datum-carried fund asset — recorded gaps.
-      *    Expressed: the signer threshold.
-                     PERFORM COUNT-PRESENT-SIGNATURES
-                     PERFORM CHECK-THRESHOLD
-                  WHEN CONSTR 1 (UPDATE-INPUT-IDX, UPDATE-OUTPUT-IDX)
-      *    UPDATE. The source also requires fund_policy_id and
-      *    fund_asset_name unchanged in the new datum, the full
-      *    datum validation on the new datum, the value unchanged
-      *    except ada, and the token carried — recorded gaps.
-      *    Expressed: the signer threshold.
-                     PERFORM COUNT-PRESENT-SIGNATURES
-                     PERFORM CHECK-THRESHOLD
-                  WHEN CONSTR 2 (REMOVE-INPUT-IDX)
-      *    REMOVE. The source also requires the input at
-      *    input_index to be this script's own input, one token
-      *    held, and the token burned (mint amount -1) — recorded
-      *    gaps. Expressed: the signer threshold.
-                     PERFORM COUNT-PRESENT-SIGNATURES
-                     PERFORM CHECK-THRESHOLD
-                  WHEN OTHER
-                     REJECT BECAUSE "UNRECOGNISED MULTISIG REDEEMER"
-               END-EVALUATE
-               ACCEPT
-           ELSE
-               REJECT BECAUSE "MULTISIG DATUM IS REQUIRED"
+       DECODE-INDEX-PAIR.
+      *    Constr 0 [input_index, output_index], rebuilt whole.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-IX-IN-D, WS-IX-OUT-D)
+                   MOVE FUNCTION LIST-DATA(WS-IX-IN-D, WS-IX-OUT-D)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "REDEEMER SHAPE WRONG"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           CALL "data-as-integer" USING WS-IX-IN-D
+               RETURNING WS-IX-IN
+           CALL "data-as-integer" USING WS-IX-OUT-D
+               RETURNING WS-IX-OUT.
+      *
+       VALIDATE-INIT.
+      *    validate_init (14-50).
+           MOVE WS-IX-IN TO WS-SEL-IX
+           PERFORM SELECT-INPUT
+           CALL "data-constr-field-data"
+               USING TX-INPUTS(WS-SEL-POS) 0 RETURNING WS-OWN-REF
+           MOVE WS-IX-OUT TO WS-SEL-IX
+           PERFORM SELECT-OUTPUT
+           PERFORM READ-OUTPUT-FIELDS
+           PERFORM READ-INLINE-DATUM
+           MOVE WS-OUT-RAW TO WS-DD
+           PERFORM DECODE-DATUM
+           PERFORM LOAD-NEW-DATUM
+      *    address_correct: payment credential == Script(own_policy).
+           MOVE WS-POLICY TO WS-OT-POL
+           PERFORM BUILD-SCRIPT-CRED
+           CALL "data-equals"
+               USING WS-OUT-CRED WS-WANT-CRED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT NOT AT THE OWN SCRIPT"
+           END-IF
+      *    multisig_token_name = blake2b_256(serialise(output ref)).
+           MOVE FUNCTION BLAKE2B-256(
+               FUNCTION SERIALISE-DATA(WS-OWN-REF)) TO WS-NAME-B
+      *    expect [Pair(tkn, 1)] = dict.to_pairs(tokens(mint, own)).
+           MOVE TX-MINT TO WS-OT-VALUE
+           MOVE WS-POLICY TO WS-OT-POL
+           MOVE 1 TO WS-OT-WANT
+           PERFORM ONE-TOKEN
+           CALL "data-equals"
+               USING WS-OT-NAME WS-NAME-B RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED TOKEN NAME WRONG"
+           END-IF
+      *    The output holds the token once.
+           MOVE WS-OUT-VALUE TO WS-LK-VALUE
+           MOVE WS-POLICY TO WS-LK-POL
+           MOVE WS-OT-NAME TO WS-LK-NAME
+           PERFORM LOOKUP-QUANTITY
+           IF WS-LK-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT LACKS THE MULTISIG TOKEN"
+           END-IF
+      *    validate_multisig_datum on the new datum.
+           MOVE WS-N-SIGNERS TO WS-SIGLIST
+           MOVE WS-N-THR TO WS-THR
+           PERFORM SWEEP-CHECK
+           IF WS-SWEEP-OK IS NOT EQUAL TO 1
+               REJECT BECAUSE "INVALID MULTISIG DATUM"
            END-IF.
       *
-       COUNT-PRESENT-SIGNATURES.
-      *
-      *    Count the datum signatories present among the tx
-      *    signatories (signed_within_threshold; FC03 canonical
-      *    N-of-M pattern).
-      *
-           MOVE ZERO TO WS-PRESENT.
-           PERFORM VARYING WS-IDX FROM 1 BY 1
-                   UNTIL WS-IDX > 5
-              IF SIGNATORY CONTAINS
-                      MULTISIG-SIGNATORY(WS-IDX)
-                 ADD 1 TO WS-PRESENT
-              END-IF
+       VALIDATE-END.
+      *    validate_end (52-57): every own-policy mint entry is -1.
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN TX-MINT
+               CALL "data-equals"
+                   USING WS-POL WS-POLICY RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       IF WS-QTY IS NOT EQUAL TO -1
+                           REJECT BECAUSE "EVERY OWN TOKEN MUST BE BURNED"
+                       END-IF
+                   END-PERFORM
+               END-IF
            END-PERFORM.
       *
-       CHECK-THRESHOLD.
+      * ---------------------------------------------------------------
+      * Spend handler (multisig.ak 21-36).
+      * ---------------------------------------------------------------
+       VALIDATE-SPEND.
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-REF
+           CALL "data-constr-field-data" USING WS-SI 1
+               RETURNING WS-MAYBE
+           CALL "data-constr-tag" USING WS-MAYBE RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-MAYBE 0
+               RETURNING WS-RAWD
+           MOVE WS-RAWD TO WS-DD
+           PERFORM DECODE-DATUM
+           PERFORM LOAD-SPENT-DATUM
+           EVALUATE WS-RED-TAG
+               WHEN 0
+                   PERFORM DECODE-INDEX-PAIR
+                   PERFORM VALIDATE-SIGN
+               WHEN 1
+                   PERFORM DECODE-INDEX-PAIR-UPDATE
+                   PERFORM VALIDATE-UPDATE
+               WHEN 2
+                   PERFORM DECODE-INDEX-SINGLE
+                   PERFORM VALIDATE-REMOVE
+               WHEN OTHER
+                   REJECT BECAUSE "SPEND REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
       *
-      *    At least THRESHOLD of the configured signatories must
-      *    have signed the transaction.
+       DECODE-INDEX-PAIR-UPDATE.
+      *    Update = Constr 1 [input_index, output_index].
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 1 (WS-IX-IN-D, WS-IX-OUT-D)
+                   MOVE FUNCTION LIST-DATA(WS-IX-IN-D, WS-IX-OUT-D)
+                       TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "UPDATE SHAPE WRONG"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           CALL "data-as-integer" USING WS-IX-IN-D
+               RETURNING WS-IX-IN
+           CALL "data-as-integer" USING WS-IX-OUT-D
+               RETURNING WS-IX-OUT.
       *
-           IF WS-PRESENT IS LESS THAN THRESHOLD
-              REJECT BECAUSE "Insufficient signatures"
+       DECODE-INDEX-SINGLE.
+      *    Remove = Constr 2 [input_index].
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 2 (WS-IX-IN-D)
+                   MOVE FUNCTION LIST-DATA(WS-IX-IN-D) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "REMOVE SHAPE WRONG"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           CALL "data-as-integer" USING WS-IX-IN-D
+               RETURNING WS-IX-IN.
+      *
+       SELECT-OWN-INPUT.
+      *    The input at input_index must be the own reference; its
+      *    script credential hash is the own policy.
+           MOVE WS-IX-IN TO WS-SEL-IX
+           PERFORM SELECT-INPUT
+           CALL "data-constr-field-data"
+               USING TX-INPUTS(WS-SEL-POS) 0 RETURNING WS-OWN-REF
+           CALL "data-equals"
+               USING WS-OWN-REF WS-REF RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "INPUT INDEX IS NOT THE OWN REFERENCE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING TX-INPUTS(WS-SEL-POS) 1 RETURNING WS-OWN-OUT
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDR
+           CALL "data-constr-field-data"
+               USING WS-OWN-ADDR 0 RETURNING WS-OWN-CRED
+           CALL "data-constr-tag" USING WS-OWN-CRED
+               RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT IS NOT AT A SCRIPT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-CRED 0 RETURNING WS-IN-POL
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-OWN-VALUE.
+      *
+       VALIDATE-SIGN.
+      *    validate_sign (59-116).
+           PERFORM SELECT-OWN-INPUT
+           MOVE WS-IX-OUT TO WS-SEL-IX
+           PERFORM SELECT-OUTPUT
+           PERFORM READ-OUTPUT-FIELDS
+           PERFORM READ-INLINE-DATUM
+           PERFORM SIGNED-WITHIN
+           MOVE WS-IN-POL TO WS-OT-POL
+           PERFORM BUILD-SCRIPT-CRED
+           CALL "data-equals"
+               USING WS-OUT-CRED WS-WANT-CRED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION NOT AT THE SCRIPT"
+           END-IF
+      *    out_datum_correct (87-89): the continuing datum is the
+      *    spent datum.
+           CALL "data-equals"
+               USING WS-OUT-RAW WS-RAWD RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION DATUM CHANGED"
+           END-IF
+           PERFORM CHECK-TOKEN-BOTH-SIDES
+      *    spending_limit_followed (96-100).
+           MOVE WS-D-FPOL TO WS-LK-POL
+           MOVE WS-D-FNAME TO WS-LK-NAME
+           MOVE WS-OWN-VALUE TO WS-LK-VALUE
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-LK-QTY TO WS-QIN
+           MOVE WS-OUT-VALUE TO WS-LK-VALUE
+           PERFORM LOOKUP-QUANTITY
+           MOVE WS-LK-QTY TO WS-QOUT
+           IF WS-QIN - WS-QOUT IS GREATER THAN WS-D-LIMIT
+               REJECT BECAUSE "SPENDING LIMIT EXCEEDED"
            END-IF.
       *
+       VALIDATE-UPDATE.
+      *    validate_update (118-187).
+           PERFORM SELECT-OWN-INPUT
+           MOVE WS-IX-OUT TO WS-SEL-IX
+           PERFORM SELECT-OUTPUT
+           PERFORM READ-OUTPUT-FIELDS
+           PERFORM READ-INLINE-DATUM
+           PERFORM SIGNED-WITHIN
+           MOVE WS-IN-POL TO WS-OT-POL
+           PERFORM BUILD-SCRIPT-CRED
+           CALL "data-equals"
+               USING WS-OUT-CRED WS-WANT-CRED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION NOT AT THE SCRIPT"
+           END-IF
+      *    out_datum_correct (149-154): the same fund asset and a
+      *    valid new signer set.
+           MOVE WS-OUT-RAW TO WS-DD
+           PERFORM DECODE-DATUM
+           PERFORM LOAD-NEW-DATUM
+           CALL "data-equals"
+               USING WS-N-FPOL WS-D-FPOL RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "FUND POLICY CHANGED"
+           END-IF
+           CALL "data-equals"
+               USING WS-N-FNAME WS-D-FNAME RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "FUND ASSET NAME CHANGED"
+           END-IF
+           MOVE WS-N-SIGNERS TO WS-SIGLIST
+           MOVE WS-N-THR TO WS-THR
+           PERFORM SWEEP-CHECK
+           IF WS-SWEEP-OK IS NOT EQUAL TO 1
+               REJECT BECAUSE "INVALID NEW MULTISIG DATUM"
+           END-IF
+           PERFORM CHECK-TOKEN-BOTH-SIDES
+      *    out_value_unchanged and out_ada_correct (162-170).
+           MOVE WS-OUT-VALUE TO WS-TP-VALUE
+           PERFORM TAIL-PRINT
+           MOVE WS-TP-OUT TO WS-TP-IN
+           MOVE WS-OWN-VALUE TO WS-TP-VALUE
+           PERFORM TAIL-PRINT
+           IF NOT FUNCTION EQUALS-BYTES(WS-TP-OUT, WS-TP-IN)
+               REJECT BECAUSE "VALUE CHANGED BEYOND THE FIRST ENTRY"
+           END-IF
+           MOVE WS-OUT-VALUE TO WS-FQ-VALUE
+           PERFORM FIRST-QTY
+           MOVE WS-FQ-QTY TO WS-QOUT
+           MOVE WS-OWN-VALUE TO WS-FQ-VALUE
+           PERFORM FIRST-QTY
+           MOVE WS-FQ-QTY TO WS-QIN
+           IF WS-QOUT IS LESS THAN WS-QIN
+               REJECT BECAUSE "ADA MUST NOT DECREASE"
+           END-IF.
+      *
+       VALIDATE-REMOVE.
+      *    validate_remove (189-223).
+           PERFORM SELECT-OWN-INPUT
+           PERFORM SIGNED-WITHIN
+           MOVE WS-OWN-VALUE TO WS-OT-VALUE
+           MOVE WS-IN-POL TO WS-OT-POL
+           MOVE 1 TO WS-OT-WANT
+           PERFORM ONE-TOKEN
+           MOVE TX-MINT TO WS-OT-VALUE
+           MOVE -1 TO WS-OT-WANT
+           PERFORM ONE-TOKEN.
+      *
+       CHECK-TOKEN-BOTH-SIDES.
+      *    expect [Pair(multisig_token_name, 1)] in the output and
+      *    the input holds that token at 1.
+           MOVE WS-OUT-VALUE TO WS-OT-VALUE
+           MOVE WS-IN-POL TO WS-OT-POL
+           MOVE 1 TO WS-OT-WANT
+           PERFORM ONE-TOKEN
+           MOVE WS-OWN-VALUE TO WS-LK-VALUE
+           MOVE WS-IN-POL TO WS-LK-POL
+           MOVE WS-OT-NAME TO WS-LK-NAME
+           PERFORM LOOKUP-QUANTITY
+           IF WS-LK-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "INPUT LACKS THE MULTISIG TOKEN"
+           END-IF.
+      *
+      * ---------------------------------------------------------------
+      * Shared helpers.
+      * ---------------------------------------------------------------
+       DECODE-DATUM.
+      *    MultisigDatum = Constr 0 [signers, threshold, fund policy,
+      *    fund name, limit] (WS-DD), rebuilt whole and typed.
+           EVALUATE MATCHING WS-DD
+               WHEN CONSTR 0 (WS-F0, WS-F1, WS-F2, WS-F3, WS-F4)
+                   MOVE FUNCTION LIST-DATA(WS-F0, WS-F1, WS-F2,
+                       WS-F3, WS-F4) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING WS-DD WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "MULTISIG DATUM SHAPE WRONG"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "MULTISIG DATUM NOT RECOGNISED"
+           END-EVALUATE
+           CALL "data-as-integer" USING WS-F1 RETURNING WS-F-THR
+           CALL "data-as-bytestring" USING WS-F2 RETURNING WS-TMP-B
+           CALL "data-as-bytestring" USING WS-F3 RETURNING WS-TMP-B
+           CALL "data-as-integer" USING WS-F4 RETURNING WS-F-LIMIT.
+      *
+       LOAD-SPENT-DATUM.
+           MOVE WS-F0 TO WS-D-SIGNERS
+           MOVE WS-F-THR TO WS-D-THR
+           MOVE WS-F2 TO WS-D-FPOL
+           MOVE WS-F3 TO WS-D-FNAME
+           MOVE WS-F-LIMIT TO WS-D-LIMIT.
+      *
+       LOAD-NEW-DATUM.
+           MOVE WS-F0 TO WS-N-SIGNERS
+           MOVE WS-F-THR TO WS-N-THR
+           MOVE WS-F2 TO WS-N-FPOL
+           MOVE WS-F3 TO WS-N-FNAME.
+      *
+       SELECT-INPUT.
+      *    list.at(inputs, WS-SEL-IX): negative or out of range
+      *    rejects. Leaves the 1-based position in WS-SEL-POS.
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           IF WS-SEL-IX IS LESS THAN 0
+               REJECT BECAUSE "INPUT INDEX OUT OF RANGE"
+           END-IF
+           IF WS-SEL-IX IS NOT LESS THAN WS-LEN
+               REJECT BECAUSE "INPUT INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-SEL-POS = WS-SEL-IX + 1.
+      *
+       SELECT-OUTPUT.
+      *    list.at(outputs, WS-SEL-IX); position in WS-SEL-POS.
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           IF WS-SEL-IX IS LESS THAN 0
+               REJECT BECAUSE "OUTPUT INDEX OUT OF RANGE"
+           END-IF
+           IF WS-SEL-IX IS NOT LESS THAN WS-LEN
+               REJECT BECAUSE "OUTPUT INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-SEL-POS = WS-SEL-IX + 1.
+      *
+       READ-OUTPUT-FIELDS.
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-SEL-POS) 0 RETURNING WS-OUT-ADDR
+           CALL "data-constr-field-data"
+               USING WS-OUT-ADDR 0 RETURNING WS-OUT-CRED
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-SEL-POS) 1 RETURNING WS-OUT-VALUE
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-SEL-POS) 2 RETURNING WS-OUT-DATUM.
+      *
+       READ-INLINE-DATUM.
+      *    expect InlineDatum(raw) = output.datum.
+           EVALUATE MATCHING WS-OUT-DATUM
+               WHEN CONSTR 2 (WS-OUT-RAW)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "OUTPUT DATUM NOT INLINE"
+           END-EVALUATE.
+      *
+       BUILD-SCRIPT-CRED.
+      *    Script(WS-OT-POL) = Constr 1 [hash].
+           MOVE FUNCTION LIST-DATA(WS-OT-POL) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-WANT-CRED.
+      *
+       ONE-TOKEN.
+      *    expect [Pair(name, qty)] = dict.to_pairs(tokens(value,
+      *    policy)): the policy holds exactly one token of quantity
+      *    WS-OT-WANT; its name is left in WS-OT-NAME.
+           MOVE 0 TO WS-OT-N
+           MOVE 0 TO WS-OT-Q
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-OT-VALUE
+               CALL "data-equals"
+                   USING WS-POL WS-OT-POL RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       ADD 1 TO WS-OT-N
+                       MOVE WS-QTY TO WS-OT-Q
+                       MOVE WS-TOK TO WS-OT-NAME
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-OT-N IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED EXACTLY ONE TOKEN"
+           END-IF
+           IF WS-OT-Q IS NOT EQUAL TO WS-OT-WANT
+               REJECT BECAUSE "TOKEN QUANTITY WRONG"
+           END-IF.
+      *
+       LOOKUP-QUANTITY.
+      *    quantity_of(value, policy, name): 0 when absent.
+           MOVE 0 TO WS-LK-QTY
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-LK-VALUE
+               CALL "data-equals"
+                   USING WS-POL WS-LK-POL RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       CALL "data-equals"
+                           USING WS-TOK WS-LK-NAME RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           MOVE WS-QTY TO WS-LK-QTY
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM.
+      *
+       FIRST-QTY.
+      *    The quantity of the first token of the first policy entry
+      *    of WS-FQ-VALUE (validation.ak 162-169); a value without
+      *    one fails.
+           MOVE 0 TO WS-FQ-HAVE
+           MOVE 0 TO WS-FQ-QTY
+           MOVE 0 TO WS-E-IDX
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-FQ-VALUE
+               ADD 1 TO WS-E-IDX
+               IF WS-E-IDX IS EQUAL TO 1
+                   MOVE 0 TO WS-T-IDX
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       ADD 1 TO WS-T-IDX
+                       IF WS-T-IDX IS EQUAL TO 1
+                           MOVE WS-QTY TO WS-FQ-QTY
+                           MOVE 1 TO WS-FQ-HAVE
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-FQ-HAVE IS NOT EQUAL TO 1
+               REJECT BECAUSE "VALUE HAS NO FIRST TOKEN"
+           END-IF.
+      *
+       TAIL-PRINT.
+      *    The policy entries after the first, as ordered CBOR: each
+      *    entry contributes its serialised policy name and token
+      *    map; equal sequences give equal bytes. Result in
+      *    WS-TP-OUT.
+           MOVE WS-EMPTY TO WS-TP-OUT
+           MOVE 0 TO WS-E-IDX
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-TP-VALUE
+               ADD 1 TO WS-E-IDX
+               IF WS-E-IDX IS GREATER THAN 1
+                   MOVE FUNCTION SERIALISE-DATA(WS-POL) TO WS-SER-K
+                   MOVE FUNCTION SERIALISE-DATA(WS-POL-TOKENS)
+                       TO WS-SER-V
+                   MOVE FUNCTION APPEND-BYTESTRING(WS-TP-OUT,
+                       FUNCTION APPEND-BYTESTRING(WS-SER-K,
+                           WS-SER-V)) TO WS-TP-OUT
+               END-IF
+           END-PERFORM.
+      *
+       SIGNED-WITHIN.
+      *    has_enough_signers (utils.ak 56-74): the datum signers
+      *    found among the extra signatories, counted per position,
+      *    reach the threshold and at least one is found.
+           MOVE WS-D-SIGNERS TO WS-SIGLIST
+           MOVE 0 TO WS-COUNT
+           MOVE 0 TO WS-DONE
+           COMPUTE WS-SIG-LEN = LENGTH OF SIGNATORIES
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               IF FUNCTION NULL-LIST(WS-SIGLIST)
+                   MOVE 1 TO WS-DONE
+               ELSE
+                   MOVE FUNCTION HEAD-LIST(WS-SIGLIST) TO WS-SIGNER
+                   MOVE FUNCTION TAIL-LIST(WS-SIGLIST) TO WS-SIGLIST
+                   CALL "data-as-bytestring" USING WS-SIGNER
+                       RETURNING WS-S-B
+                   MOVE 0 TO WS-FOUND
+                   PERFORM VARYING WS-J FROM 1 BY 1
+                       UNTIL WS-J > WS-SIG-LEN
+                       CALL "data-equals"
+                           USING SIGNATORIES(WS-J) WS-SIGNER
+                              RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           MOVE 1 TO WS-FOUND
+                       END-IF
+                   END-PERFORM
+                   IF WS-FOUND IS EQUAL TO 1
+                       ADD 1 TO WS-COUNT
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS LESS THAN WS-D-THR
+               REJECT BECAUSE "NOT ENOUGH SIGNERS"
+           END-IF
+           IF WS-COUNT IS LESS THAN 1
+               REJECT BECAUSE "NOT ENOUGH SIGNERS"
+           END-IF.
+      *
+       SWEEP-CHECK.
+      *    validate_multisig_datum (utils.ak 23-54) on WS-SIGLIST and
+      *    WS-THR: the signers appear in the order of the sorted
+      *    extra signatories (an ordered sweep taking, at or after
+      *    the previous position, the first signatory not below the
+      *    signer; an exhausted list fails), the signer count
+      *    reaches the threshold and the threshold is positive.
+      *    Sets WS-SWEEP-OK.
+           MOVE 0 TO WS-COUNT
+           MOVE 1 TO WS-ALL-OK
+           MOVE 0 TO WS-POS0
+           MOVE 0 TO WS-DONE
+           COMPUTE WS-SIG-LEN = LENGTH OF SIGNATORIES
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               IF FUNCTION NULL-LIST(WS-SIGLIST)
+                   MOVE 1 TO WS-DONE
+               ELSE
+                   MOVE FUNCTION HEAD-LIST(WS-SIGLIST) TO WS-SIGNER
+                   MOVE FUNCTION TAIL-LIST(WS-SIGLIST) TO WS-SIGLIST
+                   CALL "data-as-bytestring" USING WS-SIGNER
+                       RETURNING WS-S-B
+                   ADD 1 TO WS-COUNT
+                   MOVE 0 TO WS-FOUND
+                   MOVE WS-POS0 TO WS-NEW-POS0
+                   PERFORM VARYING WS-J FROM 1 BY 1
+                       UNTIL WS-J > WS-SIG-LEN
+                       CALL "data-as-bytestring"
+                           USING SIGNATORIES(WS-J) RETURNING WS-G-B
+                       IF WS-J - 1 IS NOT LESS THAN WS-POS0
+                           IF WS-FOUND IS EQUAL TO 0
+                               IF NOT FUNCTION LT-BYTES(
+                                      WS-G-B, WS-S-B)
+                                   MOVE 1 TO WS-FOUND
+                                   COMPUTE WS-NEW-POS0 = WS-J - 1
+                                   MOVE WS-G-B TO WS-HEAD-B
+                               END-IF
+                           END-IF
+                       END-IF
+                   END-PERFORM
+                   IF WS-FOUND IS NOT EQUAL TO 1
+                       REJECT BECAUSE "SIGNER SWEEP EXHAUSTED"
+                   END-IF
+                   MOVE WS-NEW-POS0 TO WS-POS0
+                   IF NOT FUNCTION EQUALS-BYTES(WS-HEAD-B, WS-S-B)
+                       MOVE 0 TO WS-ALL-OK
+                   END-IF
+               END-IF
+           END-PERFORM
+           MOVE 1 TO WS-SWEEP-OK
+           IF WS-COUNT IS LESS THAN WS-THR
+               MOVE 0 TO WS-SWEEP-OK
+           END-IF
+           IF WS-THR IS NOT GREATER THAN 0
+               MOVE 0 TO WS-SWEEP-OK
+           END-IF
+           IF WS-ALL-OK IS NOT EQUAL TO 1
+               MOVE 0 TO WS-SWEEP-OK
+           END-IF.
        END CONTRACT CU-061-UPGRADABLE-MULTISIG.

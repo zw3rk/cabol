@@ -14,17 +14,12 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Own-input lookup by spendingRef and its lovelace balance (index.pebble 64-66, 75) inexpressible: no input-list traversal or length, no TxOut/Value typing (CBL-25); `remaining` is never formed.
-- Double-satisfaction guard - exactly one spent input sharing the own payment credential (index.pebble 68-73) - inexpressible: no filter/count, no address.payment projection.
-- Continuation leg (index.pebble 77-102) inexpressible: output scan to the script address, continuation inline-datum read-back with b2/s2/e2/t2 equal and c2 = claimed+amount, and the single-same-address-output guard (101) have no construct.
-- Net acceptance relation WEAKER than the source (strict superset): beneficiary-signed claims with 0 < amount <= vested(txEarliest)-claimed accept without the source's balance/continuation/double-satisfaction legs; posture CBL-28 rung (a), fail-closed rung (b) not taken, banner-documented.
-- tx-valid-from behaviour on open/infinite lower bounds not verified (see uncertainties); the source's Finite destructure rejects such txs outright.
-- Division semantics assumed from the surface's integers-only rule (CBL-25); no canonical artifact exercises `/`.
-- WS bind target WS-AMOUNT is PIC S9(18) COMP-5 (FC05 bind precedent), range-restricting the source's unbounded redeemer int; datum total/claimed stay unbounded via USAGE INTEGER.
-- Datum/redeemer Constr tags grounded in offchain/vesting.ts (5-12), not in index.pebble itself; driver and validator are required to stay in step.
-- Parser/compile not run - forbidden for this lane (controller verifies); A6 reproduction of the expected pre-lock diagnostic therefore not performed.
-
-Lane uncertainties for the reviewer: Datum/redeemer Constr tags are not stated in index.pebble itself; I pinned them to the repo's own off-chain driver (offchain/vesting.ts 5-12, 39-49), the same grounding CU-204 used for its Helios driver. Whether CALL "tx-valid-from" rejects an open/infinite lower bound (the source's Finite destructure guarantees rejection) is not attested in the authorities I read; CU-204's banner asserts it and I cite that precedent, not a verified law. The surface is integers-only (CBL-25), so COMPUTE "/" is assumed truncating integer division; no canonical example exercises division. Parser not run (ask forbids it); per A6 the locked forms are expected to be rejected by the pre-lock route until migrated.
+- Wave 3e-1 (FAITHFUL, ADDENDUM 16): the retired reject-all form is replaced by the whole `claim` endpoint (index.pebble:42-103) on the original wire shape (state Vesting = Constr 0 [beneficiary, start, end, total, claimed], claim redeemer Constr 0 [amount], 34-42). No validator parameters, no sidecar.
+- Strict decode (43): the spending datum is required; every field is unwrapped by its strict Data accessor and the whole Data is rebuilt (`LIST-DATA` + `CONSTR-DATA`, CU-005 idiom) and compared with the original, so extra or missing fields, wrong field types and wrong tags reject; the redeemer is decoded the same way. Amounts are unbounded `USAGE INTEGER`.
+- Validity (52): TIME-RANGE is kept as whole Data and its RAW lower bound is read; only a Finite bound passes (NegInf and PosInf reject, as the Finite destructure), the closure flag is not consulted (an open bound at t reads t, not t+1). vested (55-59) is 0 up to start, total from end on, and total * elapsed / duration with truncating division between; amount > 0, amount <= vested - claimed, and the beneficiary must sign (45, 46, 61).
+- Own input (64) is located by the spending out-ref; exactly one input carries its PAYMENT credential, the stake part ignored (68-73). remaining = own lovelace - amount (66, 75); when remaining > 0 exactly one output sits at the WHOLE own address (82, 101, stake part compared), holds at least remaining lovelace (83), and carries an inline datum that is the same Vesting with claimed advanced by exactly amount (85-98; a datum hash or no datum rejects). When remaining is zero or negative nothing more is required (a source quirk, kept, and pinned by a battery row).
+- Disclosed library readings: `lovelaces()` is the ADA entry of the Value; integer division of a positive product truncates (a negative total, floor versus truncation, is not battery-fed). Non-spending purposes reject at the tagged LINKAGE boundary (SPENDING-INFO TAG 1). Error strings are not carried.
+- Net acceptance relation: FAITHFUL. The 50-row battery (15 accepts, 35 rejects, approved pluc, default and -O1) matches the original verdict on every row; verdicts are cited per row to index.pebble lines (source-derived oracle).
 
 ## cardalog
 

@@ -14,10 +14,9 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.cabol | Contract: CU-207-HELIOS-FAUCET | Author: W1-CU-207-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-207-gimbalabs-helios-faucet`
+- exit: 0 (rows: 94 failures: 0 = 47 battery rows x default -O3 and -O1, approved pluc)
+- mechanical state: compiled clean; 47 rows (14 ACCEPT / 32 REJECT wire rows, 1 purpose row), expect_cabol == expect_original on every row, 0 gap rows
 
 ## cardalog
 

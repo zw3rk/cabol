@@ -8,56 +8,66 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-042-cabol
+      * lane: w3e-cu-042-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-042-VESTING.
-       AUTHOR. "W1-CU-0042-CABOL".
+       AUTHOR. "W3E-CU-0042-CABOL".
        DATE-WRITTEN. "2026-09-22".
       *
       * CABOL implementation of the Cardano Foundation Scalus vesting
-      * template (VestingValidator.scala, spending validator; the
-      * source docstring cites rosetta-smart-contracts and meshjs
-      * vesting). Locks funds and lets the beneficiary withdraw up to
-      * a linearly vested amount: available(t) = initialAmount *
-      * (t - startTimestamp) / duration between start and
-      * start + duration, 0 before start, initialAmount at or after
-      * the end (linearVesting, VestingValidator.scala 124-131),
-      * minus what earlier withdrawals already released.
+      * template (VestingValidator.scala, spending validator). The
+      * beneficiary withdraws up to a linearly vested amount:
+      * available(t) = initialAmount * (t - start) / duration between
+      * start and start + duration, 0 before start, initialAmount from
+      * the end on (linearVesting, 124-131), minus what earlier
+      * withdrawals already released (initialAmount - spent lovelace,
+      * 70-72). Wave 3e-1 re-expression of the whole spend entry on the
+      * original wire shape (the retired reject-all form is gone).
       *
-      * Datum Config = Constr 0 [beneficiary pkh (28 bytes),
-      * startTimestamp PosixTime, duration PosixTime, initialAmount
-      * Lovelace] (lines 14-20), declared in source order under the
-      * OPTIONAL envelope. Redeemer Action = Constr 0
-      * [requestedAmount Lovelace] (line 23).
+      * Datum Config = Constr 0 [beneficiary, startTimestamp, duration,
+      * initialAmount] (14-20); redeemer Action = Constr 0 [amount]
+      * (23). Both decode strictly: every field is unwrapped by its
+      * strict Data accessor, then the whole Data is rebuilt from the
+      * unwrapped fields (LIST-DATA + CONSTR-DATA, the CU-005 idiom)
+      * and compared with the original, so an extra field, a missing
+      * field, a wrong field type and a wrong tag all reject. The
+      * spending datum is required (getOrFail, 47).
       *
-      * Expressible subset, in source order: datum presence
-      * (getOrFail "Datum not found", line 47), redeemer decode
-      * (to[Action], line 49), requestedAmount > 0 (line 51), and
-      * the beneficiary signature (isSignedBy, lines 74-77).
+      * Spend legs, in source order:
+      *   - requested amount > 0 (51);
+      *   - the spent input is located by the spending out-ref (53)
+      *     and exactly one input sits at its payment credential
+      *     (59-62, findOwnInputsByCredential, credential compare, so
+      *     a second input differing only in the staking part counts);
+      *   - the validity start (68, getValidityStartTime) is the
+      *     lower bound through TX-VALID-FROM; the released and
+      *     available amounts follow (70-72, 124-131);
+      *   - the beneficiary signed (74-77) and the request is at most
+      *     the available amount (78-81);
+      *   - the lovelace paid to the beneficiary key credential equals
+      *     request + beneficiary input lovelace - fee, exactly
+      *     (83-97, credential-keyed sums over inputs and outputs);
+      *   - a request equal to the contract amount needs nothing more
+      *     (99); otherwise exactly one output sits at the own
+      *     credential (101), at the full own address (108), holding
+      *     the own Value minus the requested lovelace, native tokens
+      *     included (113-116: compared per (policy, token) entry in
+      *     both directions), and carrying the spent datum inline
+      *     (118-121: the OutputDatum is rebuilt as Constr 2 [datum]).
       *
-      * Fail-closed posture (STYLE-GUIDE CBL-28 rung b): the amount
-      * gate requestedAmount <= linearVesting(t) - released
-      * (lines 70-72, 78-81) needs the spent input's lovelace
-      * (line 64), which needs own-input location by txOutRef
-      * (line 53); the remaining legs need input/output scanning at
-      * a credential (lines 59-62, 66, 83-97, 101), address and
-      * value extraction and comparison (lines 108, 113-116), and
-      * whole-record datum equality (lines 118-121). None of these
-      * is expressible on this surface (CBL-25: no list-length
-      * intrinsic, no whole-record/value equality beyond the CALL
-      * catalogue), so after the expressible checks the validator
-      * rejects. Net acceptance relation: this artifact accepts
-      * NOTHING; it is strictly stronger than the source, which
-      * accepts the beneficiary's properly signed, correctly limited
-      * withdrawals. Reject-all is a permitted posture (CBL-28).
-      *
-      * Surface limits: the redeemer amount binds to PIC S9(18)
-      * USAGE COMP-5 (CBL-22) while the source Lovelace is an
-      * unbounded BigInt, so redeemer amounts beyond 18 digits
-      * cannot bind (total lovelace supply ~4.5e16 fits). Datum
-      * amounts use USAGE INTEGER and times USAGE POSIX-TIME, both
-      * unbounded (LOCK and CU-005 leaf conventions).
+      * Library reads assumed, as in the sibling ports: Value equality
+      * and subtraction agree with a per-entry comparison on canonical
+      * ledger Values; getAdaFromInputs/Outputs sum the lovelace of the
+      * credential-matched entries. Redeemer and datum amounts use the
+      * unbounded USAGE INTEGER (no 18-digit narrowing). Non-spending
+      * purposes reject at the tagged LINKAGE boundary (SPENDING-INFO
+      * TAG 1), the source else arm (41-46). Error strings are not
+      * carried (a failed REJECT carries its own text).
+      * Open validity lower bounds: TX-VALID-FROM reads an open finite
+      * bound L as L + 1 where the source reads L (ledger-unreachable
+      * at the exact boundary; accepted-pending ruling, see
+      * LIMITATIONS).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -66,18 +76,92 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    Redeemer Action bind target (FC05 pattern).
-       01 WS-BIND-ACTION.
-          05 RD-AMOUNT PIC S9(18) USAGE COMP-5.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Strict-decode scratch.
+       01 WS-SHAPE.
+          05 WS-F-BEN           USAGE DATA.
+          05 WS-F-START         USAGE DATA.
+          05 WS-F-DURATION      USAGE DATA.
+          05 WS-F-INITIAL       USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-REBUILT         USAGE DATA.
+          05 WS-AMOUNT-D        USAGE DATA.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Decoded datum and redeemer.
+       01 WS-CONFIG.
+          05 WS-START           USAGE INTEGER.
+          05 WS-DURATION        USAGE INTEGER.
+          05 WS-INITIAL         USAGE INTEGER.
+          05 WS-BEN-B           PIC X(28).
+          05 WS-REQUESTED       USAGE INTEGER.
+      *    Own input and credential census.
+       01 WS-OWN.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-OWN-LOVELACE    USAGE INTEGER.
+          05 WS-OWN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Table walk scratch.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ENTRY-OUT       USAGE DATA.
+          05 WS-ENTRY-ADDR      USAGE DATA.
+          05 WS-ENTRY-CRED      USAGE DATA.
+          05 WS-ENTRY-LOVE      USAGE INTEGER.
+      *    Time and vesting arithmetic.
+       01 WS-VEST.
+          05 WS-T               USAGE INTEGER.
+          05 WS-END             USAGE INTEGER.
+          05 WS-VESTED          USAGE INTEGER.
+          05 WS-AVAILABLE       USAGE INTEGER.
+      *    Beneficiary accounting.
+       01 WS-BEN.
+          05 WS-BEN-D           USAGE DATA.
+          05 WS-BEN-CRED        USAGE DATA.
+          05 WS-ADA-IN          USAGE INTEGER.
+          05 WS-ADA-OUT         USAGE INTEGER.
+          05 WS-EXPECTED-OUT    USAGE INTEGER.
+      *    Continuing output and per-entry Value comparison.
+       01 WS-CONT.
+          05 WS-CONT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-OUT        USAGE DATA.
+          05 WS-CONT-ADDR       USAGE DATA.
+          05 WS-CONT-VALUE      USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-CONT-DATUM      USAGE DATA.
+          05 WS-WANT-DATUM      USAGE DATA.
+          05 WS-BAD             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WANT            USAGE INTEGER.
+          05 WS-GOT             USAGE INTEGER.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-POL2            USAGE DATA.
+          05 WS-POL2-TOKENS     USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK2            USAGE DATA.
+          05 WS-QTY2            USAGE INTEGER.
+          05 WS-IS-ADA          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs
-             03 FILLER         USAGE DATA. *> fee
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
+             03 TX-FEE         USAGE INTEGER.
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
@@ -93,56 +177,337 @@
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]. The datum
+      * stays whole Data: it is decoded strictly in the procedure and
+      * compared whole against the continuing output's inline datum.
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe Config = Nothing | Just; the payload is the source
-      * Config datum (beneficiary, startTimestamp, duration,
-      * initialAmount) in source order.
-             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                04 BENEFICIARY
-                   PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 START-AT   USAGE POSIX-TIME.
-                04 DURATION   USAGE POSIX-TIME.
-                04 INITIAL-AMOUNT USAGE INTEGER.
+             03 VESTING-DATUM  USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-VESTING.
-      *
-      *    1. A spending datum is required (Scalus getOrFail,
-      *       "Datum not found", line 47).
-      *    2. The redeemer must decode as Action(amount) (line 49);
-      *       every other shape rejects (WHEN OTHER).
-      *    3. The requested amount must be positive (line 51).
-      *    4. The beneficiary must have signed (lines 74-77).
-      *    5. The withdrawal limit — requestedAmount is at most the
-      *       linearly vested remainder (lines 70-72, 78-81) — and
-      *       every downstream conservation leg (single vesting
-      *       input 59-62; beneficiary lovelace balance 83-97;
-      *       continuing-output address/value/datum preservation
-      *       99-121) needs input, output, address, and value
-      *       access this surface does not expose (CBL-25), so the
-      *       validator fails closed here (CBL-28 rung b): it never
-      *       accepts.
-      *
-           IF VESTING-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                   WHEN CONSTR 0 (RD-AMOUNT)
-                       IF RD-AMOUNT IS NOT GREATER THAN ZERO
-                           REJECT BECAUSE
-                             "WITHDRAWAL AMOUNT MUST BE GREATER THAN 0"
-                       END-IF
-                       VALIDATE SIGNATURE OF BENEFICIARY
-                           OF VESTING-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
-                       REJECT BECAUSE
-                           "AVAILABLE VESTED AMOUNT NOT VERIFIABLE"
-                   WHEN OTHER
-                       REJECT BECAUSE "REDEEMER ACTION NOT RECOGNISED"
-               END-EVALUATE
-           ELSE
+           IF VESTING-DATUM IS OMITTED
                REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF
+           PERFORM DECODE-DATUM
+           PERFORM DECODE-REDEEMER
+           IF WS-REQUESTED IS NOT GREATER THAN 0
+               REJECT BECAUSE
+                   "WITHDRAWAL AMOUNT MUST BE GREATER THAN 0"
+           END-IF
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-SINGLE-VESTING-INPUT
+           PERFORM COMPUTE-AVAILABLE
+           VALIDATE SIGNATURE OF WS-BEN-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           IF WS-REQUESTED IS GREATER THAN WS-AVAILABLE
+               REJECT BECAUSE
+                   "REQUESTED AMOUNT EXCEEDS THE AVAILABLE VESTED AMOUNT"
+           END-IF
+           PERFORM CHECK-BENEFICIARY-OUTPUT
+           IF WS-REQUESTED IS NOT EQUAL TO WS-OWN-LOVELACE
+               PERFORM CHECK-CONTINUATION
+           END-IF
+           ACCEPT.
+      *
+       DECODE-DATUM.
+      *    Strict Config decode (47-48): four fields, rebuilt whole.
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 0 RETURNING WS-F-BEN
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 1 RETURNING WS-F-START
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 2 RETURNING WS-F-DURATION
+           CALL "data-constr-field-data"
+               USING VESTING-DATUM 3 RETURNING WS-F-INITIAL
+           MOVE FUNCTION LIST-DATA(WS-F-BEN, WS-F-START,
+               WS-F-DURATION, WS-F-INITIAL) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals"
+               USING VESTING-DATUM WS-REBUILT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "VESTING DATUM SHAPE WRONG"
+           END-IF
+           CALL "data-as-bytestring" USING WS-F-BEN
+               RETURNING WS-BEN-B
+           CALL "data-as-integer" USING WS-F-START
+               RETURNING WS-START
+           CALL "data-as-integer" USING WS-F-DURATION
+               RETURNING WS-DURATION
+           CALL "data-as-integer" USING WS-F-INITIAL
+               RETURNING WS-INITIAL.
+      *
+       DECODE-REDEEMER.
+      *    Strict Action decode (49): Constr 0 [amount], rebuilt whole.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-AMOUNT-D)
+                   MOVE FUNCTION LIST-DATA(WS-AMOUNT-D) TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING REDEEMER WS-REBUILT RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "ACTION REDEEMER SHAPE WRONG"
+                   END-IF
+                   CALL "data-as-integer" USING WS-AMOUNT-D
+                       RETURNING WS-REQUESTED
+               WHEN OTHER
+                   REJECT BECAUSE "REDEEMER ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       FIND-OWN-INPUT.
+      *    findOwnInputOrFail (53): the input whose out-ref equals
+      *    the spending ref; its address, credential, Value and
+      *    lovelace anchor the remaining legs.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       MOVE WS-IDX TO WS-OWN-IDX
+                       CALL "data-constr-field-data"
+                           USING TX-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN VESTING INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OWN-ADDRESS 0 RETURNING WS-OWN-CRED
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-OWN-VALUE
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-OWN-LOVELACE.
+      *
+       CHECK-SINGLE-VESTING-INPUT.
+      *    Double-satisfaction guard (59-62): exactly one input at the
+      *    own payment credential.
+           MOVE 0 TO WS-OWN-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-OWN-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-OWN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "ONLY ONE VESTING INPUT MAY BE SPENT"
+           END-IF.
+      *
+       COMPUTE-AVAILABLE.
+      *    getValidityStartTime (68), linearVesting (124-131) and
+      *    the released amount (70-72).
+           CALL "tx-valid-from" RETURNING WS-T
+           COMPUTE WS-END = WS-START + WS-DURATION
+           IF WS-T IS LESS THAN WS-START
+               MOVE 0 TO WS-VESTED
+           ELSE
+               IF WS-T IS NOT LESS THAN WS-END
+                   MOVE WS-INITIAL TO WS-VESTED
+               ELSE
+                   COMPUTE WS-VESTED =
+                       WS-INITIAL * (WS-T - WS-START) / WS-DURATION
+               END-IF
+           END-IF
+           COMPUTE WS-AVAILABLE =
+               WS-VESTED - (WS-INITIAL - WS-OWN-LOVELACE).
+      *
+       CHECK-BENEFICIARY-OUTPUT.
+      *    Beneficiary lovelace accounting (83-97): the lovelace paid
+      *    to the beneficiary key credential equals request +
+      *    beneficiary input lovelace - fee.
+           MOVE FUNCTION LIST-DATA(WS-F-BEN) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-BEN-CRED
+           MOVE 0 TO WS-ADA-IN
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-BEN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-input-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   ADD WS-ENTRY-LOVE TO WS-ADA-IN
+               END-IF
+           END-PERFORM
+           MOVE 0 TO WS-ADA-OUT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-BEN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-ENTRY-LOVE
+                   ADD WS-ENTRY-LOVE TO WS-ADA-OUT
+               END-IF
+           END-PERFORM
+           COMPUTE WS-EXPECTED-OUT =
+               WS-REQUESTED + WS-ADA-IN - TX-FEE
+           IF WS-ADA-OUT IS NOT EQUAL TO WS-EXPECTED-OUT
+               REJECT BECAUSE "BENEFICIARY OUTPUT MISMATCH"
+           END-IF.
+      *
+       CHECK-CONTINUATION.
+      *    Partial withdrawal (101-121): exactly one output at the own
+      *    credential, with the own address, the remaining Value and
+      *    the spent datum inline.
+           MOVE 0 TO WS-CONT-COUNT
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-OUTPUTS(WS-IDX) 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-CONT-COUNT
+                   MOVE WS-ENTRY-ADDR TO WS-CONT-ADDR
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 1
+                          RETURNING WS-CONT-VALUE
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 2
+                          RETURNING WS-CONT-DATUM
+               END-IF
+           END-PERFORM
+           IF WS-CONT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED EXACTLY ONE CONTRACT OUTPUT"
+           END-IF
+           CALL "data-equals"
+               USING WS-CONT-ADDR WS-OWN-ADDRESS RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "CONTINUING OUTPUT MUST KEEP THE VESTING ADDRESS"
+           END-IF
+           PERFORM CHECK-CONTINUING-VALUE
+           MOVE FUNCTION LIST-DATA(VESTING-DATUM) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS) TO WS-WANT-DATUM
+           CALL "data-equals"
+               USING WS-CONT-DATUM WS-WANT-DATUM RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "VESTING DATUM MISMATCH"
+           END-IF.
+      *
+       CHECK-CONTINUING-VALUE.
+      *    Own Value minus the requested lovelace, entry by entry in
+      *    both directions (113-116): every own entry must reappear
+      *    with its (reduced) quantity, and every continuing entry
+      *    must be accounted for the same way.
+           MOVE 0 TO WS-BAD
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-OWN-VALUE
+               PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                   MOVE WS-QTY TO WS-WANT
+                   CALL "data-equals"
+                       USING WS-POL WS-ADA-POL RETURNING WS-IS-ADA
+                   IF WS-IS-ADA IS EQUAL TO 1
+                       CALL "data-equals"
+                           USING WS-TOK WS-ADA-NAME RETURNING WS-IS-ADA
+                       IF WS-IS-ADA IS EQUAL TO 1
+                           SUBTRACT WS-REQUESTED FROM WS-WANT
+                       END-IF
+                   END-IF
+                   MOVE 0 TO WS-GOT
+                   PERFORM VARYING WS-POL2, WS-POL2-TOKENS
+                           IN WS-CONT-VALUE
+                       CALL "data-equals"
+                           USING WS-POL2 WS-POL RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           PERFORM VARYING WS-TOK2, WS-QTY2
+                                   IN WS-POL2-TOKENS
+                               CALL "data-equals"
+                                   USING WS-TOK2 WS-TOK
+                                      RETURNING WS-EQ
+                               IF WS-EQ IS EQUAL TO 1
+                                   ADD WS-QTY2 TO WS-GOT
+                               END-IF
+                           END-PERFORM
+                       END-IF
+                   END-PERFORM
+                   IF WS-GOT IS NOT EQUAL TO WS-WANT
+                       ADD 1 TO WS-BAD
+                   END-IF
+               END-PERFORM
+           END-PERFORM
+           PERFORM VARYING WS-POL2, WS-POL2-TOKENS IN WS-CONT-VALUE
+               PERFORM VARYING WS-TOK2, WS-QTY2 IN WS-POL2-TOKENS
+                   MOVE WS-QTY2 TO WS-WANT
+                   CALL "data-equals"
+                       USING WS-POL2 WS-ADA-POL RETURNING WS-IS-ADA
+                   IF WS-IS-ADA IS EQUAL TO 1
+                       CALL "data-equals"
+                           USING WS-TOK2 WS-ADA-NAME
+                              RETURNING WS-IS-ADA
+                       IF WS-IS-ADA IS EQUAL TO 1
+                           ADD WS-REQUESTED TO WS-WANT
+                       END-IF
+                   END-IF
+                   MOVE 0 TO WS-GOT
+                   PERFORM VARYING WS-POL, WS-POL-TOKENS
+                           IN WS-OWN-VALUE
+                       CALL "data-equals"
+                           USING WS-POL WS-POL2 RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           PERFORM VARYING WS-TOK, WS-QTY
+                                   IN WS-POL-TOKENS
+                               CALL "data-equals"
+                                   USING WS-TOK WS-TOK2
+                                      RETURNING WS-EQ
+                               IF WS-EQ IS EQUAL TO 1
+                                   ADD WS-QTY TO WS-GOT
+                               END-IF
+                           END-PERFORM
+                       END-IF
+                   END-PERFORM
+                   IF WS-GOT IS NOT EQUAL TO WS-WANT
+                       ADD 1 TO WS-BAD
+                   END-IF
+               END-PERFORM
+           END-PERFORM
+           IF WS-BAD IS NOT EQUAL TO 0
+               REJECT BECAUSE
+                   "CONTINUING OUTPUT MUST PRESERVE THE REMAINING VALUE"
            END-IF.
        END CONTRACT CU-042-VESTING.

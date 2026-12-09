@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-148-plutus-apps-use-case-pubkey` (approved pluc, default and -O1; sidecar CU-148-plutus-apps-use-case-pubkey.params.json via --params)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.cabol | Contract: CU-148-PUBKEY | Author: PILOT-CU-0148-CABOL
+- mechanical state: 16-row wire battery PASS (4 accept/accept, 12 reject/reject, 0 gap) at default and -O1
+- diagnostic: contract CU-148-PUBKEY compiles clean at default and -O1; failures: 0
 
 ## cardalog
 

@@ -12,14 +12,10 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- check_paid inexpressible: TxInfo outputs opaque (no dynamic structured-list spelling, no value-map/lovelace introspection, no whole-address equality; CBL-25) - Buy leg fails closed (CBL-28 rung b) where source accepts a paying tx
-- check_single_utxo_spent inexpressible (no runtime list count, no address equality) - guard lost on both legs; Unlist accepts multi-own-UTxO spends the source rejects
-- Net acceptance relation: neither weaker nor stronger overall; Buy strictly stronger; Unlist exact modulo the lost count==1 guard
-- No time policy in source, so TIME-RANGE is declared FILLER (unused), unlike LOCK/CU-112
-- Banner line 6 (source-sha256) exceeds col 72 (comment-only; identical in accepted siblings CU-094:6 and CU-111:6)
-- Parser/build deliberately not run by this lane; controller owns verification
-
-Lane uncertainties for the reviewer: VENDOR is typed to the Address shape (TAG 0, two opaque children) but not to a credential alternative: the source's check_integrity checks only constructor id + exact fields and check_paid compares whole addresses, so decode-time behavior matches; if review prefers fully opaque vendor, it is a one-line change. The net-acceptance claim assumes VALIDATE SIGNATURE is exact signatory-list membership (Phase 8 LD-C3). The lost single-own-UTxO guard applies to both legs but is masked on Buy by the fail-closed reject. No parser/build was run (lane interlock); locked-surface forms are expected pending-route per style guide A6, so parse status is unverified here.
+- FAITHFUL (Wave 3e-1 re-expression, ADDENDUM 13(3)): the whole validator runs on the original wire shape; the retired fail-closed Buy stub and the lost single-UTxO guard are gone. The battery has 21 original-shaped rows (3 original accepts, 18 original rejects, 0 gap rows) with expect_cabol == expect_original on every row at default and -O1 (approved pluc).
+- Datum: Listing = Constr 0 [price, vendor, owner] (marketplace.py:4-11), required (own_datum_unsafe); check_integrity is reproduced by rebuilding the datum from its three fields and comparing whole, so a wrong tag, wrong arity, integer datum or missing datum rejects. Redeemer ListingAction Buy Constr 0 | Unlist Constr 1, both nullary (CHECK-NULLARY-ACTION; a payload-carrying or other-tag redeemer rejects); non-Spending purposes reject at the TAG SPENDING boundary.
+- Body (56-75): the spent input is resolved by out-ref (resolve_spent_utxo; missing rejects); exactly one input sits at that input's WHOLE address (count guard, 41-47, a second input differing only in staking part does not count); Buy: some output at the vendor's whole address carries >= price lovelace (check_paid, 32-38, per-output scan, no summing: a split payment rejects); Unlist: the owner is in the signatories.
+- Disclosed, not rowed: the vendor Address inside the datum is compared as opaque Data (check_integrity's deep Address structure check is not repeated); the owner is any bytestring as in the source.
 
 ## cardalog
 

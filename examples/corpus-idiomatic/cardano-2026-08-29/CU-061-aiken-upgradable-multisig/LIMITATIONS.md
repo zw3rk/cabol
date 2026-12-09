@@ -15,27 +15,11 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Mint purpose unrendered: one LINKAGE boundary = one ScriptInfo constructor (LD-C3 TAG 1); minting invocations reject at boundary decode where the source validates Init/End.
-- Init token-name derivation blake2b_256(cbor(inputs[input_index].output_reference)) inexpressible: input indexing + computed token name (utils.ak:90-98).
-- Init minted-map exactness (exactly [(tkn,1)] under own policy) inexpressible: no mint-value introspection (validation.ak:36-37).
-- Init output leg (output at output_index at the script credential, inline datum, token qty 1) inexpressible: no output introspection (validation.ak:25-39).
-- validate_multisig_datum (every signer signed, threshold > 0, signers_nr >= threshold) inexpressible: needs list length and a computed membership scan (utils.ak:23-54; CBL-25); applies to Init and Update.
-- End burn-all leg (every policy token at amount -1) inexpressible: mint-value introspection (validation.ak:52-57).
-- Sign continuation-output credential check not restated (validation.ak:87).
-- Sign output-datum == spent-datum immutability not restated: whole-record equality + output datum access are CBL-25 gaps (validation.ak:88-89).
-- Sign singleton-token quantity 1 on both sides not restated (validation.ak:91-95).
-- Sign spending-limit leg (in_funds - out_funds <= spending_limit on datum-carried policy/asset) not restated (validation.ak:96-100).
-- Update fund_policy_id/fund_asset_name immutability and full validation of the new datum not restated (validation.ak:149-154).
-- Update value-unchanged-except-ada legs (out_value_unchanged, out_ada_correct) not restated (validation.ak:162-170).
-- Remove reference_correct (input at input_index == own ref) not restated: input introspection (validation.ak:197-206).
-- Remove one-token-held and burn -1 legs not restated (validation.ak:209-215).
-- singular_utxo_indexer input/output selection envelope not restated; redeemer index binds are shape documentation only (CU-019 pattern).
-- Datum signer table OCCURS 5 TIMES (FC03 bound; no list-length intrinsic, CBL-25): source allows any n; under-counting is fail-closed on this axis.
-- FUND-ASSET-NAME declared opaque USAGE DATA: variable-length bytes, no variable-length PIC (CU-005 precedent).
-- Net acceptance relation (CBL-28): neither weaker nor stronger — weaker on the dropped legs (accepts threshold-only spends the source rejects), stronger on the signatory cap, and the mint purpose accepts nothing.
-- Not parsed: the ask forbids running parsers/builds; parse evidence and the A6 accepted-pending-route diagnostic are controller-owned.
-
-Lane uncertainties for the reviewer: Lane token follows the ask verbatim (w1-cc-0061-cabol) though CBL-30(2) prefers wave-prefixed ids — flag for controller reconciliation. Posture (a) chosen over (b): the signer threshold is kept as a live policy (CU-005/CU-144 precedent) rather than reject-all, even though the continuity legs are load-bearing; a senior reviewer may prefer fail-closed. Whether an over-length datum signer list (>5) still decodes past the OCCURS 5 boundary is unverified — the ask forbids running the parser, so no parse or decode evidence exists; A5/A6 evidence is controller-owned. The combination EVALUATE MATCHING on a REDEEMER (CU-005-attested) with per-arm bind targets for gap-consumed fields (CU-019-attested) is individually attested but new in combination.
+- Wave 3e-1 (this lane): FAITHFUL re-expression of the whole validator on the original wire shape; the retired spend-only form with its mint-purpose, token-name, value-introspection and OCCURS 5 signer-table gaps is gone. `SCRIPT-PURPOSE ANY` with the ScriptInfo tag dispatching the mint handler (Init/End, validation.ak:14-57) and the spend handler (Sign/Update/Remove, validation.ak:59-223); every other purpose rejects (else(_) fail, multisig.ak:38-40).
+- Wire shape: MultisigDatum = Constr 0 [signers (List B), threshold I, fund_policy_id B, fund_asset_name B, spending_limit I] (types.ak:7-13) decoded strictly; mint redeemer InitMultiSig Constr 0 [input_index, output_index] | EndMultiSig Constr 1 []; spend redeemer Sign Constr 0 [i, o] | Update Constr 1 [i, o] | Remove Constr 2 [i]; every redeemer is rebuilt whole and compared (extra or missing field, unknown tag, non-integer index reject). The spend datum is required.
+- Init: list.at selects the input and output (negative or out of range rejects); the output is at the own-policy script credential with an inline MultisigDatum; the token name is blake2b_256(serialise_data(output ref)) (utils.ak:90-92); the own policy mints exactly that one token at +1 and the output holds it once; validate_multisig_datum (utils.ak:23-54) runs as an ordered sweep over the ledger-sorted extra signatories (unbounded signer list, no length-5 table) with a positive threshold not above the signer count. End: every own-policy mint entry is -1 (vacuous without one). Sign, Update and Remove implement the singular-UTxO shape (the input at input_index is the own reference, the output at output_index its continuation), has_enough_signers counted per datum signer position (utils.ak:56-74), the one-token-on-both-sides checks, the spending limit, the Update new-datum rules (same fund asset, valid signer set, policy entries after the first unchanged as ordered CBOR, first entry's quantity not lower) and the Remove burn (exactly one own-policy mint token at -1, name not compared).
+- 95-row original-shaped wire battery (24 accept, 69 reject wire rows, 2 purpose rows), `expect_cabol == expect_original` on every row at -O3 and -O1; 0 gap rows.
+- Disclosed, not row-tested: the aiken_design_patterns singular_utxo_indexer.spend is not vendored in the pinned snapshot and is read from validate_remove, which spells the pattern out; the ledger sorts the extra signatories, so an unsorted signatory list is unreachable on chain and no row feeds one; the unread-datum-field strictness rows the sibling batteries also leave out (a non-bytes signer behind a satisfied threshold); the first-entry reads treat the value Map in ledger order; error strings are not carried.
 
 ## cardalog
 

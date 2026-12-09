@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-006-cardano-foundation-template-auction-scal --compile-timeout 1200` (approved pluc, PARAMETERS via CU-006-*.params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.cabol | Contract: CU-006-AUCTION | Author: W2-CU-006-CABOL
+- mechanical state: 99-row wire battery PASS at default and -O1 (198 results, 0 failures, 0 disclosed gaps; 20 accept/accept, 79 reject/reject)
+- diagnostic: contract CU-006-AUCTION compiles clean at default and -O1
 
 ## cardalog
 

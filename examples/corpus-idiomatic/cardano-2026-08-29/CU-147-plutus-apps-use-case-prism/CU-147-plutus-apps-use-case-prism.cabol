@@ -8,11 +8,11 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0147-cabol
+      * lane: w3e-cu-147-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-147-PRISM-CREDENTIAL.
-       AUTHOR. "W3-CU-147-CABOL".
+       AUTHOR. "W3E-CU-147-CABOL".
        DATE-WRITTEN. "2026-09-27".
       *
       * CABOL implementation of the plutus-apps Prism credential
@@ -22,83 +22,46 @@
       * credential keeps the machine running, revoking it
       * (authority only) burns the token and ends the machine.
       *
-      * Validator parameter UserCredential (StateMachine.hs
-      * 49-60), compiled into the script (liftCode/applyCode,
-      * 91): ucAddress = holder key; ucCredential = authority
-      * key + token name; ucToken = exactly 1 token under the
-      * authority's own minting policy (Credential.hs 39-56).
+      * Script parameters (CBL-41 SCRIPT-PARAMETERS, Wave 3e-1):
+      * the UserCredential (StateMachine.hs:49-60, compiled in by
+      * liftCode/applyCode, :91) is declared in source order as
+      * AUTHORITY (credAuthority), HOLDER (ucAddress), CRED-SYM
+      * (the authority policy's currency symbol) and CRED-NAME
+      * (credName); the sidecar CU-147-*.params.json supplies
+      * each as Plutus Data CBOR. The placeholder bytes of the
+      * earlier revisions are gone.
       *
-      * States IDState (36-38; IsData 118): Active = Constr 0 |
-      * Revoked = Constr 1. Actions IDAction (42-46; 119):
-      * PresentCredential = Constr 0 | RevokeCredential =
-      * Constr 1. The spending UTxO's datum is the state itself
-      * (OnChain.hs 98-100: DatumType = s), and the machine
-      * carries no thread token (mkStateMachine Nothing, 83),
-      * so there is no thread-token continuity to express.
+      * States IDState (:36-40; IsData :118): Active = Constr 0 []
+      * | Revoked = Constr 1 []. Actions IDAction (:42-46; :119):
+      * PresentCredential = Constr 0 [] | RevokeCredential =
+      * Constr 1 []. The spending UTxO's datum is the state; the
+      * machine carries no thread token (mkStateMachine Nothing,
+      * :83). State and action are compared as whole Data
+      * (rebuild-and-compare), so an enum constructor carrying a
+      * field, a tag outside the two constructors, an integer
+      * datum and a datum-less spend all reject.
       *
-      * Source policy (transition, 62-77, on (state, action)):
+      * Source policy (transition, :62-77, on (state, action)):
       *   - Active + PresentCredential: the holder must have
-      *     signed (mustBeSignedBy ucAddress, 68); the machine
-      *     continues Active with the same value — OnChain S5
-      *     requires a continuing output at the script address
-      *     with inline datum Active and the conserved value
-      *     (OnChain.hs 127-139).
-      *   - Active + RevokeCredential: the credential authority
-      *     must have signed (73); the transaction must mint
-      *     the inverse of ucToken, i.e. burn the credential
-      *     token (74); the machine reaches the final state
-      *     Revoked with zero value (S3, OnChain.hs 129-131;
-      *     isFinal, 83-85).
-      *   - every other (state, action) pair is an invalid
-      *     transition (Nothing, 77; OnChain S6 fails).
+      *     signed (:68); the library mkValidator then requires
+      *     the continuing outputs: the outputs at the own input's
+      *     address hold at least the own input's amount of every
+      *     (policy, token) including lovelace (the Value leq
+      *     against valuePaidTo, summed over outputs at that
+      *     address), and some output (any address) carries the
+      *     inline datum Active (:69; OnChain.hs:127-139).
+      *   - Active + RevokeCredential: the authority must have
+      *     signed (:73) and the mint of (CRED-SYM, CRED-NAME) is
+      *     exactly -1 (mustMintValue (inv ucToken), :74); the
+      *     final Revoked state holds no value (:75, :84-85) so no
+      *     continuing output is required.
+      *   - every other (state, action) pair is Nothing (:77) and
+      *     rejects, including every action from Revoked.
       *
-      * Expressed subset: spending datum required; state and
-      * action dispatch; the two signature gates.
-      *
-      * Capability gaps on the locked surface (per CBL-26):
-      *   - Present-leg continuity (S5): the continuing output
-      *     at the script address, its inline datum, and value
-      *     conservation have no attested construct (output and
-      *     whole-Value introspection, CBL-25).
-      *   - Revoke-leg burn (mustMintValue inv ucToken, 74):
-      *     mint-field introspection and whole-Value equality
-      *     are not expressible, and the token's policy id is
-      *     the hash of the authority's own minting policy — a
-      *     cross-script identity this surface cannot compute
-      *     (Credential.hs 39-56). credName/ucToken feed only
-      *     this leg and are recorded here rather than declared
-      *     (CU-013 unused-parameter precedent).
-      *   - The final-state zero-value check (S3) is subsumed:
-      *     the Revoked state rejects every action here.
-      *
-      * Parameter disclosure (CBL-30(3)): relocating ucAddress/
-      * credAuthority into the datum would change the policy —
-      * the datum is the machine state (empty-argument enums),
-      * and a per-output datum would re-pick the authorizing
-      * identities at every transition. The disclosed-placeholder
-      * spelling (CU-084 r2) keeps them as deployment-time
-      * constants: WS-HOLDER-KEY/WS-AUTHORITY-KEY; VALUE SPACES
-      * defers initialization (the compiler rejects a VALUE
-      * literal narrower than the PIC X(28) width); if
-      * unresolved, both signature gates fail — a fail-closed
-      * direction.
-      *
-      * Net acceptance relation (CBL-28): both live arms are
-      * weaker than the source — the signature gates hold, the
-      * ledger-accounting legs (continuity, burn) are
-      * unexpressed, so the artifact accepts a strict superset
-      * of the source's transactions; a missing datum, the
-      * Revoked state, an unknown action, and an unknown state
-      * shape reject exactly as the source. Non-spending
-      * purposes reject at the TAG 1 boundary (LD-C3); the
-      * source validator is only ever invoked for spending.
-      *
-      * Surface compositions flagged for review: OPTIONAL on a
-      * plain USAGE DATA item without TAG (the state payload
-      * stays opaque); EVALUATE MATCHING on that OPTIONAL item
-      * under IS NOT OMITTED dominance; empty constructor
-      * binds; nested EVALUATE MATCHING (CU-014 precedent).
-      * No new tokens.
+      * Wire notes. The own input is found by walking the inputs
+      * for the spending TxOutRef; its Value is walked as nested
+      * Data maps; outputs are walked as Data. Non-spending
+      * purposes reject at the tagged boundary.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -106,26 +69,70 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 AUTHORITY USAGE DATA.
+       05 HOLDER    USAGE DATA.
+       05 CRED-SYM  USAGE DATA.
+       05 CRED-NAME USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Validator-parameter placeholders (CBL-30(3), banner):
-      *    the holder and the credential authority as
-      *    deployment-time constants (CU-084/CU-011 spelling).
-       01 WS-CREDENTIAL-PARAMETERS.
-          05 WS-HOLDER-KEY      PIC X(28) VALUE SPACES.
-          05 WS-AUTHORITY-KEY   PIC X(28) VALUE SPACES.
+       01 WS-PARAMS.
+          05 WS-AUTH-B           PIC X(28) VALUE SPACES.
+          05 WS-HOLDER-B         PIC X(28) VALUE SPACES.
+          05 WS-SYM-B            PIC X(28) VALUE SPACES.
+          05 WS-NAME-B           PIC X(32) VALUE SPACES.
+       01 WS-DISPATCH.
+          05 WS-EQ               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY            USAGE DATA.
+          05 WS-ACTIVE           USAGE DATA.
+          05 WS-PRESENT          USAGE DATA.
+          05 WS-REVOKE           USAGE DATA.
+          05 WS-MINT-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Own input walk.
+       01 WS-WALK.
+          05 WS-LIST             USAGE DATA.
+          05 WS-SER              PIC X(2).
+          05 WS-SER-B0           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONE             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ITEM             USAGE DATA.
+          05 WS-ITEM-REF         USAGE DATA.
+          05 WS-OWN-OUT          USAGE DATA.
+          05 WS-OWN-ADDR         USAGE DATA.
+          05 WS-VALUE            USAGE DATA
+                                 MAP-OF BYTESTRING TO DATA.
+      *    Value coverage and datum scan over the outputs.
+       01 WS-COVER.
+          05 WS-TOKENS           USAGE DATA
+                                 MAP-OF BYTESTRING TO INTEGER.
+          05 WS-POL-KEY          PIC X(28) VALUE SPACES.
+          05 WS-POL-VAL          USAGE DATA.
+          05 WS-TOK-KEY          PIC X(32) VALUE SPACES.
+          05 WS-TOK-VAL          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HELD             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-IDX          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTS             USAGE DATA.
+          05 WS-OUT              USAGE DATA.
+          05 WS-OUT-ADDR         USAGE DATA.
+          05 WS-OUT-DATUM        USAGE DATA.
+          05 WS-OUT-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-STATE        USAGE DATA.
+          05 WS-OUT-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAGGED           PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (state value; gap)
+             03 TX-INPUTS      USAGE DATA. *> inputs
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (continuity; gap)
+             03 TX-OUTPUTS     USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (token burn; gap)
+             03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> validity range
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -136,60 +143,166 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * Redeemer = IDAction: PresentCredential = Constr 0 |
-      * RevokeCredential = Constr 1 (StateMachine.hs 42-46).
+      * Redeemer = IDAction (StateMachine.hs:42-46).
           02 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just IDState; the state payload is
-      * Active = Constr 0 | Revoked = Constr 1 (36-38) and
-      * stays opaque for EVALUATE MATCHING dispatch.
-             03 CREDENTIAL-STATE
-                USAGE DATA OPTIONAL.
+             03 SPENDING-REF   USAGE DATA.
+      * OPTIONAL = Nothing | Just IDState
+             03 CREDENTIAL-STATE USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-CREDENTIAL.
-      *
-      *    A spending datum is required: it carries the machine
-      *    state (OnChain.hs decodes the datum as IDState; a
-      *    missing datum fails the decode, OnChain S6).
-      *
-           IF CREDENTIAL-STATE IS NOT OMITTED
-               EVALUATE MATCHING CREDENTIAL-STATE
-                  WHEN CONSTR 0 ()
-      *    Active. The credential token is held at the script
-      *    address; the action decides who must have signed.
-                     EVALUATE MATCHING REDEEMER
-                        WHEN CONSTR 0 ()
-      *    PresentCredential. The holder must have signed
-      *    (mustBeSignedBy ucAddress, StateMachine.hs 68). The
-      *    source also requires the machine to continue Active
-      *    at the script address with the conserved value
-      *    (OnChain.hs S5) — an output/value gap (see banner).
-                           VALIDATE SIGNATURE OF WS-HOLDER-KEY
-                        WHEN CONSTR 1 ()
-      *    RevokeCredential. The credential authority must have
-      *    signed (StateMachine.hs 73) and the transaction must
-      *    burn the credential token (mustMintValue inv ucToken,
-      *    74) — the burn leg is a gap (see banner); expressed:
-      *    the authority signature gate.
-                           VALIDATE SIGNATURE OF WS-AUTHORITY-KEY
-                        WHEN OTHER
-                           REJECT BECAUSE
-                               "UNRECOGNISED CREDENTIAL ACTION"
-                     END-EVALUATE
-                  WHEN CONSTR 1 ()
-      *    Revoked is final: no transition applies
-      *    (StateMachine.hs 77; OnChain S6).
-                     REJECT BECAUSE "CREDENTIAL IS REVOKED"
-                  WHEN OTHER
-                     REJECT BECAUSE "UNRECOGNISED CREDENTIAL STATE"
-               END-EVALUATE
-               ACCEPT
-           ELSE
+           IF CREDENTIAL-STATE IS OMITTED
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           MOVE FUNCTION LIST-DATA() TO WS-EMPTY
+           MOVE FUNCTION CONSTR-DATA(0, WS-EMPTY) TO WS-ACTIVE
+      *    Only Active has a transition (:71-77); Revoked is final.
+           CALL "data-equals" USING CREDENTIAL-STATE WS-ACTIVE
+               RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CREDENTIAL NOT ACTIVE"
+           END-IF
+           MOVE FUNCTION CONSTR-DATA(0, WS-EMPTY) TO WS-PRESENT
+           MOVE FUNCTION CONSTR-DATA(1, WS-EMPTY) TO WS-REVOKE
+           CALL "data-equals" USING REDEEMER WS-PRESENT
+               RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+               PERFORM PRESENT-CREDENTIAL
+           ELSE
+               CALL "data-equals" USING REDEEMER WS-REVOKE
+                   RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   PERFORM REVOKE-CREDENTIAL
+               ELSE
+                   REJECT BECAUSE "UNRECOGNISED CREDENTIAL ACTION"
+               END-IF
+           END-IF
+           ACCEPT.
+      *
+       REVOKE-CREDENTIAL.
+      *    The authority signs (:73) and the credential token is
+      *    burned at exactly -1 (:74).
+           CALL "data-as-bytestring" USING AUTHORITY
+               RETURNING WS-AUTH-B
+           VALIDATE SIGNATURE OF WS-AUTH-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "data-as-bytestring" USING CRED-SYM
+               RETURNING WS-SYM-B
+           CALL "data-as-bytestring" USING CRED-NAME
+               RETURNING WS-NAME-B
+           CALL "value-of-mint-asset" USING WS-SYM-B WS-NAME-B
+               RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO -1
+               REJECT BECAUSE "CREDENTIAL TOKEN MUST BE BURNED"
            END-IF.
+      *
+       PRESENT-CREDENTIAL.
+      *    The holder signs (:68).
+           CALL "data-as-bytestring" USING HOLDER
+               RETURNING WS-HOLDER-B
+           VALIDATE SIGNATURE OF WS-HOLDER-B
+               USING TX-INFO OF SCRIPT-CONTEXT
+           PERFORM FIND-OWN-INPUT
+           PERFORM CHECK-VALUE-RELOCKED
+           PERFORM CHECK-ACTIVE-DATUM-CARRIED.
+      *
+       FIND-OWN-INPUT.
+           MOVE TX-INPUTS TO WS-LIST
+           MOVE 0 TO WS-DONE
+           MOVE 0 TO WS-FOUND
+           PERFORM UNTIL WS-DONE IS EQUAL TO 1
+               MOVE FUNCTION SERIALISE-DATA(WS-LIST) TO WS-SER
+               COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+               IF WS-SER-B0 IS EQUAL TO 128
+                   MOVE 1 TO WS-DONE
+               ELSE
+                   MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-ITEM
+                   MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-LIST
+                   CALL "data-constr-field-data" USING WS-ITEM 0
+                       RETURNING WS-ITEM-REF
+                   CALL "data-equals" USING WS-ITEM-REF SPENDING-REF
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       CALL "data-constr-field-data"
+                           USING WS-ITEM 1 RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                       MOVE 1 TO WS-DONE
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "SPENT INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-data" USING WS-OWN-OUT 0
+               RETURNING WS-OWN-ADDR
+           CALL "data-constr-field-data" USING WS-OWN-OUT 1
+               RETURNING WS-VALUE.
+      *
+       CHECK-VALUE-RELOCKED.
+      *    For every (policy, token, quantity) of the own input the
+      *    outputs at the own address together hold at least that
+      *    quantity (Value leq against valuePaidTo).
+           CALL "count-tx-outputs" RETURNING WS-OUT-COUNT
+           PERFORM VARYING WS-POL-KEY, WS-POL-VAL IN WS-VALUE
+               MOVE WS-POL-VAL TO WS-TOKENS
+               PERFORM VARYING WS-TOK-KEY, WS-TOK-VAL IN WS-TOKENS
+                   MOVE WS-TOK-VAL TO WS-QTY
+                   PERFORM SUM-HELD-AT-OWN-ADDRESS
+                   IF WS-HELD IS LESS THAN WS-QTY
+                       REJECT BECAUSE "VALUE NOT RE-LOCKED"
+                   END-IF
+               END-PERFORM
+           END-PERFORM.
+      *
+       SUM-HELD-AT-OWN-ADDRESS.
+           MOVE TX-OUTPUTS TO WS-OUTS
+           MOVE 0 TO WS-OUT-IDX
+           MOVE 0 TO WS-HELD
+           PERFORM UNTIL WS-OUT-IDX IS NOT LESS THAN WS-OUT-COUNT
+               MOVE FUNCTION HEAD-LIST(WS-OUTS) TO WS-OUT
+               MOVE FUNCTION TAIL-LIST(WS-OUTS) TO WS-OUTS
+               CALL "data-constr-field-data" USING WS-OUT 0
+                   RETURNING WS-OUT-ADDR
+               CALL "data-equals" USING WS-OUT-ADDR WS-OWN-ADDR
+                   RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-OUT-IDX WS-POL-KEY WS-TOK-KEY
+                       RETURNING WS-OUT-QTY
+                   ADD WS-OUT-QTY TO WS-HELD
+               END-IF
+               ADD 1 TO WS-OUT-IDX
+           END-PERFORM.
+      *
+       CHECK-ACTIVE-DATUM-CARRIED.
+      *    Some output (any address) carries the inline datum
+      *    Active (OutputDatum tag 2).
+           MOVE TX-OUTPUTS TO WS-OUTS
+           MOVE 0 TO WS-OUT-IDX
+           MOVE 0 TO WS-TAGGED
+           PERFORM UNTIL WS-OUT-IDX IS NOT LESS THAN WS-OUT-COUNT
+                      OR WS-TAGGED IS EQUAL TO 1
+               MOVE FUNCTION HEAD-LIST(WS-OUTS) TO WS-OUT
+               MOVE FUNCTION TAIL-LIST(WS-OUTS) TO WS-OUTS
+               CALL "data-constr-field-data" USING WS-OUT 2
+                   RETURNING WS-OUT-DATUM
+               CALL "data-constr-tag" USING WS-OUT-DATUM
+                   RETURNING WS-OUT-TAG
+               IF WS-OUT-TAG IS EQUAL TO 2
+                   CALL "data-constr-field-data" USING WS-OUT-DATUM 0
+                       RETURNING WS-OUT-STATE
+                   CALL "data-equals" USING WS-OUT-STATE WS-ACTIVE
+                       RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-TAGGED
+                   END-IF
+               END-IF
+               ADD 1 TO WS-OUT-IDX
+           END-PERFORM
+           IF WS-TAGGED IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACTIVE STATE NOT CARRIED INLINE"
+           END-IF.
+      *
        END CONTRACT CU-147-PRISM-CREDENTIAL.

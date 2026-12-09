@@ -8,154 +8,47 @@
       * purpose: spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-212-cabol
+      * lane: w3e-cu-212-cabol
       * reviewer: queued (a senior review is pending)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-212-PEBBLE-ESCROW.
-       AUTHOR. "W2-CU-212-CABOL".
+       AUTHOR. "W3E-CU-212-CABOL".
        DATE-WRITTEN. "2026-09-24".
       *
       * CABOL implementation of the Pebble two-party escrow
-      * (examples/two-party-escrow/src/index.pebble): a buyer locks
-      * `price` lovelace for a named seller. buyer, seller and
-      * price are contract PARAMETERS applied to the compiled
-      * program as PLAIN UPLC constants in declaration order
-      * (driver escrow.ts:6-8), not datum fields, so one script
-      * address serves exactly one pair (index.pebble:17-19); the
-      * datum is only the deadline (POSIX ms, index.pebble:38).
+      * (examples/two-party-escrow/src/index.pebble). Wave 3e-1
+      * re-expression of the whole spend entry: the former form kept
+      * buyer/seller/price as placeholders and rejected every accept.
       *
-      * Pinned encodings (the driver's own header, escrow.ts:4-18):
-      *   datum     one state, Escrow -> Constr 0 [deadline:I]
-      *   redeemer  spend endpoints numbered per state in
-      *             declaration order: accept = Constr 0 [],
-      *             refund = Constr 1 [], settle = Constr 2 [];
-      *             the bare fallback `recover` SHARES Constr 0 []
-      *             and "is reached only when the datum does not
-      *             parse as a state" (escrow.ts:16-17) - here
-      *             exactly the IS OMITTED case. A present but
-      *             malformed datum rejects at the LINKAGE
-      *             boundary before any paragraph (LD-C3 atomic
-      *             decode); see the net acceptance relation.
-      *   payment tag  TxOutRef = Constr 0 [B id, I index]
-      *             (txOutRefData, escrow.ts:50-54).
+      * Contract parameters (CBL-41 SCRIPT-PARAMETERS, source order,
+      * index.pebble:30-32): buyer, seller (PubKeyHash) and price
+      * (lovelace), supplied at compile time from the deployment
+      * sidecar CU-212-*.params.json (Plutus Data CBOR).
       *
-      * Arm mapping (index.pebble):
-      *   accept (41-70): 1. the seller signs (45); 2. the tx
-      *     cannot land after the deadline - the raw finite
-      *     UPPER boundary must be <= deadline; a missing or
-      *     infinite upper fails the read (47-50); 3. exactly one
-      *     input with this escrow's payment credential (52-56);
-      *     4. the seller is paid at least `price` (58-64; the
-      *     source reads the FIRST seller output, the probe sums
-      *     across outputs to the seller - prefix divergence,
-      *     subsumed by leg 5); 5. the payment is pinned to THIS
-      *     escrow by an inline TxOutRef tag equal to the spent
-      *     ref (61-69) - not expressible; keyed fail-closed leg
-      *     (CBL-28(b)).
-      *   refund (72-82): the buyer signs (76); the deadline has
-      *     certainly passed - the raw finite LOWER boundary must
-      *     be > deadline (78-81).
-      *   settle (84-89): buyer and seller both sign; any split,
-      *     any time.
-      *   recover (92-95): no checks - value with a malformed or
-      *     missing state belongs to nobody and stays claimable;
-      *     reached here with redeemer tag 0 and an OMITTED
-      *     datum.
+      * Wire shapes (the driver escrow.ts:4-18): datum Escrow state =
+      * Constr 0 [deadline:I]; redeemer accept = Constr 0 [], refund =
+      * Constr 1 [], settle = Constr 2 []; the bare `recover` fallback
+      * (index.pebble:92-95) shares Constr 0 [] and is reached only
+      * when the spending datum does not parse as a state (absent, or
+      * a Data value that is not a one-field Constr 0 with an integer
+      * field). The state is detected non-fatally (choose-data kind
+      * test and rebuild-and-compare), so every malformed shape takes
+      * the recover route.
       *
-      * Time-fence mapping (CBL-27, pinned by the source's own
-      * helper and its driver): pebble reads the RAW
-      * IntervalBoundary value and never reads isInclusive
-      * (preludeTypesSrc.ts:226-234); the locked surface exposes
-      * effective endpoints.
-      *   refund fence - STRICT: the source requires raw lower >
-      *     deadline (index.pebble:80-81) and the driver states
-      *     it in terms ("invalidBefore must be strictly past the
-      *     deadline", escrow.ts:119-123). Spelled IS AFTER on
-      *     the effective lower bound (the CU-005:142-143
-      *     spelling): exact when the chain lower bound is
-      *     inclusive (what the driver builds); one millisecond
-      *     weaker only under a strict lower bound. An infinite
-      *     lower bound rejects when the view is evaluated, as
-      *     the source's Finite destructure does.
-      *   accept fence - the CU-135/CU-089 upper-bound idiom:
-      *     CALL "tx-valid-to" returns the finite upper bound
-      *     with the closure boolean honored (closed t unchanged,
-      *     open t - 1; CU-089:55-63) and errors at runtime on an
-      *     infinite bound (CU-089:64-68) - exactly the source's
-      *     "missing / infinite upper bound fails the
-      *     destructure" (index.pebble:47-48). The guard rejects
-      *     when the returned endpoint is greater than the
-      *     deadline: exact under the inclusive upper the driver
-      *     builds ("invalidAfter must sit at or before the
-      *     deadline", escrow.ts:83-85); one millisecond weaker
-      *     only under a strict upper bound.
-      *
-      * Deployment placeholders (CBL-30(3), CU-084/CU-135/CU-040
-      * convention; VALUE SPACES / VALUE 0 defer initialisation
-      * because the compiler rejects a VALUE literal narrower
-      * than the PIC width):
-      *   WS-BUYER / WS-SELLER - the parameter key hashes; as
-      *     shipped (28 space bytes) no real signature verifies,
-      *     so refund/settle (and accept leg 1) reject
-      *     fail-closed.
-      *   WS-PRICE - the parameter price in lovelace
-      *     (index.pebble:35); 0 as shipped.
-      *   WS-OWN-HASH - this validator's own script credential
-      *     hash. The source resolves the own input's address
-      *     payment credential (index.pebble:55); a spending
-      *     validator has no self-hash binding on this surface
-      *     (CU-040:100-108, the r2-verified spelling). As
-      *     shipped the census reads 0 and accept leg 3 rejects.
-      *   WS-ADA-POL / WS-ADA-NAME - empty bytestrings select
-      *     lovelace for the value probe (CU-040:156-158,
-      *     flash-loan-pool idiom); price is plain lovelace.
-      * With the deployment constants substituted, refund and
-      * settle are decision-exact and accept still rejects via
-      * its keyed leg.
-      *
-      * Keyed fail-closed leg (CBL-28(b)), after the full
-      * expressible prefix: the payment output's inline TxOutRef
-      * tag (index.pebble:61-69). The payment goes to the
-      * seller's PUBKEY credential, and no attested probe reads
-      * the datum of a pubkey-credential output (the
-      * read-output-datum-field-* probes match script credentials
-      * only), so the arm rejects keyed to exactly that gap.
-      * Without the pin one payment could discharge two escrows
-      * (the source: the ref is "unique by construction, so it
-      * can satisfy nothing else"), so accepting after the
-      * prefix would authorise an unverified state transition.
-      *
-      * Net acceptance relation (CBL-28): with the deployment
-      * constants substituted - refund/settle neither weaker nor
-      * stronger (signature legs exact; fences exact under
-      * inclusive validity bounds, at most one millisecond weaker
-      * per fence under strict bounds); accept strictly stronger
-      * (always rejects after the expressible prefix);
-      * recover-with-omitted-datum neither weaker nor stronger.
-      * As shipped (placeholder values) accept/refund/settle
-      * reject fail-closed and the recover path accepts. In
-      * every configuration the artifact is strictly stronger on
-      * exactly one recover corner: a present-but-malformed
-      * datum rejects at the LINKAGE
-      * boundary where the source's recover would claim it. Under
-      * inclusive validity bounds never weaker than the source; under
-      * strict bounds the two fences are each at most one millisecond
-      * weaker, as recorded above.
-      *
-      * Surface compositions flagged for review: VALIDATE
-      * SIGNATURE OF applied to WORKING-STORAGE typed leaves
-      * (attested CU-205:155, CU-024:321, CU-007:231, CU-031:154;
-      * LOCK qualifies into LINKAGE); a top-level EVALUATE with
-      * per-arm datum guards - CU-138/CU-005 gate the datum
-      * outside the EVALUATE, but that would strand the source's
-      * bare recover, which shares redeemer tag 0 and must stay
-      * reachable with an OMITTED datum.
-      *
-      * Off-chain scope note: the deposit/accept/refund/settle
-      * tx drivers, the preprod deployment record and the devnet
-      * tooling (escrow.ts, preprod.ts, DEPLOYMENTS.md) are
-      * wallet-client or tooling code and are not part of this
-      * on-chain translation.
+      * accept (41-70): the seller signs; the RAW finite upper
+      * validity boundary is <= deadline (isInclusive never read; a
+      * missing or infinite boundary rejects); exactly one input at
+      * the own payment credential (own input found by the spending
+      * out-ref); the FIRST output to the seller key credential
+      * (stake part free) pays >= price lovelace and carries an
+      * inline datum equal to the TxOutRef of the spent input
+      * (Constr 0 [id, index], whole-Data compare).
+      * refund (72-82): the buyer signs; the RAW finite lower
+      * boundary is > deadline.
+      * settle (84-89): buyer and seller both sign.
+      * recover (92-95): no checks.
+      * Other redeemers, and other purposes (tagged SPENDING-INFO
+      * LINKAGE boundary), reject.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -163,36 +56,68 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 ESCROW-BUYER   USAGE DATA.
+       05 ESCROW-SELLER  USAGE DATA.
+       05 ESCROW-PRICE   USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Deployment placeholders (CBL-30(3)); see banner.
-       01 WS-ESCROW-PARAMS.
-          05 WS-BUYER          PIC X(28) VALUE SPACES.
-          05 WS-SELLER         PIC X(28) VALUE SPACES.
-          05 WS-PRICE          PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH       PIC X(28) VALUE SPACES.
-      *    Lovelace asset class for the value probe (CU-040 idiom).
+       01 WS-PARAMS.
+          05 WS-BUYER-B        PIC X(28).
+          05 WS-SELLER-B       PIC X(28).
+          05 WS-PRICE          USAGE INTEGER.
+          05 WS-SELLER-CRED    USAGE DATA.
        01 WS-ADA.
           05 WS-ADA-POL        PIC X(1) VALUE x"".
           05 WS-ADA-NAME       PIC X(1) VALUE x"".
-      *    Probe receivers (CBL-21).
-       01 WS-PROBES.
-          05 WS-VALID-TO       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-STATE.
+          05 WS-IS-STATE       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KIND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DL-D           USAGE DATA.
+          05 WS-FIELDS         USAGE DATA.
+          05 WS-REBUILT        USAGE DATA.
+          05 WS-DEADLINE       USAGE INTEGER.
+       01 WS-WALK.
+          05 WS-IDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF         USAGE DATA.
+          05 WS-IN-TXID        PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT        USAGE DATA.
+          05 WS-OWN-CRED       USAGE DATA.
+          05 WS-ENTRY-OUT      USAGE DATA.
+          05 WS-ENTRY-ADDR     USAGE DATA.
+          05 WS-ENTRY-CRED     USAGE DATA.
           05 WS-OWN-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-SELLER-PAID    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PAY.
+          05 WS-PAY-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-LOVE       USAGE INTEGER.
+          05 WS-PAY-DATUM      USAGE DATA.
+          05 WS-TAG-D          USAGE DATA.
+          05 WS-TAG-FIELDS     USAGE DATA.
+          05 WS-TAG-WANT       USAGE DATA.
+       01 WS-BOUNDS.
+          05 WS-LOWER          USAGE DATA.
+          05 WS-UPPER          USAGE DATA.
+          05 WS-EXT            USAGE DATA.
+          05 WS-EXT-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BOUND-T        USAGE INTEGER.
+       01 WS-RED-FLAG          PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (own-input census)
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (payment probe)
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 TX-VALIDITY    USAGE DATA.
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -203,127 +128,285 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * endpoint redeemer: accept = Constr 0 [] | refund = Constr 1 []
-      *   | settle = Constr 2 []; the bare recover fallback shares
-      *   Constr 0 (escrow.ts:12-17)
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the datum
+      * is raw Data here: whether it parses as a state decides
+      * between the endpoints and the recover fallback.
           02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just Escrow state = Constr 0 [deadline]
-             03 ESCROW-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 DEADLINE    USAGE POSIX-TIME.
+             03 ESCROW-DATUM   USAGE DATA OPTIONAL.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ESCROW.
-      *
-      *    Redeemer dispatch (pinned encodings, escrow.ts:12-17).
-      *    Tag 0 is accept when the state datum is present and the
-      *    source's bare recover fallback when it is OMITTED.
-      *
-           EVALUATE MATCHING REDEEMER
-              WHEN CONSTR 0 ()
-      *    accept - the seller signs and takes the payment; or
-      *    recover - value with no parseable state stays
-      *    claimable (index.pebble:92-95), no checks.
-                 IF ESCROW-DATUM IS NOT OMITTED
+           CALL "data-as-bytestring" USING ESCROW-BUYER
+               RETURNING WS-BUYER-B
+           CALL "data-as-bytestring" USING ESCROW-SELLER
+               RETURNING WS-SELLER-B
+           CALL "data-as-integer" USING ESCROW-PRICE
+               RETURNING WS-PRICE
+           PERFORM DETECT-STATE
+           IF WS-IS-STATE IS EQUAL TO 0
+               PERFORM RECOVER
+           ELSE
+               CALL "data-as-integer" USING WS-DL-D
+                   RETURNING WS-DEADLINE
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+                     PERFORM CHECK-REDEEMER-0
                      PERFORM CHECK-ACCEPT
-                 END-IF
-              WHEN CONSTR 1 ()
-      *    refund - the buyer reclaims once the deadline has
-      *    certainly passed.
-                 IF ESCROW-DATUM IS OMITTED
-                     REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-                 END-IF
-                 PERFORM CHECK-REFUND
-              WHEN CONSTR 2 ()
-      *    settle - both parties agree on an outcome.
-                 IF ESCROW-DATUM IS OMITTED
-                     REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
-                 END-IF
-                 PERFORM CHECK-SETTLE
-              WHEN OTHER
-                 REJECT BECAUSE "UNRECOGNISED ESCROW ENDPOINT"
-           END-EVALUATE
+                  WHEN CONSTR 1 ()
+                     PERFORM CHECK-REDEEMER-1
+                     PERFORM CHECK-REFUND
+                  WHEN CONSTR 2 ()
+                     PERFORM CHECK-REDEEMER-2
+                     PERFORM CHECK-SETTLE
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED ESCROW ENDPOINT"
+               END-EVALUATE
+           END-IF
            ACCEPT.
       *
+       DETECT-STATE.
+      *    The spending datum is an Escrow state iff it is present,
+      *    a Constr 0 and equal to Constr 0 [one integer field];
+      *    anything else is the recover case (index.pebble:92-95).
+      *    choose-data and the rebuild compare keep every test
+      *    non-fatal on any Data shape.
+           MOVE 0 TO WS-IS-STATE
+           IF ESCROW-DATUM IS NOT OMITTED
+               CALL "choose-data"
+                   USING ESCROW-DATUM 1 0 0 0 0 0
+                      RETURNING WS-KIND
+      *        Constr 0 [] has no field to bind: it is excluded
+      *        first (the only arity at which the bind is fatal).
+               IF WS-KIND IS EQUAL TO 1
+                   MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                       TO WS-REBUILT
+                   CALL "data-equals"
+                       USING ESCROW-DATUM WS-REBUILT
+                          RETURNING WS-EMPTY
+                   IF WS-EMPTY IS EQUAL TO 1
+                       MOVE 0 TO WS-KIND
+                   END-IF
+               END-IF
+               IF WS-KIND IS EQUAL TO 1
+                   EVALUATE MATCHING ESCROW-DATUM
+                      WHEN CONSTR 0 (WS-DL-D)
+                         MOVE FUNCTION LIST-DATA(WS-DL-D) TO WS-FIELDS
+                         MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                             TO WS-REBUILT
+                         CALL "data-equals"
+                             USING ESCROW-DATUM WS-REBUILT
+                                RETURNING WS-IS-STATE
+                         IF WS-IS-STATE IS EQUAL TO 1
+                             CALL "choose-data"
+                                 USING WS-DL-D 0 0 0 1 0 0
+                                    RETURNING WS-IS-STATE
+                         END-IF
+                      WHEN OTHER
+                         MOVE 0 TO WS-IS-STATE
+                   END-EVALUATE
+               END-IF
+           END-IF.
+      *
+       RECOVER.
+      *    index.pebble:92-95: no checks; shares the Constr 0 []
+      *    redeemer.
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 ()
+                 PERFORM CHECK-REDEEMER-0
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED ESCROW ENDPOINT"
+           END-EVALUATE.
+      *
+       CHECK-REDEEMER-0.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+               RETURNING WS-RED-FLAG
+           IF WS-RED-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REDEEMER SHAPE WRONG"
+           END-IF.
+      *
+       CHECK-REDEEMER-1.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+               RETURNING WS-RED-FLAG
+           IF WS-RED-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REDEEMER SHAPE WRONG"
+           END-IF.
+      *
+       CHECK-REDEEMER-2.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(2, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+               RETURNING WS-RED-FLAG
+           IF WS-RED-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REDEEMER SHAPE WRONG"
+           END-IF.
+      *
        CHECK-ACCEPT.
-      *
       *    index.pebble:41-70, legs in source order.
-      *
-      *    1. The seller signs (45).
-      *
-           VALIDATE SIGNATURE OF WS-SELLER
+           VALIDATE SIGNATURE OF WS-SELLER-B
                USING TX-INFO OF SCRIPT-CONTEXT
-      *
-      *    2. The tx must be incapable of landing after the
-      *    deadline (47-50): the effective finite upper bound is
-      *    at or before the deadline; a missing or infinite
-      *    upper bound errors the probe exactly as the source's
-      *    Finite destructure fails (CU-089:64-68).
-      *
-           CALL "tx-valid-to" RETURNING WS-VALID-TO
-           IF WS-VALID-TO IS GREATER THAN DEADLINE OF ESCROW-DATUM
+      *    The tx cannot land after the deadline (47-50): the raw
+      *    finite upper boundary (Interval = Constr 0 [lower,
+      *    upper]; bound = Constr 0 [extended, closure]; Finite =
+      *    Constr 1 [t]); the closure flag is never read.
+           CALL "data-constr-field-data"
+               USING TX-VALIDITY 1 RETURNING WS-UPPER
+           CALL "data-constr-field-data"
+               USING WS-UPPER 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACCEPT NEEDS A FINITE UPPER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXT 0 RETURNING WS-BOUND-T
+           IF WS-BOUND-T IS GREATER THAN WS-DEADLINE
                REJECT BECAUSE "ACCEPT MAY NOT OUTLAST THE DEADLINE"
            END-IF
-      *
-      *    3. Exactly one escrow input, counted by payment
-      *    credential (52-56): exactly one input at this
-      *    validator's own script credential hash.
-      *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH
-                 RETURNING WS-OWN-COUNT
+           PERFORM FIND-OWN-INPUT
+           PERFORM COUNT-OWN-INPUTS
            IF WS-OWN-COUNT IS NOT EQUAL TO 1
                REJECT BECAUSE "ESCROW MUST BE SPENT EXACTLY ONCE"
            END-IF
+           PERFORM CHECK-SELLER-PAYMENT.
       *
-      *    4. The seller is paid at least `price` (58-64): the
-      *    probe sums the lovelace across outputs to the seller's
-      *    key (the source reads the first such output - see
-      *    banner).
+       FIND-OWN-INPUT.
+      *    find i.ref == spendingRef; its payment credential.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       IF WS-FOUND IS EQUAL TO 0
+                           CALL "data-constr-field-data"
+                               USING TX-INPUTS(WS-IDX) 1
+                                  RETURNING WS-OWN-OUT
+                           MOVE 1 TO WS-FOUND
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-ENTRY-ADDR
+           CALL "data-constr-field-data"
+               USING WS-ENTRY-ADDR 0 RETURNING WS-OWN-CRED.
       *
-           CALL "value-paid-to-pubkey"
-              USING WS-SELLER
-                    WS-ADA-POL
-                    WS-ADA-NAME
-                 RETURNING WS-SELLER-PAID
-           IF WS-SELLER-PAID IS LESS THAN WS-PRICE
+       COUNT-OWN-INPUTS.
+      *    Inputs whose payment credential equals the own one
+      *    (52-56), stake part not compared.
+           MOVE 0 TO WS-OWN-COUNT
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TX-INPUTS(WS-IDX) 1 RETURNING WS-ENTRY-OUT
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-OUT 0 RETURNING WS-ENTRY-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+               CALL "data-equals"
+                   USING WS-ENTRY-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-OWN-COUNT
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-SELLER-PAYMENT.
+      *    The FIRST output at PubKey(seller) (58-64) pays >= price
+      *    and carries the inline TxOutRef tag of the spent input
+      *    (66-69).
+           MOVE FUNCTION LIST-DATA(ESCROW-SELLER) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-SELLER-CRED
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 0
+                          RETURNING WS-ENTRY-ADDR
+                   CALL "data-constr-field-data"
+                       USING WS-ENTRY-ADDR 0 RETURNING WS-ENTRY-CRED
+                   CALL "data-equals"
+                       USING WS-ENTRY-CRED WS-SELLER-CRED
+                          RETURNING WS-EQ
+                   IF WS-EQ IS EQUAL TO 1
+                       MOVE 1 TO WS-FOUND
+                       MOVE WS-IDX TO WS-PAY-IDX
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO OUTPUT TO THE SELLER"
+           END-IF
+           COMPUTE WS-NTH = WS-PAY-IDX - 1
+           CALL "value-of-nth-output-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-PAY-LOVE
+           IF WS-PAY-LOVE IS LESS THAN WS-PRICE
                REJECT BECAUSE "SELLER PAYMENT BELOW PRICE"
            END-IF
-      *
-      *    5. Keyed fail-closed leg (CBL-28(b)); index.pebble:61-69.
-      *    The payment must be pinned to THIS escrow by an inline
-      *    TxOutRef tag equal to the spent ref; no attested probe
-      *    reads a pubkey-credential output's datum, so after the
-      *    expressible prefix the arm rejects keyed to exactly
-      *    that gap.
-      *
-           REJECT BECAUSE "ESCROW PAYMENT TAG NOT EXPRESSIBLE".
+           CALL "data-constr-field-data"
+               USING TX-OUTPUTS(WS-PAY-IDX) 2 RETURNING WS-PAY-DATUM
+           CALL "data-constr-tag"
+               USING WS-PAY-DATUM RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "PAYMENT DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-PAY-DATUM 0 RETURNING WS-TAG-D
+           MOVE FUNCTION LIST-DATA(
+                   FUNCTION B-DATA(TX-ID OF SPENDING-REF),
+                   FUNCTION I-DATA(TX-INDEX OF SPENDING-REF))
+               TO WS-TAG-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-TAG-FIELDS) TO WS-TAG-WANT
+           CALL "data-equals"
+               USING WS-TAG-D WS-TAG-WANT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT NOT TAGGED WITH THE SPENT REF"
+           END-IF.
       *
        CHECK-REFUND.
-      *
-      *    index.pebble:72-82, decision-exact legs:
-      *    1. The buyer signs (76).
-      *    2. The deadline has certainly passed: the effective
-      *    lower bound is strictly after the deadline (CBL-27
-      *    strict spelling; see banner).
-      *
-           VALIDATE SIGNATURE OF WS-BUYER
+      *    index.pebble:72-82: the buyer signs; the raw finite
+      *    lower boundary is strictly after the deadline.
+           VALIDATE SIGNATURE OF WS-BUYER-B
                USING TX-INFO OF SCRIPT-CONTEXT
-           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-               IS AFTER DEADLINE OF ESCROW-DATUM.
+           CALL "data-constr-field-data"
+               USING TX-VALIDITY 0 RETURNING WS-LOWER
+           CALL "data-constr-field-data"
+               USING WS-LOWER 0 RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REFUND NEEDS A FINITE LOWER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXT 0 RETURNING WS-BOUND-T
+           IF WS-BOUND-T IS NOT GREATER THAN WS-DEADLINE
+               REJECT BECAUSE "DEADLINE HAS NOT CERTAINLY PASSED"
+           END-IF.
       *
        CHECK-SETTLE.
-      *
-      *    index.pebble:84-89: both parties sign; any split, any
-      *    time.
-      *
-           VALIDATE SIGNATURE OF WS-BUYER
+      *    index.pebble:84-89: both parties sign.
+           VALIDATE SIGNATURE OF WS-BUYER-B
                USING TX-INFO OF SCRIPT-CONTEXT
-           VALIDATE SIGNATURE OF WS-SELLER
+           VALIDATE SIGNATURE OF WS-SELLER-B
                USING TX-INFO OF SCRIPT-CONTEXT.
       *
        END CONTRACT CU-212-PEBBLE-ESCROW.

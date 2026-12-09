@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol <exe> --unit CU-141-plutus-apps-use-case-game` (approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.cabol | Contract: CU-141-GUESSING-GAME | Author: W4-CU-0141-CABOL
+- mechanical state: 15-row wire battery PASS (3 accept/accept, 12 reject/reject, 0 disclosed), 30 runner rows at default and -O1, failures 0
+- diagnostic: contract CU-141-GUESSING-GAME compiles clean at default and -O1
 
 ## pascard
 

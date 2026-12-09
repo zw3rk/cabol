@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.cabol | Contract: CU-062-PAYMENT-SUBSCRIPTION | Author: W7-CU-0062-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-062-payment-subscription --workdir <workdir>` (compiles with `--params` from the unit sidecar at default -O3 and -O1; approved pluc; the default compile takes about 12 minutes on a loaded host)
+- exit: 0 (`rows: 518 failures: 0`)
+- mechanical state: 259-row original-wire battery PASS (47 accept/accept, 212 reject/reject, 0 disclosed gap) at default and -O1, expect_cabol == expect_original on every row
+- diagnostic: contract CU-062-PAYMENT-SUBSCRIPTION compiles clean at default and -O1 with the params sidecar applied
 
 ## pascard
 

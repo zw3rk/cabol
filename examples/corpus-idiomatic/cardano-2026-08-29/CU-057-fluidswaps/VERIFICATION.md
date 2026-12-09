@@ -8,10 +8,11 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-057-fluidswaps` (compiles with `--params` from the unit sidecar; approved pluc)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.cabol | Contract: CU-057-FLUIDSWAPS | Author: W7-CU-0057-CABOL
+- mechanical state: 29-row wire battery PASS (12 accept/accept, 17 reject/reject, 0 disclosed) at default and -O1, `failures: 0`
+- diagnostic: contract CU-057-FLUIDSWAPS compiles clean at default and -O1 with the params sidecar applied
+- scratch probe (not a ledger row): throwaway-key BTC/ETH-framed Claims at preimage lengths 0,1,9,10,99,100,123,255 accept, junk signature rejects, 256-byte preimage rejects; 50/50 as expected at default and -O1
 
 ## pascard
 

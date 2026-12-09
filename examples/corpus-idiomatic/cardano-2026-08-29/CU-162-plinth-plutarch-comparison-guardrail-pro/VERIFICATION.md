@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-162-plinth-plutarch-comparison-guardrail-pro --compile-timeout 1200` (approved pluc, `--params` sidecar CU-162-...params.json)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.cabol | Contract: CU-162-CONSTITUTION | Author: W5-CU-0162-CABOL
+- mechanical state: 70-row wire battery PASS (27 accept/accept, 43 reject/reject, 0 disclosed) at default and -O1, `rows: 140 failures: 0`
+- diagnostic: contract CU-162-GUARDRAIL compiles clean at default and -O1
 
 ## pascard
 

@@ -8,10 +8,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-113-opshin-example-wrapped-token` (approved pluc, `--params` from the sidecar)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.cabol | Contract: CU-113-WRAPPED-TOKEN | Author: W3-CU-0113-CABOL
+- mechanical state: 28-row wire battery PASS at default and -O1 (56 results, 0 failures, 0 disclosed gaps)
+- diagnostic: contract CU-113-WRAPPED-TOKEN compiles clean at default and -O1
 
 ## pascard
 

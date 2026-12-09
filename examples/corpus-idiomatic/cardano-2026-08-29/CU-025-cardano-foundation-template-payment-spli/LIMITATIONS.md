@@ -15,19 +15,12 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Closed-set leg (ak:38-41) inexpressible: no output scan, no address/payment-credential typing, no unique/difference set algebra (CBL-25) — dropped, not restated.
-- Equal-split leg (ak:44-94) inexpressible: no lovelace_of value sums, no fee-correction arithmetic, no cross-payee equality of computed nets (CBL-25 value gap) — dropped, not restated.
-- Whole policy inexpressible -> fail-closed reject-all (CBL-28(b)); net acceptance relation: strictly STRONGER than the source — accepts nothing where the source conditionally accepts compliant equal-split transactions; no input is accepted that the source would reject.
-- No signer check fabricated: the source requires no signature, so adding VALIDATE SIGNATURE would invent policy (A2/CBL-26).
-- script_hashes validator parameter has no parameter channel (LD-C3): relocated into the spending datum per CBL-30(3) default (CU-032 precedent) — instance/trust-model change; datum wire shape now [owner, payees...] vs the source's [owner].
-- Datum owner field and redeemer message are unconsulted in the source and remain unconsulted; no datum/redeemer gating (source accepts Nothing and any redeemer message).
-- Non-spending-purpose rejection (ak:102-104) realized by the TAG 1 SPENDING-INFO boundary (LD-C3), not by an in-body purpose check.
-- REJECT BECAUSE literal is a CABOL addition (Aiken fail carries no message) per CBL-07, CU-041 precedent.
-- Aiken use imports, pub type Datum/Redeemer declarations, and the two Aiken tests (ak:107-355) are not translated (A3, CBL-24, CBL-25 no user-defined types).
-- Parse route not run (work order forbids parsers/builds; controller verifies) — locked forms expected rejected by the pre-lock route (A6 accepted-pending-route).
-- Header source-commit/source-path/source-sha256/reviewer comment lines exceed col 72 — comment-only, CU-041/CU-017 precedent.
-
-Lane uncertainties for the reviewer: 1) Reject-all vs a tightened signer gate: chose constant REJECT per CBL-28(b); the source has no signer policy (any payee settles), so a fabricated VALIDATE SIGNATURE would misstate policy — CU-017's karda/adabasic siblings took the same constant-reject posture. 2) PAYEE OCCURS DYNAMIC inside a datum: OCCURS DYNAMIC is attested on TX-INFO SIGNATORY (LOCK:20-22) and OCCURS 5 on CU-032's datum field; the DYNAMIC spelling on a datum field is unexercised — reviewer may prefer a literal bound. 3) Parameter relocation applied per CBL-30(3) default although payees are never consulted; the declared datum wire shape ([owner, payees...]) differs from the source's one-field datum — disclosed trust-model/ABI deviation. 4) Parse route NOT run (work order forbids parsers/builds; controller verifies); locked forms are expected rejected by today's pre-lock route — A6 accepted-pending-route applies.
+- Wave 3e-1 (FAITHFUL, ADDENDUM 16): the retired reject-all form is replaced by the whole `split_payment.spend` entry (payment-splitter.ak:23-100) on the original wire shape. The validator parameter `script_hashes` (23) is a CBL-41 SCRIPT-PARAMETERS entry supplied from CU-025-*.params.json (the five payees of the source test, 226-233).
+- Disclosed encoding: the payee list travels as a Plutus Data Map `hash -> 0` (an ordered pair list that preserves order and repeats), because the only iterable Data a script parameter can bind on the CABOL surface is a Map (`PERFORM VARYING key, value IN`); `LENGTH OF` / subscripts on a Data-list parameter fault at run time ("Expected list constant"). A repeat or an empty list behaves as the source folds do (a repeat yields the same net; an empty list accepts only a transaction without outputs).
+- Closed set (38-41, 30-31): every output payment credential is compared as whole Data against `VerificationKey(hash)` = Constr 0 [hash], so a script credential carrying a payee's hash is no payee; the staking part is ignored as in the source.
+- Equal split (47-94): per payee the lovelace of the matching outputs (`value-of-nth-output-asset`, lovelace_of only; native tokens ignored) minus, when the payee owns inputs (input lovelace sum above zero), the input lovelace less the transaction fee field (33, 77-84); every payee's net equals the first payee's net (87-94). The fee is the transaction's own fee field, so an unbalanced context is judged on that field as the source does.
+- Datum (25) and redeemer (26) are never read (datum OPTIONAL, no TAG; datum-less spends validate). Non-spending purposes reject at the tagged LINKAGE boundary (SPENDING-INFO TAG 1), the source else(_) fail (102-104).
+- Net acceptance relation: FAITHFUL. The 32-row wire battery (14 accepts, 13 rejects, 5 wrong-purpose rejects; approved pluc, default and -O1) matches the original verdict on every row; zero gap rows. The source verdicts are derived from the cited lines (the Aiken original was not executed; the oracle is source-derived, as in the sibling batteries).
 
 ## cardalog
 

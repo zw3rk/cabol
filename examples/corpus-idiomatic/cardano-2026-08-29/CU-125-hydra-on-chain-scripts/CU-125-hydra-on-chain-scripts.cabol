@@ -15,21 +15,33 @@
        AUTHOR. "RC-CC0125-CABOL".
        DATE-WRITTEN. "2026-10-13".
       *
-      * Hydra deposit spending validator (deposit.ak), round 2.
-      * Claim accepts only when the redeemer is Constr 0 with no
-      * fields, the validity upper bound is finite and its raw
-      * payload is <= the datum deadline (the closure flag is not
-      * read), the first input holding quantity exactly 1 of
-      * (head_id, HydraHeadV2) has a spend redeemer of tag 0 whose
-      * outer constructor has exactly one field, and that field's
-      * field 2 equals the spent output reference. Later inner
-      * fields are allowed. Recover accepts nothing: the redeemer
-      * must be Constr 1 of exactly one integer, the lower bound
-      * must be finite and its raw payload must be > the deadline,
-      * the spent output reference must be an input, and exactly
-      * one input may carry that input's script payment credential;
-      * the arm then rejects because the sorted commit hash is not
-      * computed. Other purposes fail the spending linkage.
+      * Hydra deposit spending validator (deposit.ak), Wave 3e-1
+      * re-expression of both redeemer arms on the original wire
+      * shape. Datum = Constr 0 [head_id, deadline, commits], Commit
+      * = Constr 0 [OutputReference, preSerializedOutput]; redeemer
+      * Claim = Constr 0 [], Recover(n) = Constr 1 [n] (12-28).
+      *
+      * Claim (67-71, 85-139, 170-175): the validity upper bound is
+      * Finite with raw payload <= deadline (the closure flag is not
+      * read); the FIRST input holding quantity exactly 1 of
+      * (head_id, "HydraHeadV2") is found; its Spend(output_reference)
+      * redeemer is looked up in TxInfo redeemers; that redeemer is
+      * Increment (tag 0) wrapping exactly one IncrementRedeemer
+      * whose field 2 (at least three fields) equals the spent
+      * output reference.
+      *
+      * Recover (72-76, 149-168, 177-214): the lower bound is Finite
+      * with payload > deadline; the spent input is found and
+      * exactly ONE input carries its payment credential; the first
+      * n outputs (list.take(n); n <= 0 takes none), each
+      * serialised with SERIALISE-DATA and concatenated, hash
+      * (SHA-256) to the same digest as the commits' preSerialized-
+      * Output bytes concatenated after sorting the commits by
+      * (transaction id bytes, output index); equal references keep
+      * the LATER element first (pinned stdlib insertion sort).
+      * Sorting is a statically bounded selection pass over the
+      * datum's commit list using LT-BYTES. Other purposes fail the
+      * spending linkage.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -60,6 +72,36 @@
           05 WS-FIELDS         USAGE DATA.
           05 WS-REBUILT        USAGE DATA.
           05 WS-CRED           USAGE DATA.
+      *    recover_outputs: hashes of the first n outputs and of
+      *    the sorted commit pre-serialised bytes.
+       01 WS-RECOVER.
+          05 WS-OUT-BYTES      PIC X(1).
+          05 WS-ONE-OUT        PIC X(1).
+          05 WS-COMMIT-BYTES   PIC X(1).
+          05 WS-OUT-HASH       PIC X(32).
+          05 WS-COMMIT-HASH    PIC X(32).
+          05 WS-NCOMMITS       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HAVE-LAST      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HAVE-BEST      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OK             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AFTER          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POS            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COMMIT         USAGE DATA.
+          05 WS-COMMIT-REF     USAGE DATA.
+          05 WS-A-TXID         PIC X(32).
+          05 WS-A-IX           USAGE INTEGER.
+          05 WS-A-POS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-TXID         PIC X(32).
+          05 WS-B-IX           USAGE INTEGER.
+          05 WS-B-POS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BEST-PRE       PIC X(1).
+          05 WS-BEST-TXID      PIC X(32).
+          05 WS-BEST-IX        USAGE INTEGER.
+          05 WS-BEST-POS       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CAND-PRE       PIC X(1).
+          05 WS-LAST-TXID      PIC X(32).
+          05 WS-LAST-IX        USAGE INTEGER.
+          05 WS-LAST-POS       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -67,7 +109,7 @@
           02 TX-INFO           USAGE DATA TAG 0.
              03 TX-INPUTS      USAGE DATA.
              03 FILLER         USAGE DATA.
-             03 TX-OUTPUTS     USAGE DATA.
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA.
              03 FILLER         USAGE DATA.
              03 FILLER         USAGE DATA.
@@ -91,7 +133,7 @@
              03 DEPOSIT-DATUM  USAGE DATA TAG 0 OPTIONAL.
                 04 HEAD-ID     PIC X(28) USAGE POLICY-ID.
                 04 DEADLINE    USAGE POSIX-TIME.
-                04 COMMITS     USAGE DATA.
+                04 COMMITS     USAGE DATA OCCURS DYNAMIC.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-DEPOSIT.
@@ -107,9 +149,9 @@
            ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.
-      *
+      *>
        VALIDATE-CLAIM.
-      *    EVALUATE matches a prefix. Claim is Constr 0 with no fields.
+      *>    EVALUATE matches a prefix. Claim is Constr 0 with no fields.
            MOVE FUNCTION LIST-DATA() TO WS-FIELDS
            MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
            CALL "data-equals" USING REDEEMER WS-REBUILT
@@ -117,8 +159,8 @@
            IF WS-EQ IS NOT EQUAL TO 1
               REJECT BECAUSE "CLAIM MUST HAVE NO FIELDS"
            END-IF
-      *    Upper bound is interval field 1. Finite is Extended tag 1.
-      *    The closure flag (bound field 1) is not read.
+      *>    Upper bound is interval field 1. Finite is Extended tag 1.
+      *>    The closure flag (bound field 1) is not read.
            CALL "data-constr-field-data" USING TX-VALIDITY 1
               RETURNING WS-IN
            CALL "data-constr-field-data" USING WS-IN 0
@@ -133,10 +175,10 @@
            IF WS-BOUND IS GREATER THAN DEADLINE OF DEPOSIT-DATUM
               REJECT BECAUSE "D01"
            END-IF
-      *    First input whose (head_id, HydraHeadV2) quantity is 1.
-      *    The token bytes are util.ak hydra_head_v2, passed as a
-      *    literal: a BYTE-STRING working-storage operand does not
-      *    evaluate in this call.
+      *>    First input whose (head_id, HydraHeadV2) quantity is 1.
+      *>    The token bytes are util.ak hydra_head_v2, passed as a
+      *>    literal: a BYTE-STRING working-storage operand does not
+      *>    evaluate in this call.
            MOVE 0 TO WS-FOUND
            MOVE 0 TO WS-HEAD-IDX
            CALL "count-tx-inputs" RETURNING WS-COUNT
@@ -157,7 +199,7 @@
            IF WS-FOUND IS EQUAL TO 0
               REJECT BECAUSE "D06"
            END-IF
-      *    That input's output reference is TxInInfo field 0.
+      *>    That input's output reference is TxInInfo field 0.
            MOVE TX-INPUTS TO WS-REST
            PERFORM VARYING WS-STEP FROM 0 BY 1
                    UNTIL WS-STEP IS NOT LESS THAN WS-HEAD-IDX
@@ -166,7 +208,7 @@
            MOVE FUNCTION HEAD-LIST(WS-REST) TO WS-IN
            CALL "data-constr-field-data" USING WS-IN 0
               RETURNING WS-REF
-      *    Spend purpose (Constr 1) whose field 0 is that reference.
+      *>    Spend purpose (Constr 1) whose field 0 is that reference.
            MOVE 0 TO WS-FOUND
            PERFORM VARYING WS-KEY, WS-VAL IN TX-REDEEMERS
               CALL "data-constr-tag" USING WS-KEY
@@ -187,13 +229,13 @@
            IF WS-FOUND IS EQUAL TO 0
               REJECT BECAUSE "D07"
            END-IF
-      *    Increment is Constr 0 (deposit.ak is_head_increment).
+      *>    Increment is Constr 0 (deposit.ak is_head_increment).
            CALL "data-constr-tag" USING WS-HEAD-RD
               RETURNING WS-TAG
            IF WS-TAG IS NOT EQUAL TO 0
               REJECT BECAUSE "D08"
            END-IF
-      *    Outer wrapper has exactly one field (deposit.ak:135).
+      *>    Outer wrapper has exactly one field (deposit.ak:135).
            CALL "data-constr-field-data" USING WS-HEAD-RD 0
               RETURNING WS-INNER
            MOVE FUNCTION LIST-DATA(WS-INNER) TO WS-FIELDS
@@ -203,8 +245,8 @@
            IF WS-EQ IS NOT EQUAL TO 1
               REJECT BECAUSE "D09"
            END-IF
-      *    Inner fields are a prefix of at least three. Field 2 is
-      *    claimed. Later fields are not counted.
+      *>    Inner fields are a prefix of at least three. Field 2 is
+      *>    claimed. Later fields are not counted.
            CALL "data-constr-field-data" USING WS-INNER 2
               RETURNING WS-CLAIMED
            CALL "data-equals" USING WS-CLAIMED SPENDING-REF
@@ -214,12 +256,12 @@
            ELSE
               REJECT BECAUSE "D09"
            END-IF.
-      *
+      *>
        VALIDATE-RECOVER.
-      *    EVALUATE binds WS-N only when field 0 is an integer, and it
-      *    does not require the tail to be empty. Recover is Constr 1
-      *    of that one field. I-DATA of a runtime integer is not used:
-      *    the field is already Data.
+      *>    EVALUATE binds WS-N only when field 0 is an integer, and it
+      *>    does not require the tail to be empty. Recover is Constr 1
+      *>    of that one field. I-DATA of a runtime integer is not used:
+      *>    the field is already Data.
            CALL "data-constr-field-data" USING REDEEMER 0
               RETURNING WS-INNER
            MOVE FUNCTION LIST-DATA(WS-INNER) TO WS-FIELDS
@@ -234,8 +276,8 @@
            IF WS-BOUND IS NOT EQUAL TO WS-N
               REJECT BECAUSE "RECOVER FIELD IS NOT AN INTEGER"
            END-IF
-      *    Lower bound is interval field 0. Finite is Extended tag 1.
-      *    The closure flag is not read. The comparison is strict.
+      *>    Lower bound is interval field 0. Finite is Extended tag 1.
+      *>    The closure flag is not read. The comparison is strict.
            CALL "data-constr-field-data" USING TX-VALIDITY 0
               RETURNING WS-IN
            CALL "data-constr-field-data" USING WS-IN 0
@@ -251,7 +293,7 @@
                  DEADLINE OF DEPOSIT-DATUM
               REJECT BECAUSE "D04"
            END-IF
-      *    The spent output reference must be one of the inputs.
+      *>    The spent output reference must be one of the inputs.
            MOVE 0 TO WS-FOUND
            CALL "count-tx-inputs" RETURNING WS-COUNT
            MOVE TX-INPUTS TO WS-REST
@@ -276,8 +318,8 @@
            IF WS-FOUND IS EQUAL TO 0
               REJECT BECAUSE "OWN INPUT NOT FOUND"
            END-IF
-      *    Exactly one input has that payment credential. The stake
-      *    credential (address field 1) is not compared.
+      *>    Exactly one input has that payment credential. The stake
+      *>    credential (address field 1) is not compared.
            MOVE WS-COUNT TO WS-IDX
            MOVE 0 TO WS-COUNT
            MOVE TX-INPUTS TO WS-REST
@@ -300,9 +342,117 @@
            IF WS-COUNT IS NOT EQUAL TO 1
               REJECT BECAUSE "D10"
            END-IF
-      *    n is not a take count. The output prefix and the sorted
-      *    commit bytes are not hashed, so this arm does not accept.
-           REJECT BECAUSE
-              "SORTED COMMIT HASH IS NOT COMPUTED".
-      *
+           PERFORM CHECK-RECOVER-OUTPUTS.
+      *>
+       CHECK-RECOVER-OUTPUTS.
+      *>    recover_outputs (184-199): the serialised first n outputs
+      *>    (list.take(n); n <= 0 takes none) hash like the commits'
+      *>    pre-serialised outputs concatenated in reference order.
+           MOVE x"" TO WS-OUT-BYTES
+           COMPUTE WS-IDX = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-STEP FROM 1 BY 1
+                   UNTIL WS-STEP IS GREATER THAN WS-IDX
+                      OR WS-STEP IS GREATER THAN WS-N
+              MOVE FUNCTION SERIALISE-DATA(TX-OUTPUTS(WS-STEP))
+                 TO WS-ONE-OUT
+              MOVE FUNCTION APPEND-BYTESTRING(WS-OUT-BYTES,
+                 WS-ONE-OUT) TO WS-OUT-BYTES
+           END-PERFORM
+           PERFORM SORT-COMMITS
+           MOVE FUNCTION SHA-256(WS-OUT-BYTES) TO WS-OUT-HASH
+           MOVE FUNCTION SHA-256(WS-COMMIT-BYTES) TO WS-COMMIT-HASH
+           IF FUNCTION EQUALS-BYTES(WS-OUT-HASH, WS-COMMIT-HASH)
+              ACCEPT
+           ELSE
+              REJECT BECAUSE "D05"
+           END-IF.
+      *>
+       SORT-COMMITS.
+      *>    hashPreSerializedCommits (206-214): commits ordered by
+      *>    (transaction id, output index), concatenating each
+      *>    preSerializedOutput. Equal references keep the LATER
+      *>    element first (the pinned stdlib insertion sort places an
+      *>    element before an existing one only when strictly Less),
+      *>    so the order key is (txid asc, index asc, position desc).
+      *>    A selection pass emits, per step, the smallest commit
+      *>    strictly after the last one emitted.
+           MOVE x"" TO WS-COMMIT-BYTES
+           COMPUTE WS-NCOMMITS = LENGTH OF COMMITS
+           MOVE 0 TO WS-HAVE-LAST
+           PERFORM VARYING WS-STEP FROM 1 BY 1
+                   UNTIL WS-STEP IS GREATER THAN WS-NCOMMITS
+              MOVE 0 TO WS-HAVE-BEST
+              PERFORM VARYING WS-POS FROM 1 BY 1
+                      UNTIL WS-POS IS GREATER THAN WS-NCOMMITS
+                 PERFORM LOAD-CANDIDATE
+                 MOVE 1 TO WS-OK
+                 IF WS-HAVE-LAST IS EQUAL TO 1
+                    MOVE WS-LAST-TXID TO WS-B-TXID
+                    MOVE WS-LAST-IX TO WS-B-IX
+                    MOVE WS-LAST-POS TO WS-B-POS
+                    PERFORM COMPARE-AFTER
+                    MOVE WS-AFTER TO WS-OK
+                 END-IF
+                 IF WS-OK IS EQUAL TO 1
+                    MOVE 1 TO WS-OK
+                    IF WS-HAVE-BEST IS EQUAL TO 1
+                       MOVE WS-BEST-TXID TO WS-B-TXID
+                       MOVE WS-BEST-IX TO WS-B-IX
+                       MOVE WS-BEST-POS TO WS-B-POS
+                       PERFORM COMPARE-AFTER
+                       IF WS-AFTER IS EQUAL TO 1
+                          MOVE 0 TO WS-OK
+                       END-IF
+                    END-IF
+                    IF WS-OK IS EQUAL TO 1
+                       MOVE 1 TO WS-HAVE-BEST
+                       MOVE WS-A-TXID TO WS-BEST-TXID
+                       MOVE WS-A-IX TO WS-BEST-IX
+                       MOVE WS-A-POS TO WS-BEST-POS
+                       MOVE WS-CAND-PRE TO WS-BEST-PRE
+                    END-IF
+                 END-IF
+              END-PERFORM
+              MOVE FUNCTION APPEND-BYTESTRING(WS-COMMIT-BYTES,
+                 WS-BEST-PRE) TO WS-COMMIT-BYTES
+              MOVE 1 TO WS-HAVE-LAST
+              MOVE WS-BEST-TXID TO WS-LAST-TXID
+              MOVE WS-BEST-IX TO WS-LAST-IX
+              MOVE WS-BEST-POS TO WS-LAST-POS
+           END-PERFORM.
+      *>
+       LOAD-CANDIDATE.
+      *>    Commit = Constr 0 [OutputReference, preSerializedOutput].
+           MOVE COMMITS(WS-POS) TO WS-COMMIT
+           CALL "data-constr-field-data"
+              USING WS-COMMIT 0 RETURNING WS-COMMIT-REF
+           CALL "data-constr-field-bytes"
+              USING WS-COMMIT-REF 0 RETURNING WS-A-TXID
+           CALL "data-constr-field-int"
+              USING WS-COMMIT-REF 1 RETURNING WS-A-IX
+           CALL "data-constr-field-bytes"
+              USING WS-COMMIT 1 RETURNING WS-CAND-PRE
+           MOVE WS-POS TO WS-A-POS.
+      *>
+       COMPARE-AFTER.
+      *>    WS-AFTER = 1 when the candidate (A) sorts strictly after
+      *>    the reference (B): txid ascending (bytearray.compare),
+      *>    then output index, then later position first.
+           MOVE 0 TO WS-AFTER
+           IF FUNCTION LT-BYTES(WS-B-TXID, WS-A-TXID)
+              MOVE 1 TO WS-AFTER
+           ELSE
+              IF FUNCTION EQUALS-BYTES(WS-A-TXID, WS-B-TXID)
+                 IF WS-A-IX IS GREATER THAN WS-B-IX
+                    MOVE 1 TO WS-AFTER
+                 ELSE
+                    IF WS-A-IX IS EQUAL TO WS-B-IX
+                       IF WS-A-POS IS LESS THAN WS-B-POS
+                          MOVE 1 TO WS-AFTER
+                       END-IF
+                    END-IF
+                 END-IF
+              END-IF
+           END-IF.
+      *>
        END CONTRACT CU-125-HYDRA-ON-CHAIN-SCRIPTS.

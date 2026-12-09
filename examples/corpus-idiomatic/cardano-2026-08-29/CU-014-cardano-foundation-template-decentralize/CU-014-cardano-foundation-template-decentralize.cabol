@@ -8,162 +8,191 @@
       * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
-      * lane: w3-cu-0014-cabol
+      * lane: w3e-cu-014-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-014-DECENTRALIZED-IDENTITY.
-       AUTHOR. "W3-CU-0014-CABOL".
+       AUTHOR. "W3E-CU-014-CABOL".
        DATE-WRITTEN. "2026-09-27".
       *
       * CABOL implementation of the Cardano Foundation Scalus
       * decentralized-identity template
-      * (DecentralizedIdentityValidator.scala). One compiled
-      * script serves as both minting policy and spending
-      * validator for a self-sovereign identity scheme
-      * (DataParameterizedValidator, parameterized by a seed
-      * TxOutRef). Token names under the policy distinguish the
-      * three token kinds (source 51-61):
-      *   - identity:   "i" ++ uniqueId (29 bytes, computed
-      *                 off-chain)
-      *   - delegation: "d" ++ blake2b_224(identityTn ++
-      *                 delegatePkh) (29 bytes)
-      *   - attribute:  "a" ++ blake2b_224(identityTn ++ key)
-      *                 (29 bytes)
-      * Identity tokens carry the owner and are transferable by
-      * dual signature; delegation and attribute tokens are
-      * non-transferable (remain at the script address or burn).
+      * (DecentralizedIdentityValidator.scala). Wave 3e-1
+      * re-expression of the WHOLE validator object on the
+      * original wire shape: the minting policy (84-253) and the
+      * spending validator (257-346) in one script,
+      * parameterised by the one-shot seed TxOutRef (89).
       *
-      * Datums (all Constr 0; source 15-34):
-      *   IdentityDatum   = Constr 0 [ownerPkh]
-      *   DelegationDatum = Constr 0 [identityTokenName,
-      *                     delegatePkh, validFrom, validUntil,
-      *                     delegateType]
-      *   AttributeDatum  = Constr 0 [identityTokenName, key,
-      *                     value]
-      * The spent output's datum is one of the three, selected
-      * by the redeemer; the LINKAGE therefore keeps the
-      * OPTIONAL payload opaque (tags above) and dispatches per
-      * arm with EVALUATE MATCHING (CU-006 sub-field precedent).
+      * SCRIPT-PURPOSE. ANY. leaves the ScriptInfo position
+      * opaque; VALIDATE-IDENTITY reads its constructor tag
+      * (0 = Minting, 1 = Spending) and dispatches. Every other
+      * purpose rejects.
       *
-      * Redeemers (source 38-49):
-      *   MintAction  = CreateIdentity Constr 0 [idx, idx] |
-      *                 AddDelegate Constr 1 [idx, idx] |
-      *                 PublishAttribute Constr 2 [idx, idx] |
-      *                 Burn Constr 3 []
-      *   SpendAction = TransferOwnership Constr 0
-      *                 [newOwnerPkh, idx] |
-      *                 RevokeDelegate Constr 1 [] |
-      *                 RevokeAttribute Constr 2 []
+      * Validator parameter (CBL-41 SCRIPT-PARAMETERS): SEED-REF
+      * is the whole TxOutRef (Constr 0 [txid, index]) supplied
+      * at compile time from CU-014-*.params.json; CreateIdentity
+      * compares it by whole-Data equality with the out-ref of
+      * the input at seedIndex (90-91).
       *
-      * Mint policy (source 84-253) — not restated here: one
-      * LINKAGE boundary declares exactly one ScriptInfo
-      * constructor (LD-C3: TAG 1 is the one purpose
-      * declaration), so minting invocations reject at the
-      * boundary decode. Dropped checks: CreateIdentity must
-      * spend the parameterized seed UTXO and mint exactly one
-      * identity token to the script address under a fresh
-      * inline datum; AddDelegate requires the identity as a
-      * reference input, the owner's signature, and a
-      * script-address delegation output carrying exactly the
-      * derived "d" token; PublishAttribute requires the
-      * delegation ref input to hold its delegation token
-      * (anti-forgery, source 186-196), the delegate's
-      * signature, the whole validity range inside
-      * [validFrom, validUntil], and a script-address attribute
-      * output carrying the derived "a" token; Burn requires
-      * every quantity under the policy negative. Self-
-      * delegation (owner equals delegate) is intentionally
-      * allowed
-      * so the owner can publish attributes (source 152-155).
+      * Token names under the policy (68-80): identity "i" ++
+      * uniqueId, delegation "d" ++ blake2b_224(identityTn ++
+      * delegatePkh), attribute "a" ++ blake2b_224(identityTn ++
+      * key). DERIVE-TOKEN-NAME recomputes the d/a names with
+      * BLAKE2B-224; FIND-PREFIX is findTokenWithPrefix (353-367):
+      * the FIRST token of the policy, in value order, with a
+      * positive quantity and the one-byte name prefix.
       *
-      * Spending validator (source 257-346) — expressed subset:
-      * the datum is required in every arm (getOrFail "Datum
-      * required") and the redeemer dispatches three arms.
-      * TRANSFER-OWNERSHIP expresses the authorization core:
-      * the signature of the current owner (from the identity
-      * datum) and of the new owner (from the redeemer). The
-      * REVOKE arms are fail-closed (CBL-28b): the revocation
-      * authority is the identity owner, reachable only by
-      * scanning reference inputs for the identity token
-      * (findIdentityOwner, source 370-384) — no attested
-      * construct — so the arm rejects rather than accept an
-      * unverified revocation.
+      * Datums (all Constr 0; 16-34): IdentityDatum [ownerPkh],
+      * DelegationDatum [identityTokenName, delegatePkh,
+      * validFrom, validUntil, delegateType], AttributeDatum
+      * [identityTokenName, key, value]. Redeemers (38-49):
+      * MintAction CreateIdentity 0 / AddDelegate 1 /
+      * PublishAttribute 2 [two indices each], Burn 3 [];
+      * SpendAction TransferOwnership 0 [newOwnerPkh, idx] /
+      * RevokeDelegate 1 / RevokeAttribute 2. Datums and
+      * redeemers are decoded strictly (the EVALUATE MATCHING
+      * arity plus a strict kind accessor per field).
       *
-      * Capability gaps on the locked surface (per CBL-26):
-      *   - the policyId derived from the spent input's script
-      *     credential (source 264-268) — no address or
-      *     credential introspection;
-      *   - value/token introspection: the findTokenWithPrefix
-      *     prefix scan (source 353-367), the identity-token
-      *     return quantity (source 298-301), the mint
-      *     quantity checks (quantityOf 1 / -1,
-      *     tokens(policyId).size = 1, forall qty < 0);
-      *   - reference-input scans (identity and delegation ref
-      *     inputs; findIdentityOwner);
-      *   - output addressing (ScriptCredential = policyId) and
-      *     output inline-datum access (the new datum must name
-      *     the new owner, source 303-307);
-      *   - the one-shot seed TxOutRef parameter (source 88-91)
-      *     — no validator-parameter construct; unused by the
-      *     spending arm;
-      *   - blake2b_224 token-name derivation (mint-side only).
+      * Spend (257-346): the own input is the first input with
+      * the spent out-ref; its address credential must be a
+      * script credential and is the policy id (264-268). The
+      * datum is required in every arm. TransferOwnership: owner
+      * and new owner sign; the output at identityOutIndex is at
+      * the policy script credential (any stake part), holds the
+      * own identity token with quantity 1 and carries an inline
+      * IdentityDatum naming the new owner. RevokeDelegate and
+      * RevokeAttribute: the owner is read from the FIRST
+      * reference input holding the identity token with
+      * quantity 1 (its inline IdentityDatum, 370-384), signs,
+      * and the spent d-/a-token is burned at -1.
       *
-      * Net acceptance relation (CBL-28): TRANSFER-OWNERSHIP is
-      * weaker than source (both signature gates hold, but the
-      * token-continuity and new-datum legs are unexpressed);
-      * the two REVOKE arms are stronger (reject-all where the
-      * source accepts owner-authorized revocations); minting
-      * invocations never reach this entry.
+      * Mint (84-253): CreateIdentity, AddDelegate,
+      * PublishAttribute and Burn as in the source; the
+      * mint-side checks are the per-token quantityOf and the
+      * tokens(policy).size census over TX-MINT. The delegation
+      * window reads the RAW finite bounds (closure ignored):
+      * the lower bound as getValidityStartTime does (a
+      * non-finite lower bound reads 0, scalus Contexts.scala
+      * v3 1175-1177), the upper bound must be finite (208-211).
+      * Positional access (inputs/referenceInputs/outputs .at)
+      * walks the list; a negative or out-of-range index
+      * rejects like the failing at().
       *
-      * Time mapping (CBL-27, for the record): the delegation
-      * validity window is checked only in the dropped
-      * PublishAttribute arm, so no VALIDATE TIME-RANGE appears.
-      * Pinned readings, had it been expressible: source 205-206
-      * reads the raw lower bound (getValidityStartTime,
-      * scalus Contexts.scala v3 1175-1177; the ledger builds
-      * it closed, 1109-1117) and compares >= — the inclusive
-      * family, IS AT OR AFTER; source 208-211 reads the raw
-      * finite upper bound and requires <= — arithmetically
-      * scalus isEntirelyBefore on the ledger's open upper
-      * bound (Contexts.scala v1 264-268) — IS BEFORE (CU-006
-      * pin).
+      * Disclosed: error strings are not carried; the scalus
+      * FromData derivation and the DataParameterizedValidator
+      * defaults are not in the fetched file, so decoding is
+      * strict by the arity/kind accessors above; the own input
+      * is the first input with the spent out-ref.
       *
-      * Surface compositions flagged for review: OPTIONAL on a
-      * plain USAGE DATA item without TAG (LD-C3: OPTIONAL is
-      * an independent clause; the three-way datum payload
-      * stays opaque); EVALUATE MATCHING on that OPTIONAL item
-      * under IS NOT OMITTED dominance; EVALUATE MATCHING with
-      * a subset bind list (FC05 43-45). No new tokens.
-      *
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 SEED-REF       USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    Per-arm bind targets (FC05 43-45: each WHEN CONSTR
-      *    clause rebinds the subset it uses).
-       01 WS-BIND-SPEND-ACTION.
-          05 WS-NEW-OWNER       PIC X(28).
-       01 WS-BIND-IDENTITY-DATUM.
-          05 WS-CURRENT-OWNER   PIC X(28).
+       01 WS-SHAPE.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FLAG2           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY-B         PIC X(1) VALUE x"".
+          05 WS-TMP-B           PIC X(64) VALUE SPACES.
+       01 WS-INFO.
+          05 WS-SI              USAGE DATA.
+          05 WS-SI-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF             USAGE DATA.
+          05 WS-MAYBE           USAGE DATA.
+          05 WS-POLICY          USAGE DATA.
+      *    WS-ACT: spend 0 Transfer / 1 RevokeDelegate / 2
+      *    RevokeAttribute; mint 0 Create / 1 AddDelegate /
+      *    2 Publish / 3 Burn. WS-R1 carries the spend
+      *    new-owner pkh; WS-IDX-A/-B the two index fields.
+       01 WS-ACTION.
+          05 WS-ACT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R1              USAGE DATA.
+          05 WS-R2              USAGE DATA.
+          05 WS-IDX-A           USAGE INTEGER.
+          05 WS-IDX-B           USAGE INTEGER.
+       01 WS-DECODE.
+          05 WS-DATUM           USAGE DATA.
+          05 WS-DF0             USAGE DATA.
+          05 WS-DF1             USAGE DATA.
+          05 WS-DF2             USAGE DATA.
+          05 WS-DF3             USAGE DATA.
+          05 WS-DF4             USAGE DATA.
+          05 WS-VALID-FROM      USAGE INTEGER.
+          05 WS-VALID-UNTIL     USAGE INTEGER.
+          05 WS-OWNER-D         USAGE DATA.
+       01 WS-TXOUT-SCRATCH.
+          05 WS-TXOUT           USAGE DATA.
+          05 WS-HIT-OUT         USAGE DATA.
+          05 WS-O-ADDR          USAGE DATA.
+          05 WS-O-VALUE         USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-O-DATUM         USAGE DATA.
+          05 WS-INLINE          USAGE DATA.
+          05 WS-CRED            USAGE DATA.
+          05 WS-HASH-D          USAGE DATA.
+          05 WS-DTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+       01 WS-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY             USAGE DATA.
+       01 WS-TOKEN.
+          05 WS-SUM-VALUE       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-SUM-POLICY      USAGE DATA.
+          05 WS-POL             USAGE DATA.
+          05 WS-POL-TOKENS      USAGE DATA MAP-OF DATA TO INTEGER.
+          05 WS-TOK             USAGE DATA.
+          05 WS-QTY             USAGE INTEGER.
+          05 WS-QTY-OF          USAGE INTEGER.
+          05 WS-NEG-ONE         USAGE INTEGER.
+          05 WS-TN-D            USAGE DATA.
+          05 WS-OWN-TN          USAGE DATA.
+          05 WS-ID-TN-D         USAGE DATA.
+          05 WS-PFX-N           USAGE INTEGER.
+          05 WS-NAME-B          PIC X(64) VALUE SPACES.
+          05 WS-SLICE-B         PIC X(64) VALUE SPACES.
+          05 WS-WANT-B          PIC X(64) VALUE SPACES.
+          05 WS-SLICE-D         USAGE DATA.
+          05 WS-WANT-D          USAGE DATA.
+          05 WS-TOK-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BURN-BAD        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DERIVE.
+          05 WS-DER-A           USAGE DATA.
+          05 WS-DER-B           USAGE DATA.
+          05 WS-A-B             PIC X(64) VALUE SPACES.
+          05 WS-B-B             PIC X(64) VALUE SPACES.
+          05 WS-CAT-B           PIC X(128) VALUE SPACES.
+          05 WS-HASH-B          PIC X(64) VALUE SPACES.
+          05 WS-TN-B            PIC X(64) VALUE SPACES.
+       01 WS-TIME.
+          05 WS-BOUND           USAGE DATA.
+          05 WS-EXT             USAGE DATA.
+          05 WS-TIME-D          USAGE DATA.
+          05 WS-TIME-LO         USAGE INTEGER.
+          05 WS-TIME-HI         USAGE INTEGER.
+          05 WS-ETAG            PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (token scan; gap)
-             03 FILLER         USAGE DATA. *> reference inputs (gap)
-             03 FILLER         USAGE DATA. *> outputs (continuity; gap)
+             03 ID-INPUTS      USAGE DATA OCCURS DYNAMIC.
+             03 ID-REFS        USAGE DATA OCCURS DYNAMIC.
+             03 ID-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint (burn checks; gap)
+             03 TX-MINT        USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
-                PIC X(28) USAGE PAYMENT-KEY-HASH
-                OCCURS DYNAMIC.
+             03 TX-VALIDITY    USAGE DATA.
+             03 ID-SIGNERS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
              03 FILLER         USAGE DATA. *> datums
              03 FILLER         USAGE DATA. *> transaction ID
@@ -171,64 +200,646 @@
              03 FILLER         USAGE DATA. *> proposals
              03 FILLER         USAGE DATA. *> treasury amount
              03 FILLER         USAGE DATA. *> treasury donation
-      * Redeemer = SpendAction constr dispatch; tags in banner.
           02 REDEEMER          USAGE DATA.
-      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
-      * OPTIONAL = Nothing | Just Data; the payload is one of
-      * the three datums in the banner, selected by the
-      * redeemer.
-             03 SPEND-DATUM    USAGE DATA OPTIONAL.
+      * ScriptInfo is opaque: Minting = Constr 0 [policy],
+      * Spending = Constr 1 [TxOutRef, Maybe datum].
+          02 SCRIPT-INFO       USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
-       VALIDATE-IDENTITY-SPEND.
+       VALIDATE-IDENTITY.
+           MOVE SCRIPT-INFO TO WS-SI
+           CALL "data-constr-tag" USING WS-SI RETURNING WS-SI-TAG
+           EVALUATE WS-SI-TAG
+               WHEN 0
+                   PERFORM VALIDATE-MINT
+               WHEN 1
+                   PERFORM VALIDATE-SPEND
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY PURPOSE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
       *
-      *    Every spending arm requires the spent output to
-      *    carry an inline datum; the redeemer then selects
-      *    the arm.
-      *
-           IF SPEND-DATUM IS NOT OMITTED
-               EVALUATE MATCHING REDEEMER
-                  WHEN CONSTR 0 (WS-NEW-OWNER)
-      *             TRANSFER-OWNERSHIP. Source also requires:
-      *             the spent input to hold the "i" identity
-      *             token, the token returned to the script
-      *             address with quantity 1, and the new inline
-      *             datum to name the new owner — output/value
-      *             access gaps (see banner). Expressed: the
-      *             dual-signature authorization core.
-                     EVALUATE MATCHING SPEND-DATUM
-                        WHEN CONSTR 0 (WS-CURRENT-OWNER)
-                           VALIDATE SIGNATURE OF WS-CURRENT-OWNER
-                           VALIDATE SIGNATURE OF WS-NEW-OWNER
-                        WHEN OTHER
-                           REJECT BECAUSE
-                               "IDENTITY DATUM SHAPE NOT RECOGNISED"
-                     END-EVALUATE
-                  WHEN CONSTR 1 ()
-      *             REVOKE-DELEGATE. Fail-closed: the authority
-      *             is the identity owner, found only by
-      *             scanning reference inputs for the identity
-      *             token, and the delegation token must burn
-      *             -1 — neither expressible; accepting would
-      *             authorize an unverified revocation.
-                     REJECT BECAUSE
-                         "DELEGATION REVOCATION NOT AUTHORIZABLE"
-                  WHEN CONSTR 2 ()
-      *             REVOKE-ATTRIBUTE. Fail-closed for the same
-      *             reason (owner authority via a
-      *             reference-input scan; the attribute token
-      *             must burn -1).
-                     REJECT BECAUSE
-                         "ATTRIBUTE REVOCATION NOT AUTHORIZABLE"
-                  WHEN OTHER
-                     REJECT BECAUSE "UNRECOGNISED SPEND ACTION"
-               END-EVALUATE
-               ACCEPT
+       VALIDATE-SPEND.
+      *    findOwnInputOrFail (258): the first input with the
+      *    spent out-ref; its credential is the policy (264-268).
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-REF
+           CALL "data-constr-field-data" USING WS-SI 1
+               RETURNING WS-MAYBE
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF ID-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ID-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-equals"
+                   USING WS-IN-REF WS-REF RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   IF WS-FOUND IS EQUAL TO 0
+                       MOVE 1 TO WS-FOUND
+                       CALL "data-constr-field-data"
+                           USING ID-INPUTS(WS-IDX) 1
+                              RETURNING WS-TXOUT
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+           PERFORM EXTRACT-TXOUT
+           CALL "data-constr-field-data" USING WS-O-ADDR 0
+               RETURNING WS-CRED
+           CALL "data-constr-tag" USING WS-CRED RETURNING WS-CTAG
+           IF WS-CTAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXPECTED SCRIPT CREDENTIAL"
+           END-IF
+           CALL "data-constr-field-data" USING WS-CRED 0
+               RETURNING WS-POLICY
+      *    d.getOrFail("Datum required") (273, 312, 329).
+           CALL "data-constr-tag" USING WS-MAYBE RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "DATUM REQUIRED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-MAYBE 0
+               RETURNING WS-DATUM
+           PERFORM DECODE-SPEND-ACTION
+      *    The first positive token with the arm's prefix on the
+      *    own input (276-277, 311, 330).
+           MOVE WS-O-VALUE TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           EVALUATE WS-ACT
+               WHEN 0
+                   MOVE 105 TO WS-PFX-N
+               WHEN 1
+                   MOVE 100 TO WS-PFX-N
+               WHEN OTHER
+                   MOVE 97 TO WS-PFX-N
+           END-EVALUATE
+           PERFORM FIND-PREFIX
+           MOVE WS-TN-D TO WS-OWN-TN
+           IF WS-ACT IS EQUAL TO 0
+               PERFORM SPEND-TRANSFER
            ELSE
-               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+               PERFORM SPEND-REVOKE
+           END-IF.
+      *
+       DECODE-SPEND-ACTION.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-R1, WS-R2)
+                   MOVE 0 TO WS-ACT
+                   CALL "data-as-bytestring" USING WS-R1
+                       RETURNING WS-TMP-B
+                   CALL "data-as-integer" USING WS-R2
+                       RETURNING WS-IDX-B
+               WHEN CONSTR 1 ()
+                   MOVE 1 TO WS-ACT
+               WHEN CONSTR 2 ()
+                   MOVE 2 TO WS-ACT
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY SPEND ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       SPEND-TRANSFER.
+      *    TransferOwnership (271-307).
+           EVALUATE MATCHING WS-DATUM
+               WHEN CONSTR 0 (WS-DF0)
+                   CALL "data-as-bytestring" USING WS-DF0
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY DATUM SHAPE WRONG"
+           END-EVALUATE
+           MOVE WS-DF0 TO WS-KEY
+           PERFORM CHECK-SIGNED
+           MOVE WS-R1 TO WS-KEY
+           PERFORM CHECK-SIGNED
+      *    The output at identityOutIndex (292-307).
+           MOVE WS-IDX-B TO WS-OUT-IDX
+           PERFORM LOAD-OUTPUT
+           PERFORM CHECK-SCRIPT-CRED
+           MOVE WS-O-VALUE TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           MOVE WS-OWN-TN TO WS-TN-D
+           PERFORM QTY-OF
+           IF WS-QTY-OF IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST RETURN IDENTITY TOKEN"
+           END-IF
+           PERFORM READ-INLINE-DATUM
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 0 (WS-DF0)
+                   CALL "data-as-bytestring" USING WS-DF0
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "NEW IDENTITY DATUM SHAPE WRONG"
+           END-EVALUATE
+           CALL "data-equals" USING WS-DF0 WS-R1 RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "DATUM MUST REFLECT NEW OWNER"
+           END-IF.
+      *
+       SPEND-REVOKE.
+      *    RevokeDelegate (309-326) / RevokeAttribute (328-344):
+      *    the datum names the identity token (field 0).
+           EVALUATE WS-ACT
+               WHEN 1
+                   EVALUATE MATCHING WS-DATUM
+                       WHEN CONSTR 0 (WS-DF0, WS-DF1, WS-DF2, WS-DF3,
+                                      WS-DF4)
+                           CALL "data-as-bytestring" USING WS-DF0
+                               RETURNING WS-TMP-B
+                           CALL "data-as-bytestring" USING WS-DF1
+                               RETURNING WS-TMP-B
+                           CALL "data-as-integer" USING WS-DF2
+                               RETURNING WS-VALID-FROM
+                           CALL "data-as-integer" USING WS-DF3
+                               RETURNING WS-VALID-UNTIL
+                           CALL "data-as-bytestring" USING WS-DF4
+                               RETURNING WS-TMP-B
+                       WHEN OTHER
+                           REJECT BECAUSE "DELEGATION DATUM WRONG"
+                   END-EVALUATE
+               WHEN OTHER
+                   EVALUATE MATCHING WS-DATUM
+                       WHEN CONSTR 0 (WS-DF0, WS-DF1, WS-DF2)
+                           CALL "data-as-bytestring" USING WS-DF0
+                               RETURNING WS-TMP-B
+                           CALL "data-as-bytestring" USING WS-DF1
+                               RETURNING WS-TMP-B
+                           CALL "data-as-bytestring" USING WS-DF2
+                               RETURNING WS-TMP-B
+                       WHEN OTHER
+                           REJECT BECAUSE "ATTRIBUTE DATUM WRONG"
+                   END-EVALUATE
+           END-EVALUATE
+           MOVE WS-DF0 TO WS-ID-TN-D
+           PERFORM FIND-IDENTITY-OWNER
+           MOVE WS-OWNER-D TO WS-KEY
+           PERFORM CHECK-SIGNED
+      *    The spent token is burned (323-326, 341-344).
+           MOVE TX-MINT TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           MOVE WS-OWN-TN TO WS-TN-D
+           PERFORM QTY-OF
+           COMPUTE WS-NEG-ONE = 0 - 1
+           IF WS-QTY-OF IS NOT EQUAL TO WS-NEG-ONE
+               REJECT BECAUSE "MUST BURN THE TOKEN"
+           END-IF.
+      *
+       FIND-IDENTITY-OWNER.
+      *    findIdentityOwner (370-384): the first reference input
+      *    holding WS-ID-TN-D with quantity 1; its inline
+      *    IdentityDatum names the owner.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF ID-REFS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   CALL "data-constr-field-data"
+                       USING ID-REFS(WS-IDX) 1 RETURNING WS-TXOUT
+                   PERFORM EXTRACT-TXOUT
+                   MOVE WS-O-VALUE TO WS-SUM-VALUE
+                   MOVE WS-POLICY TO WS-SUM-POLICY
+                   MOVE WS-ID-TN-D TO WS-TN-D
+                   PERFORM QTY-OF
+                   IF WS-QTY-OF IS EQUAL TO 1
+                       MOVE 1 TO WS-FOUND
+                       MOVE WS-TXOUT TO WS-HIT-OUT
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "IDENTITY REFERENCE INPUT NOT FOUND"
+           END-IF
+           MOVE WS-HIT-OUT TO WS-TXOUT
+           PERFORM EXTRACT-TXOUT
+           PERFORM READ-INLINE-DATUM
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 0 (WS-OWNER-D)
+                   CALL "data-as-bytestring" USING WS-OWNER-D
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY DATUM SHAPE WRONG"
+           END-EVALUATE.
+      *
+       VALIDATE-MINT.
+           CALL "data-constr-field-data" USING WS-SI 0
+               RETURNING WS-POLICY
+           PERFORM DECODE-MINT-ACTION
+           EVALUATE WS-ACT
+               WHEN 0
+                   PERFORM MINT-CREATE
+               WHEN 1
+                   PERFORM MINT-ADD-DELEGATE
+               WHEN 2
+                   PERFORM MINT-PUBLISH
+               WHEN OTHER
+                   PERFORM MINT-BURN
+           END-EVALUATE.
+      *
+       DECODE-MINT-ACTION.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-R1, WS-R2)
+                   MOVE 0 TO WS-ACT
+                   CALL "data-as-integer" USING WS-R1
+                       RETURNING WS-IDX-A
+                   CALL "data-as-integer" USING WS-R2
+                       RETURNING WS-IDX-B
+               WHEN CONSTR 1 (WS-R1, WS-R2)
+                   MOVE 1 TO WS-ACT
+                   CALL "data-as-integer" USING WS-R1
+                       RETURNING WS-IDX-A
+                   CALL "data-as-integer" USING WS-R2
+                       RETURNING WS-IDX-B
+               WHEN CONSTR 2 (WS-R1, WS-R2)
+                   MOVE 2 TO WS-ACT
+                   CALL "data-as-integer" USING WS-R1
+                       RETURNING WS-IDX-A
+                   CALL "data-as-integer" USING WS-R2
+                       RETURNING WS-IDX-B
+               WHEN CONSTR 3 ()
+                   MOVE 3 TO WS-ACT
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY MINT ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       MINT-CREATE.
+      *    CreateIdentity (87-116): inputs.at(seedIndex) is the
+      *    seed out-ref.
+           MOVE WS-IDX-A TO WS-NTH
+           PERFORM INPUT-AT
+           CALL "data-equals" USING WS-IN-REF SEED-REF
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST SPEND THE SEED UTXO"
+           END-IF
+           MOVE WS-IDX-B TO WS-OUT-IDX
+           PERFORM LOAD-OUTPUT
+           PERFORM READ-INLINE-DATUM
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 0 (WS-DF0)
+                   CALL "data-as-bytestring" USING WS-DF0
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY DATUM SHAPE WRONG"
+           END-EVALUATE
+           PERFORM CHECK-SCRIPT-CRED
+           MOVE WS-O-VALUE TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           MOVE 105 TO WS-PFX-N
+           PERFORM FIND-PREFIX
+           PERFORM CHECK-MINTED-ONCE.
+      *
+       MINT-ADD-DELEGATE.
+      *    AddDelegate (118-171).
+           MOVE WS-IDX-A TO WS-NTH
+           PERFORM REF-AT
+           PERFORM EXTRACT-TXOUT
+           PERFORM READ-INLINE-DATUM
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 0 (WS-DF0)
+                   CALL "data-as-bytestring" USING WS-DF0
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "IDENTITY DATUM SHAPE WRONG"
+           END-EVALUATE
+           MOVE WS-DF0 TO WS-KEY
+           PERFORM CHECK-SIGNED
+           MOVE WS-O-VALUE TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           MOVE 105 TO WS-PFX-N
+           PERFORM FIND-PREFIX
+           MOVE WS-TN-D TO WS-ID-TN-D
+      *    The delegation output (136-150).
+           MOVE WS-IDX-B TO WS-OUT-IDX
+           PERFORM LOAD-OUTPUT
+           PERFORM CHECK-SCRIPT-CRED
+           PERFORM READ-INLINE-DATUM
+           PERFORM DECODE-DELEGATION
+           CALL "data-equals" USING WS-DF0 WS-ID-TN-D
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "DELEGATION MUST REFERENCE IDENTITY"
+           END-IF
+           MOVE WS-ID-TN-D TO WS-DER-A
+           MOVE WS-DF1 TO WS-DER-B
+           MOVE 100 TO WS-PFX-N
+           PERFORM DERIVE-TOKEN-NAME
+           PERFORM CHECK-MINTED-ONCE
+           PERFORM CHECK-OUTPUT-HOLDS.
+      *
+       MINT-PUBLISH.
+      *    PublishAttribute (173-244).
+           MOVE WS-IDX-A TO WS-NTH
+           PERFORM REF-AT
+           PERFORM EXTRACT-TXOUT
+           PERFORM READ-INLINE-DATUM
+           PERFORM DECODE-DELEGATION
+           PERFORM CHECK-SCRIPT-CRED
+      *    The delegation holds its own d-token (191-196).
+           MOVE WS-DF0 TO WS-DER-A
+           MOVE WS-DF1 TO WS-DER-B
+           MOVE 100 TO WS-PFX-N
+           PERFORM DERIVE-TOKEN-NAME
+           PERFORM CHECK-OUTPUT-HOLDS
+           MOVE WS-DF0 TO WS-ID-TN-D
+           MOVE WS-DF1 TO WS-KEY
+           PERFORM CHECK-SIGNED
+           PERFORM CHECK-WINDOW
+      *    The attribute output (214-244).
+           MOVE WS-IDX-B TO WS-OUT-IDX
+           PERFORM LOAD-OUTPUT
+           PERFORM CHECK-SCRIPT-CRED
+           PERFORM READ-INLINE-DATUM
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 0 (WS-DF0, WS-DF1, WS-DF2)
+                   CALL "data-as-bytestring" USING WS-DF0
+                       RETURNING WS-TMP-B
+                   CALL "data-as-bytestring" USING WS-DF1
+                       RETURNING WS-TMP-B
+                   CALL "data-as-bytestring" USING WS-DF2
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "ATTRIBUTE DATUM SHAPE WRONG"
+           END-EVALUATE
+           CALL "data-equals" USING WS-DF0 WS-ID-TN-D
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ATTRIBUTE MUST REFERENCE IDENTITY"
+           END-IF
+           MOVE WS-ID-TN-D TO WS-DER-A
+           MOVE WS-DF1 TO WS-DER-B
+           MOVE 97 TO WS-PFX-N
+           PERFORM DERIVE-TOKEN-NAME
+           PERFORM CHECK-MINTED-ONCE
+           PERFORM CHECK-OUTPUT-HOLDS.
+      *
+       DECODE-DELEGATION.
+      *    DelegationDatum (Constr 0, five strict fields) from
+      *    WS-INLINE into WS-DF0-4; validity window in integers.
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 0 (WS-DF0, WS-DF1, WS-DF2, WS-DF3, WS-DF4)
+                   CALL "data-as-bytestring" USING WS-DF0
+                       RETURNING WS-TMP-B
+                   CALL "data-as-bytestring" USING WS-DF1
+                       RETURNING WS-TMP-B
+                   CALL "data-as-integer" USING WS-DF2
+                       RETURNING WS-VALID-FROM
+                   CALL "data-as-integer" USING WS-DF3
+                       RETURNING WS-VALID-UNTIL
+                   CALL "data-as-bytestring" USING WS-DF4
+                       RETURNING WS-TMP-B
+               WHEN OTHER
+                   REJECT BECAUSE "DELEGATION DATUM SHAPE WRONG"
+           END-EVALUATE.
+      *
+       CHECK-WINDOW.
+      *    205-211: raw lower bound (non-finite reads 0), finite
+      *    raw upper bound.
+           CALL "data-constr-field-data" USING TX-VALIDITY 0
+               RETURNING WS-BOUND
+           CALL "data-constr-field-data" USING WS-BOUND 0
+               RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-ETAG
+           MOVE 0 TO WS-TIME-LO
+           IF WS-ETAG IS EQUAL TO 1
+               CALL "data-constr-field-data" USING WS-EXT 0
+                   RETURNING WS-TIME-D
+               CALL "data-as-integer" USING WS-TIME-D
+                   RETURNING WS-TIME-LO
+           END-IF
+           IF WS-TIME-LO IS LESS THAN WS-VALID-FROM
+               REJECT BECAUSE "DELEGATION NOT YET VALID"
+           END-IF
+           CALL "data-constr-field-data" USING TX-VALIDITY 1
+               RETURNING WS-BOUND
+           CALL "data-constr-field-data" USING WS-BOUND 0
+               RETURNING WS-EXT
+           CALL "data-constr-tag" USING WS-EXT RETURNING WS-ETAG
+           IF WS-ETAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "FINITE UPPER VALIDITY BOUND REQUIRED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-EXT 0
+               RETURNING WS-TIME-D
+           CALL "data-as-integer" USING WS-TIME-D
+               RETURNING WS-TIME-HI
+           IF WS-TIME-HI IS GREATER THAN WS-VALID-UNTIL
+               REJECT BECAUSE "DELEGATION EXPIRED"
+           END-IF.
+      *
+       MINT-BURN.
+      *    Burn (246-251): every quantity under the policy is
+      *    negative.
+           MOVE 0 TO WS-BURN-BAD
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN TX-MINT
+               CALL "data-equals"
+                   USING WS-POL WS-POLICY RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       IF WS-QTY IS NOT LESS THAN 0
+                           MOVE 1 TO WS-BURN-BAD
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-BURN-BAD IS EQUAL TO 1
+               REJECT BECAUSE "ONLY BURNING IS ALLOWED"
+           END-IF.
+      *
+       CHECK-MINTED-ONCE.
+      *    mint.quantityOf(policy, WS-TN-D) = 1 and
+      *    mint.tokens(policy).size = 1.
+           MOVE TX-MINT TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           PERFORM QTY-OF
+           IF WS-QTY-OF IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST MINT EXACTLY ONE TOKEN"
+           END-IF
+           MOVE 0 TO WS-TOK-COUNT
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN TX-MINT
+               CALL "data-equals"
+                   USING WS-POL WS-POLICY RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       ADD 1 TO WS-TOK-COUNT
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-TOK-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST MINT ONLY THE ONE TOKEN"
+           END-IF.
+      *
+       CHECK-OUTPUT-HOLDS.
+      *    The loaded output (WS-O-VALUE) holds WS-TN-D once.
+           MOVE WS-O-VALUE TO WS-SUM-VALUE
+           MOVE WS-POLICY TO WS-SUM-POLICY
+           PERFORM QTY-OF
+           IF WS-QTY-OF IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT MUST HOLD THE TOKEN"
+           END-IF.
+      *
+       DERIVE-TOKEN-NAME.
+      *    WS-TN-D = pfx ++ blake2b_224(WS-DER-A ++ WS-DER-B).
+           MOVE FUNCTION UN-B-DATA(WS-DER-A) TO WS-A-B
+           MOVE FUNCTION UN-B-DATA(WS-DER-B) TO WS-B-B
+           MOVE FUNCTION APPEND-BYTESTRING(WS-A-B, WS-B-B)
+               TO WS-CAT-B
+           MOVE FUNCTION BLAKE2B-224(WS-CAT-B) TO WS-HASH-B
+           MOVE FUNCTION CONS-BYTES(WS-PFX-N, WS-HASH-B)
+               TO WS-TN-B
+           MOVE FUNCTION B-DATA(WS-TN-B) TO WS-TN-D.
+      *
+       FIND-PREFIX.
+      *    findTokenWithPrefix (353-367): the first token of
+      *    WS-SUM-POLICY in WS-SUM-VALUE with a positive quantity
+      *    and the one-byte prefix WS-PFX-N; none rejects.
+           MOVE 0 TO WS-FLAG2
+           MOVE FUNCTION CONS-BYTES(WS-PFX-N, WS-EMPTY-B)
+               TO WS-WANT-B
+           MOVE FUNCTION B-DATA(WS-WANT-B) TO WS-WANT-D
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-SUM-VALUE
+               CALL "data-equals"
+                   USING WS-POL WS-SUM-POLICY RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       IF WS-QTY IS GREATER THAN 0
+                           IF WS-FLAG2 IS EQUAL TO 0
+                               MOVE FUNCTION UN-B-DATA(WS-TOK)
+                                   TO WS-NAME-B
+                               MOVE FUNCTION SLICE-BYTES(0, 1,
+                                   WS-NAME-B) TO WS-SLICE-B
+                               MOVE FUNCTION B-DATA(WS-SLICE-B)
+                                   TO WS-SLICE-D
+                               CALL "data-equals"
+                                   USING WS-SLICE-D WS-WANT-D
+                                      RETURNING WS-FLAG
+                               IF WS-FLAG IS EQUAL TO 1
+                                   MOVE 1 TO WS-FLAG2
+                                   MOVE WS-TOK TO WS-TN-D
+                               END-IF
+                           END-IF
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM
+           IF WS-FLAG2 IS NOT EQUAL TO 1
+               REJECT BECAUSE "TOKEN WITH PREFIX NOT FOUND"
+           END-IF.
+      *
+       QTY-OF.
+      *    value.quantityOf(WS-SUM-POLICY, WS-TN-D): 0 if absent.
+           MOVE 0 TO WS-QTY-OF
+           PERFORM VARYING WS-POL, WS-POL-TOKENS IN WS-SUM-VALUE
+               CALL "data-equals"
+                   USING WS-POL WS-SUM-POLICY RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   PERFORM VARYING WS-TOK, WS-QTY IN WS-POL-TOKENS
+                       CALL "data-equals"
+                           USING WS-TOK WS-TN-D RETURNING WS-FLAG2
+                       IF WS-FLAG2 IS EQUAL TO 1
+                           MOVE WS-QTY TO WS-QTY-OF
+                       END-IF
+                   END-PERFORM
+               END-IF
+           END-PERFORM.
+      *
+       INPUT-AT.
+      *    inputs.at(WS-NTH) -> out-ref in WS-IN-REF; negative or
+      *    out-of-range rejects.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF ID-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-OUT-IDX = WS-IDX - 1
+               IF WS-OUT-IDX IS EQUAL TO WS-NTH
+                   MOVE 1 TO WS-FOUND
+                   CALL "data-constr-field-data"
+                       USING ID-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "INPUT INDEX OUT OF RANGE"
+           END-IF.
+      *
+       REF-AT.
+      *    referenceInputs.at(WS-NTH) -> resolved TxOut in
+      *    WS-TXOUT.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF ID-REFS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-OUT-IDX = WS-IDX - 1
+               IF WS-OUT-IDX IS EQUAL TO WS-NTH
+                   MOVE 1 TO WS-FOUND
+                   CALL "data-constr-field-data"
+                       USING ID-REFS(WS-IDX) 1 RETURNING WS-TXOUT
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "REFERENCE INPUT INDEX OUT OF RANGE"
+           END-IF.
+      *
+       LOAD-OUTPUT.
+      *    outputs.at(WS-OUT-IDX) 0-based into WS-TXOUT then
+      *    split; out-of-range and negative reject.
+           COMPUTE WS-LEN = LENGTH OF ID-OUTPUTS
+           IF WS-OUT-IDX IS LESS THAN 0
+               REJECT BECAUSE "OUTPUT INDEX OUT OF RANGE"
+           END-IF
+           IF WS-OUT-IDX IS NOT LESS THAN WS-LEN
+               REJECT BECAUSE "OUTPUT INDEX OUT OF RANGE"
+           END-IF
+           COMPUTE WS-IDX = WS-OUT-IDX + 1
+           MOVE ID-OUTPUTS(WS-IDX) TO WS-TXOUT
+           PERFORM EXTRACT-TXOUT.
+      *
+       EXTRACT-TXOUT.
+      *    TxOut = Constr 0 [address, value, datum, refscript].
+           CALL "data-constr-field-data" USING WS-TXOUT 0
+               RETURNING WS-O-ADDR
+           CALL "data-constr-field-data" USING WS-TXOUT 1
+               RETURNING WS-O-VALUE
+           CALL "data-constr-field-data" USING WS-TXOUT 2
+               RETURNING WS-O-DATUM.
+      *
+       CHECK-SCRIPT-CRED.
+      *    WS-O-ADDR credential is ScriptCredential(WS-POLICY),
+      *    any stake part.
+           CALL "data-constr-field-data" USING WS-O-ADDR 0
+               RETURNING WS-CRED
+           CALL "data-constr-tag" USING WS-CRED RETURNING WS-CTAG
+           IF WS-CTAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST BE AT THE SCRIPT ADDRESS"
+           END-IF
+           CALL "data-constr-field-data" USING WS-CRED 0
+               RETURNING WS-HASH-D
+           CALL "data-equals" USING WS-HASH-D WS-POLICY
+               RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST BE AT THE SCRIPT ADDRESS"
+           END-IF.
+      *
+       READ-INLINE-DATUM.
+      *    OutputDatum(d): OutputDatum tag 2.
+           CALL "data-constr-tag" USING WS-O-DATUM RETURNING WS-DTAG
+           IF WS-DTAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "OUTPUT DATUM MUST BE INLINE"
+           END-IF
+           CALL "data-constr-field-data" USING WS-O-DATUM 0
+               RETURNING WS-INLINE.
+      *
+       CHECK-SIGNED.
+      *    tx.signatories.exists(_ === WS-KEY).
+           MOVE 0 TO WS-SIGNED
+           COMPUTE WS-LEN = LENGTH OF ID-SIGNERS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-equals"
+                   USING ID-SIGNERS(WS-IDX) WS-KEY
+                      RETURNING WS-FLAG
+               IF WS-FLAG IS EQUAL TO 1
+                   MOVE 1 TO WS-SIGNED
+               END-IF
+           END-PERFORM
+           IF WS-SIGNED IS NOT EQUAL TO 1
+               REJECT BECAUSE "REQUIRED SIGNATURE MISSING"
            END-IF.
        END CONTRACT CU-014-DECENTRALIZED-IDENTITY.

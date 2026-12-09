@@ -1,0 +1,28 @@
+{
+  "params": [
+    {
+      "name": "T0-POLICY",
+      "data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    },
+    {
+      "name": "T0-NAME",
+      "data": "44746f6b30"
+    },
+    {
+      "name": "T1-POLICY",
+      "data": "581cb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    },
+    {
+      "name": "T1-NAME",
+      "data": "44746f6b31"
+    },
+    {
+      "name": "FEE-NUMERATOR",
+      "data": "1903e5"
+    },
+    {
+      "name": "FEE-DENOMINATOR",
+      "data": "1903e8"
+    }
+  ]
+}
