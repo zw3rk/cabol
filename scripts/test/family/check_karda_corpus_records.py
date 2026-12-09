@@ -427,9 +427,13 @@ def check_row(root, row, fetch, batteries):
                 # still caught by the src-hash tier and anything compiling
                 # out of it by the compile tier. Any other unexpected file
                 # or extension fails outright.
+                # Wave 3e-4: the CABOL lane's SCRIPT-PARAMETERS deployment
+                # instance (<unit>.params.json, read only by the CABOL
+                # corpus runner) is likewise owned data of that lane.
                 if f.startswith(u + ".") and \
                    (f[len(u):].lower() in owned_lanes or
-                        f == u + ".deployment.json"):
+                        f in (u + ".deployment.json",
+                              u + ".params.json")):
                     continue
                 fail(u, "unit-dir",
                      "uncharacterized extra file %s in unit dir"
@@ -3190,6 +3194,10 @@ def splice(path, begin, end, block):
     if begin in txt and end in txt:
         pre = txt[:txt.index(begin)]
         post = txt[txt.index(end) + len(end):]
+        # The block carries its own trailing newline; drop the one that
+        # followed the old end marker so a regen is idempotent.
+        if block.endswith("\n") and post.startswith("\n"):
+            post = post[1:]
         return pre + block + post
     return txt + ("" if txt.endswith("\n") or not txt else "\n") + "\n" + block
 

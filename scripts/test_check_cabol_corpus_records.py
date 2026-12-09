@@ -571,8 +571,9 @@ class TestBites(unittest.TestCase):
     def test_cr011_placeholders_drop(self):
         # Dropping an unresolved-cell placeholder hides a fail-closed
         # dependency; the record must equal the audit-inputs row.
-        rec = real_record("CU-007-cardano-foundation-template-bet-aiken")
+        rec = real_record("CU-021-cardano-foundation-template-htlc-aiken")
         _, _, audits = real_tables()
+        assert rec["placeholders"], "fixture unit lost its placeholders"
         rec["placeholders"] = []
         expect_fail(lambda: C.check_record_anchors(rec, audits),
                     "CABOL-CR-011")
@@ -610,8 +611,8 @@ class TestBites(unittest.TestCase):
         # keep artifact records with no battery rows; the UNCOMPILABLE
         # table exempts them from the artifact-needs-batteries rule.
         records, units, audits = real_tables()
-        for uid in ("CU-063-zklogin-aiken",
-                    "CU-085-merkleized-validator"):
+        for uid in ("CU-085-merkleized-validator",
+                    "CU-229-scalus-merkle-patricia-forestry"):
             rec = [r for r in records if r["unit_id"] == uid][0]
             assert rec["artifact"] is not None, uid
             assert rec["batteries"] == [], uid
@@ -633,8 +634,8 @@ class TestBites(unittest.TestCase):
 
     def test_cr012_uncompilable_lists_rows(self):
         # An exempt unit must not list battery rows at the same time.
-        saved = B.BATTERIES.get("CU-063-zklogin-aiken")
-        B.BATTERIES["CU-063-zklogin-aiken"] = [{
+        saved = B.BATTERIES.get("CU-085-merkleized-validator")
+        B.BATTERIES["CU-085-merkleized-validator"] = [{
             "battery": "forged", "expect_cabol": "REJECT",
             "expect_original": "ACCEPT", "kind": "gap"}]
         try:
@@ -643,9 +644,9 @@ class TestBites(unittest.TestCase):
                         "CABOL-CR-012")
         finally:
             if saved is None:
-                B.BATTERIES.pop("CU-063-zklogin-aiken", None)
+                B.BATTERIES.pop("CU-085-merkleized-validator", None)
             else:
-                B.BATTERIES["CU-063-zklogin-aiken"] = saved
+                B.BATTERIES["CU-085-merkleized-validator"] = saved
 
     def test_cr012_phantom_uncompilable(self):
         # An UNCOMPILABLE entry whose artifact compiles is a phantom

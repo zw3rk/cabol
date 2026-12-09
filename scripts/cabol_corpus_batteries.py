@@ -226,13 +226,6 @@ CAP_PROBE_KEYWORDS = (
 # "Unknown function" (would pass if the builtin shipped). Two syntax-level
 # gaps with no CALL spelling live in CAP_WAIVERS instead.
 CAP_PROBES = {
-    "CAP-03": {
-        "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
-        "battery": "close-shaped",
-        "capability": "continuation tag",
-        "probe": "CAP-03-continuation-tag.cabol",
-        "missing_builtin": "read-output-datum",
-    },
     "CAP-11": {
         "unit": "CU-153-plutus-apps-use-case-uniswap",
         "battery": "swap-shaped",
@@ -8118,7 +8111,7 @@ BATTERIES["CU-183-marlowe-example-zero-coupon-bond-variant"] = [
     _marlowe_row("close-shaped",
                  _mstate(0, C.i(1000), C.i(2000)), C.Constr(1, ()),
                  "ACCEPT", "REJECT", "gap",
-                 "close-shaped: payout delivery to role-payout validator inexpressible; continuation tag unprobeable (r5 narrowing: data-constr-tag plus read-output-datum-field-* exist, but whole output datum read CALL read-output-datum is missing)"),
+                 "close-shaped: payout delivery to the role-payout validator not re-expressed (the read-output-datum CALL now ships, so the continuation tag leg is expressible; unit not re-derived in Wave 3e)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
