@@ -326,6 +326,42 @@ and expr =
           value}]. The result is
           [TOption {some_tag = 0; none_tag = 1; elem = value}], so a miss is
           [None] (a total, fail-closed-on-malformed-map lookup). *)
+  | EForRange of for_range_spec * span
+      (** Bounded index loop: [for acc = init, i = lo .. hi-1 do body]
+          with the statically declared iteration limit [for_bound].
+          Semantically the accumulator starts at [for_acc_init] and each
+          [i] in [[for_lo], [for_hi]) updates it via [for_body] (which
+          must have type [for_acc_ty]); an empty range ([hi <= lo])
+          yields the initial accumulator. The loop is statically
+          terminating: [1 <= for_bound <= max_for_range_bound] is
+          enforced by [validate], and at runtime the range width
+          ([hi - lo]) must fit in [for_bound] (fail closed otherwise).
+          Covers fixed-iteration solvers (Stableswap/Newton CU-045),
+          bounded sorts/medians (CU-059) and fixed-depth folds (CU-229).
+          Lowers to one shared recursive step combinator (no AST
+          duplication of the body). *)
+  | EMapFold of map_fold_spec * span
+      (** Direct fold over the entries of a [TMap] value (no intermediate
+          key/entry list): [map_fold_map] must have type
+          [TMap {key; value}]; the accumulator starts at
+          [map_fold_acc_init] and each [(key, value)] entry updates it
+          via [map_fold_body] (type [map_fold_acc_ty]). Entries are
+          visited in reverse ledger-map order (as for [EMapKeys]); folds
+          that commute are unaffected. Statically terminating (a finite
+          map walk). Covers DEX pool validators (CU-043, CU-044,
+          CU-128) and CIP-113 programmable tokens (CU-160, CU-161). *)
+  | EValueQty of expr * expr * expr * span
+      (** [EValueQty (value, policy, token, _)]: quantity of
+          [(policy, token)] in an arbitrary [Value] map ([value] must
+          have the canonical [Value] shape: [TMap {key = bytes-like;
+          value = TMap {key = bytes-like; value = int-like}}];
+          [policy]/[token] must be bytes-like). Missing entry = 0.
+          Generalises [EMintQty] (which reads the fixed [TxInfo] mint
+          field) to input/output/parameter values, so conservation
+          ([in = out + fee]) and diff checks compose from [Eq]/[Sub]. *)
+  | EValueLovelace of expr * span
+      (** [EValueLovelace (value, _)]: lovelace (empty policy/token) in
+          an arbitrary [Value] map; missing = 0. *)
   | ERequire of expr * span  (** [TBool] → [TUnit]; error when false. *)
   | EReject of ty * string * span
 
@@ -354,6 +390,34 @@ and find_spec = {
   find_ty : ty;  (** Result type of [find_body]. *)
   find_body : expr;
 }
+
+and for_range_spec = {
+  for_lo : expr;  (** Inclusive lower bound ([TInt]/[TPosixTime]). *)
+  for_hi : expr;  (** Exclusive upper bound ([TInt]/[TPosixTime]). *)
+  for_bound : int;
+      (** Static iteration limit: the range width must fit in it.
+          [1 <= for_bound <= max_for_range_bound]. *)
+  for_acc_ty : ty;
+  for_acc_init : expr;
+  for_acc : var;
+  for_index : var;  (** Bound to the current [i] ([TInt]). *)
+  for_body : expr;  (** Must have type [for_acc_ty]. *)
+}
+
+and map_fold_spec = {
+  map_fold_map : expr;  (** Must have type [TMap {key; value}]. *)
+  map_fold_acc_ty : ty;
+  map_fold_acc_init : expr;
+  map_fold_acc : var;
+  map_fold_key : var;
+  map_fold_value : var;
+  map_fold_body : expr;  (** Must have type [map_fold_acc_ty]. *)
+}
+
+(** Static cap on [for_range_spec.for_bound]: every bounded loop
+    declares at most this many iterations (Newton solvers, bounded
+    sorts and fixed-depth folds all fit comfortably). *)
+val max_for_range_bound : int
 
 (** Pure helper function declaration. Recursive and mutually recursive
     helpers are rejected ([CIR-E-CYCLE]). *)
@@ -421,6 +485,10 @@ val is_int_like : ty -> bool
 (** True for [Data]-represented types
     ([TOption]/[TList]/[TMap]/[TTuple]/[TRecord]/[TVariant]/[TOpaqueData]). *)
 val is_data_ty : ty -> bool
+
+(** Canonical multi-asset [Value] shape:
+    [TMap (CurrencySymbol, TMap (TokenName, Integer))]. *)
+val value_ty : ty
 
 (** Element type of a folded collection. Ledger collections are
     [TOpaqueData] ([TxSignatories]: [TBytes]; [TxWithdrawals]/[TxVotes]:

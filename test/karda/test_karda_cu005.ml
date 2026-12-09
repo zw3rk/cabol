@@ -452,6 +452,20 @@ let count_nodes pred (e : IR.expr) : int =
         Option.iter go s.fold_pred;
         go s.fold_body
     | EFindUnique (s, _) -> go s.find_pred; go s.find_body
+    | EForRange (s, _) ->
+        go s.for_lo;
+        go s.for_hi;
+        go s.for_acc_init;
+        go s.for_body
+    | EMapFold (s, _) ->
+        go s.map_fold_map;
+        go s.map_fold_acc_init;
+        go s.map_fold_body
+    | EValueQty (v, a, b, _) ->
+        go v;
+        go a;
+        go b
+    | EValueLovelace (v, _) -> go v
   in
   go e;
   !n

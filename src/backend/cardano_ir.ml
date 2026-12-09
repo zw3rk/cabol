@@ -146,6 +146,10 @@ and expr =
   | EFold of fold_spec * span
   | EFindUnique of find_spec * span
   | EMapLookup of expr * expr * span
+  | EForRange of for_range_spec * span
+  | EMapFold of map_fold_spec * span
+  | EValueQty of expr * expr * expr * span
+  | EValueLovelace of expr * span
   | ERequire of expr * span
   | EReject of ty * string * span
 
@@ -174,6 +178,29 @@ and find_spec = {
   find_ty : ty;
   find_body : expr;
 }
+
+and for_range_spec = {
+  for_lo : expr;
+  for_hi : expr;
+  for_bound : int;
+  for_acc_ty : ty;
+  for_acc_init : expr;
+  for_acc : var;
+  for_index : var;
+  for_body : expr;
+}
+
+and map_fold_spec = {
+  map_fold_map : expr;
+  map_fold_acc_ty : ty;
+  map_fold_acc_init : expr;
+  map_fold_acc : var;
+  map_fold_key : var;
+  map_fold_value : var;
+  map_fold_body : expr;
+}
+
+let max_for_range_bound = 4096
 
 type fn_decl = {
   fn_name : var;
@@ -280,7 +307,8 @@ let span_of_expr = function
   | ETxOutProj (_, _, s) | ETxInProj (_, _, s) | EWithdrawOf (_, s)
   | EMintQty (_, _, s) | EListLen (_, s) | EListMem (_, _, s)
   | EFold (_, s) | EFindUnique (_, s) | EMapLookup (_, _, s)
-  | ERequire (_, s) | EReject (_, _, s) ->
+  | EForRange (_, s) | EMapFold (_, s) | EValueQty (_, _, _, s)
+  | EValueLovelace (_, s) | ERequire (_, s) | EReject (_, _, s) ->
       s
   | EMatchVariant (_, _, s) | EDispatch (_, s) -> s
 
@@ -635,6 +663,83 @@ and infer cx e =
       | _ ->
           error cx "CIR-E-TYPE" "EMapLookup needs a TMap" sp;
           TOpaqueData)
+  | EForRange (s, sp) ->
+      if s.for_bound < 1 || s.for_bound > max_for_range_bound then
+        error cx "CIR-E-ARITY"
+          ("EForRange bound must be within [1, "
+         ^ string_of_int max_for_range_bound
+         ^ "]")
+          sp;
+      let tlo = infer cx s.for_lo in
+      if not (is_int_like tlo) then
+        error cx "CIR-E-TYPE" "EForRange lo must be TInt/TPosixTime"
+          (span_of_expr s.for_lo);
+      let thi = infer cx s.for_hi in
+      if not (is_int_like thi) then
+        error cx "CIR-E-TYPE" "EForRange hi must be TInt/TPosixTime"
+          (span_of_expr s.for_hi);
+      let ta = infer cx s.for_acc_init in
+      if not (equal_ty ta s.for_acc_ty) then
+        error cx "CIR-E-TYPE" "for-range accumulator init type mismatch"
+          (span_of_expr s.for_acc_init);
+      let env' =
+        (s.for_acc, s.for_acc_ty)
+        :: (s.for_index, TInt)
+        :: cx.env
+      in
+      let tb = infer { cx with env = env' } s.for_body in
+      if not (equal_ty tb s.for_acc_ty) then
+        error cx "CIR-E-TYPE" "for-range body must match accumulator type"
+          (span_of_expr s.for_body);
+      s.for_acc_ty
+  | EMapFold (s, sp) -> (
+      let tm = infer cx s.map_fold_map in
+      (match tm with
+      | TMap { key = kt; value = vt } -> (
+          (match kt with
+          | TBlsG1 | TBlsG2 | TBlsMlResult ->
+              error cx "CIR-E-TYPE" "EMapFold over BLS keys is not supported"
+                sp
+          | _ -> ());
+          (match vt with
+          | TBlsG1 | TBlsG2 | TBlsMlResult ->
+              error cx "CIR-E-TYPE" "EMapFold over BLS values is not supported"
+                sp
+          | _ -> ());
+          let ta = infer cx s.map_fold_acc_init in
+          if not (equal_ty ta s.map_fold_acc_ty) then
+            error cx "CIR-E-TYPE" "map-fold accumulator init type mismatch"
+              (span_of_expr s.map_fold_acc_init);
+          let env' =
+            (s.map_fold_acc, s.map_fold_acc_ty)
+            :: (s.map_fold_key, kt)
+            :: (s.map_fold_value, vt)
+            :: cx.env
+          in
+          let tb = infer { cx with env = env' } s.map_fold_body in
+          if not (equal_ty tb s.map_fold_acc_ty) then
+            error cx "CIR-E-TYPE" "map-fold body must match accumulator type"
+              (span_of_expr s.map_fold_body))
+      | _ ->
+          error cx "CIR-E-TYPE" "EMapFold needs a TMap" sp;
+          ignore (infer cx s.map_fold_acc_init);
+          ignore (infer cx s.map_fold_body));
+      s.map_fold_acc_ty)
+  | EValueQty (v, pol, tok, sp) ->
+      check_value_ty cx v sp;
+      let check_bytes what ex =
+        let tx = infer cx ex in
+        if not (is_bytes_like tx) then
+          error cx "CIR-E-TYPE"
+            ("EValueQty " ^ what ^ " must be bytes-like")
+            (span_of_expr ex)
+      in
+      check_bytes "policy" pol;
+      check_bytes "token" tok;
+      TInt
+  | EValueLovelace (v, sp) ->
+      check_value_ty cx v sp;
+      TInt
   | ERequire (e, sp) ->
       let t = infer cx e in
       if not (equal_ty t TBool) then
@@ -1061,6 +1166,21 @@ and check_txout_payloads cx p =
           (span_of_expr ex)
   | _ -> ())
 
+(** A [Value]-shaped map expression: [TMap] of bytes-like policy to
+    [TMap] of bytes-like token to int-like quantity. Records a
+    [CIR-E-TYPE] error otherwise. *)
+and check_value_ty cx v sp =
+  (match infer cx v with
+  | TMap { key = k1; value = TMap { key = k2; value = q } } ->
+      if not (is_bytes_like k1) then
+        error cx "CIR-E-TYPE" "Value policy map needs a bytes-like key" sp;
+      if not (is_bytes_like k2) then
+        error cx "CIR-E-TYPE" "Value token map needs a bytes-like key" sp;
+      if not (is_int_like q) then
+        error cx "CIR-E-TYPE" "Value quantities must be TInt/TPosixTime" sp
+  | _ ->
+      error cx "CIR-E-TYPE" "Value expression must have Value map shape" sp)
+
 (** Result type of a [txout_proj]. *)
 and typeof_txout_proj = function
   | OutPaymentPkh -> TBytes
@@ -1137,6 +1257,17 @@ let calls_in_expr e =
         go s.find_pred;
         go s.find_body)
     | EMapLookup (m, key, _) -> go m; go key
+    | EForRange (s, _) ->
+        go s.for_lo;
+        go s.for_hi;
+        go s.for_acc_init;
+        go s.for_body
+    | EMapFold (s, _) ->
+        go s.map_fold_map;
+        go s.map_fold_acc_init;
+        go s.map_fold_body
+    | EValueQty (v, a, b, _) -> go v; go a; go b
+    | EValueLovelace (v, _) -> go v
     | ERequire (e, _) -> go e
     | EReject _ -> ()
   in
@@ -1200,6 +1331,22 @@ let binders_in_expr e =
         go s.find_pred;
         go s.find_body
     | EMapLookup (m, key, _) -> go m; go key
+    | EForRange (s, sp) ->
+        add s.for_acc sp;
+        add s.for_index sp;
+        go s.for_lo;
+        go s.for_hi;
+        go s.for_acc_init;
+        go s.for_body
+    | EMapFold (s, sp) ->
+        add s.map_fold_acc sp;
+        add s.map_fold_key sp;
+        add s.map_fold_value sp;
+        go s.map_fold_map;
+        go s.map_fold_acc_init;
+        go s.map_fold_body
+    | EValueQty (v, a, b, _) -> go v; go a; go b
+    | EValueLovelace (v, _) -> go v
     | ERequire (e, _) -> go e
   in
   go e;
@@ -1471,6 +1618,18 @@ let validate prog =
         legal allowed s.find_pred;
         legal allowed s.find_body)
     | EMapLookup (m, key, _) -> legal allowed m; legal allowed key
+    | EForRange (s, _) ->
+        legal allowed s.for_lo;
+        legal allowed s.for_hi;
+        legal allowed s.for_acc_init;
+        legal allowed s.for_body
+    | EMapFold (s, _) ->
+        legal allowed s.map_fold_map;
+        legal allowed s.map_fold_acc_init;
+        legal allowed s.map_fold_body
+    | EValueQty (v, a, b, _) ->
+        legal allowed v; legal allowed a; legal allowed b
+    | EValueLovelace (v, _) -> legal allowed v
     | ERequire (c, _) -> legal allowed c
   in
   List.iter (fun f -> legal [] f.fn_body) prog.fns;

@@ -288,6 +288,20 @@ let rec mark_expr nd e =
   | IR.EMapLookup (m, key, _) ->
       mark_expr nd m;
       mark_expr nd key
+  | IR.EForRange (s, _) ->
+      mark_expr nd s.IR.for_lo;
+      mark_expr nd s.IR.for_hi;
+      mark_expr nd s.IR.for_acc_init;
+      mark_expr nd s.IR.for_body
+  | IR.EMapFold (s, _) ->
+      mark_expr nd s.IR.map_fold_map;
+      mark_expr nd s.IR.map_fold_acc_init;
+      mark_expr nd s.IR.map_fold_body
+  | IR.EValueQty (v, a, b, _) ->
+      mark_expr nd v;
+      mark_expr nd a;
+      mark_expr nd b
+  | IR.EValueLovelace (v, _) -> mark_expr nd v
   | IR.ERequire (e, _) -> mark_expr nd e
   | IR.EReject _ -> ()
 
@@ -2058,6 +2072,181 @@ let lower_mint_qty (lower : lower_fn) (ltv : ltv_fn) cx env sp pol tok k =
                       with_asset_qty cx sp "cir_tx_4" (B.var sp pkd)
                         (B.var sp tkd) jk)))))
 
+(** [EForRange]: bounded index loop. The range width ([hi - lo],
+    clamped at 0 for an empty range) must fit in the static
+    [for_bound] (fail closed otherwise), so the loop is statically
+    terminating. Lowers to ONE shared recursive step combinator applied
+    once — the body is emitted once, never duplicated per iteration —
+    with accurate source spans throughout. *)
+let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
+    (s : IR.for_range_spec) k =
+  ltv cx env s.IR.for_lo (fun lov ->
+      ltv cx env s.IR.for_hi (fun hiv ->
+          ltv cx env s.IR.for_acc_init (fun a0 ->
+              let raw = fresh cx "raw" in
+              let isneg = fresh cx "isneg" in
+              let okw = fresh cx "okw" in
+              let within = fresh cx "within" in
+              B.letcont sp okw [ within ]
+                (bind_prim cx sp C.PLte
+                   [ B.var sp within; B.int sp s.IR.for_bound ]
+                   (fresh cx "fits") (fun fits ->
+                     B.if_ sp (B.var sp fits)
+                       (let self = fresh cx "self" in
+                        let iv = fresh cx "i" in
+                        let accv = fresh cx "acc" in
+                        let ivv = fresh cx "idx" in
+                        let accvv = fresh cx "accv" in
+                        let env' =
+                          (s.IR.for_acc, (s.IR.for_acc_ty, accvv))
+                          :: (s.IR.for_index, (IR.TInt, ivv))
+                          :: env
+                        in
+                        let walk =
+                          bind_prim cx sp C.PLte
+                            [ B.var sp hiv; B.var sp iv ]
+                            (fresh cx "done") (fun done_ ->
+                              B.if_ sp (B.var sp done_)
+                                (B.cont_app sp k [ B.var sp accv ])
+                                (B.let_ sp ivv (B.var sp iv)
+                                   (B.let_ sp accvv (B.var sp accv)
+                                      (let kacc = fresh cx "kacc" in
+                                       let acc2 = fresh cx "acc2" in
+                                       B.letcont sp kacc [ acc2 ]
+                                         (bind_prim cx sp C.PAdd
+                                            [ B.var sp iv; B.int sp 1 ]
+                                            (fresh cx "i2") (fun i2 ->
+                                              C.TApp
+                                                ( C.TVar self,
+                                                  [
+                                                    B.var sp i2;
+                                                    B.var sp acc2;
+                                                  ] )))
+                                         (lower cx env' s.IR.for_body kacc)))))
+                        in
+                        let loop_fn = fix_app self [ iv; accv ] walk in
+                        let loopv = fresh cx "loop" in
+                        B.let_ sp loopv loop_fn
+                          (C.TApp
+                             ( C.TVar loopv,
+                               [ B.var sp lov; B.var sp a0 ] )))
+                       (cerr cx sp "cir: for-range exceeds static bound")))
+                (bind_prim cx sp C.PSub
+                   [ B.var sp hiv; B.var sp lov ]
+                   raw (fun _ ->
+                     bind_prim cx sp C.PLt
+                       [ B.var sp raw; B.int sp 0 ]
+                       isneg (fun _ ->
+                         B.if_ sp (B.var sp isneg)
+                           (B.cont_app sp okw [ B.int sp 0 ])
+                           (B.cont_app sp okw [ B.var sp raw ])))))))
+
+(** [EMapFold]: fold directly over the entries of a [TMap] value. The
+    map is expected to be map [Data]; each pair cell splits into key
+    and value [Data], decoded fail-closed as the map's key/value
+    types. One shared recursive combinator (no per-entry
+    duplication). *)
+let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
+    (s : IR.map_fold_spec) k =
+  let kt, vt =
+    match tyof cx env s.IR.map_fold_map with
+    | IR.TMap { key = kt; value = vt } -> (kt, vt)
+    | _ -> fail_l sp "CIR-E-LOWER" "EMapFold needs a TMap"
+  in
+  ltv cx env s.IR.map_fold_map (fun mv ->
+      expect_kind cx sp (B.var sp mv) 1 "cir: EMapFold needs a map"
+        (fun () ->
+          bind_prim cx sp C.PUnMapData [ B.var sp mv ] (fresh cx "pairs")
+            (fun pairs ->
+              ltv cx env s.IR.map_fold_acc_init (fun a0 ->
+                  let self = fresh cx "self" in
+                  let xsv = fresh cx "lxs" in
+                  let accv = fresh cx "lacc" in
+                  let kvv = fresh cx "key" in
+                  let vvv = fresh cx "val" in
+                  let accvv = fresh cx "accv" in
+                  let env' =
+                    (s.IR.map_fold_acc, (s.IR.map_fold_acc_ty, accvv))
+                    :: (s.IR.map_fold_key, (kt, kvv))
+                    :: (s.IR.map_fold_value, (vt, vvv))
+                    :: env
+                  in
+                  let rec_step tl_term acc_term =
+                    C.TApp
+                      ( C.TVar self,
+                        [ B.var sp tl_term; acc_term ] )
+                  in
+                  let walk =
+                    bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                      (fresh cx "isnil") (fun isnil ->
+                        B.if_ sp (B.var sp isnil)
+                          (B.cont_app sp k [ B.var sp accv ])
+                          (bind_prim cx sp C.PHeadList [ B.var sp xsv ]
+                             (fresh cx "hd") (fun hdv ->
+                               bind_prim cx sp C.PTailList [ B.var sp xsv ]
+                                 (fresh cx "tl") (fun tlv ->
+                                   bind_prim cx sp C.PFstPair
+                                     [ B.var sp hdv ]
+                                     (fresh cx "ky") (fun ky ->
+                                       bind_prim cx sp C.PSndPair
+                                         [ B.var sp hdv ]
+                                         (fresh cx "vl") (fun vl ->
+                                           let kk = fresh cx "kk" in
+                                           let kd = fresh cx "kd" in
+                                           B.letcont sp kk [ kvv ]
+                                             (B.letcont sp kd [ vvv ]
+                                                (B.let_ sp accvv
+                                                   (B.var sp accv)
+                                                   (let kacc =
+                                                      fresh cx "kacc"
+                                                    in
+                                                    let acc2 =
+                                                      fresh cx "acc2"
+                                                    in
+                                                    B.letcont sp kacc
+                                                      [ acc2 ]
+                                                      (rec_step tlv
+                                                         (B.var sp acc2))
+                                                      (lower cx env'
+                                                         s.IR
+                                                          .map_fold_body
+                                                         kacc)))
+                                                (decode_as cx sp vt vl kd))
+                                             (decode_as cx sp kt ky kk)))))))
+                  in
+                  let loop_fn = fix_app self [ xsv; accv ] walk in
+                  let loopv = fresh cx "loop" in
+                  B.let_ sp loopv loop_fn
+                    (C.TApp
+                       ( C.TVar loopv,
+                         [ B.var sp pairs; B.var sp a0 ] ))))))
+
+(** [EValueQty]: quantity of [(policy, token)] in an arbitrary [Value]
+    map (missing = 0). Shares [with_asset_qty] with [EMintQty]. *)
+let lower_value_qty (lower : lower_fn) (ltv : ltv_fn) cx env sp v pol tok k
+    =
+  ignore lower;
+  ltv cx env v (fun vv ->
+      ltv cx env pol (fun pv ->
+          ltv cx env tok (fun tv ->
+              bind_prim cx sp C.PBData [ B.var sp pv ] (fresh cx "pkd")
+                (fun pkd ->
+                  bind_prim cx sp C.PBData [ B.var sp tv ] (fresh cx "tkd")
+                    (fun tkd ->
+                      join cx sp k (fun jk ->
+                          with_asset_qty cx sp vv (B.var sp pkd)
+                            (B.var sp tkd) jk))))))
+
+(** [EValueLovelace]: lovelace in an arbitrary [Value] map
+    (missing = 0). *)
+let lower_value_lovelace (lower : lower_fn) (ltv : ltv_fn) cx env sp v k =
+  ignore lower;
+  ltv cx env v (fun vv ->
+      with_bdata_const cx sp Bytes.empty (fun pol_d ->
+          with_bdata_const cx sp Bytes.empty (fun tok_d ->
+              join cx sp k (fun jk ->
+                  with_asset_qty cx sp vv pol_d tok_d jk))))
+
 (** [EListLen]: length of a [TList]/[Data] list value (single tail walk). *)
 let lower_list_len (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
   ignore lower;
@@ -2200,6 +2389,17 @@ let arm_needs prog body =
         go s.IR.find_pred;
         go s.IR.find_body)
     | IR.EMapLookup (m, key, _) -> go m; go key
+    | IR.EForRange (s, _) ->
+        go s.IR.for_lo;
+        go s.IR.for_hi;
+        go s.IR.for_acc_init;
+        go s.IR.for_body
+    | IR.EMapFold (s, _) ->
+        go s.IR.map_fold_map;
+        go s.IR.map_fold_acc_init;
+        go s.IR.map_fold_body
+    | IR.EValueQty (v, a, b, _) -> go v; go a; go b
+    | IR.EValueLovelace (v, _) -> go v
     | IR.ERequire (c, _) -> go c
   in
   go body;
@@ -2794,6 +2994,14 @@ let rec lower_expr cx env e k =
       lower_find_unique lower_expr lower_to_var cx env sp s k
   | IR.EMapLookup (m, key, _) ->
       lower_map_lookup lower_expr lower_to_var cx env sp m key k
+  | IR.EForRange (s, _) ->
+      lower_for_range lower_expr lower_to_var cx env sp s k
+  | IR.EMapFold (s, _) ->
+      lower_map_fold lower_expr lower_to_var cx env sp s k
+  | IR.EValueQty (v, a, b, _) ->
+      lower_value_qty lower_expr lower_to_var cx env sp v a b k
+  | IR.EValueLovelace (v, _) ->
+      lower_value_lovelace lower_expr lower_to_var cx env sp v k
   | IR.ERequire (c, _) -> lower_require lower_expr lower_to_var cx env sp c k
   | IR.EReject (_, msg, _) -> cerr cx sp msg
 
@@ -2905,6 +3113,22 @@ let collect_binders prog =
     | IR.EMapLookup (m, key, _) ->
         go m;
         go key
+    | IR.EForRange (s, sp) ->
+        add s.IR.for_acc sp;
+        add s.IR.for_index sp;
+        go s.IR.for_lo;
+        go s.IR.for_hi;
+        go s.IR.for_acc_init;
+        go s.IR.for_body
+    | IR.EMapFold (s, sp) ->
+        add s.IR.map_fold_acc sp;
+        add s.IR.map_fold_key sp;
+        add s.IR.map_fold_value sp;
+        go s.IR.map_fold_map;
+        go s.IR.map_fold_acc_init;
+        go s.IR.map_fold_body
+    | IR.EValueQty (v, a, b, _) -> go v; go a; go b
+    | IR.EValueLovelace (v, _) -> go v
     | IR.ERequire (e, _) -> go e
   in
   List.iter (fun f -> go f.IR.fn_body) prog.IR.fns;

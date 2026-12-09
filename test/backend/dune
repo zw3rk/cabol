@@ -267,3 +267,12 @@
    test_cardano_ir_unlocks test_cardano_ir_wave3d)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
+
+; Wave 3e-3: EForRange / EMapFold / EValueQty / EValueLovelace micro-unlocks
+; for Stage A (Wave 3f C2 & D), compiled at -O3/-O1 and executed through
+; pinned pluc.
+(tests
+ (names test_cardano_ir_wave3e_ir)
+ (modules cir_test_support test_cardano_ir_wave3e_ir)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
